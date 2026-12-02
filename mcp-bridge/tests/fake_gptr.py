@@ -17,7 +17,8 @@ class FakeGptr:
     """Answers like gptr_mcp_serve(): bearer token (401), path (404), legacy session ids, and
     tools/call through `answer(name, arguments) -> result`."""
 
-    def __init__(self, answer: Optional[Callable] = None, tools=("inspect", "r", "read", "edit", "write")):
+    def __init__(self, answer: Optional[Callable] = None, tools=("inspect", "r", "read", "edit", "write"),
+                 protocol="2025-11-25", tool_capability=True):
         self.token = secrets.token_hex(24)
         self.tools = list(tools)
         self.answer = answer or (lambda name, args: {"content": [{"type": "text", "text": f"ran {name}"}], "isError": False})
@@ -64,7 +65,7 @@ class FakeGptr:
                 if "id" not in msg:
                     return self._send(202)
                 if method == "initialize":
-                    result = {"protocolVersion": "2025-11-25", "capabilities": {"tools": {}},
+                    result = {"protocolVersion": protocol, "capabilities": {"tools": {}} if tool_capability else {},
                               "serverInfo": {"name": "gptr", "version": "1.2.0"}, "instructions": "fake"}
                 elif method == "tools/list":
                     result = {"tools": [{"name": t, "inputSchema": {"type": "object"}} for t in fake.tools]}
