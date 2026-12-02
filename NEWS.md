@@ -1,7 +1,9 @@
 # gptr 1.3.2
 
-* Document independent release cycles for the gptr R package and its MCP bridge.
-  Compatibility follows the MCP protocol and the tools available in the R session.
+* The gptr R package 1.3.2 and MCP bridge 1.4.0 ship separately. Find the R package
+  release by its GitHub tag. GitHub's latest release stays on `v1.3.1` for older
+  Biorouter updaters.
+* Compatibility follows the MCP protocol and the tools available in the R session.
 
 # gptr 1.3.1
 

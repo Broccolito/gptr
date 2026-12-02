@@ -263,7 +263,9 @@ script. With `mode = "manual"` the agent can only read. See
 details.
 
 The gptr R package and its MCP bridge are versioned and released independently.
-A package release can ship on its own, including on CRAN. The compatibility contract
+Find R package releases by GitHub tag or through the usual R package distribution channels,
+including CRAN. GitHub's latest release stays on `v1.3.1` for older Biorouter updaters.
+The compatibility contract
 is the MCP protocol and the tools the running R session advertises. If a session
 cannot negotiate a supported protocol or offer the tool an operation needs, the
 bridge must stop that operation and explain what is missing. The R session enforces

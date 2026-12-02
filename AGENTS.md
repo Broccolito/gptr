@@ -17,6 +17,18 @@ Implementation status and resume instructions: `dev/PROGRESS.md`, `dev/HANDOFF.m
 Research is in `dev/research/` (start with `README.md` and `00-digest.md`). A report's Verification log
 overrides its body.
 
+## Release policy
+
+- Version and release the gptr R package and its MCP bridge independently. Publish R package
+  GitHub releases by tag with latest explicitly disabled. The package also follows its usual
+  library distribution channels, including CRAN.
+- Keep GitHub's `/releases/latest` on the legacy `v1.3.1` release for older Biorouter updaters.
+  Preserve published legacy assets and URLs. Publish the named bridge separately and leave
+  latest disabled. Use the bridge's actual version for its artifacts and release tag.
+- Determine compatibility from the negotiated MCP protocol and the capabilities advertised
+  by the running R session. Stop operations with unsupported protocols or missing capabilities.
+  Keep gptr's R-side permission checks active for every call.
+
 ## Non-negotiable rules
 
 - **Simplicity first (Occam's razor), maintainer's priority.** Build the smallest design that meets
