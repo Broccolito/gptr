@@ -1,6 +1,6 @@
 # gptr's MCP bridge in mcp-bridge/ (D-372, D-374, D-397): unit tests on three systems, live tests
-# against this checkout's gptr and CRAN's, the Claude Code and Codex plugins, and on a published
-# gptr release the bundle that Biorouter's updater installs from releases/latest with no prompt.
+# against this checkout's gptr and CRAN's, and Claude Code and Codex plugin validation.
+# A main-branch dispatch stages the independent named bridge artifact for manual release.
 # No job is a required check. Every job has a 20-minute limit and its test and build steps have
 # shorter ones.
 on:
@@ -16,13 +16,16 @@ on:
   pull_request:
     paths: *paths
   workflow_dispatch:
-  release:
-    types: [published]
+    inputs:
+      source_sha:
+        description: 'Reviewed commit SHA on main'
+        required: true
+        type: string
 
 name: mcp-bridge
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 permissions: read-all
@@ -53,7 +56,10 @@ jobs:
       - name: Build the bundle
         timeout-minutes: 5
         run: uv run python scripts/build_brxt.py
-      # the Ubuntu bundle is the one testers install before a release carries it
+      - name: Build the named bundle
+        timeout-minutes: 5
+        run: uv run python scripts/build_brxt.py --name gptr --out dist-gptr
+      # Ordinary CI artifacts are for testing. Only a dispatch stages a release artifact.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: gptragent-bundle-${{ matrix.os }}
@@ -154,81 +160,103 @@ jobs:
           npx -y @openai/codex@0.157.1 plugin add gptr@gptr
           npx -y @openai/codex@0.157.1 mcp get gptr
 
-  # A published gptr release deploys the bundle: Biorouter installs releases/latest's first .brxt
-  # at its next launch. gptr's own release step decides which release is latest.
-  release:
-    if: github.event_name == 'release'
+  stage-bridge:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [unit, live, live-cran, plugins]
     runs-on: ubuntu-latest
-    name: mcp-bridge release
+    name: Stage the named bridge release
     timeout-minutes: 20
     permissions:
-      contents: write
+      contents: read
     defaults:
       run:
+        shell: bash
         working-directory: mcp-bridge
     env:
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: ${{ github.event.release.tag_name }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      NAMED_RELEASE_ENABLED: ${{ vars.GPTR_NAMED_BUNDLE }}
+      LEGACY_TAG: v1.3.1
+      LEGACY_SHA256: 446e76bf8aa981334e6d7d0bbe4756be3e0455570b18c9fb72e97c4943b90c80
     steps:
+      - name: Match the reviewed SHA to the workflow commit
+        run: |
+          if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ || "$SOURCE_SHA" != "$GITHUB_SHA" ]]; then
+            echo "Dispatch main at the reviewed full commit SHA." >&2
+            exit 1
+          fi
+          if [[ "$NAMED_RELEASE_ENABLED" != true ]]; then
+            echo "GPTR_NAMED_BUNDLE must be true to stage a named release." >&2
+            exit 1
+          fi
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           version: "0.13.9"
-      - name: Refuse a prerelease, a draft, or a tag other than v plus both versions
-        env:
-          PRERELEASE: ${{ github.event.release.prerelease }}
-          DRAFT: ${{ github.event.release.draft }}
-        run: |
-          if [ "$PRERELEASE" != false ] || [ "$DRAFT" != false ]; then
-            echo "$RELEASE_TAG is a prerelease or a draft; only a full gptr release carries the bundle." >&2
-            exit 1
-          fi
-          r_version=$(sed -n 's/^Version: *//p' ../DESCRIPTION)
-          bundle_version=$(python3 -c 'import json; print(json.load(open("manifest.json"))["version"])')
-          if [ "$RELEASE_TAG" != "v$r_version" ] || [ "$RELEASE_TAG" != "v$bundle_version" ]; then
-            echo "Tag $RELEASE_TAG must equal v$r_version (DESCRIPTION) and v$bundle_version (manifest.json)." >&2
-            exit 1
-          fi
-      - name: The lock matches pyproject.toml
-        run: uv lock --check
+      - run: uv lock --check
       - run: uv sync --locked --python 3.13
-      - name: Unit tests
-        timeout-minutes: 10
-        run: uv run python -m unittest discover -s tests -v
-      - name: Build, keeping every bundled skill path of the previous gptr release that has a bundle
+      - name: Verify compatibility with the legacy anchor
         timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select(.tag_name != env.RELEASE_TAG
-            and (.draft or .prerelease | not) and any(.assets[]; .name == "gptragent.brxt"))][0].tag_name // empty')
-          if [ -n "$previous" ]; then
-            gh release download "$previous" --pattern gptragent.brxt --dir previous
-            uv run python scripts/build_brxt.py --previous previous/gptragent.brxt
-          else
-            echo "No earlier gptr release carries gptragent.brxt: building without --previous."
-            uv run python scripts/build_brxt.py
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq '.tag_name')
+          if [[ "$latest" != "$LEGACY_TAG" ]]; then
+            echo "Legacy clients must still resolve releases/latest to $LEGACY_TAG." >&2
+            exit 1
           fi
-      - name: Attach the bundle to this release, leaving latest unchanged
-        timeout-minutes: 5
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$RELEASE_TAG" dist/gptragent.brxt "dist/gptragent-${RELEASE_TAG#v}.brxt" dist/SHA256SUMS --clobber
-      # D-398: Biorouter's extension id moves from gptragent to gptr. An older Biorouter installs
-      # the first .brxt of releases/latest whatever its name, so releases/latest keeps only the
-      # gptragent-named bundle, and the gptr-named one goes on its own prerelease, never latest,
-      # which Biorouter's registry names. The maintainer sets the repository variable
-      # GPTR_NAMED_BUNDLE to true once a Biorouter release migrates its installs.
-      - name: The gptr-named bundle on its own release, never latest
-        if: vars.GPTR_NAMED_BUNDLE == 'true'
+          gh release download "$LEGACY_TAG" --pattern gptragent.brxt --dir "$RUNNER_TEMP/legacy"
+          legacy="$RUNNER_TEMP/legacy/gptragent.brxt"
+          printf '%s  %s\n' "$LEGACY_SHA256" "$legacy" | sha256sum --check
+          uv run python scripts/build_brxt.py --check --previous "$legacy"
+      - name: Build against the preceding published named archive
         timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          uv run python scripts/build_brxt.py --name gptr --out dist-gptr
-          gh release create "bridge-$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "gptr's MCP bridge $RELEASE_TAG under Biorouter's id gptr" \
-            --notes "The bundle of gptr $RELEASE_TAG under Biorouter's extension id gptr (D-398). Biorouter's registry names this release; it is never latest."
-          gh release upload "bridge-$RELEASE_TAG" dist-gptr/gptr.brxt "dist-gptr/gptr-${RELEASE_TAG#v}.brxt" dist-gptr/SHA256SUMS
+          previous=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" | jq -sr '
+            add | map(select(.prerelease and (.draft | not) and
+              (.tag_name | test("^bridge-v[0-9]+\\.[0-9]+\\.[0-9]+$"))))
+            | max_by(.tag_name | ltrimstr("bridge-v") | split(".") | map(tonumber))
+            | .tag_name // empty')
+          previous_digest=none
+          build_args=(--name gptr --out dist-gptr)
+          if [[ -n "$previous" ]]; then
+            digest=$(gh api "repos/$GH_REPO/releases/tags/$previous" --jq '
+              .assets[] | select(.name == "gptr.brxt") | .digest')
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "$previous lacks a published SHA-256 for gptr.brxt." >&2
+              exit 1
+            fi
+            previous_digest=${digest#sha256:}
+            gh release download "$previous" --pattern gptr.brxt --dir "$RUNNER_TEMP/named"
+            bundle="$RUNNER_TEMP/named/gptr.brxt"
+            printf '%s  %s\n' "$previous_digest" "$bundle" | sha256sum --check
+            build_args+=(--previous "$bundle")
+          fi
+          uv run python scripts/build_brxt.py "${build_args[@]}"
+          (
+            cd dist-gptr
+            sha256sum --check SHA256SUMS
+          )
+          version=$(uv run python -c 'import json; print(json.load(open("manifest.json"))["version"])')
+          printf 'source_sha=%s\ntag=bridge-v%s\nlegacy_tag=%s\nlegacy_sha256=%s\nprevious_named_tag=%s\nprevious_named_sha256=%s\n' \
+            "$SOURCE_SHA" "$version" "$LEGACY_TAG" "$LEGACY_SHA256" "${previous:-none}" "$previous_digest" \
+            > dist-gptr/provenance.txt
+      - name: Smoke-test both scripts from the release archive
+        timeout-minutes: 5
+        run: |
+          unzip -q dist-gptr/gptr.brxt -d "$RUNNER_TEMP/bridge"
+          cd "$RUNNER_TEMP/bridge"
+          uv sync --locked --python 3.13
+          legacy_version=$(uv run --locked gptragent --version)
+          named_version=$(uv run --locked gptr --version)
+          test -n "$legacy_version" && test "$legacy_version" = "$named_version"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gptr-bridge-release-${{ github.sha }}
+          path: mcp-bridge/dist-gptr/
+          if-no-files-found: error

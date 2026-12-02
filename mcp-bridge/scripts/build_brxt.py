@@ -19,10 +19,10 @@ It refuses unless:
   in --previous is still present (an in place update never deletes a file);
 * the server lists exactly manifest.tools_count tools, with the read-only and destructive
   annotations Biorouter's approval reads;
-* with --previous, the name and repository are unchanged and the version moved forward.
+* with --previous, the name, repository and entry point are unchanged and the version moved forward.
 
-With --name it builds the same bundle under another extension name: the manifest name and entry
-point, the project and its script, and the skills' extension key and tool prefix (D-398).
+With --name it changes the manifest, project, server and skill names and adds a matching script
+alias. It keeps the manifest entry point and original script for installed configurations (D-398).
 
 The bundle is built from an explicit allowlist with fixed timestamps, so the same tree always
 gives the same bytes.
@@ -180,6 +180,8 @@ def check(root: Path, previous: Optional[Path] = None) -> tuple:
             raise Refused("the manifest name changed since the previous release.")
         if previous_manifest.get("repository") != manifest["repository"]:
             raise Refused("the manifest repository changed since the previous release.")
+        if previous_manifest.get("entry_point") != manifest["entry_point"]:
+            raise Refused("the manifest entry point changed since the previous release.")
         previous_version = str(previous_manifest.get("version", "0.0.0"))
         previous_core = re.match(r"\d+\.\d+\.\d+", previous_version)
         if previous_core and _version_tuple(version) <= _version_tuple(previous_core.group(0)):
@@ -218,12 +220,15 @@ def check(root: Path, previous: Optional[Path] = None) -> tuple:
 
 def renamed(root: Path, name: str, work: Path) -> Path:
     """A copy of this folder in `work`, with the marketplace beside it, under extension name `name`."""
-    old = json.loads((root / "manifest.json").read_text(encoding="utf-8"))["name"]
+    if not NAME.fullmatch(name):
+        raise Refused(f"{name!r} is not a valid extension name.")
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    old = manifest["name"]
     copy = work / root.name
     shutil.copytree(root.parent / ".claude-plugin", work / ".claude-plugin")
     shutil.copytree(root, copy, ignore=shutil.ignore_patterns(".git", ".venv", "dist*", "previous", "__pycache__"))
-    swaps = {"manifest.json": [f'"name": "{old}"', f'"entry_point": "{old}"'],
-             "pyproject.toml": [f'name = "{old}"', f"\n{old} = "], "uv.lock": [f'name = "{old}"']}
+    swaps = {"manifest.json": [f'"name": "{old}"'],
+             "pyproject.toml": [f'name = "{old}"'], "uv.lock": [f'name = "{old}"']}
     # Biorouter names an extension that its config leaves unnamed after serverInfo.name
     for server in (copy / "src").glob("*/server.py"):
         swaps[server.relative_to(copy).as_posix()] = [f'"serverInfo": {{"name": "{old}"']
@@ -239,6 +244,16 @@ def renamed(root: Path, name: str, work: Path) -> Path:
         if relative.startswith("skills/"):
             content = content.replace(f"{old}__", f"{name}__")
         path.write_text(content, encoding="utf-8")
+    project = copy / "pyproject.toml"
+    content = project.read_text(encoding="utf-8")
+    entry_point = manifest["entry_point"]
+    script = tomllib.loads(content)["project"]["scripts"][entry_point]
+    if name != entry_point:
+        header = "[project.scripts]\n"
+        if content.count(header) != 1:
+            raise Refused("pyproject.toml must have one [project.scripts] table.")
+        content = content.replace(header, f"{header}{name} = {json.dumps(script)}\n")
+        project.write_text(content, encoding="utf-8")
     return copy
 
 

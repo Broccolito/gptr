@@ -87,8 +87,9 @@ class BundleTests(unittest.TestCase):
             server = archive.read("src/gptr_mcp_bridge/server.py").decode()
         self.assertEqual(bundle.name, "gptr.brxt")
         self.assertIn('"serverInfo": {"name": "gptr", ', server)
-        self.assertEqual((shipped["name"], shipped["entry_point"], shipped["display_name"]), ("gptr", "gptr", "gptr Agent"))
-        self.assertEqual((project["name"], project["scripts"]), ("gptr", {"gptr": "gptr_mcp_bridge.server:main"}))
+        self.assertEqual((shipped["name"], shipped["entry_point"], shipped["display_name"]), ("gptr", "gptragent", "gptr Agent"))
+        self.assertEqual(project["name"], "gptr")
+        self.assertEqual(project["scripts"], {name: "gptr_mcp_bridge.server:main" for name in ("gptr", "gptragent")})
         self.assertIn("extension: gptr\n", skill)
         self.assertIn("`gptr__r`", skill)
         self.assertNotIn("gptragent", skill)
@@ -99,12 +100,27 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(project["version"], manifest["version"])
         self.assertEqual(project["dependencies"], [])
 
-    def test_the_bridge_is_released_with_gptr(self):
-        # Biorouter's updater compares manifest.version with the tag of manifest.repository's latest release
-        manifest = json.loads((ROOT / "manifest.json").read_text())
-        description = (ROOT.parent / "DESCRIPTION").read_text()
-        self.assertIn(f"\nVersion: {manifest['version']}\n", description)
+    def test_the_bridge_version_is_independent_of_the_r_package(self):
+        work = self.copy()
+        (work.parent / "DESCRIPTION").write_text("Package: gptr\nVersion: 123.4.5\n")
+        manifest, _ = build_brxt.check(work)
+        self.assertNotEqual(manifest["version"], "123.4.5")
         self.assertEqual(manifest["repository"], "https://github.com/Broccolito/gptr")
+
+    def test_the_named_track_compares_with_the_previous_named_bundle(self):
+        out = Path(self.tmp.name) / "previous"
+        manifest, files = build_brxt.check(ROOT)
+        legacy, _, _ = build_brxt.build(ROOT, out, files, manifest)
+        with tempfile.TemporaryDirectory() as renamed_dir:
+            root = build_brxt.renamed(ROOT, "gptr", Path(renamed_dir))
+            manifest, files = build_brxt.check(root)
+            named, _, _ = build_brxt.build(root, out, files, manifest)
+            with self.assertRaises(build_brxt.Refused) as caught:
+                build_brxt.check(root, legacy)
+            self.assertIn("manifest name changed", caught.exception.message)
+            with self.assertRaises(build_brxt.Refused) as caught:
+                build_brxt.check(root, named)
+            self.assertIn("does not move forward", caught.exception.message)
 
     def test_one_gptr_floor_everywhere_it_is_stated(self):
         sys.path.insert(0, str(ROOT / "src"))
