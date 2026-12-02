@@ -1,3 +1,12 @@
+# gptr 1.3.2
+
+* The gptr R package 1.3.2 and MCP bridge 1.4.0 ship separately. Find the R package
+  release by its GitHub tag. GitHub's latest release stays on `v1.3.1` for older
+  Biorouter updaters.
+* After installation, bridge 1.4.0 checks the negotiated MCP protocol and the tools
+  available in the R session before proceeding. Bridge 1.3.1 retains its existing
+  compatibility behavior.
+
 # gptr 1.3.1
 
 A release of gptr's MCP bridge (the gptr plugin in Claude Code and Codex, gptr Agent in
