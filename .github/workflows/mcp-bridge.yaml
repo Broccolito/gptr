@@ -180,6 +180,7 @@ jobs:
       LEGACY_SHA256: 446e76bf8aa981334e6d7d0bbe4756be3e0455570b18c9fb72e97c4943b90c80
     steps:
       - name: Match the reviewed SHA to the workflow commit
+        working-directory: .
         run: |
           if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ || "$SOURCE_SHA" != "$GITHUB_SHA" ]]; then
             echo "Dispatch main at the reviewed full commit SHA." >&2

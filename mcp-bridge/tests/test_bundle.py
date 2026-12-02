@@ -122,6 +122,24 @@ class BundleTests(unittest.TestCase):
                 build_brxt.check(root, named)
             self.assertIn("does not move forward", caught.exception.message)
 
+    def test_the_named_track_accepts_a_forward_release_with_the_same_entry_point_and_skills(self):
+        work = self.copy()
+        with tempfile.TemporaryDirectory() as renamed_dir:
+            old_root = build_brxt.renamed(work, "gptr", Path(renamed_dir))
+            old_manifest, old_files = build_brxt.check(old_root)
+            previous, _, _ = build_brxt.build(old_root, Path(self.tmp.name) / "previous", old_files, old_manifest)
+
+        new_version = "999.0.0"
+        old_version = version_py.bump(work, new_version)
+        lock = work / "uv.lock"
+        lock.write_text(lock.read_text().replace(f'version = "{old_version}"', f'version = "{new_version}"'))
+        with tempfile.TemporaryDirectory() as renamed_dir:
+            root = build_brxt.renamed(work, "gptr", Path(renamed_dir))
+            manifest, _ = build_brxt.check(root, previous)
+        self.assertEqual(manifest["version"], new_version)
+        self.assertEqual(manifest["entry_point"], old_manifest["entry_point"])
+        self.assertEqual(manifest["skills"], old_manifest["skills"])
+
     def test_one_gptr_floor_everywhere_it_is_stated(self):
         sys.path.insert(0, str(ROOT / "src"))
         try:
