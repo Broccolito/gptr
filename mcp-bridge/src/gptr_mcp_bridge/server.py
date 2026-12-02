@@ -464,11 +464,11 @@ class Bridge:
             raise ValueError("code must not contain a NUL character")
         return code
 
-    def _readonly(self, code: str, pid: Optional[int], wait: float) -> tuple:
+    def _readonly(self, code: str, rec: discovery.Record, live: list, wait: float) -> tuple:
         """Use native inspect when served, or the risk check known to work on gptr 1.0 and 1.1."""
-        rec, live = self.resolve(pid)
         if rec.serves("inspect"):
-            return self._forward("inspect", {"code": code, "timeout": wait}, rec.pid, wait + ANSWER_MARGIN)
+            return self._forward("inspect", {"code": code, "timeout": wait}, rec.pid,
+                                 wait + ANSWER_MARGIN, expected=rec)
         if not self._legacy_inspect(rec):
             return rec, live, text_result(f"The R session (pid {rec.pid}) does not serve inspect. "
                                          "Read-only evaluation and the session overview are unavailable.", True)
@@ -499,10 +499,10 @@ class Bridge:
         return (rec.serves("r") and rec.mode in ("manual", "edits", "auto")
                 and rec.gptr_at_least(1, 0, 0) and not rec.gptr_at_least(1, 2, 0))
 
-    def overview(self, rec: discovery.Record) -> dict:
+    def overview(self, rec: discovery.Record, live: list) -> dict:
         code = OVERVIEW_PLAN_CODE if rec.mode == "plan" else OVERVIEW_CODE
         started = self._clock()
-        rec, _, answer = self._readonly(code, rec.pid, OVERVIEW_WAIT)
+        rec, _, answer = self._readonly(code, rec, live, OVERVIEW_WAIT)
         remaining = OVERVIEW_WAIT - (self._clock() - started)
         if not answer.get("isError") and rec.serves("inspect") and remaining > 1:
             try:
@@ -567,7 +567,10 @@ class Bridge:
         return text_result(f"{len(live)} R sessions are serving gptr:\n{listing}{tail}")
 
     def _with_overview(self, rec: discovery.Record, live: list) -> dict:
-        answer = self.overview(rec)
+        try:
+            answer = self.overview(rec, live)
+        except Unavailable as why:
+            answer = text_result(str(why), True)
         head = {"type": "text", "text": self.header(rec)}
         if len(live) > 1:
             head["text"] += "\nOther live sessions:\n" + self._listing([r for r in live if r.pid != rec.pid], None)
@@ -584,7 +587,8 @@ class Bridge:
             return text_result(f"{error}.", True)
         wait = self._wait(arguments)
         try:
-            rec, live, answer = self._readonly(code, pid, wait)
+            rec, live = self.resolve(pid)
+            rec, live, answer = self._readonly(code, rec, live, wait)
         except Unavailable as why:
             return text_result(str(why), True)
         return self._labelled(answer, rec, live)
