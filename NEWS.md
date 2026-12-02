@@ -1,3 +1,8 @@
+# gptr 1.3.2
+
+* Document independent release cycles for the gptr R package and its MCP bridge.
+  Compatibility follows the MCP protocol and the tools available in the R session.
+
 # gptr 1.3.1
 
 A release of gptr's MCP bridge (the gptr plugin in Claude Code and Codex, gptr Agent in

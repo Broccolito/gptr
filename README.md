@@ -35,7 +35,7 @@ if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak")
 pak::pak("Broccolito/gptr")
 ```
 
-This README describes gptr 1.3.1; `packageVersion("gptr")` shows yours.
+This README describes gptr 1.3.2; `packageVersion("gptr")` shows yours.
 After installation, load the package:
 
 ``` r
@@ -261,6 +261,13 @@ records the calls that run on the session; bind a document with
 script. With `mode = "manual"` the agent can only read. See
 [MCP](https://broccolito.github.io/gptr/articles/mcp.html) for the
 details.
+
+The gptr R package and its MCP bridge are versioned and released independently.
+A package release can ship on its own, including on CRAN. The compatibility contract
+is the MCP protocol and the tools the running R session advertises. If a session
+cannot negotiate a supported protocol or offer the tool an operation needs, the
+bridge must stop that operation and explain what is missing. The R session enforces
+its configured permissions on every call.
 
 ## Learn more
 
