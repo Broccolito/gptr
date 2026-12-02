@@ -6,9 +6,8 @@ It rewrites manifest.json, pyproject.toml, src/gptr_mcp_bridge/__init__.py, the 
 "Current version" line, the Claude Code and Codex plugin manifests and the plugin's entry in the
 Claude Code marketplace (../.claude-plugin). The
 User-Agent the bridge sends to gptr is built from __version__, so it moves with them. It refuses
-a version that does not move forward. Then run uv lock, the tests and scripts/build_brxt.py. The
-bundle is released with gptr: the tag is gptr's release tag v<version>, and <version> must equal
-DESCRIPTION's Version.
+a version that does not move forward. Then run uv lock, the tests and scripts/build_brxt.py.
+The bridge release tag is bridge-v<version>. The R package has its own version in DESCRIPTION.
 """
 
 from __future__ import annotations
@@ -57,8 +56,8 @@ def main() -> int:
     if len(sys.argv) != 2:
         raise SystemExit("Usage: uv run python scripts/version.py X.Y.Z")
     old = bump(ROOT, sys.argv[1])
-    print(f"{old} -> {sys.argv[1]}. Now run: uv lock, the tests, scripts/build_brxt.py. The tag is gptr's "
-          f"release tag v{sys.argv[1]}, so DESCRIPTION's Version must be {sys.argv[1]} too.")
+    print(f"{old} -> {sys.argv[1]}. Now run: uv lock, the tests, scripts/build_brxt.py. "
+          f"The bridge release tag is bridge-v{sys.argv[1]}.")
     return 0
 
 
