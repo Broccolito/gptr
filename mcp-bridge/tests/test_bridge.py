@@ -206,7 +206,8 @@ class OneSessionTests(BridgeCase):
 
 class CompatibilityTests(BridgeCase):
     def test_future_gptr_with_compatible_protocol_and_inspect_only(self):
-        fake = self.fake(tools=("inspect",), protocol="2025-06-18")
+        protocol = "2024-11-05"
+        fake = self.fake(tools=("inspect",), protocol=protocol)
         self.advertise(fake, 210, gptr_version="9.0.0")
         bridge = self.bridge()
         self.assertFalse(bridge.call("inspect", {"code": "1"})["isError"])
@@ -214,6 +215,10 @@ class CompatibilityTests(BridgeCase):
         self.assertTrue(result["isError"])
         self.assertIn("does not advertise r", text_of(result))
         self.assertEqual([name for name, _ in fake.tool_calls()], ["inspect"])
+        self.assertEqual(fake.requests, ["initialize", "notifications/initialized", "tools/list",
+                                         "tools/call", "tools/list"])
+        [session_id] = fake.sessions
+        self.assertEqual(fake.request_headers, [(None, None)] + [(protocol, session_id)] * 4)
 
     def test_unsupported_handshake_never_sends_tool_requests(self):
         for pid, options, diagnostic in (
@@ -229,6 +234,41 @@ class CompatibilityTests(BridgeCase):
                     self.assertTrue(result["isError"])
                     self.assertIn(diagnostic, text_of(result))
                 self.assertEqual(fake.requests, ["initialize", "initialize"])
+                self.assertEqual(fake.request_headers, [(None, None), (None, None)])
+
+    def test_native_inspect_and_overview_refuse_a_changed_selected_record(self):
+        for operation, arguments, pid in (("inspect", {"code": "1"}, 217),
+                                           ("sessions", {"attach": 218}, 218)):
+            with self.subTest(operation=operation):
+                original = self.fake(tools=("inspect",))
+                replacement = self.fake(tools=("inspect",))
+                self.advertise(original, pid, tools=["inspect"])
+                original_scan = alive_scan([self.dir])
+                self.advertise(replacement, pid, tools=["inspect"])
+                new_scan = alive_scan([self.dir])
+                scans = iter((original_scan, new_scan))
+
+                result = self.bridge(scan=lambda dirs: next(scans)).call(operation, arguments)
+                self.assertIn("changed", text_of(result))
+                self.assertEqual(original.requests, [])
+                self.assertEqual(replacement.requests, [])
+
+    def test_bound_inspect_refreshes_authentication_only_on_a_new_call(self):
+        for status, pid in ((401, 219), (404, 220)):
+            with self.subTest(status=status):
+                fake = self.fake(tools=("inspect",))
+                self.advertise(fake, pid, tools=["inspect"])
+                fake.fail_next = [status]
+                bridge = self.bridge()
+                arguments = {"code": "1", "session": pid}
+
+                self.assertTrue(bridge.call("inspect", arguments)["isError"])
+                self.assertEqual(fake.requests.count("initialize"), 1)
+                self.assertEqual(fake.tool_calls(), [])
+                self.assertFalse(bridge.call("inspect", arguments)["isError"])
+                self.assertEqual(fake.requests.count("initialize"), 2)
+                self.assertEqual(len(fake.sessions), 2)
+                self.assertEqual(len(fake.tool_calls()), 1)
 
     def test_missing_inspect_on_modern_gptr_never_falls_back_to_r(self):
         fake = self.fake(tools=("r",))

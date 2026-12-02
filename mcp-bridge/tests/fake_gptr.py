@@ -24,6 +24,7 @@ class FakeGptr:
         self.answer = answer or (lambda name, args: {"content": [{"type": "text", "text": f"ran {name}"}], "isError": False})
         self.calls = []          # (tool, arguments) of every tools/call that reached the evaluator
         self.requests = []       # every JSON-RPC method seen
+        self.request_headers = []  # protocol version and session id sent with each request
         self.fail_next = []      # HTTP statuses to answer the next tools/call requests with
         self.delay = 0.0         # seconds to hold every tools/call
         self.sessions = set()
@@ -55,6 +56,7 @@ class FakeGptr:
                 method = msg.get("method")
                 fake.requests.append(method)
                 sid = self.headers.get("Mcp-Session-Id")
+                fake.request_headers.append((self.headers.get("MCP-Protocol-Version"), sid))
                 extra = {}
                 if method == "initialize":
                     sid = secrets.token_hex(8)
