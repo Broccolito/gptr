@@ -17,7 +17,7 @@ from typing import Any, Optional
 from gptr_mcp_bridge import __version__
 from gptr_mcp_bridge.discovery import Record
 
-PROTOCOL = "2025-11-25"
+SUPPORTED_PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_RESPONSE_BYTES = 64 * 1024 * 1024
 CONNECT_TIMEOUT = 5.0
 
@@ -26,8 +26,9 @@ class CallError(Exception):
     """A call that did not produce a result.
 
     ``kind`` is one of ``refused``, ``unreachable``, ``unauthorized``, ``not_found``, ``http``,
-    ``timeout``, ``closed``, ``protocol`` or ``rpc``. ``ran`` says whether R may have started the
-    code: False when the request cannot have reached R's evaluator, True when it may have.
+    ``timeout``, ``closed``, ``protocol``, ``unavailable`` or ``rpc``. ``ran`` says whether R may
+    have started the code: False when the request cannot have reached R's evaluator, True when it
+    may have.
     """
 
     def __init__(self, kind: str, message: str, ran: bool, status: Optional[int] = None):
@@ -61,7 +62,7 @@ def _parse_body(content_type: str, data: bytes, want_id: Any) -> Optional[dict]:
         message = json.loads(text)
     except ValueError:
         raise CallError("protocol", "The R session answered with something that is not JSON.", ran=True) from None
-    return message if isinstance(message, dict) else None
+    return message if isinstance(message, dict) and message.get("id") == want_id else None
 
 
 class GptrSession:
@@ -70,6 +71,7 @@ class GptrSession:
     def __init__(self, record: Record):
         self.record = record
         self.session_id: Optional[str] = None
+        self.protocol: Optional[str] = None
         self._ids = itertools.count(1)
 
     @property
@@ -89,6 +91,8 @@ class GptrSession:
         }
         if self.session_id:
             headers["Mcp-Session-Id"] = self.session_id
+        if self.protocol:
+            headers["MCP-Protocol-Version"] = self.protocol
         body = json.dumps(message).encode("utf-8")
         conn = http.client.HTTPConnection(rec.host, rec.port, timeout=min(CONNECT_TIMEOUT, remaining))
         try:
@@ -129,42 +133,53 @@ class GptrSession:
         return _parse_body(content_type, data, message.get("id"))
 
     def _initialize(self, deadline: float) -> None:
-        if self.session_id:
+        if self.protocol:
             return
         self.session_id = None
         message = {"jsonrpc": "2.0", "id": 0, "method": "initialize",
-                   "params": {"protocolVersion": PROTOCOL, "capabilities": {},
+                   "params": {"protocolVersion": SUPPORTED_PROTOCOLS[0], "capabilities": {},
                               "clientInfo": {"name": "gptr-mcp-bridge", "version": __version__}}}
-        answer = self._post(message, deadline, may_run=False)
-        if not isinstance(answer, dict) or "result" not in answer:
+        result = (self._post(message, deadline, may_run=False) or {}).get("result")
+        if not isinstance(result, dict):
             raise CallError("protocol", "The R session did not complete the MCP handshake.", ran=False)
-        self._post({"jsonrpc": "2.0", "method": "notifications/initialized"}, deadline, may_run=False)
+        protocol = result.get("protocolVersion")
+        if protocol not in SUPPORTED_PROTOCOLS:
+            raise CallError("protocol", "The R session uses an unsupported MCP protocol. Update the "
+                            "gptr bridge or serve the R session with a compatible gptr version.", ran=False)
+        capabilities = result.get("capabilities")
+        if not isinstance(capabilities, dict) or not isinstance(capabilities.get("tools"), dict):
+            raise CallError("protocol", "The R session did not advertise the MCP tool capability.", ran=False)
+        self.protocol = protocol
+        try:
+            self._post({"jsonrpc": "2.0", "method": "notifications/initialized"}, deadline, may_run=False)
+        except CallError:
+            self.protocol = None
+            raise
 
-    def list_tools(self, wait: float) -> list:
-        deadline = time.monotonic() + wait
-        self._initialize(deadline)
+    def _list_tools(self, deadline: float) -> set:
         answer = self._post({"jsonrpc": "2.0", "id": next(self._ids), "method": "tools/list"}, deadline, may_run=False)
-        tools = ((answer or {}).get("result") or {}).get("tools") or []
-        return [t.get("name") for t in tools if isinstance(t, dict)]
+        result = (answer or {}).get("result")
+        tools = result.get("tools") if isinstance(result, dict) else None
+        if not isinstance(tools, list):
+            raise CallError("protocol", "The R session did not return a usable MCP tool list.", ran=False)
+        return {t["name"] for t in tools if isinstance(t, dict) and isinstance(t.get("name"), str)}
 
     def call_tool(self, name: str, arguments: dict, wait: float) -> dict:
         """The result of tools/call, unchanged. Raises CallError."""
         deadline = time.monotonic() + wait
         try:
             self._initialize(deadline)
+            if name not in self._list_tools(deadline):
+                raise CallError("unavailable", f"The R session does not advertise {name} in its "
+                                "MCP tool list. Nothing ran.", ran=False)
         except CallError as error:
             if error.kind == "timeout":
-                raise CallError("timeout", "The R session did not answer the handshake in time: R is "
-                                "probably busy running other code. Nothing was sent to it.", ran=False) from None
+                raise CallError("timeout", "The R session did not confirm its tools in time.",
+                                ran=False) from None
             raise
         message = {"jsonrpc": "2.0", "id": next(self._ids), "method": "tools/call",
                    "params": {"name": name, "arguments": arguments}}
-        try:
-            answer = self._post(message, deadline, may_run=True)
-        except CallError as error:
-            if error.kind == "not_found":
-                self.session_id = None
-            raise
+        answer = self._post(message, deadline, may_run=True)
         if not isinstance(answer, dict):
             raise CallError("protocol", "The R session sent no answer to the call.", ran=True)
         if "error" in answer:

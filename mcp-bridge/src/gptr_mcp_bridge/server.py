@@ -355,10 +355,10 @@ class Bridge:
 
     # ---- calls into R -------------------------------------------------------------------
 
-    def _forward(self, tool: str, arguments: dict, pid: Optional[int], wait: float) -> tuple:
+    def _forward(self, tool: str, arguments: dict, pid: Optional[int], wait: float,
+                 expected: Optional[discovery.Record] = None) -> tuple:
         rec, live = self.resolve(pid)
-        if not rec.serves(tool):
-            return rec, live, text_result(f"The R session (pid {rec.pid}) does not serve {tool}.", True)
+        mode = rec.mode
         lock = self._call_lock(rec.pid)
         started = self._clock()
         if not lock.acquire(timeout=wait):
@@ -368,6 +368,11 @@ class Bridge:
                 "user to stop it with Esc or Ctrl-C in R.", True)
         try:
             for attempt in (1, 2):
+                if rec.mode != mode or (expected is not None and rec != expected):
+                    return rec, live, text_result(
+                        f"The R session (pid {rec.pid}) changed. Call sessions before continuing.", True)
+                if not rec.serves(tool):
+                    return rec, live, text_result(f"The R session (pid {rec.pid}) does not serve {tool}.", True)
                 session = self._session(rec)
                 try:
                     remaining = max(1.0, wait - (self._clock() - started))
@@ -377,6 +382,8 @@ class Bridge:
                         # Nothing ran: the server restarted (new port or token) or forgot this
                         # connection. Read the records again, for the same pid only.
                         self._forget(rec.pid)
+                        if expected is not None:
+                            return rec, live, self._call_error(rec, error, wait)
                         rec, live = self.resolve(rec.pid)
                         continue
                     return rec, live, self._call_error(rec, error, wait)
@@ -397,7 +404,7 @@ class Bridge:
         if error.kind == "timeout":
             return text_result(f"The {who} did not answer within {int(wait)} s: R is probably busy "
                                "running other code, or waiting at a prompt that is not R's (such as "
-                               "Peter's). Nothing was sent to it. Try again when R is back at its "
+                               "Peter's). No R code was sent. Try again when R is back at its "
                                "prompt.", True)
         if error.kind == "closed":
             return text_result(f"The connection to the {who} closed before it answered ({error}). R "
@@ -408,6 +415,8 @@ class Bridge:
                                "may have been stopped; call sessions.", True)
         if error.kind == "rpc":
             return text_result(f"The {who} refused the request: {error}", True)
+        if error.kind == "unavailable":
+            return text_result(str(error), True)
         return text_result(f"The {who} gave no usable answer: {error}", True)
 
     @staticmethod
@@ -455,24 +464,25 @@ class Bridge:
             raise ValueError("code must not contain a NUL character")
         return code
 
-    def _readonly(self, code: str, pid: Optional[int], wait: float) -> tuple:
-        """Run `code` only if gptr classifies it as level 0: gptr's own inspect tool when the
-        session serves it (gptr 1.2.0), else gptr_risk() first, through r."""
-        rec, live = self.resolve(pid)
+    def _readonly(self, code: str, rec: discovery.Record, live: list, wait: float) -> tuple:
+        """Use native inspect when served, or the risk check known to work on gptr 1.0 and 1.1."""
         if rec.serves("inspect"):
-            return self._forward("inspect", {"code": code, "timeout": wait}, rec.pid, wait + ANSWER_MARGIN)
-        if not rec.serves("r"):
-            return rec, live, text_result(f"The R session (pid {rec.pid}) serves neither inspect nor r.", True)
+            return self._forward("inspect", {"code": code, "timeout": wait}, rec.pid,
+                                 wait + ANSWER_MARGIN, expected=rec)
+        if not self._legacy_inspect(rec):
+            return rec, live, text_result(f"The R session (pid {rec.pid}) does not serve inspect. "
+                                         "Read-only evaluation and the session overview are unavailable.", True)
         check = (f'cat("{RISK_MARK}=", gptr::gptr_risk({r_string(code)}, envir = environment())$level, '
                  f'"\\n", sep = "")')
         started = self._clock()
-        rec, live, answer = self._forward("r", {"code": check, "timeout": RISK_WAIT}, rec.pid, RISK_WAIT + ANSWER_MARGIN)
+        rec, live, answer = self._forward("r", {"code": check, "timeout": RISK_WAIT}, rec.pid,
+                                          RISK_WAIT + ANSWER_MARGIN, expected=rec)
         text = "\n".join(b.get("text", "") for b in answer.get("content") or [] if isinstance(b, dict))
-        match = re.search(RISK_MARK + r"=([0-9])", text)
+        match = re.search(rf"^{RISK_MARK}=([0-9])\r?$", text, re.MULTILINE)
         if answer.get("isError") or not match:
             return rec, live, text_result(
                 "inspect could not confirm that this code is read-only, so it did not run it "
-                "(gptr's risk check gave no level: " + text.strip()[:300] + "). Use r for it.", True)
+                "(gptr's risk check gave no level: " + text.strip()[:300] + ").", True)
         level = int(match.group(1))
         if level != 0:
             return rec, live, text_result(
@@ -480,28 +490,47 @@ class Bridge:
                 f"{level}. Use r for it. Nothing in this call ran.", True)
         # the two calls together stay inside the 300 s tool timeout of Biorouter and the Codex plugin
         wait = max(1.0, min(wait, TIMEOUT - (self._clock() - started)))
-        return self._forward("r", {"code": code, "timeout": wait}, rec.pid, wait + ANSWER_MARGIN)
+        return self._forward("r", {"code": code, "timeout": wait}, rec.pid, wait + ANSWER_MARGIN, expected=rec)
 
     # ---- the tools ----------------------------------------------------------------------
 
-    def overview(self, rec: discovery.Record) -> dict:
+    @staticmethod
+    def _legacy_inspect(rec: discovery.Record) -> bool:
+        return (rec.serves("r") and rec.mode in ("manual", "edits", "auto")
+                and rec.gptr_at_least(1, 0, 0) and not rec.gptr_at_least(1, 2, 0))
+
+    def overview(self, rec: discovery.Record, live: list) -> dict:
         code = OVERVIEW_PLAN_CODE if rec.mode == "plan" else OVERVIEW_CODE
-        if rec.gptr_at_least(1, 2, 0):
-            code = code + "\n" + OVERVIEW_ERROR_LINE
-        _, _, answer = self._readonly(code, rec.pid, OVERVIEW_WAIT)
+        started = self._clock()
+        rec, _, answer = self._readonly(code, rec, live, OVERVIEW_WAIT)
+        remaining = OVERVIEW_WAIT - (self._clock() - started)
+        if not answer.get("isError") and rec.serves("inspect") and remaining > 1:
+            try:
+                _, _, detail = self._forward("inspect", {"code": OVERVIEW_ERROR_LINE, "timeout": remaining},
+                                             rec.pid, remaining, expected=rec)
+            except Unavailable:
+                detail = text_result("The session changed.", True)
+            if detail.get("isError"):
+                detail = text_result("The last error message is unavailable from this session.")
+            answer = dict(answer, content=(answer.get("content") or []) + (detail.get("content") or []))
         return answer
 
     def header(self, rec: discovery.Record) -> str:
         mode = rec.mode or "?"
         note = MODE_NOTES.get(mode, "gptr's permission settings decide every call.")
         lines = [f"Attached to R session {rec.summary()}.", f"Mode {mode}: {note}"]
+        if not rec.serves("r"):
+            lines.append("This session does not serve r.")
         if not rec.serves("inspect"):
-            lines.append("This gptr serves no inspect tool (gptr before 1.2.0): inspect checks each "
-                         "call with gptr_risk() first.")
-            if mode == "plan":
+            if self._legacy_inspect(rec):
+                lines.append("This session serves no inspect tool and uses gptr's legacy read-only check.")
+            elif mode == "plan" and rec.gptr_at_least(1, 0, 0) and not rec.gptr_at_least(1, 2, 0):
                 lines.append(f"In plan mode gptr before {GPTR_PLAN_FLOOR} refuses that check, so "
                              "inspect and this overview cannot run. Ask the user to update gptr "
-                             "(install.packages(\"gptr\")) or to serve the session in another mode.")
+                             "(install.packages(\"gptr\")).")
+            else:
+                lines.append("This session does not serve inspect. Read-only evaluation and the "
+                             "session overview are unavailable.")
         return "\n".join(lines)
 
     def tool_sessions(self, arguments: dict) -> dict:
@@ -538,7 +567,10 @@ class Bridge:
         return text_result(f"{len(live)} R sessions are serving gptr:\n{listing}{tail}")
 
     def _with_overview(self, rec: discovery.Record, live: list) -> dict:
-        answer = self.overview(rec)
+        try:
+            answer = self.overview(rec, live)
+        except Unavailable as why:
+            answer = text_result(str(why), True)
         head = {"type": "text", "text": self.header(rec)}
         if len(live) > 1:
             head["text"] += "\nOther live sessions:\n" + self._listing([r for r in live if r.pid != rec.pid], None)
@@ -555,7 +587,8 @@ class Bridge:
             return text_result(f"{error}.", True)
         wait = self._wait(arguments)
         try:
-            rec, live, answer = self._readonly(code, pid, wait)
+            rec, live = self.resolve(pid)
+            rec, live, answer = self._readonly(code, rec, live, wait)
         except Unavailable as why:
             return text_result(str(why), True)
         return self._labelled(answer, rec, live)

@@ -17,12 +17,14 @@ class FakeGptr:
     """Answers like gptr_mcp_serve(): bearer token (401), path (404), legacy session ids, and
     tools/call through `answer(name, arguments) -> result`."""
 
-    def __init__(self, answer: Optional[Callable] = None, tools=("inspect", "r", "read", "edit", "write")):
+    def __init__(self, answer: Optional[Callable] = None, tools=("inspect", "r", "read", "edit", "write"),
+                 protocol="2025-11-25", tool_capability=True):
         self.token = secrets.token_hex(24)
         self.tools = list(tools)
         self.answer = answer or (lambda name, args: {"content": [{"type": "text", "text": f"ran {name}"}], "isError": False})
         self.calls = []          # (tool, arguments) of every tools/call that reached the evaluator
         self.requests = []       # every JSON-RPC method seen
+        self.request_headers = []  # protocol version and session id sent with each request
         self.fail_next = []      # HTTP statuses to answer the next tools/call requests with
         self.delay = 0.0         # seconds to hold every tools/call
         self.sessions = set()
@@ -54,6 +56,7 @@ class FakeGptr:
                 method = msg.get("method")
                 fake.requests.append(method)
                 sid = self.headers.get("Mcp-Session-Id")
+                fake.request_headers.append((self.headers.get("MCP-Protocol-Version"), sid))
                 extra = {}
                 if method == "initialize":
                     sid = secrets.token_hex(8)
@@ -64,7 +67,7 @@ class FakeGptr:
                 if "id" not in msg:
                     return self._send(202)
                 if method == "initialize":
-                    result = {"protocolVersion": "2025-11-25", "capabilities": {"tools": {}},
+                    result = {"protocolVersion": protocol, "capabilities": {"tools": {}} if tool_capability else {},
                               "serverInfo": {"name": "gptr", "version": "1.2.0"}, "instructions": "fake"}
                 elif method == "tools/list":
                     result = {"tools": [{"name": t, "inputSchema": {"type": "object"}} for t in fake.tools]}

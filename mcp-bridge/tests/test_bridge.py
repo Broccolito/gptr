@@ -149,7 +149,7 @@ class OneSessionTests(BridgeCase):
         overview = fake.tool_calls("inspect")[0][1]["code"]
         self.assertIn("ls.str()", overview)
         self.assertIn("traceback()", overview)
-        self.assertIn("geterrmessage()", overview)
+        self.assertIn("geterrmessage()", fake.tool_calls("inspect")[1][1]["code"])
 
     def test_r_goes_to_gptrs_r_and_results_pass_through_unchanged(self):
         image = {"type": "image", "data": PNG, "mimeType": "image/png"}
@@ -202,6 +202,126 @@ class OneSessionTests(BridgeCase):
 
     def test_an_unknown_tool_is_none(self):
         self.assertIsNone(self.bridge().call("write", {}))
+
+
+class CompatibilityTests(BridgeCase):
+    def test_future_gptr_with_compatible_protocol_and_inspect_only(self):
+        protocol = "2024-11-05"
+        fake = self.fake(tools=("inspect",), protocol=protocol)
+        self.advertise(fake, 210, gptr_version="9.0.0")
+        bridge = self.bridge()
+        self.assertFalse(bridge.call("inspect", {"code": "1"})["isError"])
+        result = bridge.call("r", {"code": "1"})
+        self.assertTrue(result["isError"])
+        self.assertIn("does not advertise r", text_of(result))
+        self.assertEqual([name for name, _ in fake.tool_calls()], ["inspect"])
+        self.assertEqual(fake.requests, ["initialize", "notifications/initialized", "tools/list",
+                                         "tools/call", "tools/list"])
+        [session_id] = fake.sessions
+        self.assertEqual(fake.request_headers, [(None, None)] + [(protocol, session_id)] * 4)
+
+    def test_unsupported_handshake_never_sends_tool_requests(self):
+        for pid, options, diagnostic in (
+            (211, {"protocol": "2099-01-01"}, "protocol"),
+            (212, {"tool_capability": False}, "tool capability"),
+        ):
+            with self.subTest(diagnostic=diagnostic):
+                fake = self.fake(**options)
+                self.advertise(fake, pid)
+                bridge = self.bridge()
+                for tool in ("inspect", "r"):
+                    result = bridge.call(tool, {"code": "1", "session": pid})
+                    self.assertTrue(result["isError"])
+                    self.assertIn(diagnostic, text_of(result))
+                self.assertEqual(fake.requests, ["initialize", "initialize"])
+                self.assertEqual(fake.request_headers, [(None, None), (None, None)])
+
+    def test_native_inspect_and_overview_refuse_a_changed_selected_record(self):
+        for operation, arguments, pid in (("inspect", {"code": "1"}, 217),
+                                           ("sessions", {"attach": 218}, 218)):
+            with self.subTest(operation=operation):
+                original = self.fake(tools=("inspect",))
+                replacement = self.fake(tools=("inspect",))
+                self.advertise(original, pid, tools=["inspect"])
+                original_scan = alive_scan([self.dir])
+                self.advertise(replacement, pid, tools=["inspect"])
+                new_scan = alive_scan([self.dir])
+                scans = iter((original_scan, new_scan))
+
+                result = self.bridge(scan=lambda dirs: next(scans)).call(operation, arguments)
+                self.assertIn("changed", text_of(result))
+                self.assertEqual(original.requests, [])
+                self.assertEqual(replacement.requests, [])
+
+    def test_bound_inspect_refreshes_authentication_only_on_a_new_call(self):
+        for status, pid in ((401, 219), (404, 220)):
+            with self.subTest(status=status):
+                fake = self.fake(tools=("inspect",))
+                self.advertise(fake, pid, tools=["inspect"])
+                fake.fail_next = [status]
+                bridge = self.bridge()
+                arguments = {"code": "1", "session": pid}
+
+                self.assertTrue(bridge.call("inspect", arguments)["isError"])
+                self.assertEqual(fake.requests.count("initialize"), 1)
+                self.assertEqual(fake.tool_calls(), [])
+                self.assertFalse(bridge.call("inspect", arguments)["isError"])
+                self.assertEqual(fake.requests.count("initialize"), 2)
+                self.assertEqual(len(fake.sessions), 2)
+                self.assertEqual(len(fake.tool_calls()), 1)
+
+    def test_missing_inspect_on_modern_gptr_never_falls_back_to_r(self):
+        fake = self.fake(tools=("r",))
+        self.advertise(fake, 213, tools=["r"])
+        result = self.bridge().call("inspect", {"code": "1"})
+        self.assertTrue(result["isError"])
+        self.assertIn("inspect", text_of(result))
+        self.assertEqual(fake.tool_calls(), [])
+
+    def test_unavailable_optional_error_detail_preserves_overview(self):
+        def answer(name, args):
+            if "geterrmessage" in args["code"]:
+                return {"content": [], "isError": True}
+            return {"content": [{"type": "text", "text": "Overview of the workspace"}]}
+
+        fake = self.fake(answer=answer, tools=("inspect",))
+        self.advertise(fake, 216, gptr_version="9.0.0", tools=["inspect"])
+        result = self.bridge().call("sessions", {})
+        self.assertIn("Overview of the workspace", text_of(result))
+        self.assertIn("The last error message is unavailable", text_of(result))
+        self.assertNotIn("The overview could not run in full", text_of(result))
+
+    def test_rediscovery_rechecks_the_record_before_retrying_r(self):
+        fake = self.fake()
+        self.advertise(fake, 214)
+        scans = []
+
+        def scan(dirs):
+            if scans:
+                self.advertise(fake, 214, tools=["inspect"])
+            scans.append(1)
+            return alive_scan(dirs)
+
+        fake.fail_next = [401]
+        result = self.bridge(scan=scan).call("r", {"code": "1"})
+        self.assertTrue(result["isError"])
+        self.assertIn("does not serve r", text_of(result))
+        self.assertEqual(fake.tool_calls(), [])
+
+    def test_legacy_read_check_cannot_be_reused_after_server_changes(self):
+        replacement = self.fake(tools=("r",))
+
+        def approve(name, arguments):
+            self.advertise(replacement, 215, gptr_version="1.1.0", tools=["r"])
+            return {"content": [{"type": "text", "text": server.RISK_MARK + "=0"}]}
+
+        original = self.fake(answer=approve, tools=("r",))
+        self.advertise(original, 215, gptr_version="1.1.0", tools=["r"])
+        result = self.bridge().call("inspect", {"code": "1"})
+        self.assertTrue(result["isError"])
+        self.assertIn("changed", text_of(result))
+        self.assertEqual(len(original.tool_calls()), 1)
+        self.assertEqual(replacement.tool_calls(), [])
 
 
 class OldGptrTests(BridgeCase):
@@ -276,6 +396,7 @@ class OldGptrTests(BridgeCase):
         self.advertise(fake, 207, gptr_version="1.1.0", tools=["r", "read", "edit", "write"], mode="plan")
         text = text_of(self.bridge().call("sessions", {}))
         self.assertIn(f"In plan mode gptr before {server.GPTR_PLAN_FLOOR} refuses that check", text)
+        self.assertEqual(fake.tool_calls(), [])
 
 
 class ModeNoteTests(BridgeCase):

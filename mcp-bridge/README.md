@@ -6,10 +6,9 @@ inspects, analyses, plots and fixes the objects in memory through
 permission settings, and gptr records each call that runs, so the work can be replayed as a
 script. In Claude Code and Codex it is the plugin `gptr`; in Biorouter, the extension gptr Agent.
 
-Current version: **1.3.1**
+Current version: **1.4.0**
 
-The bridge is released with gptr: its version is gptr's, and its bundle is attached to gptr's
-GitHub releases.
+The bridge and the gptr R package have independent versions and release schedules.
 
 ## What you need
 
@@ -58,8 +57,8 @@ Install **gptr Agent** from the BAAM marketplace, or from a downloaded bundle:
 biorouter extension install gptragent.brxt
 ```
 
-The bundle is `gptragent.brxt` on [gptr's releases](https://github.com/Broccolito/gptr/releases).
-Biorouter updates it at its next launch after a new gptr release.
+The legacy bundle is `gptragent.brxt` on [gptr v1.3.1](https://github.com/Broccolito/gptr/releases/tag/v1.3.1).
+Named `gptr.brxt` bundles use explicitly pinned `bridge-vX.Y.Z` prereleases.
 
 ### Claude Code
 
@@ -151,17 +150,32 @@ The folder is part of the gptr repository and outside the R package. From `mcp-b
 uv sync --locked
 uv run python -m unittest discover -s tests -v
 uv run python scripts/build_brxt.py          # dist/gptragent.brxt and SHA256SUMS
-uv run python scripts/build_brxt.py --name gptr --out dist-gptr   # the bundle under Biorouter's coming id
+uv run python scripts/build_brxt.py --name gptr --out dist-gptr   # the named bundle
 GPTR_MCP_BRIDGE_LIVE=1 uv run python -m unittest tests.test_live -v   # needs R with gptr (macOS, Linux)
 ```
 
-`scripts/version.py X.Y.Z` moves the version everywhere it is written, and the build refuses a
-version other than gptr's `DESCRIPTION`. Publishing gptr's GitHub release `vX.Y.Z` runs the
-`mcp-bridge` workflow, which attaches `gptragent.brxt`, `gptragent-X.Y.Z.brxt` and `SHA256SUMS`. A
-gptr release is a deploy: Biorouter installs the bundle of gptr's newest release at its next
-launch. Biorouter's extension id moves from `gptragent` to `gptr` (tools `gptr__r`): once a
-Biorouter release migrates its installs and the repository variable `GPTR_NAMED_BUNDLE` is true,
-the workflow also puts `gptr.brxt` on its own prerelease `bridge-vX.Y.Z`, never latest.
+`scripts/version.py X.Y.Z` moves the bridge version across the manifests, Python package and this
+README. Run `uv lock` to update the lockfile. `DESCRIPTION` is the R package version. The named
+bundle uses the extension id `gptr` (tools such as `gptr__r`) and keeps the `gptragent` entry
+point used by installed configurations. Both scripts launch the same Python module.
+
+With `GPTR_NAMED_BUNDLE` enabled, dispatch `mcp-bridge` on `main` with the approved full commit
+SHA. The workflow reruns the bridge test matrix and stages `gptr-bridge-release-<sha>` after
+checking the pinned legacy archive and any preceding named archive. Use the candidate from that
+successful run at the reviewed SHA.
+
+With the maintainer's release approval, create a draft prerelease for `bridge-vX.Y.Z` targeting
+that SHA. Include the source SHA in the release notes and attach `gptr.brxt`, `gptr-X.Y.Z.brxt`
+and `SHA256SUMS`. Check that the draft targets the reviewed commit, that it contains exactly
+those assets, and that the downloaded draft bytes match the staged artifact before publishing
+with Latest disabled. Then verify the tag resolves to that commit, verify the public bytes and
+record the tag and digest before any Biorouter catalog change. The catalog switch also requires a
+compatible Biorouter release and the maintainer's approval.
+
+Keep `v1.3.1` as the GitHub Latest release while older Biorouter clients use `/releases/latest`
+and install its first `.brxt`. The R package has its own full `vX.Y.Z` releases with Latest
+disabled and no bridge assets. Verify `/releases/latest` still resolves to `v1.3.1` after either
+release.
 
 ## Licence
 
