@@ -4,5 +4,9 @@ Copyright 2026 Baranzini Lab, University of California, San Francisco
 
 Licensed under the Apache License, Version 2.0.
 
-The bridge is part of the gptr repository (https://github.com/Broccolito/gptr, Apache-2.0). It
-talks to the gptr R package, which the user installs in R; no part of the package is bundled here.
+The bridge is part of the gptr repository (https://github.com/Broccolito/gptr).
+
+* gptr, >=1.0 (dependency)
+  Source: https://github.com/Broccolito/gptr
+  Licence: Apache-2.0
+  The gptr R package is installed independently and is not bundled with the bridge.
