@@ -11402,3 +11402,16 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Tests: test-mcp-advertise.R (a mocked installed version does not reach the record),
   mcp-bridge/tests/test_attach.py (a stub updated on disk under the loaded one), and the matrix
   check `upgraded_on_disk`.
+
+## D-411 - P38 CI runs the bridge against published versions on either side (2026-12-04)
+- Rule: the `live-versions` job of `mcp-bridge.yaml` runs the live bridge tests of this checkout's
+  bridge against gptr 1.0.0 and 1.1.0 (CRAN archive) and 1.2.0 (its tag; never on CRAN), and those
+  of the published legacy bridge v1.3.1 (Biorouter's gptragent bundle, whose src/ and r/ are the
+  tag's, checked byte for byte on 2026-12-04) against this checkout's gptr. `live-cran` keeps CRAN's
+  current gptr, and staging a bridge release needs all of them. `R/mcp-client.R`, which writes the
+  record's version, joins the workflow's paths. The P38 matrix
+  (`dev/progress/P38/compat_matrix.py`: bridges x gptr versions x Claude Code, Codex and
+  Biorouter) is rerun before each bridge or R release.
+- Contract-visible: none.
+- Tests: the job's two steps ran locally on 2026-12-04 (1.0.0 and 1.2.0 installed into a private
+  library; v1.3.1's live tests against this checkout's gptr: 12 tests OK).
