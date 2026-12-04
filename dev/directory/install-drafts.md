@@ -74,10 +74,11 @@ change is needed.
 
 ## Other descriptions of gptr, outside the repository
 
-**PENDING the maintainer's yes**, independent of the listing. They follow the maintainer's
+Independent of the listing. They follow the maintainer's
 direction of 2026-12-04: gptr is a coding agent of its own that lives inside R.
 
-- GitHub's About box (a repository setting, 283 of 350 characters), replacing "R-native AI
+- Applied 2026-12-04 on the maintainer's yes: GitHub's About box (a repository setting, 283 of
+  350 characters), replacing "R-native AI
   agent harness for scientific computing: LLM agents in your live R session with Claude, OpenAI,
   Gemini, Ollama, Claude Code or Codex; typed decisions, runnable records and MCP.":
 
