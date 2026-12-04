@@ -11388,3 +11388,17 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Tests: test_bundle (the renamed bundle and its serverInfo name), test_discovery
   (`GPTR_RSCRIPT`); both bundles install with `uv sync` and answer `initialize` through their entry
   points.
+
+## D-410 - P38 Records and serverInfo name the gptr that runs (2026-12-04)
+- Rule: the discovery record's `gptr_version`, the record `r/attach.R` writes for gptr 1.0 and 1.1,
+  and gptr's MCP `serverInfo`/`clientInfo` give the version of the loaded gptr namespace
+  (`getNamespaceVersion("gptr")`), not `utils::packageVersion("gptr")`, which reads the installed
+  files. After `install.packages("gptr")` without restarting R those name the new version while
+  the old one runs: a gptr 1.1.0 session then advertised 1.3.2, and the bridge (1.4.0) turned off
+  the read-only check it uses for gptr 1.0 and 1.1, so inspect and the session overview were
+  refused; bridge 1.3.1's overview failed the same way. Found by the P38 matrix.
+- Contract-visible: the record's fields, format and path are unchanged; only the value is right
+  in that case.
+- Tests: test-mcp-advertise.R (a mocked installed version does not reach the record),
+  mcp-bridge/tests/test_attach.py (a stub updated on disk under the loaded one), and the matrix
+  check `upgraded_on_disk`.
