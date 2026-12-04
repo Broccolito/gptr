@@ -26,7 +26,8 @@ tool_call = function(name, code) {
 test_that("the record names the gptr that runs, not one installed under it since", {
   # install.packages("gptr") without restarting R changes only the installed files, which
   # packageVersion() reads
-  local_mocked_bindings(packageVersion = function(...) package_version("99.0.0"), .package = "utils")
+  local_mocked_bindings(packageVersion = function(...) package_version("99.0.0"),
+                        .package = "utils")
   local_advertised(envir = new.env(), advertise = TRUE)
   expect_identical(read_record()$gptr_version, as.character(getNamespaceVersion("gptr")))
 })
