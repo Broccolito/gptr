@@ -333,6 +333,27 @@ test_that("an IDE call is located in the editor buffer at or above the cursor", 
                    c(3L, 3L))
 })
 
+test_that("an R Markdown chunk run while the console has focus is located in the buffer", {
+  proj = local_project()
+  f = file.path(proj, "ide.Rmd")
+  buffer = c("```{r load}", "x = 1", "```", "", "```{r ask}", "peter(\"count rows\")", "```")
+  writeLines(buffer, f)
+  testthat::local_mocked_bindings(
+    gptr_is_interactive = function() TRUE,
+    doc_ide_available = function() TRUE,
+    doc_ide_context = function() {
+      list(id = "ed1", path = f, contents = buffer,
+           selection = list(list(range = list(start = c(row = 1, column = 1),
+                                              end = c(row = 1, column = 1)))))
+    },
+    doc_ide_console_focused = function() TRUE
+  )
+  site = doc_locate(doc_bare_call(quote(peter("count rows")), "count rows"))
+  expect_identical(c(site$kind, site$format), c("ide", "rmd"))
+  expect_identical(site$stmt, c(6L, 6L))
+  expect_true(site$top_level)
+})
+
 test_that("a transcript entry that is not an object is ignored and remembered targets are valid", {
   proj = local_project()
   local_gptr_options(transcript = "ask", interactive = FALSE)

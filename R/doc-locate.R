@@ -216,7 +216,12 @@ doc_site_ide = function(call, ph, call0) {
   ctx = doc_ide_context()
   if (is.null(ctx) || !nzchar(ctx$path %||% "") || is.null(doc_format_of(ctx$path))) return(NULL)
   contents = as_utf8(as.character(ctx$contents))
-  calls = doc_calls(contents, heads = doc_harness_attr(call)$fn)
+  heads = doc_harness_attr(call)$fn
+  calls = if (doc_format_of(ctx$path) %in% c("rmd", "qmd")) {
+    doc_rmd_calls(contents, heads)
+  } else {
+    doc_calls(contents, heads = heads)
+  }
   if (doc_ide_console_focused() && !nrow(doc_call_cands(calls, ph, call0))) {
     return(NULL)
   }
