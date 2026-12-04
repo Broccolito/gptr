@@ -1,9 +1,9 @@
 ---
-title: "Typed decisions"
-description: "Logical answers, labels and scores, one per input, with probabilities."
+title: "Typed decisions: classify data with LLMs"
+description: "Classify text or data frame rows with an LLM: logical answers, labels and scores, one per input, with probabilities."
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Typed decisions}
+  %\VignetteIndexEntry{Typed decisions: classify data with LLMs}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
