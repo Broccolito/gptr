@@ -57,7 +57,7 @@ user's computer; untested here.
 
 ## Before submitting (the maintainer)
 
-1. Approve this packet's text and the README (or name changes).
+1. Done 2026-12-04: the maintainer approved this packet's text and the README as of fc071e4f.
 2. Release bridge 1.5.0 from a commit that contains P37 and P38. `bridge-v1.4.0` (693340f3,
    published 2026-12-03) predates the new launcher and listing fields, and installed copies use
    `version` to see an update. The version moves to 1.5.0 once, at integration.
@@ -189,7 +189,8 @@ Send only if a reviewer asks how to test (through **Get help**), after the maint
 ## Open questions for the maintainer
 
 Answered 2026-12-04: track `plugin-release`; bridge 1.5.0 carries P37 and P38; private
-vulnerability reporting is on; the contact email is `wanjun.gu@ucsf.edu`. Still open:
+vulnerability reporting is on; the contact email is `wanjun.gu@ucsf.edu`; the packet and README
+text are approved. Still open:
 
 1. Ask the directory team first (directory@anthropic.com) how a reviewer should test a plugin
    that needs a local R session, or submit and answer when asked? The reviewer note serves either way.
