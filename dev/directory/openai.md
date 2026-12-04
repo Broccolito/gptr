@@ -141,5 +141,8 @@ Sent 2026-12-04 through the help center chat (help.openai.com), signed in as the
 account, with the text above and the ID filled in. OpenAI's AI support answered that it cannot
 allowlist an organization from the chat, pointed to the submission flow
 (developers.openai.com/plugins/deploy/submission), and asked whether the aim is a public
-directory listing or a plugin inside one ChatGPT workspace. Open: the reply to that question.
+directory listing or a plugin inside one ChatGPT workspace. The reply, on the maintainer's yes:
+a public listing, and a request to pass it to the team that approves local MCP partners. The
+chat was then escalated to a human specialist, who answers in the chat and by email within a
+few days. Open: that answer.
 Answered 2026-12-04: the developer name on OpenAI's listing is `Wanjun Gu`, as in the manifests.
