@@ -30,9 +30,9 @@ The before-runs of 2026-12-04 (evidence in `dev/progress/P39.md`) found nine gap
 | D | Rule | Amends |
 |---|---|---|
 | D-420 | `peter(until =)` takes an R expression, kept unevaluated and evaluated in `envir`. A top-level call with `until` in a document (an Rmd or qmd chunk, a notebook cell, a sourced R script) is a loop of rounds: the model edits the file, gptr runs the R code above the call again from the file in `envir`, then evaluates `until`. It stops when `until` is TRUE (also on entry: no model call), after `budget$runs` rounds (default 5), after two rounds in a row without improvement, or after a round that leaves the file unchanged. When `until` compares a value with a bound (`auc >= 0.85`, `rmse < 3`), that value is the score (higher is better for `>`/`>=`, lower for `<`/`<=`) and only a round that improves it is kept: any other round (no improvement, an error, a change to the calling chunk or what follows it) is undone by writing back the best text and running it again. Without a score every round that runs is kept. The first message names the document, the calling chunk, the rule and the code above the call; later ones report the score. A loop records no block and needs no recording consent. Refused: with `agents`, `parallel`, `background`, `.run = FALSE`, inside a run, outside a document, and under `Rscript` (it reads the script while it runs). A dirty IDE buffer of the document is saved first. Returns the session invisibly, NULL when no model was asked. | 04 6.1.1 routes, 7.15 sites |
-| D-421 | A finished loop is remembered by document, prompt and `until` with the hash of the text it left (`.gptr/cache/loops/`, else the user cache). A run of the same unchanged document makes no model call and says how the loop ended; `replay = "live"` starts it again; under `replay = "replay"` a loop never asks the model. | IC-45 replay modes |
+| D-421 | A finished loop is remembered by document, prompt and `until` with the hash of the code it left, not outputs (`.gptr/cache/tmp/`, else the user cache). A run of the same unchanged document makes no model call and says how the loop ended; `replay = "live"` starts it again; under `replay = "replay"` a loop never asks the model. | IC-45 replay modes |
 | D-422 | The re-run is the model's code by proxy: gptr gates it as an `r` call of the session that nobody can approve at that moment (the idle gate of served R, IC-57). Auto and yolo run it; a mode or rule that would ask stops the loop with the best text kept and says why. | IC-53 |
-| D-423 | A loop may write the notebook open in its Jupyter kernel (IC-50 stays for recording). gptr's edit tool edits a notebook's code cells by their source text in a loop. With jupyter-collaboration JupyterLab shows the edits live; without it JupyterLab asks to reload the file on its next save. | IC-50 |
+| D-423 | A loop may write the notebook open in its Jupyter kernel (IC-50 stays for recording). gptr's edit tool edits a notebook's code cells by their source text in a loop. JupyterLab and Jupyter Notebook show the round lines and offer to reload the file on their next save (Revert loads the edits); with jupyter-collaboration JupyterLab shows the edits live, but the running cell loses its lines. In a notebook the first message says that the edit tool matches cell source text. | IC-50 |
 
 Next free decision: D-424.
 
@@ -65,8 +65,8 @@ yardstick, ggplot2, IRkernel) live only in the isolated library `tmp/p39/rlib`.
 
 | Row | Command | Actual | Status |
 |---|---|---|---|
-| 1 | `devtools::test(filter = "doc-loop")` | | |
-| 2 | `devtools::test(filter = "doc-|gateway|capture")` | | |
-| 3 | `GPTR_LIVE_TESTS=true` loop on the Rmd fixture (codex route) | | |
-| 4 | front ends of task 4, screenshots in `dev/progress/P39/` | | |
-| 5 | lint of the changed files | | |
+| 1 | `devtools::test(filter = "doc-loop")` | FAIL 0, PASS 49 | done |
+| 2 | `devtools::test(filter = "doc-|gateway|capture")` | FAIL 0, PASS 4551 | done |
+| 3 | `GPTR_LIVE_TESTS=true` loop on the Rmd fixture (codex route) | `test-live-cli.R` loop test: FAIL 0, PASS 2; the credit fixtures live in task 4 | done |
+| 4 | front ends of task 4, screenshots in `dev/progress/P39/` | render, quarto render, quarto preview, JupyterLab with and without collaboration, Notebook 7 | done; RStudio not run (no access) |
+| 5 | lint of the changed files | 0 lints in `R/doc-loop.R`, `test-doc-loop.R` | done |
