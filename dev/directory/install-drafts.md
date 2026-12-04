@@ -2,7 +2,8 @@
 
 **PENDING.** Apply none of this until gptr's listing in Claude's directory shows **Published**
 in https://claude.ai/directory/manage. OpenAI has no listing to point to (see `openai.md`), so the
-Codex text stays as it is. Each draft replaces the text named above it.
+Codex text stays as it is. Each draft replaces the text named above it. The last section is
+separate from the listing.
 
 ## README.Rmd, section "Work from Claude Code, Codex or Biorouter"
 
@@ -70,3 +71,17 @@ this text.
 
 The site renders README.md and the vignette, so the two drafts above cover it. No `_pkgdown.yml`
 change is needed.
+
+## Other descriptions of gptr, outside the repository
+
+**PENDING the maintainer's yes**, independent of the listing. They follow the maintainer's
+direction of 2026-12-04: gptr is a coding agent of its own that lives inside R.
+
+- GitHub's About box (a repository setting, 283 of 350 characters), replacing "R-native AI
+  agent harness for scientific computing: LLM agents in your live R session with Claude, OpenAI,
+  Gemini, Ollama, Claude Code or Codex; typed decisions, runnable records and MCP.":
+
+  > A coding agent that lives inside your R session, for scientific computing. Works on objects in memory with Claude, OpenAI, Gemini, private or local models and MCP servers, under its own permission checks; typed decisions and runnable records. Also a plugin for Claude Code and Codex.
+
+- Biorouter's BAAM listing of gptr Agent: if its text is entered by hand rather than read from the
+  bundle, use the `description` of `mcp-bridge/manifest.json`.

@@ -48,8 +48,8 @@ Listing fields as they stand, checked against the final-submission limits:
 | --- | --- | --- |
 | `name` | `gptr` | 64 |
 | `interface.displayName` | `gptr` | 30 |
-| `interface.shortDescription` | `Work in your open R session` (27) | 30 |
-| `interface.longDescription` | 378 characters, in the manifest | 4,000 |
+| `interface.shortDescription` | `Coding agent in your R session` (30) | 30 |
+| `interface.longDescription` | 485 characters, in the manifest | 4,000 |
 | `interface.developerName` | `Wanjun Gu` | 80 |
 | `interface.category` | `Data & Analytics` | one of 13 |
 | `interface.capabilities` | Interactive, Read, Write | 20 |
@@ -58,7 +58,7 @@ Listing fields as they stand, checked against the final-submission limits:
 | `interface.websiteURL` | https://broccolito.github.io/gptr/ | HTTPS |
 | `interface.privacyPolicyURL` | https://github.com/Broccolito/gptr/blob/main/mcp-bridge/README.md#privacy | HTTPS |
 | `keywords` | 4 | 25 |
-| `description` | 237 characters | 1,024 |
+| `description` | 379 characters | 1,024 |
 
 ## The request the maintainer could send
 
@@ -69,9 +69,10 @@ send or not:
 
 > Subject: Allowlisting request for a local MCP (Desktop only) plugin: gptr
 >
-> I maintain gptr, an open-source R package on CRAN (Apache-2.0, github.com/Broccolito/gptr). Its
-> Codex plugin lets Codex work inside an R session the user already has open: a local stdio MCP
-> server reaches the session on 127.0.0.1, and every call passes gptr's permission settings. It
+> I maintain gptr, an open-source coding agent that lives inside R (an R package on CRAN,
+> Apache-2.0, github.com/Broccolito/gptr). Its Codex plugin lets Codex work through gptr in an R
+> session the user already has open: a local stdio MCP server reaches the session on 127.0.0.1,
+> and every call passes gptr's permission checks. It
 > cannot run as a remote server, because the data it works on lives in the user's own R session.
 > The plugin installs today from our repository's marketplace. I would like to submit it to the
 > plugin directory as a Desktop only plugin. My OpenAI Platform organization ID is
@@ -89,7 +90,8 @@ send or not:
 3. **Create plugin** > **Skills only** (the Desktop only route), upload, run the checks.
 4. Fields: the listing fields above; `termsOfServiceURL` https://github.com/Broccolito/gptr/blob/main/LICENSE
    (no separate terms; Apache-2.0); support https://github.com/Broccolito/gptr/issues; release
-   notes "First directory release of gptr's plugin: work inside an open R session from Codex.";
+   notes "First directory release of gptr's plugin: Codex works through gptr, the coding agent
+   inside R, in an R session you have open.";
    availability: all countries.
 5. Review material, if asked (the docs require it for MCP plugins; Desktop only is unspecified):
    a demo recording URL (the maintainer records one), and these cases on the README's sample data.

@@ -1,7 +1,7 @@
 {
   "name": "gptr",
   "version": "1.4.0",
-  "description": "Work inside an R session you already have open. The agent inspects, analyses, plots and fixes the objects in memory through gptr, without reloading data. Every call passes gptr's permission settings. Needs R with the gptr package and uv.",
+  "description": "gptr is a coding agent that lives inside R, with the model you choose (hosted, private or local), the MCP servers you add and its own permission checks. This plugin lets you work through gptr in an R session you already have open: inspect, analyse, plot and fix the objects in memory without reloading data, with gptr's checks on every call. Needs R with the gptr package and uv.",
   "author": {"name": "Wanjun Gu"},
   "homepage": "https://broccolito.github.io/gptr/",
   "repository": "https://github.com/Broccolito/gptr",
@@ -10,8 +10,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "gptr",
-    "shortDescription": "Work in your open R session",
-    "longDescription": "Work inside an R session you already have open: RStudio, Positron, R.app or R in a terminal. The agent inspects, analyses, plots and fixes the objects in memory through the gptr R package, without reloading data. Every call passes gptr's permission settings, and gptr records each call that runs, so the work can be replayed as an R script. Needs R with the gptr package and uv.",
+    "shortDescription": "Coding agent in your R session",
+    "longDescription": "gptr is a coding agent that lives inside R, with the model you choose (hosted, private or local), the MCP servers you add and its own permission checks. This plugin lets you work through gptr in an R session you already have open (RStudio, Positron, R.app or a terminal): inspect, analyse, plot and fix the objects in memory without reloading data. gptr checks every call and records each one that runs, so the work can be replayed as an R script. Needs R with the gptr package and uv.",
     "developerName": "Wanjun Gu",
     "category": "Data & Analytics",
     "capabilities": ["Interactive", "Read", "Write"],

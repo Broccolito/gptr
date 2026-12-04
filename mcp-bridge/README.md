@@ -1,10 +1,16 @@
-# gptr's MCP bridge
+# gptr: a coding agent in your R session
 
-Work inside an R session you already have open, from Claude Code, Codex or Biorouter. The agent
-inspects, analyses, plots and fixes the objects in memory through
-[gptr](https://github.com/Broccolito/gptr), without reloading data. Every call passes gptr's
-permission settings, and gptr records each call that runs, so the work can be replayed as a
-script. In Claude Code and Codex it is the plugin `gptr`; in Biorouter, the extension gptr Agent.
+[gptr](https://github.com/Broccolito/gptr) is a coding agent that lives inside R. At the R
+prompt, `peter()` works with the model you choose (Claude, OpenAI, Gemini, a private
+OpenAI-compatible endpoint, a local Ollama model, or a Claude Code or Codex login) and the MCP
+servers you add, under gptr's own permission and privacy settings. With a local model and local
+tools, the whole workflow stays local.
+
+This bridge lets you work through gptr from Claude Code, Codex or Biorouter, in an R session you
+already have open: the agent inspects, analyses, plots and fixes the objects in memory without
+reloading data. Every call passes gptr's permission checks, and gptr records each call that runs,
+so the work can be replayed as a script. In Claude Code and Codex it is the plugin `gptr`; in
+Biorouter, the extension gptr Agent.
 
 Current version: **1.4.0**
 
@@ -177,7 +183,8 @@ R sessions on your own computer. Its authors receive no data from it.
 A live R session can hold anything, including clinical extracts. What the tools return is sent
 by your agent app to the model you chose, under that provider's terms: Anthropic's for Claude
 Code, OpenAI's for Codex. Serve only a session whose data you may share with that provider, or
-serve with `mode = "manual"`. Biorouter's marketplace marks gptr Agent private: private models
+serve with `mode = "manual"`. To keep the data with a private or local model, use gptr's own
+agent in R, `peter()`, with that model. Biorouter's marketplace marks gptr Agent private: private models
 (for example Versa, Llama Server or a local Ollama) can use it, and chats on public models do not
 see its tools. A chat that uses it becomes private.
 

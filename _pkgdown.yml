@@ -4,8 +4,8 @@ url: https://broccolito.github.io/gptr/
 home:
   title: Large Language Model (LLM) Agents in Live R Sessions
   description: >-
-    Run LLM agents in your live R session with Claude, OpenAI, Gemini or Ollama.
-    Agents work on objects in memory; record each call as an R script you can rerun.
+    A coding agent inside your R session, with Claude, OpenAI, Gemini, Ollama and your MCP
+    servers. It works on objects in memory and records the R code it runs.
 
 repo:
   branch: main

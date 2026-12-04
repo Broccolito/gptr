@@ -24,9 +24,11 @@ account, after approving the text below. Plan P37, decisions D-400 to D-404.
 
 Short description, as the listing shows it:
 
-> Work inside an R session you already have open. The agent inspects, analyses, plots and fixes
-> the objects in memory through gptr, without reloading data. Every call passes gptr's permission
-> settings. Needs R with the gptr package and uv.
+> gptr is a coding agent that lives inside R, with the model you choose (hosted, private or
+> local), the MCP servers you add and its own permission checks. This plugin lets you work
+> through gptr in an R session you already have open: inspect, analyse, plot and fix the objects
+> in memory without reloading data, with gptr's checks on every call. Needs R with the gptr
+> package and uv.
 
 Where it runs: Claude Code (terminal, IDE, the desktop app's Code tab). Claude's chat on the web,
 desktop or mobile ignores local MCP servers, so a user who adds gptr on claude.ai gets the tools in
@@ -162,8 +164,8 @@ section tells users that tool results go to the model provider.
 
 Send only if a reviewer asks how to test (through **Get help**), after the maintainer approves:
 
-> gptr's plugin connects Claude Code to an R session the user already has open on the same
-> computer; it has no hosted service or account. To test: install R 4.2 or later, then
+> gptr is a coding agent that lives inside R. Its plugin lets Claude Code work through gptr in an
+> R session the user already has open on the same computer; it has no hosted service or account. To test: install R 4.2 or later, then
 > `install.packages(c("gptr", "httpuv", "later", "openssl"))` in R, and uv 0.5.23 or later. In an
 > interactive R (a terminal or RStudio), run the sample-data lines in the README's "Try it"
 > section, then `gptr::gptr_mcp_serve(advertise = TRUE, mode = "auto")`. In Claude Code, ask the

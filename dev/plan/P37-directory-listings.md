@@ -73,6 +73,15 @@ proposal, maintainer steps), `dev/directory/openai.md` (what OpenAI offers, the 
 request, the submission if allowed), `dev/directory/install-drafts.md` (pending README and site
 text). Commit: `docs(dev): P37 directory submission packets`.
 
+## Task 7 - gptr as an agent of its own
+The maintainer (2026-12-04): every description of gptr says that it is a coding agent of its own,
+like Claude Code or Codex but inside R, with the model the user chooses (hosted, private or local),
+MCP servers and its own permission and privacy settings; short and concise. Rewrite the plugin and
+marketplace descriptions, the Codex `interface`, the Biorouter manifest, both READMEs, the Getting
+started intro, the site description and DESCRIPTION; draft the GitHub About text. Acceptance: the
+validator, the bridge suite and the release checks pass. Commit: `docs: describe gptr as a coding
+agent of its own`.
+
 ## Task 6 - The maintainer's decisions (open)
 The yes on the packet text; the tracked branch; the contact email; private vulnerability
 reporting; the bridge version that carries P37 and P38; whether to ask OpenAI for allowlisting.

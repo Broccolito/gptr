@@ -3,10 +3,12 @@
 
 # gptr <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Broccolito/gptr/main/man/figures/logo-dark.png"/><img src="https://raw.githubusercontent.com/Broccolito/gptr/main/man/figures/logo.png" align="right" width="120" height="139" alt="gptr logo"/></picture>
 
-gptr runs large language model (LLM) agents in your current R session,
-with Claude, OpenAI, Gemini, local Ollama models or a Claude Code or
-Codex login. Agents can analyze objects already in memory and create R
-objects that you can inspect, reuse or modify.
+gptr is a coding agent, like Claude Code or Codex, that lives inside
+your R session. It works with the model you choose (Claude, OpenAI,
+Gemini, a private OpenAI-compatible endpoint, a local Ollama model, or a
+Claude Code or Codex login) and the MCP servers you add, under its own
+permission and privacy settings. The agent analyzes objects already in
+memory and creates R objects that you can inspect, reuse or modify.
 
 - **Work with live R objects.** Continue an analysis across prompts
   using the same data and intermediate results.
@@ -240,8 +242,8 @@ for what coaching may change and how gptr decides what to keep.
 
 ## Work from Claude Code, Codex or Biorouter
 
-Serve your session, and an agent outside R works in it on the same
-objects:
+Serve your session, and Claude Code, Codex or Biorouter work in it
+through gptr, on the same objects:
 
 ``` r
 gptr_mcp_serve(advertise = TRUE, mode = "auto")
