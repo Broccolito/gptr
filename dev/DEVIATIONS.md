@@ -11442,3 +11442,17 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   (Codex, Claude Code) are checked by the loop's protected-tail rule after each round.
 - Contract-visible: the doc.edit service's loop branch.
 - Tests: test-doc-loop (notebook in a kernel).
+
+## D-424 - P39 an until loop in RStudio shows each change and prints its lines (2026-12-04)
+- Rule: RStudio reloads a file changed on disk only when its window gains focus, so after each
+  round, and after a restore, gptr writes the file's text into the document's editor buffer and
+  saves it, when that editor is active and still holds the text the loop last showed there (a
+  buffer the person changed is left alone). The loop's own lines (`peter(until =): Round ...`)
+  are printed through gptr's console writer, not signalled as messages: RStudio's inline chunk
+  output takes every message and drops a chunk's messages once its code drew on an off-screen
+  device, as each re-run does (seen live; plain `pdf(NULL); plot(1:3); dev.off()` does the same).
+  `gptr.quiet` still silences them. In RStudio or Positron without rstudioapi, the refusal names
+  the package.
+- Contract-visible: none beyond D-420 (the lines were never part of the condition contract).
+- Tests: test-doc-loop (RStudio buffer, printed lines under a handler that takes messages,
+  rstudioapi refusal); test-doc-locate (an R Markdown chunk run while the console has focus).
