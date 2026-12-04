@@ -108,7 +108,8 @@ local({
       stop("gptr is not installed. Install it with install.packages(\"gptr\"), then run this again.",
            call. = FALSE)
     }
-    version = utils::packageVersion("gptr")
+    # the gptr that runs: install.packages() without restarting R changes only the installed files
+    version = package_version(getNamespaceVersion("gptr"))
     if (version < gptr_floor) {
       stop("gptr's MCP bridge needs gptr ", gptr_floor, " or later, and this R has gptr ", version,
            ". Update it with install.packages(\"gptr\"), restart R, then run this again.",
