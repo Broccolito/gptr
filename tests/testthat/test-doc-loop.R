@@ -69,7 +69,7 @@ test_that("budget$runs caps the rounds, and the next run of the unchanged docume
   res = loop_knit(rmd)
   expect_length(fake_requests(env$fake), 2L)
   expect_identical(res$envir$score, 0.2)
-  expect_match(res$md, "ended earlier", fixed = TRUE)
+  expect_match(res$md, "ended earlier (it ran 1 round;", fixed = TRUE)
   local_gptr_options(replay = "live")
   loop_knit(rmd)
   expect_length(fake_requests(env$fake), 4L)
@@ -130,10 +130,17 @@ test_that("a sourced script loops over the lines above its call", {
   path = file.path(getwd(), "loop.R")
   lines = c("k = 1", "score = k / 10", "peter(\"Raise score.\", until = score >= 0.2)")
   writeLines(lines, path)
-  e = doc_e2e_source(path)
+  local_gptr_options(quiet = FALSE)
+  # the loop prints its lines: RStudio's inline chunk output takes messages, and drops them once
+  # code in the chunk drew on an off-screen device, as a re-run does
+  out = utils::capture.output({
+    e = withCallingHandlers(doc_e2e_source(path),
+                            message = function(m) invokeRestart("muffleMessage"))
+  })
   expect_identical(e$score, 0.2)
   expect_identical(readLines(path)[1L], "k = 2")
   expect_match(loop_user_texts(env$fake)[1L], "line 3", fixed = TRUE)
+  expect_true(any(grepl("peter(until =): Round 1 of 5: score = 0.2, kept.", out, fixed = TRUE)))
 })
 
 test_that("a notebook loop edits code cells by their source text while the kernel has it open", {
@@ -191,6 +198,34 @@ test_that("outputs a notebook front end saves are not a change of the code", {
   expect_length(fake_requests(env$fake), 2L)
 })
 
+test_that("a loop run from RStudio writes each change into the editor buffer", {
+  env = local_doc_e2e(list(loop_edit("loop.Rmd", "k = 1", "k = 0"), "Lowered.",
+                           loop_edit("loop.Rmd", "k = 1", "k = 2"), "k is 2."))
+  rmd = file.path(getwd(), "loop.Rmd")
+  lines = loop_rmd(call = "peter(\"Raise score.\", until = score >= 0.2)")
+  writeLines(lines, rmd)
+  ed = new.env()
+  ed$buffer = c(lines, "")
+  ed$texts = character()
+  testthat::local_mocked_bindings(
+    doc_site_ide = function(call, ph, call0) {
+      list(kind = "ide", path = path_norm(rmd), ide_id = "ed1", contents = ed$buffer,
+           cursor = NA_integer_, backend = "rstudio")
+    },
+    doc_ide_context = function() list(id = "ed1", path = rmd, contents = ed$buffer),
+    doc_ide_modify = function(edit, id) {
+      ed$texts = c(ed$texts, edit$text)
+      ed$buffer = c(readLines(rmd), "")
+    },
+    doc_ide_save = function(id) invisible(NULL)
+  )
+  e = new.env(parent = globalenv())
+  for (x in c(lines[2L], lines[6L], lines[10L])) eval(str2lang(x), e)
+  expect_identical(e$score, 0.2)
+  expect_identical(readLines(rmd), loop_rmd(k = 2, call = lines[10L]))
+  expect_identical(ed$texts, c("k = 0\n", "k = 1\n", "k = 2\n"))
+})
+
 test_that("a re-run that would need approval ends the loop with the best text kept", {
   skip_if_not_installed("knitr")
   env = local_doc_e2e(list(loop_edit("loop.Rmd", "k = 1", "k = 2"), "k is 2."))
@@ -213,5 +248,9 @@ test_that("until is refused outside a document and with arguments a loop cannot 
                class = "gptr_error_invalid_argument")
   expect_error(peter("x", budget = list(runs = 2)), class = "gptr_error_invalid_argument")
   expect_error(peter("x", until = FALSE, budget = list(runs = 0)),
+               class = "gptr_error_invalid_argument")
+  testthat::local_mocked_bindings(front_end = function() "rstudio",
+                                  doc_ide_available = function() FALSE)
+  expect_error(eval(str2lang("peter(\"x\", until = FALSE)"), e), "rstudioapi",
                class = "gptr_error_invalid_argument")
 })

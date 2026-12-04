@@ -176,6 +176,21 @@ loop_brief = function(prompt, lp, until, name, chk, runs, code) {
          "The code above the call:\n", above, "\n</until_loop>")
 }
 
+#' Write the file into the RStudio editor buffer that shows `shown`, the text the loop last showed
+#' there, and save it: RStudio reloads a changed file only when its window gains focus. A buffer
+#' the person changed meanwhile, or another active editor, is left alone. Returns the text shown.
+#' @noRd
+loop_ide_show = function(id, path, shown) {
+  disk = doc_read(path)$lines
+  ctx = doc_ide_context()
+  if (identical(disk, shown) || is.null(ctx) || !identical(ctx$id, id)) return(shown)
+  buffer = as_utf8(as.character(ctx$contents))
+  if (!identical(buffer, shown) && !identical(buffer, c(shown, ""))) return(shown)
+  doc_ide_modify(doc_ide_edit_range(buffer, c(disk, buffer[-seq_along(shown)])), id)
+  doc_own_write(path, function() doc_ide_save(id))
+  disk
+}
+
 #' The record file of a loop: by document, prompt and rule, beside the document sidecars
 #' @noRd
 loop_record_path = function(path, template, until) {
@@ -218,7 +233,9 @@ loop_run = function(call) {
   site = doc_locate(call)
   if (is.null(site$path) || isTRUE(site$console) || !isTRUE(site$top_level) ||
         !isTRUE(site$format %in% c("r", "rmd", "qmd", "ipynb"))) {
-    loop_refuse("needs a call in a document")
+    ide = front_end() %in% c("rstudio", "positron") && !doc_ide_available()
+    loop_refuse(if (ide) "needs the rstudioapi package to find the document in this IDE" else
+      "needs a call in a document")
   }
   if (identical(site$kind, "rscript")) {
     loop_refuse("cannot edit a script that Rscript runs, as R reads it while it runs")
@@ -228,7 +245,9 @@ loop_run = function(call) {
   envir = call$envir
   dir = loop_dir(until)
   name = if (!is.na(dir)) paste(deparse(until[[2L]]), collapse = " ")
-  say = function(x) gptr_inform(paste0("peter(until =): ", x), "notice")
+  # printed, not signalled: RStudio's inline chunk output drops a chunk's messages once its code
+  # drew on an off-screen device, as each re-run does
+  say = function(x) if (!isTRUE(getOption("gptr.quiet"))) console_notice("peter(until =): ", x)
   chk = loop_check(until, envir, dir)
   if (chk$met) {
     say(paste0("`until` holds already (", loop_now(name, chk), "), so no model was asked."))
@@ -252,10 +271,15 @@ loop_run = function(call) {
     return(invisible(NULL))
   }
   runs = as.integer(a$budget$runs %||% 5L)
+  shown = doc_read(lp$path)$lines
+  show = function() {
+    if (identical(site$backend, "rstudio")) shown <<- loop_ide_show(site$ide_id, lp$path, shown)
+  }
   restore = function() {
     if (!identical(units(), best$units)) {
       doc_own_write(lp$path, function() write_bytes_keep_mode(lp$path, best$raw))
     }
+    show()
   }
   on.exit(restore(), add = TRUE)
   s = call$session
@@ -268,6 +292,7 @@ loop_run = function(call) {
       end = paste0("round ", r, " left the code unchanged")
       break
     }
+    show()
     code = loop_code(lp)
     res = if (is.null(code)) {
       list(error = paste0("it changed the calling ", lp$unit, " or what follows it"))
@@ -309,7 +334,7 @@ loop_run = function(call) {
       }
     }
   }
-  end = end %||% paste0("it ran ", runs, " rounds")
+  end = end %||% paste0("it ran ", runs, if (runs == 1L) " round" else " rounds")
   again = if (!identical(best$units, units0)) {
     " The file changed: run the document again to show its outputs."
   }
