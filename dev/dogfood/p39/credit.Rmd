@@ -59,10 +59,7 @@ ggplot(history, aes(run, auc)) + geom_line() + geom_point() + labs(title = "Vali
 
 ```{r peter}
 library(gptr)
-peter("This is the last chunk of the document you run in. Read the earlier chunks of this
-document. Improve the validation ROC AUC (the object `auc`) by editing the chunks named clean,
-features and model in place, in the document file. Do not change the chunks named load,
-evaluate and plots. After each edit, run the edited chunks and the evaluate chunk again in this
-R session and read the new AUC. Stop when auc >= 0.85, after 4 edits, or when an edit improves
-auc by less than 0.005. Finish with the AUC after each edit.", model = "codex")
+peter("Improve the validation ROC AUC (the object `auc`) by editing the chunks named clean,
+features and model. Do not change the chunks named load, evaluate and plots.",
+      until = auc >= 0.85, budget = list(runs = 4), model = "codex")
 ```
