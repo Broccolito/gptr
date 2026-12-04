@@ -522,7 +522,7 @@ class Cell:
             accurate = rec["gptr_version"] == r1.gptr
             works = not result.get("isError") and "200" in text_of(result) and "could not run in full" not in overview
             # an R with this branch's record code (D-410) must also report the loaded version
-            ok = works and (accurate or self.gptr_spec["name"] not in ("branch", "future"))
+            ok = works and (accurate or self.gptr_spec["name"] not in ("branch", "merged", "future"))
             installed = (re.findall(r"P38-DISK (\S+)", disk) or ["?"])[-1]
             self.check("upgraded_on_disk", ok, f"loaded gptr {r1.gptr}, packageVersion() now {installed}, "
                        f"record says {rec['gptr_version']}; "
