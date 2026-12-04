@@ -85,7 +85,6 @@ agent of its own`.
 ## Task 6 - The maintainer's decisions (open)
 Answered 2026-12-04: the tracked branch `plugin-release` (D-403), bridge 1.5.0, private
 vulnerability reporting (on), the contact email, the packet and README text. Open: whether to
-the organization ID of the maintainer's publishing OpenAI account for the allowlisting request
-(sending it approved; developer name Wanjun Gu). Submit to Claude's directory and answer a reviewer when asked; the email to
+OpenAI's answer to the allowlisting request (sending it approved; developer name Wanjun Gu). Submit to Claude's directory and answer a reviewer when asked; the email to
 directory@anthropic.com is drafted and held.
 After the listing is Published: apply `install-drafts.md`.

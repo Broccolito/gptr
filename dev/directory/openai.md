@@ -85,7 +85,8 @@ maintainer's email voice:
 > repository's marketplace.
 >
 > I would like to submit it to the plugin directory as a Desktop only plugin. Could you please
-> allowlist my organization for local MCP submissions? My organization ID is [ORG ID]. If this is
+> allowlist my organization (University of California, San Francisco) for local MCP submissions?
+> Its organization ID is [ORG ID]. If this is
 > not the right channel, please let me know where I should send this request.
 >
 > Thank you very much for your help!
@@ -130,7 +131,7 @@ maintainer's email voice:
 
 Answered 2026-12-04: send the request (approved); it names the organization of the maintainer's
 publishing account (personal Gmail, which holds the OpenAI/Codex and Anthropic accounts), not the
-UCSF-email account. Open:
-
-1. That organization's ID, read from its platform settings once the maintainer signs in.
+UCSF-email account. That account has one organization, "University of California, San
+Francisco"; its ID was read from the platform settings on 2026-12-04 and stays out of this file.
+Nothing is open here until OpenAI answers.
 Answered 2026-12-04: the developer name on OpenAI's listing is `Wanjun Gu`, as in the manifests.
