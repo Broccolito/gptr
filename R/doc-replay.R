@@ -1875,7 +1875,8 @@ doc_blocks_ipynb = function(text) {
 #' Inspect, prune or clear gptr's caches
 #'
 #' `info` lists the System 1 answer cache (held in memory for the R session while there is no
-#' `.gptr/`), the System 2 answer cache used for replay, temporary spill files and unapplied
+#' `.gptr/`), the System 2 answer cache used for replay, temporary files (spill files and the
+#' records of finished `until` loops, also those of documents outside any `.gptr/`) and unapplied
 #' document sidecars (deferred or pending blocks; a second row lists
 #' those of documents outside any `.gptr/`, kept in the user cache; they are never removed here:
 #' apply them with `gptr_doc(path, sync = TRUE)`). `prune` removes System 2 answers
@@ -1914,16 +1915,18 @@ gptr_cache = function(action = c("info", "prune", "clear"), kind = c("all", "s1"
 }
 
 #' Files of one cache kind under the workspace root (`sidecar`: the unapplied document sidecars,
-#' which are never removed, IC-51, with those of documents outside any `.gptr/` in
-#' doc_pending_dir(); the S1 cache's `salt` file is not an entry)
+#' which are never removed, IC-51; `sidecar` and `tmp` with those of documents outside any
+#' `.gptr/` in doc_pending_dir(), the sidecars and the records of `until` loops; the S1 cache's
+#' `salt` file is not an entry)
 #' @noRd
 doc_cache_files = function(kind) {
   if (!kind %in% c("s1", "s2", "tmp", "sidecar")) return(character())
   side = "^pending-.*[.](json|rds)$"
   pending = character()
-  if (identical(kind, "sidecar")) {
+  away = switch(kind, sidecar = side, tmp = "^loop-.*[.]json$")
+  if (!is.null(away)) {
     p = doc_pending_dir()
-    pending = list.files(p, pattern = side, full.names = TRUE)
+    pending = list.files(p, pattern = away, full.names = TRUE)
     pending = pending[path_inside(pending, p) & path_info(pending)$isdir %in% FALSE]
   }
   root = doc_root()

@@ -1,4 +1,4 @@
-# doc-loop.R -- peter(until =): the improvement loop of a document (P39; D-420 to D-423). Each
+# doc-loop.R -- peter(until =): the improvement loop of a document (P39; D-420 to D-425). Each
 # round the model edits the code above the calling chunk, cell or line; gptr runs that code again
 # from the file in `envir` and evaluates `until`. Only a round that improves the score is kept, and
 # a finished loop is remembered, so the next run of the same document asks no model.
@@ -38,10 +38,6 @@ loop_check = function(until, envir, dir) {
   list(met = isTRUE(val), score = if (ok) as.numeric(score) else NA_real_, error = NULL)
 }
 
-#' The file's bytes
-#' @noRd
-loop_bytes = function(path) readBin(path, "raw", file.size(path))
-
 #' The loop's view of its document: the protected tail (the calling chunk, cell or line and
 #' everything after it) and how the code above it is read
 #' @noRd
@@ -67,15 +63,16 @@ loop_start = function(site) {
 #' A document's code as the loop compares it: its lines, or for a notebook its cells as their
 #' type and source (a front end saves outputs into the file while the loop runs)
 #' @noRd
-loop_units = function(fmt, lines = doc_read(path)$lines, path = NULL) {
+loop_units = function(fmt, lines) {
   if (!identical(fmt, "ipynb")) return(lines)
   lapply(nb_parse(lines)[["cells"]], function(cell) {
     list(type = cell[["cell_type"]], source = paste(nb_cell_lines(cell), collapse = "\n"))
   })
 }
 
-#' The code above the call in the document's current text, named by chunk, cell or lines; NULL
-#' when the protected tail changed
+#' The code above the call in the document's current text, named by chunk, cell or lines, without
+#' the statements that call peter() and their recorded blocks (run again, each would ask its
+#' model or refuse; D-425); NULL when the protected tail changed
 #' @noRd
 loop_code = function(lp) {
   lines = doc_read(lp$path)$lines
@@ -84,25 +81,33 @@ loop_code = function(lp) {
   m = length(lp$tail)
   if (n < m || !identical(units[(n - m + 1L):n], lp$tail)) return(NULL)
   above = units[seq_len(n - m)]
-  if (identical(lp$format, "r")) {
-    return(stats::setNames(paste(above, collapse = "\n"), paste0("lines 1-", n - m)))
-  }
-  if (identical(lp$format, "ipynb")) {
-    code = vapply(above, function(u) {
+  code = if (identical(lp$format, "r")) {
+    stats::setNames(paste(above, collapse = "\n"), paste0("lines 1-", n - m))
+  } else if (identical(lp$format, "ipynb")) {
+    src = vapply(above, function(u) {
       if (identical(u$type, "code")) u$source else NA_character_
     }, "")
-    keep = !is.na(code)
-    return(stats::setNames(code[keep], paste("cell", which(keep))))
+    keep = !is.na(src)
+    stats::setNames(src[keep], paste("cell", which(keep)))
+  } else {
+    ch = doc_rmd_chunks(above)
+    off = grepl("\\beval\\s*=\\s*(F|FALSE)\\b", ch$params)
+    out = character()
+    for (k in which(ch$engine %in% c("r", "R") & ch$closed & !off)) {
+      body = doc_rmd_unprefix(doc_lines_between(above, ch$start[k], ch$end[k]), ch$prefix[k])
+      if (any(grepl("^#\\|\\s*eval:\\s*false\\s*$", body))) next
+      out[paste0("chunk ", ch$label[k])] = paste(body, collapse = "\n")
+    }
+    out
   }
-  ch = doc_rmd_chunks(above)
-  off = grepl("\\beval\\s*=\\s*(F|FALSE)\\b", ch$params)
-  out = character()
-  for (k in which(ch$engine %in% c("r", "R") & ch$closed & !off)) {
-    body = doc_rmd_unprefix(doc_lines_between(above, ch$start[k], ch$end[k]), ch$prefix[k])
-    if (any(grepl("^#\\|\\s*eval:\\s*false\\s*$", body))) next
-    out[paste0("chunk ", ch$label[k])] = paste(body, collapse = "\n")
-  }
-  out
+  code = vapply(code, function(x) {
+    lines = doc_split_lines(x)
+    calls = tryCatch(doc_calls(lines), error = function(e) NULL)
+    b = attr(calls, "blocks")
+    drop = unlist(c(Map(seq, calls$stmt1, calls$stmt2), Map(seq, b$start, b$end)))
+    paste(lines[!seq_along(lines) %in% drop], collapse = "\n")
+  }, "")
+  code[grepl("\\S", code)]
 }
 
 #' NULL when the session's permission policies let `code` run with nobody to ask (the
@@ -191,28 +196,28 @@ loop_ide_show = function(id, path, shown) {
   disk
 }
 
-#' The record file of a loop: by document, prompt and rule, beside the document sidecars
+#' The record file of a loop: by document, prompt, rule and the call's place counted from the
+#' document's end (the protected tail's length, which no round changes), beside the document
+#' sidecars
 #' @noRd
-loop_record_path = function(path, template, until) {
-  ws = workspace_dir(dirname(path_norm(path)))
+loop_record_path = function(lp, template, until) {
+  ws = workspace_dir(dirname(path_norm(lp$path)))
   dir = if (is.null(ws)) doc_pending_dir() else file.path(ws, "cache", "tmp")
-  key = paste(path_key(path), template %||% "", paste(deparse(until), collapse = " "), sep = "\n")
-  file.path(dir, paste0("loop-", cli::hash_sha1(key), ".json"))
+  key = c(path_key(lp$path), template %||% "", deparse(until), length(lp$tail))
+  file.path(dir, paste0("loop-", cli::hash_sha1(paste(key, collapse = "\n")), ".json"))
 }
 
-#' One round: the model's turn on `msg`, in a new session or continuing `s`
+#' One round: the model's turn on `msg`, in a new session or continuing `s`. A later round
+#' continues the session the first one started, without the call's context, which went with it.
 #' @noRd
 loop_round = function(call, s, msg, lp) {
-  if (is.null(s) || identical(s, call$session)) {
-    assign("prompt", msg, envir = call)
-    assign("loop", lp[c("path", "format")], envir = call)
-    return(gateway_run(call, s))
+  if (!identical(s, call$session)) {
+    assign("session", s, envir = call)
+    assign("context", list(), envir = call)
   }
-  c2 = call_new(prompt = msg, session = s, envir = call$envir, ids = call$ids, args = call$args,
-                sys_call = call$sys_call, nframe = call$nframe)
-  on.exit(call_release(c2), add = TRUE)
-  assign("loop", lp[c("path", "format")], envir = c2)
-  gateway_run(c2, s)
+  assign("prompt", msg, envir = call)
+  assign("loop", lp[c("path", "format")], envir = call)
+  gateway_run(call, s)
 }
 
 #' The route `loop` (order 5, ahead of every other route, so its refusals come first): a call
@@ -227,9 +232,6 @@ loop_run = function(call) {
                        names(bad)[bad][1L], " =`"))
   }
   if (!is.null(run_current())) loop_refuse("works only in a top-level call, not inside a run")
-  if (identical(gateway_model_type(call$ids$model), "classifier")) {
-    loop_refuse("needs a conversational model")
-  }
   site = doc_locate(call)
   if (is.null(site$path) || isTRUE(site$console) || !isTRUE(site$top_level) ||
         !isTRUE(site$format %in% c("r", "rmd", "qmd", "ipynb"))) {
@@ -247,7 +249,10 @@ loop_run = function(call) {
   name = if (!is.na(dir)) paste(deparse(until[[2L]]), collapse = " ")
   # printed, not signalled: RStudio's inline chunk output drops a chunk's messages once its code
   # drew on an off-screen device, as each re-run does
-  say = function(x) if (!isTRUE(getOption("gptr.quiet"))) console_notice("peter(until =): ", x)
+  say = function(x) {
+    if (isTRUE(getOption("gptr.quiet"))) return(invisible(NULL))
+    gptr_message_write(paste0("peter(until =): ", x, "\n"), gptr_message_stream(), margin = TRUE)
+  }
   chk = loop_check(until, envir, dir)
   if (chk$met) {
     say(paste0("`until` holds already (", loop_now(name, chk), "), so no model was asked."))
@@ -259,11 +264,13 @@ loop_run = function(call) {
     return(invisible(NULL))
   }
   lp = loop_start(site)
-  units = function() tryCatch(loop_units(lp$format, path = lp$path), error = function(e) NULL)
-  best = list(raw = loop_bytes(lp$path), units = units(), score = chk$score, code = loop_code(lp))
+  units = function() {
+    tryCatch(loop_units(lp$format, doc_read(lp$path)$lines), error = function(e) NULL)
+  }
+  best = list(doc = doc_read(lp$path), units = units(), score = chk$score, code = loop_code(lp))
   units0 = best$units
   sha = function(u) hash_sha256(paste(unlist(u), collapse = "\n"))
-  rec_file = loop_record_path(lp$path, call$template %||% call$prompt, until)
+  rec_file = loop_record_path(lp, call$template %||% call$prompt, until)
   rec = tryCatch(json_decode(read_utf8(rec_file)$text), error = function(e) NULL)
   if (!identical(mode, "live") && identical(rec$sha, sha(best$units))) {
     say(paste0("this loop ended earlier (", rec$end, ") and the document has not changed ",
@@ -276,9 +283,7 @@ loop_run = function(call) {
     if (identical(site$backend, "rstudio")) shown <<- loop_ide_show(site$ide_id, lp$path, shown)
   }
   restore = function() {
-    if (!identical(units(), best$units)) {
-      doc_own_write(lp$path, function() write_bytes_keep_mode(lp$path, best$raw))
-    }
+    if (!identical(units(), best$units)) doc_write(best$doc, best$doc$lines, check = FALSE)
     show()
   }
   on.exit(restore(), add = TRUE)
@@ -310,7 +315,7 @@ loop_run = function(call) {
       (is.na(gain) || gain > 0)
     head = paste0("Round ", r, " of ", runs, ": ")
     if (better) {
-      best = list(raw = loop_bytes(lp$path), units = units(), score = chk$score, code = code)
+      best = list(doc = doc_read(lp$path), units = units(), score = chk$score, code = code)
       stall = 0L
       say(paste0(head, loop_now(name, chk), ", kept."))
       if (chk$met) {

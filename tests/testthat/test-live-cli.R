@@ -81,8 +81,9 @@ test_that("a codex until loop edits an R Markdown chunk until its rule holds (P3
   writeLines(c("```{r model}", "k = 1", "```", "", "```{r evaluate}", "score = k / 10", "```", "",
                "```{r peter}",
                "gptr::peter(\"Raise score by editing the chunk named model.\",",
-               "            until = score >= 0.3, budget = list(runs = 2), model = \"codex/default\",",
-               "            mode = \"auto\", .opts = list(context = \"none\"))",
+               "            until = score >= 0.3, budget = list(runs = 2),",
+               "            model = \"codex/default\", mode = \"auto\",",
+               "            .opts = list(context = \"none\"))",
                "```"), "loop.Rmd")
   e = new.env(parent = globalenv())
   knitr::knit("loop.Rmd", envir = e, quiet = TRUE)

@@ -90,15 +90,19 @@ caps the rounds of an \code{until} loop (default 5); the other limits apply to e
 
 \item{until}{An R expression, such as \code{auc >= 0.85}, that makes a call in a document an
 improvement loop. Each round Peter edits the code above the call in the file; gptr runs that
-code again in \code{envir} and evaluates \code{until}. The loop stops when it is \code{TRUE} (a call where it
-holds already asks no model), after \code{budget$runs} rounds, after two rounds in a row without
-improvement, or after a round that leaves the file unchanged. When \code{until} compares a value
-with a bound, that value is the score (higher is better for \code{>} and \code{>=}): gptr keeps a round
-only when it improves the score and otherwise writes the best version back. A loop that
-ended is not started again while the document stays unchanged; \code{replay = "live"} starts it
-again. The call must be at the top level of an R Markdown or Quarto chunk, a Jupyter notebook
-cell or a script run with \code{\link[=source]{source()}}; the re-runs need a permission mode that runs R code
-without asking (\code{"auto"} or \code{"yolo"}). See \code{vignette("script-as-history", package = "gptr")}.}
+code again in \code{envir}, without earlier \code{peter()} calls and their blocks, and evaluates
+\code{until}. The loop stops when it is \code{TRUE} (a call where it holds already asks no model), after
+\code{budget$runs} rounds, after two rounds in a row without improvement, or after a round that
+leaves the file unchanged. When \code{until} compares a value with a bound, the left side is the
+score (higher is better for \code{>} and \code{>=}): gptr keeps a round only when it improves the score
+and otherwise writes the best version of the document back. Put the score on the left: in
+\code{0.85 <= auc} the score is the constant \code{0.85}, which no round improves. Only the document is
+written back; other files the model changes, as the session's mode allows, stay changed. A
+loop that ended is not started again while the document stays unchanged; \code{replay = "live"}
+starts it again. The call must be at the top level of an R Markdown or Quarto chunk, a
+Jupyter notebook cell or a script run with \code{\link[=source]{source()}}; the re-runs need a permission mode
+that runs R code without asking (\code{"auto"} or \code{"yolo"}). See
+\code{vignette("script-as-history", package = "gptr")}.}
 
 \item{replay}{Document replay mode: \code{"auto"}, \code{"replay"}, \code{"live"} or \code{"record"}.}
 

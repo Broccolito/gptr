@@ -148,15 +148,19 @@
 #'   caps the rounds of an `until` loop (default 5); the other limits apply to each round.
 #' @param until An R expression, such as `auc >= 0.85`, that makes a call in a document an
 #'   improvement loop. Each round Peter edits the code above the call in the file; gptr runs that
-#'   code again in `envir` and evaluates `until`. The loop stops when it is `TRUE` (a call where it
-#'   holds already asks no model), after `budget$runs` rounds, after two rounds in a row without
-#'   improvement, or after a round that leaves the file unchanged. When `until` compares a value
-#'   with a bound, that value is the score (higher is better for `>` and `>=`): gptr keeps a round
-#'   only when it improves the score and otherwise writes the best version back. A loop that
-#'   ended is not started again while the document stays unchanged; `replay = "live"` starts it
-#'   again. The call must be at the top level of an R Markdown or Quarto chunk, a Jupyter notebook
-#'   cell or a script run with [source()]; the re-runs need a permission mode that runs R code
-#'   without asking (`"auto"` or `"yolo"`). See `vignette("script-as-history", package = "gptr")`.
+#'   code again in `envir`, without earlier `peter()` calls and their blocks, and evaluates
+#'   `until`. The loop stops when it is `TRUE` (a call where it holds already asks no model), after
+#'   `budget$runs` rounds, after two rounds in a row without improvement, or after a round that
+#'   leaves the file unchanged. When `until` compares a value with a bound, the left side is the
+#'   score (higher is better for `>` and `>=`): gptr keeps a round only when it improves the score
+#'   and otherwise writes the best version of the document back. Put the score on the left: in
+#'   `0.85 <= auc` the score is the constant `0.85`, which no round improves. Only the document is
+#'   written back; other files the model changes, as the session's mode allows, stay changed. A
+#'   loop that ended is not started again while the document stays unchanged; `replay = "live"`
+#'   starts it again. The call must be at the top level of an R Markdown or Quarto chunk, a
+#'   Jupyter notebook cell or a script run with [source()]; the re-runs need a permission mode
+#'   that runs R code without asking (`"auto"` or `"yolo"`). See
+#'   `vignette("script-as-history", package = "gptr")`.
 #' @param replay Document replay mode: `"auto"`, `"replay"`, `"live"` or `"record"`.
 #' @param .opts Rare switches such as `thinking`, `max_turns`, `context`, `returns`, `images`,
 #'   `preset`, and entries named by a plugin namespace. `thinking` applies to this call and to the

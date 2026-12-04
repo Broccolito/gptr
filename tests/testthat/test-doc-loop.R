@@ -1,4 +1,4 @@
-# Until loops (P39; D-420 to D-423): rounds of edits to the code above the call, re-runs from the
+# Until loops (P39; D-420 to D-425): rounds of edits to the code above the call, re-runs from the
 # file, the gate on `until`, the record of a finished loop and the permission gate of a re-run
 
 loop_rmd = function(k = 1, call = "peter(\"Raise score.\", until = score >= 0.3)") {
@@ -125,6 +125,60 @@ test_that("an until that holds on entry, or replay mode, asks no model", {
   expect_identical(readLines(rmd), loop_rmd())
 })
 
+test_that("a peter() call above the loop and its block are left out of the brief and re-runs", {
+  skip_if_not_installed("knitr")
+  env = local_doc_e2e(list("Hello.", loop_edit("loop.Rmd", "k = 1", "k = 2"), "k is 2.",
+                           loop_edit("loop.Rmd", "k = 2", "k = 3"), "k is 3."))
+  rmd = file.path(getwd(), "loop.Rmd")
+  lines = loop_rmd()
+  writeLines(c(lines[1:4], "```{r ask}", "note = peter(\"Say hello.\")", "```", "", lines[5:11]),
+             rmd)
+  res = loop_knit(rmd)
+  expect_identical(res$envir$score, 0.3)
+  expect_length(fake_requests(env$fake), 5L)
+  brief = loop_user_texts(env$fake)[2L]
+  expect_match(brief, "k = 1", fixed = TRUE)
+  expect_false(grepl("Say hello", brief, fixed = TRUE))
+})
+
+test_that("a second loop in a document runs, leaving the first loop's call out", {
+  skip_if_not_installed("knitr")
+  env = local_doc_e2e(list(loop_edit("loop.Rmd", "k = 1", "k = 2"), "k is 2.",
+                           loop_edit("loop.Rmd", "k = 2", "k = 3"), "k is 3."))
+  rmd = file.path(getwd(), "loop.Rmd")
+  writeLines(c(loop_rmd(call = "peter(\"Raise score.\", until = score >= 0.2)"), "",
+               "```{r more}", "peter(\"Raise it more.\", until = score >= 0.3)", "```"), rmd)
+  res = loop_knit(rmd)
+  expect_identical(res$envir$score, 0.3)
+  expect_identical(readLines(rmd)[2L], "k = 3")
+  expect_length(fake_requests(env$fake), 4L)
+})
+
+test_that("two identical loop calls in a document keep a record each", {
+  skip_if_not_installed("knitr")
+  env = local_doc_e2e(list(loop_edit("loop.Rmd", "k = 1", "k = 2"), "k is 2.",
+                           loop_edit("loop.Rmd", "k = 2", "k = 3"), "k is 3."))
+  rmd = file.path(getwd(), "loop.Rmd")
+  call = "peter(\"Raise score.\", until = score >= 0.3, budget = list(runs = 1))"
+  writeLines(c(loop_rmd(call = call), "", "```{r again}", call, "```"), rmd)
+  res = loop_knit(rmd)
+  expect_identical(res$envir$score, 0.3)
+  expect_length(fake_requests(env$fake), 4L)
+})
+
+test_that("gptr_cache() prunes and clears the loop records of documents outside any .gptr/", {
+  local_project()
+  dir = withr::local_tempdir()
+  testthat::local_mocked_bindings(doc_pending_dir = function() dir)
+  old = file.path(dir, "loop-aaaa.json")
+  writeLines("{}", old)
+  Sys.setFileTime(old, Sys.time() - 30 * 86400)
+  for (f in c("loop-bbbb.json", "pending-cccc.json")) writeLines("{}", file.path(dir, f))
+  expect_identical(gptr_cache("prune", "tmp"), 1L)
+  expect_identical(gptr_cache("clear", "tmp"), 1L)
+  expect_identical(list.files(dir), "pending-cccc.json")
+})
+
 test_that("a sourced script loops over the lines above its call", {
   env = local_doc_e2e(list(loop_edit("loop.R", "k = 1", "k = 2"), "k is 2."))
   path = file.path(getwd(), "loop.R")
@@ -207,7 +261,9 @@ test_that("a loop run from RStudio writes each change into the editor buffer", {
   ed = new.env()
   ed$buffer = c(lines, "")
   ed$texts = character()
+  # RStudio's R runs no script (the test runner may: `Rscript dev/ci/isolated-check.R`)
   testthat::local_mocked_bindings(
+    doc_rscript_running = function() NULL,
     doc_site_ide = function(call, ph, call0) {
       list(kind = "ide", path = path_norm(rmd), ide_id = "ed1", contents = ed$buffer,
            cursor = NA_integer_, backend = "rstudio")
@@ -237,6 +293,20 @@ test_that("a re-run that would need approval ends the loop with the best text ke
   res = loop_knit(rmd)
   expect_identical(readLines(rmd), lines)
   expect_match(res$md, "approval", fixed = TRUE)
+})
+
+test_that("a loop with a decision-only model is refused before any round", {
+  skip_if_not_installed("knitr")
+  local_doc_e2e(list())
+  judge = local_fake_provider(list(0.9), name = "judge", type = "classifier")
+  rmd = file.path(getwd(), "loop.Rmd")
+  lines = loop_rmd(call = paste("peter(\"Raise score.\", model = \"judge/judge-s1\",",
+                                "until = score >= 0.3)"))
+  writeLines(lines, rmd)
+  res = loop_knit(rmd)
+  expect_match(res$md, "decision-only (classifier) model", fixed = TRUE)
+  expect_identical(readLines(rmd), lines)
+  expect_length(fake_requests(judge), 0L)
 })
 
 test_that("until is refused outside a document and with arguments a loop cannot honour", {
