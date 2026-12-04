@@ -136,8 +136,8 @@ jobs:
           GPTR_MCP_BRIDGE_LIVE_ATTACH: "1"
         run: uv run python -m unittest tests.test_live tests.test_attach -v
 
-  # Published versions on either side (D-411): this bridge with the gptr releases before CRAN's
-  # current one, and the published legacy bridge (Biorouter's gptragent v1.3.1, whose bundle
+  # Published versions on either side (D-411): this bridge with every published gptr (live-cran
+  # follows whichever CRAN serves now), and the published legacy bridge (Biorouter's gptragent v1.3.1, whose bundle
   # holds the tag's src/ and r/) with this checkout's gptr
   live-versions:
     runs-on: ubuntu-latest
@@ -150,6 +150,7 @@ jobs:
           - {bridge: this, gptr: 1.0.0}
           - {bridge: this, gptr: 1.1.0}
           - {bridge: this, gptr: 1.2.0}
+          - {bridge: this, gptr: 1.3.0}
           - {bridge: v1.3.1, gptr: this}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -175,9 +176,12 @@ jobs:
             this) R CMD INSTALL --no-docs --no-multiarch . ;;
             1.2.0) mkdir "$RUNNER_TEMP/gptr" && git archive v1.2.0 | tar -x -C "$RUNNER_TEMP/gptr" &&
                      R CMD INSTALL --no-docs --no-multiarch "$RUNNER_TEMP/gptr" ;;
-            *) curl -fsSL -o "$RUNNER_TEMP/gptr.tar.gz" \
-                 "https://cran.r-project.org/src/contrib/Archive/gptr/gptr_$GPTR.tar.gz" &&
-                 R CMD INSTALL --no-docs --no-multiarch "$RUNNER_TEMP/gptr.tar.gz" ;;
+            # CRAN's current release, or one it has archived
+            *) for dir in "" Archive/gptr/; do
+                 curl -fsSL -o "$RUNNER_TEMP/gptr.tar.gz" \
+                   "https://cran.r-project.org/src/contrib/${dir}gptr_$GPTR.tar.gz" && break
+               done
+               R CMD INSTALL --no-docs --no-multiarch "$RUNNER_TEMP/gptr.tar.gz" ;;
           esac
           Rscript -e 'cat("gptr", format(packageVersion("gptr")), "\n")'
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
