@@ -11388,3 +11388,59 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Tests: test_bundle (the renamed bundle and its serverInfo name), test_discovery
   (`GPTR_RSCRIPT`); both bundles install with `uv sync` and answer `initialize` through their entry
   points.
+
+## D-400 - P37 The plugins start the bridge from a locked uv script (2026-12-04)
+- Rule: `mcp-bridge/server.py` (PEP 723 header: Python 3.11 or later, no dependencies) puts
+  `src/` on the path and runs `gptr_mcp_bridge.server.main`; `server.py.lock` is its uv lock
+  (`uv lock --script server.py`). Claude Code runs `uv run --locked --script
+  ${CLAUDE_PLUGIN_ROOT}/server.py`; Codex runs `uv run --locked --script server.py` with
+  `cwd = "."` and keeps D-374's timeouts and `env_vars`. Replaces D-374's `uv run --no-project
+  --python ">=3.11" --directory .../src python -m ...`, which Claude's plugin directory blocks
+  ("Run `uv run` with `--locked` or `--frozen`"; `--frozen` is a no-op with `--no-project`) and
+  holds (a server not started from a file). The `.brxt` bundles and their entry point are
+  unchanged.
+- Rule: uv 0.5.23 or later. Measured: 0.4.19 to 0.5.22 run with a warning that `--locked` is a
+  no-op for scripts; older uv stops with "unexpected argument '--script'"; a stale lock stops with
+  "needs to be updated". Agreed with P38 (gptr-compat), which owns `mcp-bridge/tests`.
+- Contract-visible: none in the R package; the bridge README states the uv floor.
+- Tests: test_plugins (exact launch lines; the server answers as each host starts it, offline,
+  which also checks the lock). Evidence: progress/P37.md Task 2.
+
+## D-401 - P37 Listing metadata in the plugin manifests (2026-12-04)
+- Rule: the Claude manifest sets `icon` (`./assets/icon.png`, the gptr logo padded unchanged to a
+  1200 px transparent square: the directory wants a 512 to 2048 px square PNG or JPEG and reads it
+  once, at the first portal save), `privacyPolicyUrl` (the README's Privacy section on GitHub) and
+  `supportUrl` (the issue tracker). The Codex manifest adds `skills: "./skills/"` and an
+  `interface` block within the directory's final-submission limits (display name `gptr`, a
+  27-character short description, developer `Wanjun Gu`, category "Data & Analytics", three
+  default prompts, the same icon as logo and composer icon, website and privacy URLs). The Codex
+  marketplace gets `interface.displayName` and the same category in place of "Coding".
+- Contract-visible: none in the R package.
+- Tests: `claude plugin validate mcp-bridge --profile directory --strict` reports nothing; Codex
+  0.174.0 lists and loads the plugin. Evidence: progress/P37.md Tasks 2 and 4.
+
+## D-402 - P37 The bridge README is the listing text (2026-12-04)
+- Rule: Claude's directory shows `mcp-bridge/README.md` as the listing description, so it is
+  written for users: requirements (uv floor, the apps that start local servers), serving, install,
+  sample data with three prompts that run as written, the tools, what the bridge runs, reads and
+  sends, privacy, troubleshooting, limits, support and security. The maintainer's release steps
+  move unchanged to `dev/release/mcp-bridge.md`. The phrases `test_bundle` checks are kept.
+- Contract-visible: none in the R package.
+- Tests: test_bundle; the three prompts ran live in Codex. Evidence: progress/P37.md Tasks 3, 4.
+
+## D-403 - P37 The directory tracks plugin-release (proposed, 2026-12-04)
+- Rule (awaiting the maintainer's yes): Claude's directory tracks `plugin-release`, a protected
+  branch that only fast-forwards to the commit of a published `bridge-vX.Y.Z` release, updated by
+  the GitHub push webhook, with auto-publish off so the maintainer publishes each version. `main`
+  is not tracked because every commit on the tracked branch is scanned and publishable, and main
+  carries unreleased bridge code under the last released version.
+- Contract-visible: none.
+- Tests: none until the branch exists. Packet: dev/directory/claude-directory.md.
+
+## D-404 - P37 No OpenAI directory listing for now (2026-12-04)
+- Rule: OpenAI's plugin directory (ChatGPT and Codex) lists remote MCP servers, and local (stdio)
+  ones only for organizations its staff allowlist ("Local MCP submissions are limited to approved
+  partners"). gptr's server is local by design, so Codex users keep installing from the
+  repository's marketplace. The allowlisting request is drafted for the maintainer, not sent.
+- Contract-visible: none.
+- Tests: none. Packet: dev/directory/openai.md.

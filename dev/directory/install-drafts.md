@@ -1,0 +1,72 @@
+# Install-from-directory text: drafts
+
+**PENDING.** Apply none of this until gptr's listing in Claude's directory shows **Published**
+in https://claude.ai/directory/manage. OpenAI has no listing to point to (see `openai.md`), so the
+Codex text stays as it is. Each draft replaces the text named above it.
+
+## README.Rmd, section "Work from Claude Code, Codex or Biorouter"
+
+Replaces the sentence "Then install gptr's plugin in Claude Code or Codex, or gptr Agent from
+Biorouter's marketplace:" and the code block after it (then knit README.md):
+
+````markdown
+Then add gptr's plugin from Claude's plugin directory (on claude.ai or in the Claude desktop app,
+**Customize > Plugins**; in Claude Code, `/plugin directory`), install it in Codex, or install
+gptr Agent from Biorouter's marketplace:
+
+``` bash
+codex plugin marketplace add Broccolito/gptr && codex plugin add gptr@gptr
+```
+
+Claude Code can also install it from this repository:
+`claude plugin marketplace add Broccolito/gptr && claude plugin install gptr@gptr`.
+````
+
+## vignettes/mcp.Rmd, section "Work from Claude Code, Codex or Biorouter"
+
+Replaces "Install it once in the agent you use:" and the code block after it:
+
+````markdown
+Install it once in the agent you use. For Claude Code, add **gptr** from Claude's plugin
+directory: on claude.ai or in the Claude desktop app under **Customize > Plugins**, or with
+`/plugin directory` in Claude Code. Claude Code then loads it as `gptr@synced` when you sign in
+with your claude.ai account. Or install it from gptr's repository:
+
+```bash
+# Claude Code
+claude plugin marketplace add Broccolito/gptr
+claude plugin install gptr@gptr
+# Codex (start a new thread afterwards)
+codex plugin marketplace add Broccolito/gptr
+codex plugin add gptr@gptr
+```
+````
+
+Separately, and not a directory change: the same section says the bridge "ships with each gptr
+release" and that Biorouter "updates it with each gptr release". Since the bridge is versioned and
+released apart from the R package, the owner of the vignette may want "ships with each bridge
+release".
+
+## mcp-bridge/README.md, "Install > Claude Code"
+
+Replaces the section's first paragraph and code block:
+
+````markdown
+Add **gptr** from Claude's plugin directory: on claude.ai or in the Claude desktop app under
+**Customize > Plugins**, or with `/plugin directory` in Claude Code. In Claude Code it loads as
+`gptr@synced` when you sign in with your claude.ai account. Or install it from this repository:
+
+```bash
+claude plugin marketplace add Broccolito/gptr
+claude plugin install gptr@gptr
+```
+````
+
+The rest of the section stays. Its tool names (`mcp__plugin_gptr_gptr__...`) are those of the
+repository install; check the names a synced install shows (`claude mcp list`) before publishing
+this text.
+
+## pkgdown site
+
+The site renders README.md and the vignette, so the two drafts above cover it. No `_pkgdown.yml`
+change is needed.

@@ -1,0 +1,80 @@
+# P37 Directory listings: gptr's plugin in Claude's directory and OpenAI's (2026-12-04)
+
+**Goal:** gptr's plugin is ready for Claude's plugin directory, and the Codex/OpenAI equivalent is
+found and prepared. The maintainer (2026-12-04): skip 1.3.x; 1.4.0 carries "a gptr plugin listed
+in Claude's official directory plus the Codex equivalent". Agents never submit, save a portal
+draft or post; the maintainer submits from https://claude.ai/directory/manage on their Ultra
+account after a yes on the exact text.
+
+What the survey of 2026-12-04 found (claude.com/docs/directory/publish and the pages it links,
+the Software Directory Terms and Policy, developers.openai.com/plugins):
+
+- A local MCP server reaches Claude's directory only inside a plugin bundle; the directory tracks
+  one branch or tag of a public repository, and scans and can publish every commit it picks up.
+- The pre-submission checklist blocks `uv run` without `--locked` or `--frozen` and holds a
+  local server not started from a file. gptr's launcher, `uv run --no-project --python >=3.11
+  --directory ${CLAUDE_PLUGIN_ROOT}/src python -m gptr_mcp_bridge`, failed both; `--frozen` with
+  `--no-project` is a no-op in uv.
+- `claude plugin validate --profile directory` reported only a missing icon (512 to 2048 px
+  square PNG or JPEG, read once, at the first portal save).
+- Policy 3B to 3E ask for support and security contacts, documentation with troubleshooting, test
+  data and three working prompts; the bridge README mixed user and release text and had no example
+  prompts. GitHub private vulnerability reporting is off.
+- OpenAI runs one plugin directory for ChatGPT and Codex. It takes remote MCP servers, and local
+  (stdio) ones only from allowlisted partners; Codex has no `plugin validate` command.
+
+**Authority:** this plan adds:
+
+| D | Rule | Amends |
+|---|---|---|
+| D-400 | the plugins start the bridge with `uv run --locked --script server.py` (a PEP 723 script and its uv lock); uv 0.5.23 or later | P34 plugin launch (D-374) |
+| D-401 | listing metadata: icon `assets/icon.png`, privacy and support URLs; Codex `interface` and `skills`; Codex marketplace category "Data & Analytics" | P34 manifests |
+| D-402 | `mcp-bridge/README.md` is the listing text, for users only; the release steps move to `dev/release/mcp-bridge.md` | - |
+| D-403 | proposed, awaiting the maintainer: the directory tracks `plugin-release`, which only fast-forwards to published bridge releases; auto-publish off | - |
+| D-404 | OpenAI: no public listing while local MCP is limited to allowlisted partners; Codex users keep the repository's marketplace | - |
+
+Next free decision: D-405 (range D-400 to D-409).
+
+**Depends on:** P34 (the plugins), P38 (version-agnostic bridge, same 1.4.0 branch). **Milestone:**
+1.4.0. **Owner split:** this plan owns the plugin manifests, the marketplace files,
+`mcp-bridge/README.md`, `NOTICE` and `mcp-bridge/skills/`; P38 (gptr-compat) agreed to this plan's
+`server.py`, `server.py.lock` and the launcher lines of `mcp-bridge/tests/test_plugins.py`.
+
+## Task 1 - Provenance credits
+Cherry-pick 19ef0be6 (`codex/gptr-bridge-provenance`, reviewed): README and NOTICE credit the
+gptr dependency. Commit: `docs(bridge): record gptr dependency provenance`.
+
+## Task 2 - Pass the directory's checks
+Test first: `test_plugins` asserts the new launch lines and starts the server as each host does
+(with `--locked`, a stale lock fails the test). Then `server.py` (PEP 723 header: Python 3.11 or
+later, no dependencies) and `server.py.lock` (`uv lock --script server.py`); Claude args
+`run --locked --script ${CLAUDE_PLUGIN_ROOT}/server.py`, Codex args `run --locked --script
+server.py` with cwd `.`; the icon; `privacyPolicyUrl`, `supportUrl`; Codex `interface` and
+`skills`. Acceptance: `claude plugin validate mcp-bridge --profile directory --strict` reports
+nothing; the bridge suite passes. Commit: `feat(plugin): pass Claude's plugin directory checks`.
+
+## Task 3 - The README as listing text
+Uv floor, where local servers run, sample data and three prompts, what the bridge runs, reads and
+sends, privacy, troubleshooting, support and security; release steps to `dev/release/mcp-bridge.md`.
+Acceptance: the floors `test_bundle` checks are unchanged; each prompt runs live. Commits:
+`docs(bridge): write the README for the plugin directories`, `docs(plugin): sample data for the
+README's prompts; Codex marketplace display name`.
+
+## Task 4 - Validate and live-test
+Claude Code: install from a local marketplace into an isolated `CLAUDE_CONFIG_DIR`, `claude mcp
+list`, and a scripted MCP session through the installed copy against a served R session (the
+model-driven run waits for the CLI's weekly limit). Codex: install from the local marketplace,
+`codex exec` with the README's prompts, then remove the test install. Evidence in
+`dev/progress/P37/`.
+
+## Task 5 - Submission packets
+`dev/directory/claude-directory.md` (fields, answers, policy map, reviewer note, tracked branch
+proposal, maintainer steps), `dev/directory/openai.md` (what OpenAI offers, the allowlisting
+request, the submission if allowed), `dev/directory/install-drafts.md` (pending README and site
+text). Commit: `docs(dev): P37 directory submission packets`.
+
+## Task 6 - The maintainer's decisions (open)
+The yes on the packet text; the tracked branch; the contact email; private vulnerability
+reporting; the bridge version that carries P37 and P38; whether to ask OpenAI for allowlisting.
+After the listing is Published: apply `install-drafts.md` and add the branch step to
+`dev/release/mcp-bridge.md`.
