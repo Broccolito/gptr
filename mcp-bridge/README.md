@@ -88,7 +88,19 @@ Named `gptr.brxt` bundles use explicitly pinned `bridge-vX.Y.Z` prereleases.
 
 ## Try it
 
-With a session served, ask in your own words, for example:
+To try it on sample data, run this in R before serving the session; the last line fails on
+purpose:
+
+```r
+set.seed(37)
+cohort = data.frame(id = 1:200, age = round(rnorm(200, 55, 12)), bmi = round(rnorm(200, 27, 4), 1),
+                    group = sample(c("case", "control"), 200, TRUE))
+cohort$bmi = as.character(cohort$bmi); cohort$bmi[3] = "27,4"
+bmi_z = function(d) (d$bmi - mean(d$bmi)) / sd(d$bmi)
+cohort$z = bmi_z(cohort)
+```
+
+Then ask in your own words, for example:
 
 - "Summarise the data frames in my R session and suggest a first analysis."
 - "`cohort$z = bmi_z(cohort)` fails in my R session. Fix it in place and rerun my call."
