@@ -7,10 +7,13 @@
   "repository": "https://github.com/Broccolito/gptr",
   "license": "Apache-2.0",
   "keywords": ["r", "gptr", "mcp", "live-session"],
+  "icon": "./assets/icon.png",
+  "privacyPolicyUrl": "https://github.com/Broccolito/gptr/blob/main/mcp-bridge/README.md#privacy",
+  "supportUrl": "https://github.com/Broccolito/gptr/issues",
   "mcpServers": {
     "gptr": {
       "command": "uv",
-      "args": ["run", "--no-project", "--python", ">=3.11", "--directory", "${CLAUDE_PLUGIN_ROOT}/src", "python", "-m", "gptr_mcp_bridge"]
+      "args": ["run", "--locked", "--script", "${CLAUDE_PLUGIN_ROOT}/server.py"]
     }
   }
 }

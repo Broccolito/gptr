@@ -7,11 +7,29 @@
   "repository": "https://github.com/Broccolito/gptr",
   "license": "Apache-2.0",
   "keywords": ["r", "gptr", "mcp", "live-session"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "gptr",
+    "shortDescription": "Work in your open R session",
+    "longDescription": "Work inside an R session you already have open: RStudio, Positron, R.app or R in a terminal. The agent inspects, analyses, plots and fixes the objects in memory through the gptr R package, without reloading data. Every call passes gptr's permission settings, and gptr records each call that runs, so the work can be replayed as an R script. Needs R with the gptr package and uv.",
+    "developerName": "Wanjun Gu",
+    "category": "Data & Analytics",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "websiteURL": "https://broccolito.github.io/gptr/",
+    "privacyPolicyURL": "https://github.com/Broccolito/gptr/blob/main/mcp-bridge/README.md#privacy",
+    "defaultPrompt": [
+      "Summarise the data frames in my R session and suggest a first analysis",
+      "Fix the error my last R call threw, then rerun it",
+      "Plot the two main variables of my data with ggplot2"
+    ],
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
+  },
   "mcpServers": {
     "gptr": {
       "command": "uv",
-      "args": ["run", "--no-project", "--python", ">=3.11", "python", "-m", "gptr_mcp_bridge"],
-      "cwd": "./src",
+      "args": ["run", "--locked", "--script", "server.py"],
+      "cwd": ".",
       "env_vars": ["GPTR_MCP_DISCOVERY_DIR", "GPTR_RSCRIPT", "GPTRAGENT_RSCRIPT", "R_USER_CACHE_DIR", "XDG_CACHE_HOME"],
       "startup_timeout_sec": 60,
       "tool_timeout_sec": 300
