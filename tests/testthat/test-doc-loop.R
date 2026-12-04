@@ -1,0 +1,187 @@
+# Until loops (P39; D-420 to D-423): rounds of edits to the code above the call, re-runs from the
+# file, the gate on `until`, the record of a finished loop and the permission gate of a re-run
+
+loop_rmd = function(k = 1, call = "peter(\"Raise score.\", until = score >= 0.3)") {
+  c("```{r model}", paste0("k = ", k), "```", "", "```{r evaluate}", "score = k / 10", "```", "",
+    "```{r peter}", call, "```")
+}
+
+loop_edit = function(path, old, new) {
+  fake_tool("edit", path = path, edits = list(list(oldText = old, newText = new)))
+}
+
+loop_knit = function(rmd, envir = new.env(parent = globalenv())) {
+  md = sub("[.]Rmd$", ".md", rmd)
+  knitr::knit(rmd, output = md, envir = envir, quiet = TRUE)
+  list(envir = envir, md = paste(readLines(md), collapse = "\n"))
+}
+
+loop_user_texts = function(fake) {
+  unique(unlist(lapply(fake_requests(fake), function(req) {
+    vapply(Filter(function(m) identical(m$role, "user"), req$messages), msg_text, "")
+  })))
+}
+
+test_that("an until loop edits the chunks above its call until the rule holds", {
+  skip_if_not_installed("knitr")
+  env = local_doc_e2e(list(loop_edit("loop.Rmd", "k = 1", "k = 2"), "k is 2.",
+                           loop_edit("loop.Rmd", "k = 2", "k = 3"), "k is 3."))
+  local_gptr_options(quiet = FALSE)
+  rmd = file.path(getwd(), "loop.Rmd")
+  writeLines(loop_rmd(), rmd)
+  res = loop_knit(rmd)
+  expect_identical(res$envir$score, 0.3)
+  expect_identical(readLines(rmd), loop_rmd(k = 3))
+  expect_length(fake_requests(env$fake), 4L)
+  first = loop_user_texts(env$fake)[1L]
+  expect_match(first, "loop.Rmd", fixed = TRUE)
+  expect_match(first, "chunk `peter`", fixed = TRUE)
+  expect_match(first, "score >= 0.3", fixed = TRUE)
+  expect_match(first, "k = 1", fixed = TRUE)
+  expect_match(res$md, "`until` holds after 2 rounds; best score = 0.3. The file changed",
+               fixed = TRUE)
+})
+
+test_that("a round that does not improve the score is undone, and two in a row end the loop", {
+  skip_if_not_installed("knitr")
+  env = local_doc_e2e(list(loop_edit("loop.Rmd", "k = 1", "k = 0"), "Lowered.",
+                           loop_edit("loop.Rmd", "k = 1", "k = 1 # same"), "Same."))
+  rmd = file.path(getwd(), "loop.Rmd")
+  writeLines(loop_rmd(), rmd)
+  res = loop_knit(rmd)
+  expect_identical(readLines(rmd), loop_rmd())
+  expect_identical(res$envir$score, 0.1)
+  expect_length(fake_requests(env$fake), 4L)
+  expect_match(loop_user_texts(env$fake)[2L], "restored the best version", fixed = TRUE)
+})
+
+test_that("budget$runs caps the rounds, and the next run of the unchanged document asks no model", {
+  skip_if_not_installed("knitr")
+  env = local_doc_e2e(list(loop_edit("loop.Rmd", "k = 1", "k = 2"), "k is 2.",
+                           loop_edit("loop.Rmd", "k = 2", "k = 3"), "k is 3."))
+  local_gptr_options(quiet = FALSE)
+  rmd = file.path(getwd(), "loop.Rmd")
+  call = "peter(\"Raise score.\", until = score >= 0.3, budget = list(runs = 1))"
+  writeLines(loop_rmd(call = call), rmd)
+  loop_knit(rmd)
+  expect_identical(readLines(rmd), loop_rmd(k = 2, call = call))
+  expect_length(fake_requests(env$fake), 2L)
+  res = loop_knit(rmd)
+  expect_length(fake_requests(env$fake), 2L)
+  expect_identical(res$envir$score, 0.2)
+  expect_match(res$md, "ended earlier", fixed = TRUE)
+  local_gptr_options(replay = "live")
+  loop_knit(rmd)
+  expect_length(fake_requests(env$fake), 4L)
+  expect_identical(readLines(rmd), loop_rmd(k = 3, call = call))
+})
+
+test_that("a round that leaves the file unchanged ends the loop", {
+  skip_if_not_installed("knitr")
+  env = local_doc_e2e(list("Nothing to change."))
+  rmd = file.path(getwd(), "loop.Rmd")
+  writeLines(loop_rmd(), rmd)
+  loop_knit(rmd)
+  expect_length(fake_requests(env$fake), 1L)
+  expect_identical(readLines(rmd), loop_rmd())
+})
+
+test_that("a change to the calling chunk is undone and reported", {
+  skip_if_not_installed("knitr")
+  env = local_doc_e2e(list(loop_edit("loop.Rmd", "Raise score.", "Raise it."), "Changed it.",
+                           "Nothing more."))
+  rmd = file.path(getwd(), "loop.Rmd")
+  writeLines(loop_rmd(), rmd)
+  res = loop_knit(rmd)
+  expect_identical(readLines(rmd), loop_rmd())
+  expect_identical(res$envir$score, 0.1)
+  expect_length(fake_requests(env$fake), 3L)
+  expect_match(loop_user_texts(env$fake)[2L], "calling chunk", fixed = TRUE)
+})
+
+test_that("a round whose code fails is undone and its error reported", {
+  skip_if_not_installed("knitr")
+  env = local_doc_e2e(list(loop_edit("loop.Rmd", "k = 1", "k = stop(\"boom\")"), "Broke it.",
+                           "Nothing more."))
+  rmd = file.path(getwd(), "loop.Rmd")
+  writeLines(loop_rmd(), rmd)
+  res = loop_knit(rmd)
+  expect_identical(readLines(rmd), loop_rmd())
+  expect_identical(res$envir$score, 0.1)
+  expect_match(loop_user_texts(env$fake)[2L], "boom", fixed = TRUE)
+})
+
+test_that("an until that holds on entry, or replay mode, asks no model", {
+  skip_if_not_installed("knitr")
+  env = local_doc_e2e(list())
+  rmd = file.path(getwd(), "loop.Rmd")
+  writeLines(loop_rmd(call = "s = peter(\"Raise score.\", until = score >= 0.1)"), rmd)
+  res = loop_knit(rmd)
+  expect_null(res$envir$s)
+  writeLines(loop_rmd(), rmd)
+  local_gptr_options(replay = "replay")
+  loop_knit(rmd)
+  expect_length(fake_requests(env$fake), 0L)
+  expect_identical(readLines(rmd), loop_rmd())
+})
+
+test_that("a sourced script loops over the lines above its call", {
+  env = local_doc_e2e(list(loop_edit("loop.R", "k = 1", "k = 2"), "k is 2."))
+  path = file.path(getwd(), "loop.R")
+  lines = c("k = 1", "score = k / 10", "peter(\"Raise score.\", until = score >= 0.2)")
+  writeLines(lines, path)
+  e = doc_e2e_source(path)
+  expect_identical(e$score, 0.2)
+  expect_identical(readLines(path)[1L], "k = 2")
+  expect_match(loop_user_texts(env$fake)[1L], "line 3", fixed = TRUE)
+})
+
+test_that("a notebook loop edits code cells by their source text while the kernel has it open", {
+  env = local_doc_e2e(list(loop_edit("loop.ipynb", "k = 1", "k = 2"), "k is 2."))
+  nb = file.path(getwd(), "loop.ipynb")
+  srcs = c("k = 1", "score = k / 10", "peter(\"Raise score.\", until = score >= 0.2)")
+  cells = lapply(seq_along(srcs), function(i) {
+    list(cell_type = "code", execution_count = NULL, id = paste0("c", i), metadata = json_obj(),
+         outputs = list(), source = list(srcs[i]))
+  })
+  head = list(cell_type = "markdown", id = "m0", metadata = json_obj(), source = list("# Loop"))
+  writeLines(json_encode(list(cells = c(list(head), cells), metadata = json_obj(), nbformat = 4L,
+                              nbformat_minor = 5L)), nb)
+  withr::local_options(jupyter.in_kernel = TRUE,
+                       jupyter.base_display_func = function(...) invisible(TRUE))
+  withr::local_envvar(JPY_SESSION_NAME = nb)
+  e = new.env(parent = globalenv())
+  for (s in srcs) eval(str2lang(s), e)
+  expect_identical(e$score, 0.2)
+  got = nb_parse(readLines(nb))$cells
+  expect_identical(nb_cell_lines(got[[2L]]), "k = 2")
+  expect_identical(nb_cell_lines(got[[4L]]), srcs[3L])
+  first = loop_user_texts(env$fake)[1L]
+  expect_match(first, "cell 4", fixed = TRUE)
+  expect_match(first, "score = k / 10", fixed = TRUE)
+})
+
+test_that("a re-run that would need approval ends the loop with the best text kept", {
+  skip_if_not_installed("knitr")
+  env = local_doc_e2e(list(loop_edit("loop.Rmd", "k = 1", "k = 2"), "k is 2."))
+  local_gptr_options(unsafe_no_permissions = FALSE, mode = "edits", quiet = FALSE)
+  rmd = file.path(getwd(), "loop.Rmd")
+  lines = loop_rmd()
+  lines[6L] = "score = k / 10; writeLines(\"x\", \"out.txt\")"
+  writeLines(lines, rmd)
+  res = loop_knit(rmd)
+  expect_identical(readLines(rmd), lines)
+  expect_match(res$md, "approval", fixed = TRUE)
+})
+
+test_that("until is refused outside a document and with arguments a loop cannot honour", {
+  local_doc_e2e(list())
+  e = new.env(parent = globalenv())
+  expect_error(eval(str2lang("peter(\"x\", until = FALSE)"), e),
+               class = "gptr_error_invalid_argument")
+  expect_error(eval(str2lang("peter(\"x\", until = FALSE, background = TRUE)"), e),
+               class = "gptr_error_invalid_argument")
+  expect_error(peter("x", budget = list(runs = 2)), class = "gptr_error_invalid_argument")
+  expect_error(peter("x", until = FALSE, budget = list(runs = 0)),
+               class = "gptr_error_invalid_argument")
+})

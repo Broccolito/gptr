@@ -49,17 +49,16 @@ yardstick, ggplot2, IRkernel) live only in the isolated library `tmp/p39/rlib`.
 
 1. Fixtures and evidence: `dev/dogfood/p39/` (the credit-default Rmd, qmd and ipynb), the
    before-runs, this plan and `dev/progress/P39.md`. `docs(plan): P39 notebook improvement loops`.
-2. `until` and `budget$runs` (D-420): the formal and its capture, the `loop` route (order 12) in
-   builtin:documents, `R/doc-loop.R`. Tests first: `tests/testthat/test-doc-loop.R` (Rmd, qmd,
-   ipynb and R script; met on entry, met, cap, stall, unchanged, error, protected chunk,
-   refusals). `feat(doc): peter(until =) improvement loops`.
-3. Loop record and replay modes (D-421). `feat(doc): remember finished until loops`.
-4. Permission gate of the re-run (D-422). `feat(doc): gate until loop re-runs`.
-5. Notebook edits (D-423): the doc.edit loop branch. `feat(doc): edit notebook cells in until
-   loops`.
-6. Documentation: `?peter`, a section of the script-as-history article with the worked example,
-   NEWS. `docs: until loops in notebooks`.
-7. Live reruns: `rmarkdown::render()`, `quarto render`, `quarto preview`, JupyterLab with and
+2. `until` and `budget$runs` (D-420 to D-423), one module `R/doc-loop.R` with the `loop` route
+   (order 5) in builtin:documents: the rounds and the keep-best rule, the record of a finished
+   loop and the replay modes, the permission gate of the re-run, and the doc.edit branch that
+   edits a notebook's cells by their source text. Tests first:
+   `tests/testthat/test-doc-loop.R` (Rmd under knitr, sourced R script, notebook in a kernel;
+   met on entry, met, cap, stall, unchanged, failing code, protected chunk, record, replay
+   modes, a re-run that needs approval, refusals). `feat(doc): peter(until =) improvement loops`.
+3. Documentation: `?peter`, a section of the script-as-history article with the worked example,
+   NEWS, the fixtures in the `until` form. `docs: until loops in notebooks`.
+4. Live reruns: `rmarkdown::render()`, `quarto render`, `quarto preview`, JupyterLab with and
    without jupyter-collaboration, Jupyter Notebook 7, RStudio; before and after screenshots.
 
 ## Plan acceptance
@@ -69,5 +68,5 @@ yardstick, ggplot2, IRkernel) live only in the isolated library `tmp/p39/rlib`.
 | 1 | `devtools::test(filter = "doc-loop")` | | |
 | 2 | `devtools::test(filter = "doc-|gateway|capture")` | | |
 | 3 | `GPTR_LIVE_TESTS=true` loop on the Rmd fixture (codex route) | | |
-| 4 | front ends of task 7, screenshots in `dev/progress/P39/` | | |
+| 4 | front ends of task 4, screenshots in `dev/progress/P39/` | | |
 | 5 | lint of the changed files | | |

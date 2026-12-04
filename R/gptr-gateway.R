@@ -83,8 +83,8 @@
 #'       choices = NULL, levels = NULL, threshold = 0.5,
 #'       min_confidence = NULL, uncertain = NULL,
 #'       prompt = NULL, envir = parent.frame(), background = FALSE,
-#'       budget = NULL, replay = NULL, .opts = list(), .run = TRUE,
-#'       .stdin = FALSE)
+#'       budget = NULL, until = NULL, replay = NULL, .opts = list(),
+#'       .run = TRUE, .stdin = FALSE)
 #' @param ... A session to continue, the prompt, and context objects. A decision model reads a
 #'   named object under its name (`text = x`) and any other as `input`, so its answers and cache
 #'   entries never depend on how a variable is named or subset.
@@ -140,11 +140,23 @@
 #'   frame (the default inside a function, or `environment()`) serves only that call, so the
 #'   session keeps no workspace for later turns; pass `envir = new.env()` to keep one.
 #' @param background Experimental: return the running session at once (needs later).
-#' @param budget `list(tokens =, cost =, turns =)` limits for this call. `turns` counts model
-#'   requests, retries and sub-agents' requests included; `session$turns` counts prompts instead.
-#'   `cost` counts priced requests only: a model without prices (such as Codex, or a
+#' @param budget `list(tokens =, cost =, turns =, runs =)` limits for this call. `turns` counts
+#'   model requests, retries and sub-agents' requests included; `session$turns` counts prompts
+#'   instead. `cost` counts priced requests only: a model without prices (such as Codex, or a
 #'   [gptr_provider()] without `prices`) has an unknown cost that counts nothing, so the call says
-#'   once that its cost limit is not enforced; the `tokens` and `turns` limits still apply.
+#'   once that its cost limit is not enforced; the `tokens` and `turns` limits still apply. `runs`
+#'   caps the rounds of an `until` loop (default 5); the other limits apply to each round.
+#' @param until An R expression, such as `auc >= 0.85`, that makes a call in a document an
+#'   improvement loop. Each round Peter edits the code above the call in the file; gptr runs that
+#'   code again in `envir` and evaluates `until`. The loop stops when it is `TRUE` (a call where it
+#'   holds already asks no model), after `budget$runs` rounds, after two rounds in a row without
+#'   improvement, or after a round that leaves the file unchanged. When `until` compares a value
+#'   with a bound, that value is the score (higher is better for `>` and `>=`): gptr keeps a round
+#'   only when it improves the score and otherwise writes the best version back. A loop that
+#'   ended is not started again while the document stays unchanged; `replay = "live"` starts it
+#'   again. The call must be at the top level of an R Markdown or Quarto chunk, a Jupyter notebook
+#'   cell or a script run with [source()]; the re-runs need a permission mode that runs R code
+#'   without asking (`"auto"` or `"yolo"`). See `vignette("script-as-history", package = "gptr")`.
 #' @param replay Document replay mode: `"auto"`, `"replay"`, `"live"` or `"record"`.
 #' @param .opts Rare switches such as `thinking`, `max_turns`, `context`, `returns`, `images`,
 #'   `preset`, and entries named by a plugin namespace. `thinking` applies to this call and to the
@@ -171,8 +183,8 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
                            choices = NULL, levels = NULL, threshold = 0.5,
                            min_confidence = NULL, uncertain = NULL,
                            prompt = NULL, envir = parent.frame(), background = FALSE,
-                           budget = NULL, replay = NULL, .opts = list(), .run = TRUE,
-                           .stdin = FALSE) {
+                           budget = NULL, until = NULL, replay = NULL, .opts = list(),
+                           .run = TRUE, .stdin = FALSE) {
   # Capture rules R2-R3 (IC-41): this frame holds `...` and the caller frame, so it makes no
   # closure, handler or match.arg() call, never assigns a formal, and never forces a symbol dot
   caller = parent.frame()
@@ -218,7 +230,7 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
   sel = select_prompt(nms, facts, kinds, !is.null(p_arg))
   warn_partial_names(nms, facts, sel$context)
   args = gateway_args(parallel, choices, levels, threshold, min_confidence, uncertain, background,
-                      budget, replay, .opts, .run, .stdin)
+                      budget, replay, .opts, .run, .stdin, substitute(until))
   args$run = isTRUE(args$run) && !gateway_deferring()
   args$envir_given = env_given
   target = NULL
@@ -998,7 +1010,7 @@ gateway_input = function(call, s, first, nested, checked) {
 gateway_run_opts = function(call, s, cur) {
   o = call$args$opts %||% list()
   d = session_data(s)
-  ropts = list(max_turns = o$max_turns, budget = call$args$budget, doc = call$doc,
+  ropts = list(max_turns = o$max_turns, budget = call$args$budget, doc = call$doc, loop = call$loop,
                returns = o$returns, context = o$context, timeout = o$timeout,
                interactive = gptr_can_prompt(), depth = as.integer(d$depth %||% 0L),
                parent_run = if (is.null(cur)) NULL else cur$id,

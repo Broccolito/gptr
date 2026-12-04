@@ -964,7 +964,8 @@ doc_section_text = function(ctx) {
   doc_section_body
 }
 
-#' builtin:documents: the five doc formats, the route `document` (order 50), the `documents`
+#' builtin:documents: the five doc formats, the routes `loop` (order 5, P39) and `document`
+#' (order 50), the `documents`
 #' prompt section, the agent_end and session_tree hooks and the handlers of P14's
 #' console:command and console:direct channels; the doc.* services are registered below with
 #' `builtin = "documents"`, so filtering the built-in removes them too
@@ -975,6 +976,9 @@ builtin_documents = function(gptr) {
                           run = doc_route_run,
                           description = paste("a call located in a history document: replay",
                                               "its fresh block or record its new one")))
+  gptr$register(gptr_spec("route", "loop", order = 5, match = function(call) {
+    !is.null(call$args$until)
+  }, run = loop_run, description = "a call with until = improves its document in rounds"))
   gptr$register(gptr_prompt_section("documents", doc_section_text, tier = "T0", order = 500L,
                                     budget = 250L))
   gptr$on("agent_end", doc_on_agent_end)

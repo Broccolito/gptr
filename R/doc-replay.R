@@ -756,13 +756,18 @@ doc_edit_queued = function(path, kind) {
 #' it changed; NULL for any other file (contract 7.0, 7.10) and for a bound notebook that is not
 #' open (the edit tool writes it). A bound script this process runs under Rscript or a bound
 #' notebook open in its Jupyter kernel is never edited: an error result, never NULL, which would
-#' let the edit tool write it (D-109, IC-50).
+#' let the edit tool write it (D-109, IC-50). The notebook of an until loop is edited by its cells'
+#' source text, open or not (D-423).
 #' @noRd
 doc_edit_service = function(path, edits, session) {
   st = doc_state()
   if (isTRUE(st$in_edit)) return(NULL)
   if (!rlang::is_string(path) || !nzchar(path)) return(NULL)
   full = path_norm(path)
+  lp = if (!is.null(session)) session_live(session)$run$opts$loop
+  if (identical(lp$format, "ipynb") && identical(path_key(lp$path), path_key(full))) {
+    return(loop_nb_edit(full, edits))
+  }
   site = doc_site_service(session)
   if (is.null(site) || !identical(path_key(site$path), path_key(full)) || !file.exists(full)) {
     return(NULL)
