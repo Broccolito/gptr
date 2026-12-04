@@ -161,6 +161,35 @@ test_that("a notebook loop edits code cells by their source text while the kerne
   expect_match(first, "score = k / 10", fixed = TRUE)
 })
 
+test_that("outputs a notebook front end saves are not a change of the code", {
+  env = local_doc_e2e(list(fake_tool("save_outputs"), "Saved."))
+  nb = file.path(getwd(), "loop.ipynb")
+  srcs = c("k = 1", "score = k / 10", "peter(\"Raise score.\", until = score >= 0.2)")
+  cells = lapply(srcs, function(x) {
+    list(cell_type = "code", execution_count = NULL, metadata = json_obj(), outputs = list(),
+         source = list(x))
+  })
+  writeLines(json_encode(list(cells = cells, metadata = json_obj(), nbformat = 4L,
+                              nbformat_minor = 4L)), nb)
+  off = gptr_register(test_tool("save_outputs", function(ctx) {
+    x = nb_parse(readLines(nb))
+    x$cells[[1L]]$outputs = list(list(output_type = "stream", name = "stdout",
+                                      text = list(format(Sys.time(), "%OS6"))))
+    writeLines(nb_serialize(x), nb)
+    "saved"
+  }))
+  withr::defer(off())
+  withr::local_options(jupyter.in_kernel = TRUE,
+                       jupyter.base_display_func = function(...) invisible(TRUE))
+  withr::local_envvar(JPY_SESSION_NAME = nb)
+  e = new.env(parent = globalenv())
+  for (s in srcs) eval(str2lang(s), e)
+  expect_length(fake_requests(env$fake), 2L)
+  expect_length(nb_parse(readLines(nb))$cells[[1L]]$outputs, 1L)
+  for (s in srcs) eval(str2lang(s), e)
+  expect_length(fake_requests(env$fake), 2L)
+})
+
 test_that("a re-run that would need approval ends the loop with the best text kept", {
   skip_if_not_installed("knitr")
   env = local_doc_e2e(list(loop_edit("loop.Rmd", "k = 1", "k = 2"), "k is 2."))

@@ -64,9 +64,10 @@ loop_start = function(site) {
        tail = units[b:length(units)])
 }
 
-#' A document's lines, or for a notebook its cells as their type and source
+#' A document's code as the loop compares it: its lines, or for a notebook its cells as their
+#' type and source (a front end saves outputs into the file while the loop runs)
 #' @noRd
-loop_units = function(fmt, lines) {
+loop_units = function(fmt, lines = doc_read(path)$lines, path = NULL) {
   if (!identical(fmt, "ipynb")) return(lines)
   lapply(nb_parse(lines)[["cells"]], function(cell) {
     list(type = cell[["cell_type"]], source = paste(nb_cell_lines(cell), collapse = "\n"))
@@ -237,18 +238,20 @@ loop_run = function(call) {
     return(invisible(NULL))
   }
   lp = loop_start(site)
-  raw0 = loop_bytes(lp$path)
-  best = list(raw = raw0, score = chk$score, code = loop_code(lp))
+  units = function() tryCatch(loop_units(lp$format, path = lp$path), error = function(e) NULL)
+  best = list(raw = loop_bytes(lp$path), units = units(), score = chk$score, code = loop_code(lp))
+  units0 = best$units
+  sha = function(u) hash_sha256(paste(unlist(u), collapse = "\n"))
   rec_file = loop_record_path(lp$path, call$template %||% call$prompt, until)
   rec = tryCatch(json_decode(read_utf8(rec_file)$text), error = function(e) NULL)
-  if (!identical(mode, "live") && identical(rec$sha, cli::hash_raw_sha256(best$raw))) {
+  if (!identical(mode, "live") && identical(rec$sha, sha(best$units))) {
     say(paste0("this loop ended earlier (", rec$end, ") and the document has not changed ",
                "since, so no model was asked. Run it with replay = \"live\" to start again."))
     return(invisible(NULL))
   }
   runs = as.integer(a$budget$runs %||% 5L)
   restore = function() {
-    if (!identical(loop_bytes(lp$path), best$raw)) {
+    if (!identical(units(), best$units)) {
       doc_own_write(lp$path, function() write_bytes_keep_mode(lp$path, best$raw))
     }
   }
@@ -259,8 +262,8 @@ loop_run = function(call) {
   end = NULL
   for (r in seq_len(runs)) {
     s = loop_round(call, s, msg, lp)
-    if (identical(loop_bytes(lp$path), best$raw)) {
-      end = paste0("round ", r, " left the file unchanged")
+    if (identical(units(), best$units)) {
+      end = paste0("round ", r, " left the code unchanged")
       break
     }
     code = loop_code(lp)
@@ -280,7 +283,7 @@ loop_run = function(call) {
       (is.na(gain) || gain > 0)
     head = paste0("Round ", r, " of ", runs, ": ")
     if (better) {
-      best = list(raw = loop_bytes(lp$path), score = chk$score, code = code)
+      best = list(raw = loop_bytes(lp$path), units = units(), score = chk$score, code = code)
       stall = 0L
       say(paste0(head, loop_now(name, chk), ", kept."))
       if (chk$met) {
@@ -305,12 +308,12 @@ loop_run = function(call) {
     }
   }
   end = end %||% paste0("it ran ", runs, " rounds")
-  again = if (!identical(best$raw, raw0)) {
+  again = if (!identical(best$units, units0)) {
     " The file changed: run the document again to show its outputs."
   }
   end = paste0(end, if (!is.null(name)) paste0("; best ", loop_now(name, best)))
   say(paste0(end, ".", again))
-  rec = list(sha = cli::hash_raw_sha256(best$raw), end = end)
+  rec = list(sha = sha(best$units), end = end)
   dir.create(dirname(rec_file), recursive = TRUE, showWarnings = FALSE)
   write_atomic(rec_file, json_encode(rec))
   invisible(s)
