@@ -521,10 +521,11 @@ class Cell:
                     (here / f).write_bytes(data)
             accurate = rec["gptr_version"] == r1.gptr
             works = not result.get("isError") and "200" in text_of(result) and "could not run in full" not in overview
-            # an R whose record code this branch fixed must also report the loaded version
-            ok = works and (accurate or self.gptr_spec["name"] != "branch")
-            self.check("upgraded_on_disk", ok, f"loaded gptr {r1.gptr}, packageVersion() now "
-                       f"{(re.findall(r'P38-DISK (\\S+)', disk) or ['?'])[-1]}, record says {rec['gptr_version']}; "
+            # an R with this branch's record code (D-410) must also report the loaded version
+            ok = works and (accurate or self.gptr_spec["name"] not in ("branch", "future"))
+            installed = (re.findall(r"P38-DISK (\S+)", disk) or ["?"])[-1]
+            self.check("upgraded_on_disk", ok, f"loaded gptr {r1.gptr}, packageVersion() now {installed}, "
+                       f"record says {rec['gptr_version']}; "
                        f"inspect: {text_of(result)}")
         self.step("upgraded_on_disk", upgraded_on_disk)
 
@@ -582,8 +583,8 @@ class Cell:
             rs.append(r4)
             pruned = not [r for r in self.records() if r["pid"] == r3.pid]
             ok = bool(stale) and result.get("isError") and f"pid {r3.pid}" not in listing
-            self.check("killed_r_skipped", ok, f"record left by kill -9: {bool(stale)}; call: {text_of(result)} | "
-                       f"removed when gptr {r4.gptr} loads in a new R: {pruned}")
+            self.check("killed_r_skipped", ok, f"removed when gptr {r4.gptr} loads in a new R: {pruned}; "
+                       f"record left by kill -9: {bool(stale)}; call: {text_of(result)}")
         self.step("killed_r_skipped", killed)
 
         def withdraw():
