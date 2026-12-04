@@ -11398,18 +11398,20 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   the read-only check it uses for gptr 1.0 and 1.1, so inspect and the session overview were
   refused; bridge 1.3.1's overview failed the same way. Found by the P38 matrix.
 - Contract-visible: the record's fields, format and path are unchanged; only the value is right
-  in that case.
+  in that case. Ships in R 1.4.0 and bridge 1.5.0 (the maintainer's choice of next versions,
+  2026-12-04); earlier bridges keep the old `r/attach.R`.
 - Tests: test-mcp-advertise.R (a mocked installed version does not reach the record),
   mcp-bridge/tests/test_attach.py (a stub updated on disk under the loaded one), and the matrix
   check `upgraded_on_disk`.
 
 ## D-411 - P38 CI runs the bridge against published versions on either side (2026-12-04)
 - Rule: the `live-versions` job of `mcp-bridge.yaml` runs the live bridge tests of this checkout's
-  bridge against gptr 1.0.0 and 1.1.0 (CRAN archive) and 1.2.0 (its tag; never on CRAN), and those
-  of the published legacy bridge v1.3.1 (Biorouter's gptragent bundle, whose src/ and r/ are the
-  tag's, checked byte for byte on 2026-12-04) against this checkout's gptr. `live-cran` keeps CRAN's
-  current gptr, and staging a bridge release needs all of them. `R/mcp-client.R`, which writes the
-  record's version, joins the workflow's paths. The P38 matrix
+  bridge against gptr 1.0.0, 1.1.0 and 1.3.0 (from CRAN, current or archived) and 1.2.0 (its tag;
+  never on CRAN), and those of the published legacy bridge v1.3.1 (Biorouter's gptragent bundle,
+  whose src/ and r/ are the tag's, checked byte for byte on 2026-12-04) against this checkout's
+  gptr, one job per pairing. `live-cran` follows whichever gptr CRAN serves now, so 1.3.0 stays
+  covered after R 1.4.0 replaces it there. Staging a bridge release needs all of them.
+  `R/mcp-client.R`, which writes the record's version, joins the workflow's paths. The P38 matrix
   (`dev/progress/P38/compat_matrix.py`: bridges x gptr versions x Claude Code, Codex and
   Biorouter) is rerun before each bridge or R release.
 - Contract-visible: none.

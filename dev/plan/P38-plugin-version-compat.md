@@ -4,8 +4,9 @@
 gptr R package the user's session runs, older or newer than the plugin, and refuse only what that
 session cannot do, with a message that says so. The maintainer (2026-12-04): the plugins "must not
 depend on the exact gptr R version ... The plugin finds the best match and keeps working, and only
-operations the R side cannot support are refused, with a clear message." The R package's next
-release is 1.4.0; the bridge is versioned and released apart from it (CLAUDE.md "Release policy").
+operations the R side cannot support are refused, with a clear message." The next releases, chosen by
+the maintainer on 2026-12-04: R package 1.4.0 and bridge 1.5.0, versioned and released apart
+(CLAUDE.md "Release policy"); both bumps happen once, at integration.
 
 The survey of 2026-12-04 (main f68ec74f, bridge 1.4.0 from PR #134): the bridge negotiates the MCP
 protocol, checks the tools the record lists and the server's `tools/list`, reads record format 1
@@ -22,7 +23,7 @@ that runs.
 
 | D | Rule | Amends |
 |---|---|---|
-| D-410 | the discovery record, `r/attach.R`'s record and gptr's MCP `serverInfo`/`clientInfo` name the gptr that runs (its namespace version), not the one installed since | P34 `mcp_advertise()`, `r/attach.R` |
+| D-410 | the discovery record, `r/attach.R`'s record and gptr's MCP `serverInfo`/`clientInfo` name the gptr that runs (its namespace version), not the one installed since | P34's discovery record (`R/mcp-server.R`), `r/attach.R` |
 | D-411 | CI runs the live bridge tests against every published gptr (1.0.0, 1.1.0 and 1.3.0 from CRAN, 1.2.0 from its tag) and the published legacy bridge (v1.3.1) against this checkout's gptr; the P38 matrix is rerun before each bridge or R release | `.github/workflows/mcp-bridge.yaml` |
 
 Next free decision in this plan's range: D-412.
