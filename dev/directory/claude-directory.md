@@ -67,7 +67,8 @@ user's computer; untested here.
 4. Done 2026-12-04: private vulnerability reporting is on for `Broccolito/gptr` (GitHub's API
    reports it enabled). The directory terms require a way to receive vulnerability reports, and
    the README sends reporters to the Security tab.
-5. On claude.ai, connect the GitHub account that can push to `Broccolito/gptr`; allow the Claude
+5. Sign in to claude.ai with the maintainer's publishing account (the personal Gmail one, which
+   holds the Anthropic and OpenAI accounts), then connect the GitHub account that can push to `Broccolito/gptr`; allow the Claude
    GitHub App and source upload when the portal asks.
 6. The icon is read only the first time the plugin is saved or submitted, so save nothing in the
    portal before the tracked branch has `mcp-bridge/assets/icon.png`.
@@ -195,7 +196,8 @@ Nothing is open here.
 
 ## Email to directory@anthropic.com (drafted, held)
 
-From `wanjun.gu@ucsf.edu`, only on the maintainer's word:
+From the maintainer's publishing account (personal Gmail), only on the maintainer's word. The
+listing's contact email stays `wanjun.gu@ucsf.edu`.
 
 > Subject: Reviewing a plugin that needs a local R session: gptr
 >

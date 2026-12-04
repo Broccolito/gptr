@@ -128,6 +128,9 @@ maintainer's email voice:
 
 ## Open questions for the maintainer
 
-1. Which OpenAI account and organization the request names: the maintainer's sign-in for OpenAI
-   and Codex, or the UCSF-email account. The maintainer approved sending it (2026-12-04).
+Answered 2026-12-04: send the request (approved); it names the organization of the maintainer's
+publishing account (personal Gmail, which holds the OpenAI/Codex and Anthropic accounts), not the
+UCSF-email account. Open:
+
+1. That organization's ID, read from its platform settings once the maintainer signs in.
 Answered 2026-12-04: the developer name on OpenAI's listing is `Wanjun Gu`, as in the manifests.
