@@ -11412,7 +11412,8 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 
 ## D-421 - P39 a finished until loop is not started again (2026-12-04)
 - Rule: a loop that ended is recorded by document, prompt and `until`, with the SHA-256 of the
-  text it left, beside the document sidecars (`.gptr/cache/tmp/loop-<sha1>.json`, else the user
+  code it left (the file's lines; a notebook's cell types and sources, so outputs a front end
+  saves are not a change), beside the document sidecars (`.gptr/cache/tmp/loop-<sha1>.json`, else the user
   cache). While the document is unchanged a new run asks no model and says how the loop ended,
   so a second render, Restart and Run All, or `quarto preview` rendering the edited file again
   starts no new loop. `replay = "live"` starts it again; under `replay = "replay"` a loop only
@@ -11434,8 +11435,10 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Rule: IC-50 (never write a notebook open in its Jupyter kernel) stays for recording; an until
   loop's purpose is to edit that notebook, so its rounds and restores write it. In a loop,
   gptr's edit tool edits a notebook's code cells by their source text (each `oldText` once in one
-  code cell), not the JSON. With jupyter-collaboration JupyterLab shows the edits live; without
-  it JupyterLab offers to reload the file on its next save. CLI routes that edit files natively
+  code cell), not the JSON. JupyterLab and Jupyter Notebook show the round lines and, on their
+  next save, a "File Changed" dialog whose Revert loads the edits; with jupyter-collaboration
+  JupyterLab shows the edits live, but the running cell loses its output at the first change. In
+  a notebook the first message says that the edit tool matches cell source text, not JSON. CLI routes that edit files natively
   (Codex, Claude Code) are checked by the loop's protected-tail rule after each round.
 - Contract-visible: the doc.edit service's loop branch.
 - Tests: test-doc-loop (notebook in a kernel).

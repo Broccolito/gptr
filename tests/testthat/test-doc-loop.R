@@ -159,6 +159,7 @@ test_that("a notebook loop edits code cells by their source text while the kerne
   first = loop_user_texts(env$fake)[1L]
   expect_match(first, "cell 4", fixed = TRUE)
   expect_match(first, "score = k / 10", fixed = TRUE)
+  expect_match(first, "source text", fixed = TRUE)
 })
 
 test_that("outputs a notebook front end saves are not a change of the code", {

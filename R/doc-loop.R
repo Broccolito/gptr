@@ -170,6 +170,8 @@ loop_brief = function(prompt, lp, until, name, chk, runs, code) {
          "row without improvement, or after a round that leaves the file unchanged. ", keep, "\n",
          "Do not change the calling ", lp$unit, " or anything after it, and do not run the ",
          "document yourself (try code with the r tool if you need to).\n",
+         if (identical(lp$format, "ipynb")) paste0("gptr's edit tool matches a cell's source text ",
+                                                   "as below, not the notebook's JSON.\n"),
          "Now: ", loop_now(name, chk), " (round 1 of ", runs, ").\n",
          "The code above the call:\n", above, "\n</until_loop>")
 }
