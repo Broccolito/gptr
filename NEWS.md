@@ -3,8 +3,10 @@
 * `peter(until =)` turns the last chunk of an R Markdown, Quarto or Jupyter document, or the end
   of a sourced script, into an improvement loop: Peter edits the code above the call, gptr runs
   it again and evaluates `until` (such as `auc >= 0.85`), keeps only the rounds that improve the
-  score and stops at the target, after `budget$runs` rounds or at a stall. A loop that ended is
-  not started again while the document is unchanged. See "Reproducible LLM analyses".
+  score and stops at the target, after `budget$runs` rounds or at a stall. The score is the left
+  side of `until`, and only the document is written back, not other files the model changed. A
+  loop that ended is not started again while the document is unchanged. See "Reproducible LLM
+  analyses".
 
 # gptr 1.3.2
 

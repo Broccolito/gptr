@@ -11456,3 +11456,19 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Contract-visible: none beyond D-420 (the lines were never part of the condition contract).
 - Tests: test-doc-loop (RStudio buffer, printed lines under a handler that takes messages,
   rstudioapi refusal); test-doc-locate (an R Markdown chunk run while the console has focus).
+
+## D-425 - P39 an until loop leaves earlier peter() calls out of its re-runs (2026-12-04)
+- Rule: the code a loop sends with its brief and runs again each round leaves out the statements
+  above the call that call `peter()` (or a harness) and their recorded blocks: run again from the
+  loop's re-run, which no document locates, a plain call would ask its model every round and an
+  earlier loop would refuse. A loop's record is keyed also by the call's place counted from the
+  document's end (the protected tail's length, which no round changes), so two identical loop
+  calls in one document keep a record each. The records of documents outside any `.gptr/` are
+  temporary files for `gptr_cache()` (`prune` by age, `clear`), as those inside one already were.
+  The loop keeps the best version as `doc_read()`'s record and writes it back with `doc_write()`.
+  A decision-only model is refused by the session's own check (IC-74) on the first round, before
+  any request, instead of by the loop (the loop's file sits in layer L4 of the doc area).
+- Contract-visible: `gptr_cache("prune"|"clear", "tmp")` also removes those loop records; a
+  classifier loop's refusal is the kernel's "decision-only (classifier) model" error.
+- Tests: test-doc-loop (an earlier `peter()` call, two loops, two identical loops, the cache, a
+  classifier model); test-arch-layers (`doc-loop.R` in the layer table).
