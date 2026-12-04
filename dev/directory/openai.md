@@ -66,7 +66,9 @@ gptr becomes listable only once OpenAI allowlists the maintainer's organization 
 submissions. The docs name only "your OpenAI representative"; with no representative, the
 nearest channel is OpenAI's help center chat (help.openai.com), signed in to the OpenAI account
 that owns the organization. The organization ID stays out of this public file. Draft, in the
-maintainer's email voice:
+maintainer's email voice. Download counts are from cranlogs (Posit's CRAN mirror only, so a lower
+bound), read 2026-12-04: 12,480 from 2024-01-01 to 2026-12-03 (2024: 4,642; 2025: 4,391; 2026:
+3,447), 1,017 since 1.0.0 (2026-11-01):
 
 > Subject: Allowlisting request for a local MCP plugin (Desktop only): gptr
 >
@@ -75,8 +77,10 @@ maintainer's email voice:
 > I hope you are doing well!
 >
 > My name is Wanjun Gu - I am at the Baranzini Lab at UCSF, and I maintain gptr, an open-source
-> coding agent that lives inside R (an R package on CRAN, Apache-2.0,
-> https://github.com/Broccolito/gptr).
+> coding agent that lives inside R (Apache-2.0, https://github.com/Broccolito/gptr). gptr has been
+> on CRAN since May 2024 and has been downloaded more than 12,000 times from Posit's CRAN mirror
+> alone (12,480 as of December 3), including over 1,000 times since version 1.0 came out on
+> November 1.
 >
 > gptr has a Codex plugin that lets Codex work through gptr in an R session the user already has
 > open. Its MCP server runs locally over stdio and reaches the session on 127.0.0.1, and every
