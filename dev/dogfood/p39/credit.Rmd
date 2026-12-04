@@ -1,0 +1,68 @@
+---
+title: "Credit default: a model Peter improves"
+output: html_document
+---
+
+```{r load}
+library(ggplot2)
+credit = modeldata::credit_data
+set.seed(2026)
+split = rsample::initial_split(credit, prop = 0.75, strata = Status)
+train_raw = rsample::training(split)
+valid_raw = rsample::testing(split)
+c(train = nrow(train_raw), valid = nrow(valid_raw))
+```
+
+```{r clean}
+clean = function(d) {
+  d = d[, c("Status", "Seniority", "Age", "Amount", "Price", "Income")]
+  d$Income[is.na(d$Income)] = 0
+  d
+}
+train = clean(train_raw)
+valid = clean(valid_raw)
+summary(train)
+```
+
+```{r features}
+add_features = function(d) {
+  d
+}
+train = add_features(train)
+valid = add_features(valid)
+features = c("Seniority", "Age", "Amount")
+```
+
+```{r model}
+fit = glm(Status ~ ., data = train[, c("Status", features)], family = binomial)
+score = function(newdata) 1 - predict(fit, newdata[, features], type = "response")
+```
+
+```{r evaluate}
+p_bad = score(valid)
+auc = yardstick::roc_auc_vec(valid$Status, p_bad)
+accuracy = mean(ifelse(p_bad > 0.5, "bad", "good") == valid$Status)
+data.frame(metric = c("validation ROC AUC", "validation accuracy", "features"),
+           value = c(round(auc, 4), round(accuracy, 4), length(features)))
+```
+
+```{r plots}
+history_file = "auc-history.csv"
+history = if (file.exists(history_file)) read.csv(history_file) else data.frame(run = integer(), auc = numeric())
+history = rbind(history, data.frame(run = nrow(history) + 1L, auc = auc))
+write.csv(history, history_file, row.names = FALSE)
+roc = yardstick::roc_curve(data.frame(truth = valid$Status, p_bad = p_bad), truth, p_bad)
+ggplot(roc, aes(1 - specificity, sensitivity)) + geom_path() + geom_abline(linetype = 2) +
+  coord_equal() + labs(title = sprintf("Validation ROC, AUC = %.3f", auc))
+ggplot(history, aes(run, auc)) + geom_line() + geom_point() + labs(title = "Validation AUC by run")
+```
+
+```{r peter}
+library(gptr)
+peter("This is the last chunk of the document you run in. Read the earlier chunks of this
+document. Improve the validation ROC AUC (the object `auc`) by editing the chunks named clean,
+features and model in place, in the document file. Do not change the chunks named load,
+evaluate and plots. After each edit, run the edited chunks and the evaluate chunk again in this
+R session and read the new AUC. Stop when auc >= 0.85, after 4 edits, or when an edit improves
+auc by less than 0.005. Finish with the AUC after each edit.", model = "codex")
+```
