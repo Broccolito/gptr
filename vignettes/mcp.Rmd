@@ -1,9 +1,9 @@
 ---
-title: "MCP"
-description: "Call MCP tools as R functions, or serve your R session over MCP."
+title: "MCP: call MCP tools from R and serve your session"
+description: "Use Model Context Protocol (MCP) servers as R functions, or serve your live R session to Claude Code, Codex, Claude Desktop or Biorouter."
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{MCP}
+  %\VignetteIndexEntry{MCP: call MCP tools from R and serve your session}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---

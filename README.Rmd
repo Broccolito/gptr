@@ -6,7 +6,8 @@ output: github_document
 
 # gptr <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Broccolito/gptr/main/man/figures/logo-dark.png"/><img src="https://raw.githubusercontent.com/Broccolito/gptr/main/man/figures/logo.png" align="right" width="120" height="139" alt="gptr logo"/></picture>
 
-gptr runs language model agents in your current R session. Agents can analyze objects
+gptr runs large language model (LLM) agents in your current R session, with Claude, OpenAI,
+Gemini, local Ollama models or a Claude Code or Codex login. Agents can analyze objects
 already in memory and create R objects that you can inspect, reuse or modify.
 
 - **Work with live R objects.** Continue an analysis across prompts using the same data and

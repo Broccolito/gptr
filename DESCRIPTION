@@ -9,8 +9,8 @@ Authors@R: c(
     person("Gianmarco", "Bellucci", , "Gianmarco.Bellucci@ucsf.edu", role = "ctb",
            comment = c("Testing", ORCID = "0000-0002-2635-1699"))
   )
-Description: Runs language model agents in an existing 'R' session, where
-    generated code can inspect and modify objects already in memory. The
+Description: Runs large language model (LLM) agents in an existing 'R' session,
+    where generated code can inspect and modify objects already in memory. The
     peter() function supports interactive chat and programmatic calls.
     Conversational models use tools and return session objects; typed
     decision models return logical, character or numeric vectors with
@@ -29,6 +29,8 @@ License: Apache License (== 2.0)
 URL: https://broccolito.github.io/gptr/,
     https://github.com/Broccolito/gptr
 BugReports: https://github.com/Broccolito/gptr/issues
+X-schema.org-keywords: large language models, LLM, AI agents, Model Context
+    Protocol, reproducible research, Claude, OpenAI, Gemini, Ollama
 Depends:
     R (>= 4.2.0)
 Imports:

@@ -1,9 +1,9 @@
 ---
-title: "Language models"
-description: "Choose a provider, a command-line login or a local Ollama model."
+title: "Language models: Claude, OpenAI, Gemini and Ollama"
+description: "Connect Claude, OpenAI, Gemini, OpenAI-compatible or local Ollama models, or a Claude Code or Codex login."
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Language models}
+  %\VignetteIndexEntry{Language models: Claude, OpenAI, Gemini and Ollama}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---

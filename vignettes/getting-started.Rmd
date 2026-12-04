@@ -1,6 +1,6 @@
 ---
 title: "Getting started"
-description: "Run a first agent call offline, then connect a model."
+description: "Install gptr, run a first LLM agent call offline, then connect Claude, OpenAI, Gemini or Ollama."
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Getting started}

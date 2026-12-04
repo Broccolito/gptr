@@ -1,9 +1,9 @@
 ---
-title: "Record, replay and export"
-description: "Record agent calls beside your code, replay them and export a script."
+title: "Reproducible LLM analyses: record, replay and export"
+description: "Record agent calls beside your R code in scripts, R Markdown, Quarto or Jupyter, replay them without model calls and export a script."
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Record, replay and export}
+  %\VignetteIndexEntry{Reproducible LLM analyses: record, replay and export}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---

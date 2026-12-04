@@ -6,6 +6,9 @@
 * After installation, bridge 1.4.0 checks the negotiated MCP protocol and the tools
   available in the R session before proceeding. Bridge 1.3.1 retains its existing
   compatibility behavior.
+* Four guides now say what they cover in their titles, for example "Typed decisions: classify
+  data with LLMs" and "MCP: call MCP tools from R and serve your session". The website gains a
+  social card and structured data that describe the package to search engines.
 
 # gptr 1.3.1
 
