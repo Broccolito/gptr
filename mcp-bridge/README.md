@@ -125,11 +125,13 @@ change in place, fix from the traceback and verify.
 - **Runs.** The app starts `uv run --locked --script server.py` from this folder. uv runs the
   bridge's own source (`server.py` and `src/`, Python's standard library only) as its lockfile
   `server.py.lock` pins it; the first time, it downloads a Python 3.11 or later if your computer
-  has none. When no session record is found, the bridge runs `Rscript` once, in a new empty
-  folder, to ask R where its cache folder is.
-- **Reads.** The discovery records gptr writes for the sessions it serves (below), and nothing
-  else on your computer.
-- **Sends.** Each call goes to one R session on `127.0.0.1`, with that session's bearer token. The
+  has none. While no session record is found, the bridge runs `Rscript` at most once a minute,
+  in a new empty folder, to ask R where its cache folder is.
+- **Reads.** The discovery records gptr writes for the sessions it serves (below) and the
+  folders that hold them, the path variables it needs to find them and `Rscript`, and nothing
+  else of yours. The `Rscript` it runs reads your own `.Renviron`.
+- **Sends.** Each call goes to one R session on a loopback address (`127.0.0.1`), with that
+  session's bearer token. The
   R session runs the code. What the tools return (object summaries, printed output, plots) goes
   to your agent app, which sends it to the model you chose.
 - **Never.** No account, telemetry or analytics, no other network connection, no change to your
@@ -144,15 +146,17 @@ change in place, fix from the traceback and verify.
 tools::R_user_dir("gptr", "cache")/mcp-serve/serve-<pid>.json
 ```
 
-The folder is private to you (0700), the file is 0600, and gptr removes the record when the server
+The folder is private to you (0700 and the file 0600 on macOS and Linux; your user profile's
+permissions on Windows), and gptr removes the record when the server
 stops, when gptr is unloaded and when R exits; the next gptr load removes the record of an R that
 was killed. The bridge looks for records in, in order:
 
 1. `GPTR_MCP_DISCOVERY_DIR`, if you set it;
 2. the folder R would use with the agent's environment (`R_USER_CACHE_DIR`, `XDG_CACHE_HOME` or
    the platform default);
-3. the folder R reports for itself, asked once with `Rscript` in a new empty folder (which reads your
-   own `.Renviron`, never a project's, and runs no `.Rprofile`) when no session is found;
+3. the folder R reports for itself, asked with `Rscript` in a new empty folder (which reads your
+   own `.Renviron`, never a project's, and runs no `.Rprofile`) at most once a minute while no
+   session is found;
 4. the platform default, because a desktop app started from the Finder or the Start menu does not
    see a shell's variables.
 
@@ -196,8 +200,8 @@ see its tools. A chat that uses it becomes private.
 ## Limits
 
 - R must be at its idle prompt. While R runs other code, a call waits; when it waits longer than
-  the call's timeout (280 seconds at most, under Biorouter's 300 second limit), the answer says R
-  may still be running it.
+  the call's timeout (280 seconds at most, so that with its answer it stays under Biorouter's 300
+  second limit), the answer says R may still be running it.
 - Stopping the agent does not stop R code. Press Esc (RStudio, Positron, R.app) or Ctrl-C (R in a
   terminal) in R.
 - Loopback only: an R session on another computer (HPC, RStudio Server) is not reached.

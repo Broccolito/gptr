@@ -49,7 +49,7 @@ user's computer; untested here.
 - Before this work the launcher was `uv run --no-project ... python -m gptr_mcp_bridge`, which
   the checklist blocks ("Run `uv run` with `--locked` or `--frozen`") and holds (not started from
   a file). D-400 records the change.
-- Repository limits: 2,469 files, 47 MB uncompressed (`git archive`), no LFS, `export-ignore` or
+- Repository limits: about 2,500 files, 47 MB uncompressed (`git archive`), no LFS, `export-ignore` or
   `filter` attributes, no OS metadata files; the plugin folder has 31 files, all text or PNG,
   each under 256 KiB.
 
