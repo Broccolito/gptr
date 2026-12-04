@@ -17,8 +17,20 @@ test_that("pkgdown_yaml() lists every page once, secondary group members never",
   expect_identical(unname(vapply(parsed$authors, `[[`, "", "href")),
                    c("mailto:wanjun.gu@ucsf.edu", "mailto:tianluz2013@gmail.com",
                      "mailto:Gianmarco.Bellucci@ucsf.edu"))
-  # the PDF is reached through the HTML sheet's Download PDF link
+  # search snippets and social cards: a short home description, a PNG card, home-only JSON-LD
+  # that stays valid once pkgdown fills in the description and version
   assets = file.path(gptr_root(), "pkgdown", "assets")
+  expect_lte(nchar(parsed$home$description), 160L)
+  expect_true(file.exists(file.path(assets, parsed$template$opengraph$image$src)))
+  ld = paste(readLines(file.path(gptr_root(), "pkgdown", "templates", "in-header-home.html")),
+             collapse = "\n")
+  ld = sub("{{#opengraph}}{{{description}}}{{/opengraph}}", parsed$home$description, ld,
+           fixed = TRUE)
+  ld = sub("{{#package}}{{version}}{{/package}}", "1.0.0", ld, fixed = TRUE)
+  ld = jsonlite::fromJSON(sub('(?s).*<script type="application/ld\\+json">(.*)</script>.*', "\\1",
+                              ld, perl = TRUE))
+  expect_identical(ld$description, parsed$home$description)
+  # the PDF is reached through the HTML sheet's Download PDF link
   sheet = readLines(file.path(assets, "cheatsheet.html"), warn = FALSE)
   expect_true(any(grepl('href="gptr-cheatsheet.pdf"', sheet, fixed = TRUE)))
   expect_true(file.exists(file.path(assets, "gptr-cheatsheet.pdf")))
