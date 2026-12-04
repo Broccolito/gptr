@@ -11428,14 +11428,15 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Contract-visible: none in the R package.
 - Tests: test_bundle; the three prompts ran live in Codex. Evidence: progress/P37.md Tasks 3, 4.
 
-## D-403 - P37 The directory tracks plugin-release (proposed, 2026-12-04)
-- Rule (awaiting the maintainer's yes): Claude's directory tracks `plugin-release`, a protected
+## D-403 - P37 The directory tracks plugin-release (accepted, 2026-12-04)
+- Rule (accepted by the maintainer 2026-12-04): Claude's directory tracks `plugin-release`, a protected
   branch that only fast-forwards to the commit of a published `bridge-vX.Y.Z` release, updated by
   the GitHub push webhook, with auto-publish off so the maintainer publishes each version. `main`
   is not tracked because every commit on the tracked branch is scanned and publishable, and main
   carries unreleased bridge code under the last released version.
 - Contract-visible: none.
-- Tests: none until the branch exists. Packet: dev/directory/claude-directory.md.
+- Tests: none. The branch is created at the first 1.5.0 bridge release, on the maintainer's word;
+  the release step is in dev/release/mcp-bridge.md. Packet: dev/directory/claude-directory.md.
 
 ## D-404 - P37 No OpenAI directory listing for now (2026-12-04)
 - Rule: OpenAI's plugin directory (ChatGPT and Codex) lists remote MCP servers, and local (stdio)

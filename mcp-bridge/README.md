@@ -8,7 +8,7 @@ tools, the whole workflow stays local.
 
 This bridge lets you work through gptr from Claude Code, Codex or Biorouter, in an R session you
 already have open: the agent inspects, analyses, plots and fixes the objects in memory without
-reloading data. Every call passes gptr's permission checks, and gptr records each call that runs,
+reloading data. Every call passes gptr's permission checks, and gptr records the code that ran,
 so the work can be replayed as a script. In Claude Code and Codex it is the plugin `gptr`; in
 Biorouter, the extension gptr Agent.
 
@@ -51,7 +51,8 @@ read the session. Stop serving with
 `gptr::gptr_mcp_serve(stop = TRUE)` (or `biorouter_gptr_detach()`).
 
 To keep a runnable record of the agent's work, bind a document first:
-`gptr::gptr_doc("agent.R")`. Each call that runs is written into it, and
+`gptr::gptr_doc("agent.R")`. Each `r` call that runs is written into it (read-only `inspect`
+calls are not, and plan mode records nothing), and
 `gptr::gptr_export("agent.R", "analysis.R")` turns it into a plain R script. Without a document,
 the calls are kept on the session (`gptr::gptr_last()`), and `gptr::gptr_last() |> gptr::peter()`
 continues from them.
@@ -128,10 +129,11 @@ change in place, fix from the traceback and verify.
 
 ## What it runs, reads and sends
 
-- **Runs.** The app starts `uv run --locked --script server.py` from this folder. uv runs the
-  bridge's own source (`server.py` and `src/`, Python's standard library only) as its lockfile
-  `server.py.lock` pins it; the first time, it downloads a Python 3.11 or later if your computer
-  has none. While no session record is found, the bridge runs `Rscript` at most once a minute,
+- **Runs.** The bridge's own source, Python's standard library only. Claude Code and Codex start
+  `uv run --locked --script server.py` in this folder, as the lockfile `server.py.lock` pins it;
+  Biorouter starts the bundle's `gptragent` entry point with `uv run --directory <install
+  folder>`, as `uv.lock` pins it. The first time, uv downloads a Python 3.11 or later if your
+  computer has none. While no session record is found, the bridge runs `Rscript` at most once a minute,
   in a new empty folder, to ask R where its cache folder is.
 - **Reads.** The discovery records gptr writes for the sessions it serves (below) and the
   folders that hold them, the path variables it needs to find them and `Rscript`, and nothing

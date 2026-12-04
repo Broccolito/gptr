@@ -11,7 +11,7 @@ account, after approving the text below. Plan P37, decisions D-400 to D-404.
 | Kind | Plugin bundle (a local MCP server must ship as a plugin; MCP connectors need a remote server and desktop-extension listings are closed) |
 | Repository | `Broccolito/gptr` (public) |
 | Plugin path | `mcp-bridge` |
-| Tracked branch | `plugin-release`, if the maintainer agrees (see "Tracked branch") |
+| Tracked branch | `plugin-release` (accepted, D-403; see "Tracked branch") |
 | Listing name | `gptr` (`name` in `mcp-bridge/.claude-plugin/plugin.json`; no `displayName`) |
 | Short description | the manifest's `description`, quoted below |
 | Long description | `mcp-bridge/README.md`; the directory shows the README as the listing text |
@@ -58,25 +58,26 @@ user's computer; untested here.
 ## Before submitting (the maintainer)
 
 1. Approve this packet's text and the README (or name changes).
-2. Release the next bridge version from a commit that contains P37. `bridge-v1.4.0` (693340f3,
+2. Release bridge 1.5.0 from a commit that contains P37 and P38. `bridge-v1.4.0` (693340f3,
    published 2026-12-03) predates the new launcher and listing fields, and installed copies use
-   `version` to see an update. The coordinating session sets the number with P38's changes.
-3. Create the tracked branch at that release commit (if the proposal is accepted):
-   `git push origin <bridge release commit>:refs/heads/plugin-release`.
-4. Turn on GitHub's private vulnerability reporting for `Broccolito/gptr` (Settings > Advanced
-   Security > Private vulnerability reporting). The directory terms require a way to receive
-   vulnerability reports, and the README sends reporters to the Security tab. It is off today.
+   `version` to see an update. The version moves to 1.5.0 once, at integration.
+3. Create the tracked branch at the 1.5.0 release commit, on the maintainer's word:
+   `git push origin <bridge release commit>:refs/heads/plugin-release`. Protect it: no force
+   push, maintainer only.
+4. Done 2026-12-04: private vulnerability reporting is on for `Broccolito/gptr` (GitHub's API
+   reports it enabled). The directory terms require a way to receive vulnerability reports, and
+   the README sends reporters to the Security tab.
 5. On claude.ai, connect the GitHub account that can push to `Broccolito/gptr`; allow the Claude
    GitHub App and source upload when the portal asks.
 6. The icon is read only the first time the plugin is saved or submitted, so save nothing in the
    portal before the tracked branch has `mcp-bridge/assets/icon.png`.
 
-## Tracked branch (proposal)
+## Tracked branch (accepted, D-403)
 
 Every commit the directory picks up on the tracked branch is validated and scanned, and a passing
 one can be published to every user. `main` carries unreleased bridge and R work between releases,
 and the bridge keeps its version until a release, so new installs could get unreleased code under
-a released version. Proposal:
+a released version. The maintainer accepted on 2026-12-04:
 
 - The directory tracks **`plugin-release`**, a branch that only fast-forwards to the commit of a
   published `bridge-vX.Y.Z` release. Nothing else is ever pushed to it; protect it (no force push,
@@ -85,7 +86,7 @@ a released version. Proposal:
   reads each scan result and selects **Publish**.
 - Per bridge release: raise the version (`scripts/version.py`), release as now, then fast-forward
   `plugin-release` to the release commit. The bridge release steps (`dev/release/mcp-bridge.md`)
-  gain this step once the maintainer agrees.
+  carry this step.
 - Optional, same branch for the self-hosted marketplaces: `claude plugin marketplace add
   Broccolito/gptr@plugin-release` and `codex plugin marketplace add Broccolito/gptr --ref
   plugin-release` would give marketplace users released bridges only. The README keeps `main` until
@@ -126,7 +127,7 @@ short description above and the icon.
 
 | Field | Proposed value |
 | --- | --- |
-| Contact email | `wanjun.gu@ucsf.edu` (already public in `mcp-bridge/pyproject.toml`); the maintainer confirms |
+| Contact email | `wanjun.gu@ucsf.edu` (confirmed by the maintainer 2026-12-04; already public in `mcp-bridge/pyproject.toml`) |
 | Four acknowledgements | read each in the portal before ticking; the docs do not list their text. The notes below map gptr to the policy. |
 
 **Step 5, Review and submit**
@@ -148,7 +149,7 @@ Only Published is installable. Contact: **Get help** in the portal or directory@
 | 2A, 2B Accurate tool descriptions | Three tools (`sessions`, `inspect`, `r`); `r` says it runs any R code. |
 | 2F, 2G No remote or hidden instructions | The one skill, `skills/gptr-live-r/SKILL.md`, is plain text in the plugin. |
 | 3A Privacy policy | README "Privacy", linked as `privacyPolicyUrl`. |
-| 3B Contact and support | Issues; private vulnerability reports (to turn on, step 4 above). |
+| 3B Contact and support | Issues; private vulnerability reports (on since 2026-12-04). |
 | 3C Documentation | README: what it does, setup, what it runs, reads and sends, troubleshooting, limits. |
 | 3D Test account with sample data | No account exists (local only); the README's "Try it" creates the sample data. Reviewer note below. |
 | 3E Three working prompts | README "Try it"; all three ran live in Codex (dev/progress/P37/). |
@@ -187,9 +188,8 @@ Send only if a reviewer asks how to test (through **Get help**), after the maint
 
 ## Open questions for the maintainer
 
-1. Track `plugin-release` as proposed, the release tag, or `main`?
-2. Contact email: `wanjun.gu@ucsf.edu`?
-3. May the private vulnerability reporting be turned on (a repository setting)?
-4. Which bridge version carries P37 and P38 (the next after 1.4.0)?
-5. Ask the directory team first (directory@anthropic.com) how a reviewer should test a plugin
+Answered 2026-12-04: track `plugin-release`; bridge 1.5.0 carries P37 and P38; private
+vulnerability reporting is on; the contact email is `wanjun.gu@ucsf.edu`. Still open:
+
+1. Ask the directory team first (directory@anthropic.com) how a reviewer should test a plugin
    that needs a local R session, or submit and answer when asked? The reviewer note serves either way.

@@ -30,7 +30,7 @@ the Software Directory Terms and Policy, developers.openai.com/plugins):
 | D-400 | the plugins start the bridge with `uv run --locked --script server.py` (a PEP 723 script and its uv lock); uv 0.5.23 or later | P34 plugin launch (D-374) |
 | D-401 | listing metadata: icon `assets/icon.png`, privacy and support URLs; Codex `interface` and `skills`; Codex marketplace category "Data & Analytics" | P34 manifests |
 | D-402 | `mcp-bridge/README.md` is the listing text, for users only; the release steps move to `dev/release/mcp-bridge.md` | - |
-| D-403 | proposed, awaiting the maintainer: the directory tracks `plugin-release`, which only fast-forwards to published bridge releases; auto-publish off | - |
+| D-403 | accepted 2026-12-04: the directory tracks `plugin-release`, which only fast-forwards to published bridge releases; auto-publish off | - |
 | D-404 | OpenAI: no public listing while local MCP is limited to allowlisted partners; Codex users keep the repository's marketplace | - |
 
 Next free decision: D-405 (range D-400 to D-409).
@@ -83,7 +83,8 @@ validator, the bridge suite and the release checks pass. Commit: `docs: describe
 agent of its own`.
 
 ## Task 6 - The maintainer's decisions (open)
-The yes on the packet text; the tracked branch; the contact email; private vulnerability
-reporting; the bridge version that carries P37 and P38; whether to ask OpenAI for allowlisting.
-After the listing is Published: apply `install-drafts.md` and add the branch step to
-`dev/release/mcp-bridge.md`.
+Answered 2026-12-04: the tracked branch `plugin-release` (D-403), bridge 1.5.0, private
+vulnerability reporting (on), the contact email. Open: the yes on the packet text; whether to
+email directory@anthropic.com first; whether to ask OpenAI for allowlisting, and the developer
+name there.
+After the listing is Published: apply `install-drafts.md`.

@@ -11,7 +11,7 @@
   "interface": {
     "displayName": "gptr",
     "shortDescription": "Coding agent in your R session",
-    "longDescription": "gptr is a coding agent that lives inside R, with the model you choose (hosted, private or local), the MCP servers you add and its own permission checks. This plugin lets you work through gptr in an R session you already have open (RStudio, Positron, R.app or a terminal): inspect, analyse, plot and fix the objects in memory without reloading data. gptr checks every call and records each one that runs, so the work can be replayed as an R script. Needs R with the gptr package and uv.",
+    "longDescription": "gptr is a coding agent that lives inside R, with the model you choose (hosted, private or local), the MCP servers you add and its own permission checks. This plugin lets you work through gptr in an R session you already have open (RStudio, Positron, R.app or a terminal): inspect, analyse, plot and fix the objects in memory without reloading data. gptr checks every call and records the code that ran, so the work can be replayed as an R script. Needs R with the gptr package and uv.",
     "developerName": "Wanjun Gu",
     "category": "Data & Analytics",
     "capabilities": ["Interactive", "Read", "Write"],

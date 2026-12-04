@@ -16,6 +16,12 @@ with Latest disabled. Then verify the tag resolves to that commit, verify the pu
 record the tag and digest before any Biorouter catalog change. The catalog switch also requires a
 compatible Biorouter release and the maintainer's approval.
 
+After verifying the public bytes, fast-forward `plugin-release`, the branch Claude's plugin
+directory tracks (D-403), to the release commit: `git push origin <release commit>:refs/heads/plugin-release`,
+never a force push. The branch is protected (no force push, maintainer only). The directory
+validates and scans the new commit; with auto-publish off, select **Publish** at
+https://claude.ai/directory/manage after reading the result.
+
 Keep `v1.3.1` as the GitHub Latest release while older Biorouter clients use `/releases/latest`
 and install its first `.brxt`. The R package has its own full `vX.Y.Z` releases with Latest
 disabled and no bridge assets. Verify `/releases/latest` still resolves to `v1.3.1` after either

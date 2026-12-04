@@ -49,7 +49,7 @@ Listing fields as they stand, checked against the final-submission limits:
 | `name` | `gptr` | 64 |
 | `interface.displayName` | `gptr` | 30 |
 | `interface.shortDescription` | `Coding agent in your R session` (30) | 30 |
-| `interface.longDescription` | 485 characters, in the manifest | 4,000 |
+| `interface.longDescription` | 484 characters, in the manifest | 4,000 |
 | `interface.developerName` | `Wanjun Gu` | 80 |
 | `interface.category` | `Data & Analytics` | one of 13 |
 | `interface.capabilities` | Interactive, Read, Write | 20 |
