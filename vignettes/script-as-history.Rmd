@@ -353,10 +353,13 @@ would ask, the loop stops and keeps the best version. A loop records no block. `
 combine with `agents`, `parallel`, `background` or `.run = FALSE`, and a script that `Rscript`
 runs cannot loop, because R reads that file while it runs.
 
-In JupyterLab, install the `jupyter-collaboration` package to watch the cells change while the
-loop runs; without it, JupyterLab offers to reload the changed file when it next saves the
-notebook. gptr saves the document's editor buffer in RStudio or Positron before the loop starts,
-so the editor shows each change.
+In JupyterLab and Jupyter Notebook the round lines appear under the running cell, and when the
+front end next saves the notebook it says the file changed on disk: choose Revert to load the
+edited cells (Overwrite would put the old code back). With the `jupyter-collaboration` package,
+JupyterLab shows the cells change while the loop runs instead, but the running cell loses its
+lines at the first change; run the notebook again to see how the loop ended. gptr saves the
+document's editor buffer in RStudio or Positron before the loop starts, so the editor shows each
+change.
 
 ## Harness calls and coaching calls
 
