@@ -116,4 +116,4 @@ send or not:
 
 1. Send the allowlisting request (and through which channel), or stay with the self-hosted
    marketplace for now?
-2. Developer name on OpenAI's listing: `Wanjun Gu` (as in the manifests) or the lab?
+Answered 2026-12-04: the developer name on OpenAI's listing is `Wanjun Gu`, as in the manifests.
