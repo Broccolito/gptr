@@ -60,7 +60,7 @@ Listing fields as they stand, checked against the final-submission limits:
 | `keywords` | 4 | 25 |
 | `description` | 379 characters | 1,024 |
 
-## The request to OpenAI (approved to send, 2026-12-04; not sent yet)
+## The request to OpenAI (sent 2026-12-04)
 
 gptr becomes listable only once OpenAI allowlists the maintainer's organization for local MCP
 submissions. The docs name only "your OpenAI representative"; with no representative, the
@@ -137,5 +137,9 @@ Answered 2026-12-04: send the request (approved); it names the organization of t
 publishing account (personal Gmail, which holds the OpenAI/Codex and Anthropic accounts), not the
 UCSF-email account. That account has one organization, "University of California, San
 Francisco"; its ID was read from the platform settings on 2026-12-04 and stays out of this file.
-Nothing is open here until OpenAI answers.
+Sent 2026-12-04 through the help center chat (help.openai.com), signed in as the publishing
+account, with the text above and the ID filled in. OpenAI's AI support answered that it cannot
+allowlist an organization from the chat, pointed to the submission flow
+(developers.openai.com/plugins/deploy/submission), and asked whether the aim is a public
+directory listing or a plugin inside one ChatGPT workspace. Open: the reply to that question.
 Answered 2026-12-04: the developer name on OpenAI's listing is `Wanjun Gu`, as in the manifests.
