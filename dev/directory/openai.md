@@ -60,24 +60,38 @@ Listing fields as they stand, checked against the final-submission limits:
 | `keywords` | 4 | 25 |
 | `description` | 379 characters | 1,024 |
 
-## The request the maintainer could send
+## The request to OpenAI (approved to send, 2026-12-04; not sent yet)
 
 gptr becomes listable only once OpenAI allowlists the maintainer's organization for local MCP
 submissions. The docs name only "your OpenAI representative"; with no representative, the
-nearest channel is OpenAI's help center chat (help.openai.com). Draft, for the maintainer to
-send or not:
+nearest channel is OpenAI's help center chat (help.openai.com), signed in to the OpenAI account
+that owns the organization. The organization ID stays out of this public file. Draft, in the
+maintainer's email voice:
 
-> Subject: Allowlisting request for a local MCP (Desktop only) plugin: gptr
+> Subject: Allowlisting request for a local MCP plugin (Desktop only): gptr
 >
-> I maintain gptr, an open-source coding agent that lives inside R (an R package on CRAN,
-> Apache-2.0, github.com/Broccolito/gptr). Its Codex plugin lets Codex work through gptr in an R
-> session the user already has open: a local stdio MCP server reaches the session on 127.0.0.1,
-> and every call passes gptr's permission checks. It
-> cannot run as a remote server, because the data it works on lives in the user's own R session.
-> The plugin installs today from our repository's marketplace. I would like to submit it to the
-> plugin directory as a Desktop only plugin. My OpenAI Platform organization ID is
-> [ORG ID]. Could you allowlist it for local MCP submissions, or tell me the right channel?
-> Wanjun Gu, Baranzini Lab, UCSF
+> Dear OpenAI Support Team,
+>
+> I hope you are doing well!
+>
+> My name is Wanjun Gu - I am at the Baranzini Lab at UCSF, and I maintain gptr, an open-source
+> coding agent that lives inside R (an R package on CRAN, Apache-2.0,
+> https://github.com/Broccolito/gptr).
+>
+> gptr has a Codex plugin that lets Codex work through gptr in an R session the user already has
+> open. Its MCP server runs locally over stdio and reaches the session on 127.0.0.1, and every
+> call passes gptr's permission checks. It cannot run as a remote server, because the data it
+> works on lives in the user's own R session. Codex users can already install it from our
+> repository's marketplace.
+>
+> I would like to submit it to the plugin directory as a Desktop only plugin. Could you please
+> allowlist my organization for local MCP submissions? My organization ID is [ORG ID]. If this is
+> not the right channel, please let me know where I should send this request.
+>
+> Thank you very much for your help!
+>
+> Best,
+> Wanjun
 
 ## If allowlisted: the submission
 
@@ -114,6 +128,6 @@ send or not:
 
 ## Open questions for the maintainer
 
-1. Send the allowlisting request (and through which channel), or stay with the self-hosted
-   marketplace for now?
+1. Which OpenAI account and organization the request names: the maintainer's sign-in for OpenAI
+   and Codex, or the UCSF-email account. The maintainer approved sending it (2026-12-04).
 Answered 2026-12-04: the developer name on OpenAI's listing is `Wanjun Gu`, as in the manifests.

@@ -190,7 +190,33 @@ Send only if a reviewer asks how to test (through **Get help**), after the maint
 
 Answered 2026-12-04: track `plugin-release`; bridge 1.5.0 carries P37 and P38; private
 vulnerability reporting is on; the contact email is `wanjun.gu@ucsf.edu`; the packet and README
-text are approved. Still open:
+text are approved; submit, and answer a reviewer when asked. The email below is drafted and held.
+Nothing is open here.
 
-1. Ask the directory team first (directory@anthropic.com) how a reviewer should test a plugin
-   that needs a local R session, or submit and answer when asked? The reviewer note serves either way.
+## Email to directory@anthropic.com (drafted, held)
+
+From `wanjun.gu@ucsf.edu`, only on the maintainer's word:
+
+> Subject: Reviewing a plugin that needs a local R session: gptr
+>
+> Dear Claude Directory Team,
+>
+> I hope you are doing well!
+>
+> My name is Wanjun Gu - I am at the Baranzini Lab at UCSF, and I maintain gptr, an open-source
+> coding agent that lives inside R (an R package on CRAN, Apache-2.0). I am preparing to submit
+> its plugin to Claude's plugin directory from https://github.com/Broccolito/gptr (folder
+> mcp-bridge).
+>
+> The plugin lets Claude Code work through gptr in an R session the user already has open. Its
+> MCP server runs locally and reaches that session on 127.0.0.1, so there is no hosted service or
+> account to test with. A reviewer would need R with gptr and uv - the README's "Try it" section
+> creates sample data, and three example prompts exercise all three tools.
+>
+> Would this setup work for your review, or would you like something else with the submission,
+> such as a recorded demo? Please let me know!
+>
+> Thank you very much for your time!
+>
+> Best,
+> Wanjun
