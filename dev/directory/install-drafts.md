@@ -67,6 +67,24 @@ The rest of the section stays. Its tool names (`mcp__plugin_gptr_gptr__...`) are
 repository install; check the names a synced install shows (`claude mcp list`) before publishing
 this text.
 
+## mcp-bridge/README.md, "Install > Other MCP clients"
+
+After the first PyPI and MCP Registry publish (D-405, `community-listings.md`), add after
+"Install > Codex":
+
+````markdown
+### Other MCP clients
+
+Any client that starts local (stdio) MCP servers runs the bridge from PyPI with `uvx gptragent`,
+for example:
+
+```json
+{"mcpServers": {"gptr": {"command": "uvx", "args": ["gptragent"]}}}
+```
+
+Allow long tool calls if the client has a limit; the plugins use 300 seconds.
+````
+
 ## pkgdown site
 
 The site renders README.md and the vignette, so the two drafts above cover it. No `_pkgdown.yml`

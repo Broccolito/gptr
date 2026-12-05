@@ -11445,3 +11445,15 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   repository's marketplace. The allowlisting request is drafted for the maintainer, not sent.
 - Contract-visible: none.
 - Tests: none. Packet: dev/directory/openai.md.
+
+## D-405 - P37 Community listings: awesome-codex-plugins and the MCP Registry (proposed, 2026-12-04)
+- Rule (proposed): list the Codex plugin in hashgraph-online/awesome-codex-plugins (one README line;
+  its scan needs 75 of 100). Publish the bridge to PyPI as `gptragent` with each bridge release and
+  register it in the official MCP Registry as `io.github.Broccolito/gptr` (`mcp-bridge/server.json`,
+  ownership marker in the README), so any MCP client runs it with `uvx gptragent`. The wheel carries
+  `r/attach.R`; `scripts/version.py` moves server.json's versions and `build_brxt.py` checks them.
+  `.github/SECURITY.md` names the supported releases and the private reporting route.
+- Contract-visible: none; `uvx gptragent` runs the same bridge as the bundles.
+- Tests: the bridge suite and `build_brxt.py --check`; server.json against the 2025-12-11 schema;
+  a built wheel answers `initialize` and lists the three tools; plugin-scanner 3.61.0 scores 86.
+  Packet: dev/directory/community-listings.md.

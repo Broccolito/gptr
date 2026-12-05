@@ -22,6 +22,11 @@ never a force push. The branch is protected (no force push, maintainer only). Th
 validates and scans the new commit; with auto-publish off, select **Publish** at
 https://claude.ai/directory/manage after reading the result.
 
+Once D-405 is accepted, publish the same commit to PyPI and the MCP Registry. From `mcp-bridge/`:
+`uv build`, then `uv publish` to PyPI as `gptragent`; then `mcp-publisher login github` and
+`mcp-publisher publish`, which reads `server.json`. Check the entry at
+`https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.Broccolito/gptr`.
+
 Keep `v1.3.1` as the GitHub Latest release while older Biorouter clients use `/releases/latest`
 and install its first `.brxt`. The R package has its own full `vX.Y.Z` releases with Latest
 disabled and no bridge assets. Verify `/releases/latest` still resolves to `v1.3.1` after either

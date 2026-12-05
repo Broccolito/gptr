@@ -32,12 +32,14 @@ the Software Directory Terms and Policy, developers.openai.com/plugins):
 | D-402 | `mcp-bridge/README.md` is the listing text, for users only; the release steps move to `dev/release/mcp-bridge.md` | - |
 | D-403 | accepted 2026-12-04: the directory tracks `plugin-release`, which only fast-forwards to published bridge releases; auto-publish off | - |
 | D-404 | OpenAI: no public listing while local MCP is limited to allowlisted partners; Codex users keep the repository's marketplace | - |
+| D-405 | proposed: awesome-codex-plugins entry; the bridge on PyPI as `gptragent` and in the MCP Registry as `io.github.Broccolito/gptr` | - |
 
-Next free decision: D-405 (range D-400 to D-409).
+Next free decision: D-406 (range D-400 to D-409).
 
 **Depends on:** P34 (the plugins), P38 (version-agnostic bridge, same 1.4.0 branch). **Milestone:**
 1.4.0. **Owner split:** this plan owns the plugin manifests, the marketplace files,
-`mcp-bridge/README.md`, `NOTICE` and `mcp-bridge/skills/`; P38 (gptr-compat) agreed to this plan's
+`mcp-bridge/README.md`, `NOTICE`, `mcp-bridge/skills/` and, for D-405, `mcp-bridge/server.json`,
+the wheel's `force-include` and the server.json lines of `mcp-bridge/scripts/`; P38 (gptr-compat) agreed to this plan's
 `server.py`, `server.py.lock` and the launcher lines of `mcp-bridge/tests/test_plugins.py`.
 
 ## Task 1 - Provenance credits
@@ -82,9 +84,20 @@ started intro, the site description and DESCRIPTION; draft the GitHub About text
 validator, the bridge suite and the release checks pass. Commit: `docs: describe gptr as a coding
 agent of its own`.
 
+## Task 8 - Community listings
+The maintainer (2026-12-04): make gptr as available to Codex users as policy allows. Prepare an
+awesome-codex-plugins entry and the MCP Registry entry (D-405): `.github/SECURITY.md`,
+`mcp-bridge/server.json`, the README's registry marker, `r/attach.R` in the wheel, server.json in
+`version.py` and `build_brxt.py`, the packet `dev/directory/community-listings.md`, the release
+step and the install draft. Acceptance: the scanner scores at least 75, server.json validates, a
+built wheel serves the three tools, the bridge suite and release checks pass. Commit:
+`feat(bridge): P37 prepare the awesome-codex-plugins and MCP Registry listings`.
+
 ## Task 6 - The maintainer's decisions (open)
 Answered 2026-12-04: the tracked branch `plugin-release` (D-403), bridge 1.5.0, private
-vulnerability reporting (on), the contact email, the packet and README text. Open: whether to
+vulnerability reporting (on), the contact email, the packet and README text. Open:
 OpenAI's answer to the allowlisting request (sent 2026-12-04; developer name Wanjun Gu). Submit to Claude's directory and answer a reviewer when asked; the email to
 directory@anthropic.com is drafted and held.
-After the listing is Published: apply `install-drafts.md`.
+After the listing is Published: apply `install-drafts.md`. D-405: the awesome-codex-plugins pull
+request (after this branch reaches `main`), a PyPI account, and the first PyPI and registry publish
+at bridge 1.5.0.

@@ -13,6 +13,7 @@ so the work can be replayed as a script. In Claude Code and Codex it is the plug
 Biorouter, the extension gptr Agent.
 
 Current version: **1.4.0**
+<!-- mcp-name: io.github.Broccolito/gptr -->
 
 The bridge and the gptr R package have independent versions and release schedules.
 
