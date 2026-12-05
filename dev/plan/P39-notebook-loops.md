@@ -34,10 +34,11 @@ The before-runs of 2026-12-04 (evidence in `dev/progress/P39.md`) found nine gap
 | D-422 | The re-run is the model's code by proxy: gptr gates it as an `r` call of the session that nobody can approve at that moment (the idle gate of served R, IC-57). Auto and yolo run it; a mode or rule that would ask stops the loop with the best text kept and says why. | IC-53 |
 | D-423 | A loop may write the notebook open in its Jupyter kernel (IC-50 stays for recording). gptr's edit tool edits a notebook's code cells by their source text in a loop. JupyterLab and Jupyter Notebook show the round lines and offer to reload the file on their next save (Revert loads the edits); with jupyter-collaboration JupyterLab shows the edits live, but the running cell loses its lines. In a notebook the first message says that the edit tool matches cell source text. | IC-50 |
 | D-424 | In RStudio, after each round and a restore, gptr writes the file's text into the document's editor buffer and saves it, when that editor is active and still holds the text the loop last showed (RStudio reloads a changed file only when its window gains focus). The loop prints its own lines rather than signalling messages: RStudio's inline chunk output drops a chunk's messages once its code drew on an off-screen device, as each re-run does. Without rstudioapi in RStudio or Positron the refusal names the package. | D-420 |
+| D-425 | The re-run and the brief leave out the statements above the call that call peter() and their recorded blocks (re-run, each would ask its model again, or refuse as a second loop). A loop's record key adds the call's place counted from the document's end, so identical loop calls keep separate records. Loop records outside any `.gptr/` are temporary files for `gptr_cache()`. A decision-only model is refused by the session's own check (IC-74) before any request. | D-420 |
 
-Next free decision: D-425.
+Next free decision: D-426.
 
-**Depends on:** P15 (documents), P36. **Milestone:** after 1.3.2.
+**Depends on:** P15 (documents), P36. **Milestone:** 1.4.0.
 
 ## Global constraints
 
@@ -66,8 +67,9 @@ yardstick, ggplot2, IRkernel) live only in the isolated library `tmp/p39/rlib`.
 
 | Row | Command | Actual | Status |
 |---|---|---|---|
-| 1 | `devtools::test(filter = "doc-loop")` | FAIL 0, PASS 54 | done |
-| 2 | `devtools::test(filter = "doc-|gateway|capture")` | FAIL 0, PASS 4559 | done |
+| 1 | `devtools::test(filter = "doc-loop")` | FAIL 0, PASS 69 | done |
+| 2 | `devtools::test(filter = "doc-|gateway|capture")` | FAIL 0, PASS 4559 before the review fixes; after them within row 6 | done |
 | 3 | `GPTR_LIVE_TESTS=true` loop on the Rmd fixture (codex route) | `test-live-cli.R` loop test: FAIL 0, PASS 2; the credit fixtures live in task 4 | done |
 | 4 | front ends of task 4, screenshots in `dev/progress/P39/` | render, quarto render, quarto preview, JupyterLab with and without collaboration, Notebook 7, RStudio | done |
 | 5 | lint of the changed files | 0 lints in `R/doc-loop.R`, `R/doc-locate.R` and their tests, beside the `object_usage_linter` notes on package helpers that HEAD has too | done |
+| 6 | `Rscript --vanilla dev/ci/isolated-check.R test ''` (full suite) | FAIL 0, WARN 0, SKIP 80, PASS 45303 | done |
