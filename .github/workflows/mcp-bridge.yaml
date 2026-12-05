@@ -138,8 +138,8 @@ jobs:
         run: uv run python -m unittest tests.test_live tests.test_attach -v
 
   # Published versions on either side (D-411): this bridge with every published gptr (live-cran
-  # follows whichever CRAN serves now), and the published legacy bridge (Biorouter's gptragent v1.3.1, whose bundle
-  # holds the tag's src/ and r/) with this checkout's gptr
+  # follows whichever CRAN serves now), and the published legacy bridge (Biorouter's gptragent
+  # v1.3.1, whose bundle holds the tag's src/ and r/) with this checkout's gptr
   live-versions:
     runs-on: ubuntu-latest
     name: mcp-bridge live (bridge ${{ matrix.bridge }}, gptr ${{ matrix.gptr }})

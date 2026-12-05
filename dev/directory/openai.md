@@ -1,8 +1,9 @@
 # OpenAI's plugin directory (ChatGPT and Codex): gptr packet
 
-**Status (2026-12-04):** gptr cannot be listed yet. Nothing is submitted, and no portal draft or
-request is sent. This file records what OpenAI offers, what is ready, and the one request the
-maintainer could send. Plan P37, decision D-404.
+**Status (2026-12-04):** gptr cannot be listed yet. The allowlisting request was sent through
+OpenAI's help center chat on 2026-12-04 and escalated to a human specialist, whose answer is
+pending; nothing is submitted. This file records what OpenAI offers, what is ready, and the
+request. Plan P37, decision D-404.
 
 ## What OpenAI runs
 
@@ -134,15 +135,14 @@ bound), read 2026-12-04: 12,480 from 2024-01-01 to 2026-12-03 (2024: 4,642; 2025
 ## Open questions for the maintainer
 
 Answered 2026-12-04: send the request (approved); it names the organization of the maintainer's
-publishing account (personal Gmail, which holds the OpenAI/Codex and Anthropic accounts), not the
-UCSF-email account. That account has one organization, "University of California, San
-Francisco"; its ID was read from the platform settings on 2026-12-04 and stays out of this file.
-Sent 2026-12-04 through the help center chat (help.openai.com), signed in as the publishing
-account, with the text above and the ID filled in. OpenAI's AI support answered that it cannot
-allowlist an organization from the chat, pointed to the submission flow
-(developers.openai.com/plugins/deploy/submission), and asked whether the aim is a public
-directory listing or a plugin inside one ChatGPT workspace. The reply, on the maintainer's yes:
-a public listing, and a request to pass it to the team that approves local MCP partners. The
-chat was then escalated to a human specialist, who answers in the chat and by email within a
-few days. Open: that answer.
+publishing account, not the UCSF-email account. That account has one organization, "University of
+California, San Francisco"; its ID was read from the platform settings on 2026-12-04 and stays out
+of this file. Sent 2026-12-04 through the help center chat (help.openai.com), signed in as the
+publishing account, with the text above and the ID filled in. OpenAI's AI support answered that it
+cannot allowlist an organization from the chat, pointed to the submission flow
+(developers.openai.com/plugins/deploy/submission), and asked whether the aim is a public directory
+listing or a plugin inside one ChatGPT workspace. The reply, on the maintainer's yes: a public
+listing, and a request to pass it to the team that approves local MCP partners. The chat was then
+escalated to a human specialist, who answers in the chat and by email within a few days. Open: that
+answer.
 Answered 2026-12-04: the developer name on OpenAI's listing is `Wanjun Gu`, as in the manifests.

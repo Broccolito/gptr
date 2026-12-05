@@ -1,8 +1,9 @@
 # Claude's plugin directory: gptr submission packet
 
-**Status (2026-12-04):** ready for the maintainer's review. Nothing is submitted and no portal
+**Status (2026-12-04):** approved by the maintainer (fc071e4f). Nothing is submitted and no portal
 draft is saved. The maintainer submits from https://claude.ai/directory/manage on their Ultra
-account, after approving the text below. Plan P37, decisions D-400 to D-404.
+account once bridge 1.5.0 is released and `plugin-release` points to it. Plan P37, decisions
+D-400 to D-404.
 
 ## What is submitted
 
@@ -60,16 +61,16 @@ user's computer; untested here.
 1. Done 2026-12-04: the maintainer approved this packet's text and the README as of fc071e4f.
 2. Release bridge 1.5.0 from a commit that contains P37 and P38. `bridge-v1.4.0` (693340f3,
    published 2026-12-03) predates the new launcher and listing fields, and installed copies use
-   `version` to see an update. The version moves to 1.5.0 once, at integration.
+   `version` to see an update. Integration set 1.5.0, shared with the R package (D-426).
 3. Create the tracked branch at the 1.5.0 release commit, on the maintainer's word:
    `git push origin <bridge release commit>:refs/heads/plugin-release`. Protect it: no force
    push, maintainer only.
 4. Done 2026-12-04: private vulnerability reporting is on for `Broccolito/gptr` (GitHub's API
    reports it enabled). The directory terms require a way to receive vulnerability reports, and
    the README sends reporters to the Security tab.
-5. Sign in to claude.ai with the maintainer's publishing account (the personal Gmail one, which
-   holds the Anthropic and OpenAI accounts), then connect the GitHub account that can push to `Broccolito/gptr`; allow the Claude
-   GitHub App and source upload when the portal asks.
+5. Sign in to claude.ai with the maintainer's publishing account, then connect the GitHub account
+   that can push to `Broccolito/gptr`; allow the Claude GitHub App and source upload when the
+   portal asks.
 6. The icon is read only the first time the plugin is saved or submitted, so save nothing in the
    portal before the tracked branch has `mcp-bridge/assets/icon.png`.
 
@@ -196,8 +197,8 @@ Nothing is open here.
 
 ## Email to directory@anthropic.com (drafted, held)
 
-From the maintainer's publishing account (personal Gmail), only on the maintainer's word. The
-listing's contact email stays `wanjun.gu@ucsf.edu`.
+From the maintainer's publishing account, only on the maintainer's word. The listing's contact
+email stays `wanjun.gu@ucsf.edu`.
 
 > Subject: Reviewing a plugin that needs a local R session: gptr
 >

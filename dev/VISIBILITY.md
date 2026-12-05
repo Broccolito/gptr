@@ -5,10 +5,10 @@
 > **Status:** Current, 2026-12-04. Update it whenever an item moves.
 > **Audience:** the maintainer and any agent picking up gptr's visibility work.
 
-**Plan (maintainer, 2026-12-04).** No more announcements for 1.3.x. gptr 1.4.0 brings the new
-integrations (the plugin in Claude's directory, a Codex plugin, notebook self-improvement loops), and
-its release is when announcing starts. Posts already made for 1.3.0 stay as they are; readers find
-the newer versions.
+**Plan (maintainer, 2026-12-04).** No more announcements for 1.3.x. gptr 1.5.0 (one number for the
+R package and the bridge, D-426) brings the new integrations (the plugin in Claude's directory, a
+Codex plugin, notebook improvement loops with `peter(until =)`), and its release is when announcing
+starts. Posts already made for 1.3.0 stay as they are; readers find the newer versions.
 
 Evidence and earlier notes: the 2026-12-03 baseline (25 queries), research notes and the first
 owner checklist are in `/Users/wgu/biorouter-runs/campaign-2026-12-01-master/seo/gptr/`; the
@@ -33,19 +33,20 @@ standing skill and the gptr case study are in `/Users/wgu/Desktop/seo-skill` (`B
   the editors (weekly freeze Sunday GMT; 1.3.0 eligibility ends about 2026-12-11). No follow-up
   needed either way.
 
-## For the 1.4.0 release
+## For the 1.5.0 release
 
-1. **CRAN.** Submit 1.4.0 once CRAN reopens after its winter break (usually about Dec 22 to Jan 7;
+1. **CRAN.** Submit 1.5.0 once CRAN reopens after its winter break (usually about Dec 22 to Jan 7;
    check https://cran.r-project.org/submit.html). The new DESCRIPTION wording, keywords and guide
    titles reach CRAN, its mirrors and rdrr.io only then; they still show the 0.7.0 title.
-2. **Announce after CRAN publishes 1.4.0**, with the drafts below updated to 1.4.0's highlights:
+2. **Announce after CRAN publishes 1.5.0**, with the drafts below checked against NEWS (name
+   Claude's directory only once the listing is Published):
    R Weekly (Updated Packages), Posit Community showcase, Bluesky and Mastodon, the
    ReproducibleResearch CRAN Task View issue, and Stack Overflow answers where gptr genuinely fits.
 3. **Directories.** The plugin listing in Claude's directory (`claude.ai/directory/manage`, plugin
    bundle from this repository) and the Codex equivalent. Each gets its own listing text; link both
    from the README and the site.
 4. **Re-measure** the 25 baseline queries: first on 2027-01-14 (scheduled task
-   `gptr-seo-remeasure`, runs only while the Claude app is open), again 4 to 8 weeks after 1.4.0.
+   `gptr-seo-remeasure`, runs only while the Claude app is open), again 4 to 8 weeks after 1.5.0.
 
 ## Decisions for the maintainer
 
@@ -57,29 +58,31 @@ standing skill and the gptr case study are in `/Users/wgu/Desktop/seo-skill` (`B
   so `CLAUDE.md`, `AGENTS.md`, `.claude/`, the sync scripts and `.DS_Store` are served publicly. A
   scan found no secrets.
 
-## Drafts (unposted; update version and highlights at 1.4.0)
+## Drafts (unposted, for 1.5.0)
 
 ### R Weekly, Updated Packages
 
 ```
-+ [gptr 1.4.0](https://broccolito.github.io/gptr/) - LLM agents that work on the objects in your live R session, with Claude, OpenAI, Gemini, Ollama or a Claude Code or Codex login; typed decisions with probabilities; agent calls recorded as R scripts you can replay without model calls.
++ [gptr 1.5.0](https://broccolito.github.io/gptr/) - a coding agent inside your R session that works on the objects in memory, with Claude, OpenAI, Gemini, Ollama or a Claude Code or Codex login; typed decisions with probabilities; agent calls recorded as R scripts you can replay without model calls; new: gptr's plugin in Claude's plugin directory and for Codex, and notebook improvement loops (`peter(until =)`).
 ```
 
 ### Posit Community, Community Showcase
 
-Title: gptr: LLM agents that work on the objects in your R session
+Title: gptr: a coding agent inside your R session
 
-> I maintain gptr, now on CRAN (1.4.0). `peter()` runs a language model agent inside your current
-> R session, so it works on the data frames and models you already have in memory, with no export
-> to files first.
+> I maintain gptr, a coding agent like Claude Code or Codex that lives inside R; 1.5.0 is now on
+> CRAN. `peter()` works in your current R session, on the data frames and models you already have
+> in memory, with no export to files first.
 >
 > - Agents or typed decisions: chat with Claude, OpenAI, Gemini or a local Ollama model, or get one
 >   logical, label or score per input with model probabilities.
 > - A record you can rerun: agent calls and the R code they ran are written into an R script,
 >   R Markdown, Quarto or Jupyter, and replay without model calls.
 > - Works with Claude Code and Codex: serve your session over MCP and let them work on the same
->   objects.
-> - [1.4.0 highlights: directory plugins, notebook self-improvement loops]
+>   objects through gptr's plugin, new in Claude's plugin directory and ready for Codex.
+> - Notebook improvement loops (new): `peter("...", until = auc >= 0.85)` in the last chunk of an
+>   R Markdown, Quarto or Jupyter notebook edits the chunks above, runs them again and stops at
+>   the target.
 >
 > Install with `install.packages("gptr")`; the getting-started guide runs offline:
 > https://broccolito.github.io/gptr/articles/getting-started.html
@@ -89,18 +92,18 @@ Title: gptr: LLM agents that work on the objects in your R session
 ### Bluesky and Mastodon (under 300 characters)
 
 ```
-gptr 1.4.0 is on CRAN: LLM agents that work on the objects already in your R session. Claude, OpenAI, Gemini, Ollama, or your Claude Code or Codex login. Typed decisions with probabilities, and every agent call recorded as a script you can rerun. https://broccolito.github.io/gptr/ #rstats
+gptr 1.5.0 is on CRAN: a coding agent inside your R session, with Claude, OpenAI, Gemini, Ollama, or your Claude Code or Codex login. New: gptr's plugin in Claude's directory and for Codex, and notebooks that improve themselves with peter(until =). https://broccolito.github.io/gptr/ #rstats
 ```
 
 ### CRAN Task View ReproducibleResearch (GitHub issue on cran-task-views/ReproducibleResearch)
 
 > **Title:** Suggest gptr for recording and replaying analyses
 >
-> gptr (https://CRAN.R-project.org/package=gptr) runs language model agents in an R session and
-> records each top-level agent call, with the R code it executed, into R scripts, R Markdown and
-> Quarto documents or Jupyter notebooks. Recorded R scripts replay without model calls when the
-> inputs and packages are available, and can be exported as ordinary R scripts. It may fit the
-> section on literate programming or on recording workflows.
+> gptr (https://CRAN.R-project.org/package=gptr) is a coding agent inside R. It records each
+> top-level agent call, with the R code it executed, into R scripts, R Markdown and Quarto
+> documents or Jupyter notebooks. Recorded R scripts replay without model calls when the inputs
+> and packages are available, and can be exported as ordinary R scripts. It may fit the section
+> on literate programming or on recording workflows.
 >
 > Suggested entry: `r pkg("gptr")` records language model agent calls and the R code they execute
 > in R scripts, R Markdown, Quarto or Jupyter, and replays recorded scripts without model calls.

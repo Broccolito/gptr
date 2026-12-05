@@ -11442,7 +11442,8 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Rule: OpenAI's plugin directory (ChatGPT and Codex) lists remote MCP servers, and local (stdio)
   ones only for organizations its staff allowlist ("Local MCP submissions are limited to approved
   partners"). gptr's server is local by design, so Codex users keep installing from the
-  repository's marketplace. The allowlisting request is drafted for the maintainer, not sent.
+  repository's marketplace. The allowlisting request went through OpenAI's help center chat on
+  2026-12-04 and was escalated to a human specialist; the answer is pending.
 - Contract-visible: none.
 - Tests: none. Packet: dev/directory/openai.md.
 
@@ -11457,6 +11458,7 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Tests: the bridge suite and `build_brxt.py --check`; server.json against the 2025-12-11 schema;
   a built wheel answers `initialize` and lists the three tools; plugin-scanner 3.61.0 scores 86.
   Packet: dev/directory/community-listings.md.
+
 ## D-410 - P38 Records and serverInfo name the gptr that runs (2026-12-04)
 - Rule: the discovery record's `gptr_version`, the record `r/attach.R` writes for gptr 1.0 and 1.1,
   and gptr's MCP `serverInfo`/`clientInfo` give the version of the loaded gptr namespace
@@ -11466,8 +11468,8 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   the read-only check it uses for gptr 1.0 and 1.1, so inspect and the session overview were
   refused; bridge 1.3.1's overview failed the same way. Found by the P38 matrix.
 - Contract-visible: the record's fields, format and path are unchanged; only the value is right
-  in that case. Ships in R 1.4.0 and bridge 1.5.0 (the maintainer's choice of next versions,
-  2026-12-04); earlier bridges keep the old `r/attach.R`.
+  in that case. Ships in 1.5.0 of both the R package and the bridge (D-426); earlier bridges
+  keep the old `r/attach.R`.
 - Tests: test-mcp-advertise.R (a mocked installed version does not reach the record),
   mcp-bridge/tests/test_attach.py (a stub updated on disk under the loaded one), and the matrix
   check `upgraded_on_disk`.
@@ -11478,13 +11480,14 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   never on CRAN), and those of the published legacy bridge v1.3.1 (Biorouter's gptragent bundle,
   whose src/ and r/ are the tag's, checked byte for byte on 2026-12-04) against this checkout's
   gptr, one job per pairing. `live-cran` follows whichever gptr CRAN serves now, so 1.3.0 stays
-  covered after R 1.4.0 replaces it there. Staging a bridge release needs all of them.
+  covered after R 1.5.0 replaces it there. Staging a bridge release needs all of them.
   `R/mcp-client.R`, which writes the record's version, joins the workflow's paths. The P38 matrix
   (`dev/progress/P38/compat_matrix.py`: bridges x gptr versions x Claude Code, Codex and
   Biorouter) is rerun before each bridge or R release.
 - Contract-visible: none.
 - Tests: the job's two steps ran locally on 2026-12-04 (1.0.0 and 1.2.0 installed into a private
   library; v1.3.1's live tests against this checkout's gptr: 12 tests OK).
+
 ## D-420 - P39 peter(until =): a document's improvement loop (2026-12-04)
 - Rule: `peter(until =)` takes an R expression, kept unevaluated and evaluated in `envir`. A
   top-level call with `until` in a document (an Rmd or qmd chunk, a notebook cell, a script run
@@ -11568,3 +11571,18 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   classifier loop's refusal is the kernel's "decision-only (classifier) model" error.
 - Tests: test-doc-loop (an earlier `peter()` call, two loops, two identical loops, the cache, a
   classifier model); test-arch-layers (`doc-loop.R` in the layer table).
+
+## D-426 - 1.5.0 One version number for the R package and the bridge (2026-12-04)
+- Rule: the R package and gptr's MCP bridge share one version number at each joint release
+  (1.5.0, 1.6.0, ...); a fix to only one of them raises just its patch number (for example bridge
+  1.5.1 while R stays 1.5.0), and a published version is never reused. They stay separate GitHub
+  releases with Latest disabled, and GitHub Latest stays on the legacy `v1.3.1` for older
+  Biorouter updaters. The maintainer chose one announced number; it replaces PR #134's fully
+  independent numbering, under which this release was planned as R 1.4.0 and bridge 1.5.0.
+  Bridge 1.4.0 is published (prerelease `bridge-v1.4.0`, 2026-12-03) and stays as it is, so 1.5.0
+  is the first number both can take: R goes from 1.3.2 to 1.5.0. Neither 1.3.2 nor 1.4.0 was
+  released as an R package (CRAN has 1.3.0; no tag), and CRAN accepts a skipped version.
+- Contract-visible: DESCRIPTION's `Version`; the bridge's manifests, package and lock through
+  `scripts/version.py`; NEWS, one `# gptr 1.5.0` section; CLAUDE.md "Release policy".
+- Tests: the bridge suite, 148 OK; `build_brxt.py --check --previous` against v1.3.1's
+  `gptragent.brxt`, and the gptr-named build against bridge-v1.4.0's `gptr-1.4.0.brxt`, both pass.

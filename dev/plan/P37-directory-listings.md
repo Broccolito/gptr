@@ -1,7 +1,7 @@
 # P37 Directory listings: gptr's plugin in Claude's directory and OpenAI's (2026-12-04)
 
 **Goal:** gptr's plugin is ready for Claude's plugin directory, and the Codex/OpenAI equivalent is
-found and prepared. The maintainer (2026-12-04): skip 1.3.x; 1.4.0 carries "a gptr plugin listed
+found and prepared. The maintainer (2026-12-04): skip 1.3.x; 1.5.0 carries "a gptr plugin listed
 in Claude's official directory plus the Codex equivalent". Agents never submit, save a portal
 draft or post; the maintainer submits from https://claude.ai/directory/manage on their Ultra
 account after a yes on the exact text.
@@ -36,8 +36,8 @@ the Software Directory Terms and Policy, developers.openai.com/plugins):
 
 Next free decision: D-406 (range D-400 to D-409).
 
-**Depends on:** P34 (the plugins), P38 (version-agnostic bridge, same 1.4.0 branch). **Milestone:**
-1.4.0. **Owner split:** this plan owns the plugin manifests, the marketplace files,
+**Depends on:** P34 (the plugins), P38 (version-agnostic bridge, same 1.5.0 branch). **Milestone:**
+1.5.0. **Owner split:** this plan owns the plugin manifests, the marketplace files,
 `mcp-bridge/README.md`, `NOTICE`, `mcp-bridge/skills/` and, for D-405, `mcp-bridge/server.json`,
 the wheel's `force-include` and the server.json lines of `mcp-bridge/scripts/`; P38 (gptr-compat) agreed to this plan's
 `server.py`, `server.py.lock` and the launcher lines of `mcp-bridge/tests/test_plugins.py`.

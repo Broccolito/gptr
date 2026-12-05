@@ -1,4 +1,38 @@
-## Current checkpoint — gptr 1.3.1 published on GitHub, 1.3.0 at CRAN, 2026-11-27
+## Current checkpoint — gptr 1.5.0 release branch, 2026-12-04
+
+CRAN has gptr 1.3.0, and GitHub Latest stays on the legacy `v1.3.1` for older Biorouter updaters.
+`main` (f68ec74f) holds R 1.3.2, never released, and bridge 1.4.0, published as the prerelease
+`bridge-v1.4.0` (693340f3, 2026-12-03). `claude/v1.5.0` merges three plans over it: P37 directory
+listings ([plan](plan/P37-directory-listings.md), [log](progress/P37.md), D-400..D-405), P38
+plugins across gptr versions ([plan](plan/P38-plugin-version-compat.md), [log](progress/P38.md),
+D-410, D-411) and P39 notebook improvement loops, `peter(until =)`
+([plan](plan/P39-notebook-loops.md), [log](progress/P39.md), D-420..D-425). The R package and the
+bridge are both 1.5.0 (df8bf8d2, D-426), with one NEWS section.
+
+- Review and fix pass: [progress/review-1.4.0.md](progress/review-1.4.0.md). 18 findings:
+  R140-01..15 fixed in each plan's session and verified, R140-16..18 (versions, index,
+  checkpoints) done on this branch; the fix pass's further findings R140-19..23 are handled here
+  (R140-23 accepted).
+- Checks on the trial merge of the fixed branches (ad973b75): R suite FAIL 0 | SKIP 80 | PASS
+  45304; bridge 148 OK (12 skipped); lint clean. P38's combined matrix (its merge d03580e5):
+  669 of 690 checks pass, 0 fail, 21 not applicable. After the bump, `build_brxt.py --check
+  --previous` passes against v1.3.1's `gptragent.brxt` and, for the gptr-named build,
+  bridge-v1.4.0's `gptr-1.4.0.brxt`. `R CMD check --as-cran` is to be rerun on this branch.
+- Waits for the maintainer: CI and the merge of this branch's PR; the `bridge-v1.5.0`
+  prerelease; the `plugin-release` fast-forward (D-403), then the Claude directory submission
+  ([packet](directory/claude-directory.md)) and whether to email the directory first; D-405
+  ([packet](directory/community-listings.md)): the awesome-codex-plugins PR once this is on
+  `main`, the maintainer's PyPI account, then PyPI and the MCP Registry at bridge 1.5.0; the R
+  `v1.5.0` tag and CRAN after CRAN's winter break (about Dec 22 to Jan 7), then the
+  announcements in [VISIBILITY.md](VISIBILITY.md). Agents never tag, publish or submit the R
+  package, and submit nothing to a directory, PyPI or a registry without the maintainer.
+- Open: OpenAI's human specialist's answer to the allowlisting request
+  ([packet](directory/openai.md), D-404); the per-serve nonce
+  ([proposal](progress/P38/nonce-proposal.md)), the commit-trailer policy, an R Journal paper, an
+  LLM CRAN Task View and the personal-site cleanup, all the maintainer's decisions; P39 G13 (one
+  RStudio run whose editor kept round 1's code after round 2, not reproduced); PR #136 (IndexNow).
+
+## Historical checkpoint — gptr 1.3.1 published on GitHub, 1.3.0 at CRAN, 2026-11-27
 
 gptr 1.1.0 is on CRAN; 1.2.0 (0280d953) was not submitted, so 1.3.0 carries it. On the
 maintainer's word ("merge when green"), PR #125 merged `claude/v1.3.0` into `main` (a78ca77e,

@@ -4,9 +4,9 @@
 gptr R package the user's session runs, older or newer than the plugin, and refuse only what that
 session cannot do, with a message that says so. The maintainer (2026-12-04): the plugins "must not
 depend on the exact gptr R version ... The plugin finds the best match and keeps working, and only
-operations the R side cannot support are refused, with a clear message." The next releases, chosen by
-the maintainer on 2026-12-04: R package 1.4.0 and bridge 1.5.0, versioned and released apart
-(CLAUDE.md "Release policy"); both bumps happen once, at integration.
+operations the R side cannot support are refused, with a clear message." The next release, chosen by
+the maintainer on 2026-12-04: 1.5.0 for both the R package and the bridge, released apart
+(D-426, CLAUDE.md "Release policy"); the bump happens once, at integration.
 
 The survey of 2026-12-04 (main f68ec74f, bridge 1.4.0 from PR #134): the bridge negotiates the MCP
 protocol, checks the tools the record lists and the server's `tools/list`, reads record format 1
@@ -28,7 +28,7 @@ that runs.
 
 Next free decision in this plan's range: D-412.
 
-**Depends on:** P34, PR #134. **Milestone:** 1.4.0. **Siblings:** P37 (directory listings) owns
+**Depends on:** P34, PR #134. **Milestone:** 1.5.0. **Siblings:** P37 (directory listings) owns
 the manifests and the plugin launcher; its launcher (`uv run --locked --script server.py`) is a
 column of the final matrix.
 
