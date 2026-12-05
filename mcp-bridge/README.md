@@ -12,7 +12,7 @@ reloading data. Every call passes gptr's permission checks, and gptr records the
 so the work can be replayed as a script. In Claude Code and Codex it is the plugin `gptr`; in
 Biorouter, the extension gptr Agent.
 
-Current version: **1.5.0**
+Current version: **1.5.0** (release `bridge-v1.5.0`)
 <!-- mcp-name: io.github.Broccolito/gptr -->
 
 The bridge and the gptr R package share a version number at each joint release; a fix to only
@@ -188,9 +188,10 @@ A live R session can hold anything, including clinical extracts. What the tools 
 by your agent app to the model you chose, under that provider's terms: Anthropic's for Claude
 Code, OpenAI's for Codex. Serve only a session whose data you may share with that provider, or
 serve with `mode = "manual"`. To keep the data with a private or local model, use gptr's own
-agent in R, `peter()`, with that model. Biorouter's marketplace marks gptr Agent private: private models
-(for example Versa, Llama Server or a local Ollama) can use it, and chats on public models do not
-see its tools. A chat that uses it becomes private.
+agent in R, `peter()`, with that model. Biorouter's marketplace lists gptr Agent as a public
+extension, so chats on public and private models can both use it. What its tools return goes to
+the model the chat uses, so for private data use a private model (for example Versa, Llama Server
+or a local Ollama), as with any public extension.
 
 ## Troubleshooting
 

@@ -375,7 +375,8 @@ jobs:
   dependency-profiles:
     if: ${{ always() && !cancelled() && (inputs.original_profiles_only || (inputs.dependency_profiles && needs.producer.result == 'success' && needs.check.result == 'success')) }}
     needs: [producer, check]
-    runs-on: ubuntu-latest
+    # ubuntu-latest (26.04) has no Python 3.12.10
+    runs-on: ubuntu-24.04
     # Each profile's controller has a 7500-second deadline (dev/ci/exact-profile.py) that must
     # expire first, so it can publish its evidence; the network installs have shorter limits
     timeout-minutes: 300

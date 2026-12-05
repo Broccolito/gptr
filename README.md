@@ -30,12 +30,14 @@ gptr is on CRAN. It requires R 4.2 or later and has no compiled code.
 install.packages("gptr")
 ```
 
-The development version on GitHub gets fixes and features before they
-reach CRAN:
+GitHub releases can reach you before CRAN does. Install the 1.5.0
+release, or the development version, which gets fixes and features
+first:
 
 ``` r
 if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak")
-pak::pak("Broccolito/gptr")
+pak::pak("Broccolito/gptr@v1.5.0") # the 1.5.0 release
+pak::pak("Broccolito/gptr")        # the development version
 ```
 
 This README describes gptr 1.5.0; `packageVersion("gptr")` shows yours.
@@ -267,8 +269,10 @@ details.
 
 The gptr R package and its MCP bridge share a version number at each
 joint release, such as 1.5.0; a fix to only one of them moves just its
-patch number. Each has its own GitHub release. Find R package releases
-by GitHub tag or through the usual R package distribution channels,
+patch number. Each has its own [GitHub
+release](https://github.com/Broccolito/gptr/releases): `v1.5.0` for the
+R package and `bridge-v1.5.0` for the bridge. Find R package releases by
+GitHub tag or through the usual R package distribution channels,
 including CRAN. GitHub's latest release stays on `v1.3.1` for older
 Biorouter updaters. Compatibility is based on the negotiated MCP
 protocol and the tools the running R session advertises. Once installed,
