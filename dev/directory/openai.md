@@ -135,7 +135,7 @@ bound), read 2026-12-04: 12,480 from 2024-01-01 to 2026-12-03 (2024: 4,642; 2025
 ## Open questions for the maintainer
 
 Answered 2026-12-04: send the request (approved); it names the organization of the maintainer's
-publishing account, not the UCSF-email account. That account has one organization, "University of
+publishing account. That account has one organization, "University of
 California, San Francisco"; its ID was read from the platform settings on 2026-12-04 and stays out
 of this file. Sent 2026-12-04 through the help center chat (help.openai.com), signed in as the
 publishing account, with the text above and the ID filled in. OpenAI's AI support answered that it

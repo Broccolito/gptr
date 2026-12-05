@@ -8,7 +8,7 @@ listed here.
 
 ## Improvement loops
 
-* `peter(until =)` turns the last chunk of an R Markdown, Quarto or Jupyter document, or the end
+* `peter(until =)` turns the R Markdown, Quarto or Jupyter chunk that holds the call, or the end
   of a sourced script, into an improvement loop: Peter edits the code above the call, gptr runs
   it again and evaluates `until` (such as `auc >= 0.85`), keeps only the rounds that improve the
   score and stops at the target, after `budget$runs` rounds or at a stall. The score is the left

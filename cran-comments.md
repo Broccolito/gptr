@@ -64,8 +64,8 @@ MIT-licensed material are in `inst/COPYRIGHTS`.
   writes only that document: it puts the best version back after a round that did not improve
   the score, and in RStudio and Positron it first saves the document's editor buffer (in RStudio
   it also writes each change into that buffer and saves it). Other files the model changed are
-  not restored. A finished loop leaves one small record, the SHA-256 of the code it left and how
-  it ended, as `loop-<hash>.json` in the `.gptr/cache/tmp/` of the document's project or, for a
+  not restored. A finished loop leaves one small record, the SHA-256 of the document it left and
+  how it ended, as `loop-<hash>.json` in the `.gptr/cache/tmp/` of the document's project or, for a
   document outside any `.gptr/`, in `file.path(tools::R_user_dir("gptr", "cache"), "pending")`,
   so that running the unchanged document again asks no model. `gptr_cache("prune", "tmp")`
   removes the records older than `getOption("gptr.spill_days", 7)` days and

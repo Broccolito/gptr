@@ -202,7 +202,8 @@ see its tools. A chat that uses it becomes private.
   `PATH` set in your shell profile; install uv with its standalone installer, or start the app
   from a terminal.
 - **"unexpected argument '--script'".** Your uv is older than 0.4.19. Update it with
-  `uv self update` or your package manager.
+  `uv self update` or your package manager. A uv before 0.5.23 starts the bridge without
+  checking `server.py.lock`; update it too.
 - **A call times out.** R was busy. It may still be running the code: press Esc (RStudio,
   Positron, R.app) or Ctrl-C (R in a terminal) to stop it.
 - **A call is refused.** gptr's mode does not allow it. The answer says what you can do; serve
