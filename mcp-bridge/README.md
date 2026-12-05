@@ -188,9 +188,10 @@ A live R session can hold anything, including clinical extracts. What the tools 
 by your agent app to the model you chose, under that provider's terms: Anthropic's for Claude
 Code, OpenAI's for Codex. Serve only a session whose data you may share with that provider, or
 serve with `mode = "manual"`. To keep the data with a private or local model, use gptr's own
-agent in R, `peter()`, with that model. Biorouter's marketplace marks gptr Agent private: private models
-(for example Versa, Llama Server or a local Ollama) can use it, and chats on public models do not
-see its tools. A chat that uses it becomes private.
+agent in R, `peter()`, with that model. Biorouter's marketplace lists gptr Agent as a public
+extension, so chats on public and private models can both use it. What its tools return goes to
+the model the chat uses, so for private data use a private model (for example Versa, Llama Server
+or a local Ollama), as with any public extension.
 
 ## Troubleshooting
 
@@ -244,15 +245,6 @@ README. Run `uv lock` to update the lockfile, and `uv lock --script server.py` w
 `gptr` (tools such as `gptr__r`) and keeps the `gptragent` entry point used by installed
 configurations. Both bundles and both plugins run the same Python module. The release steps are in
 [`dev/release/mcp-bridge.md`](https://github.com/Broccolito/gptr/blob/main/dev/release/mcp-bridge.md).
-
-## Provenance and credits
-
-Curated and organized by Wanjun Gu, Baranzini Lab, UCSF.
-Made by the Baranzini Lab (Wanjun Gu, UCSF).
-
-The bridge depends on the [gptr R package](https://github.com/Broccolito/gptr)
-(gptr >=1.0, Apache-2.0). The R package is installed independently and is not
-bundled with the bridge.
 
 ## Provenance and credits
 
