@@ -14,8 +14,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", error = FALSE,
 old_options = options(gptr.quiet = TRUE, cli.unicode = FALSE, cli.num_colors = 1, width = 80)
 ```
 
-gptr runs language model agents in your current R session. Agents can analyze objects already
-in memory and create R objects that you can inspect, reuse or modify. A dataset around 4 GB can
+gptr is a coding agent, like Claude Code or Codex, that lives inside your R session. The agent
+can analyze objects already in memory and create R objects that you can inspect, reuse or
+modify. A dataset around 4 GB can
 stay in R while the model receives size-limited descriptions, previews and tool output that may
 include data values. You can revise one analysis step without exporting and reloading the
 dataset for each turn. The `peter()` function supports interactive chat at the console and

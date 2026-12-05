@@ -1,5 +1,6 @@
-# gptr's MCP bridge in mcp-bridge/ (D-372, D-374, D-397): unit tests on three systems, live tests
-# against this checkout's gptr and CRAN's, and Claude Code and Codex plugin validation.
+# gptr's MCP bridge in mcp-bridge/ (D-372, D-374, D-397, D-400): unit tests on three systems, live
+# tests against this checkout's gptr and CRAN's, and Claude Code and Codex plugin validation,
+# including the checks of Claude's plugin directory.
 # A main-branch dispatch stages the independent named bridge artifact for manual release.
 # No job is a required check. Every job has a 20-minute limit and its test and build steps have
 # shorter ones.
@@ -149,7 +150,7 @@ jobs:
         timeout-minutes: 5
         run: |
           npx -y @anthropic-ai/claude-code@2.1.323 plugin validate .
-          npx -y @anthropic-ai/claude-code@2.1.323 plugin validate mcp-bridge
+          npx -y @anthropic-ai/claude-code@2.1.323 plugin validate mcp-bridge --profile directory --strict
       - name: Install the Codex plugin from this checkout's marketplace
         timeout-minutes: 5
         env:

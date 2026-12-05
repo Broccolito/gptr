@@ -9,8 +9,8 @@ Writes dist/gptragent.brxt, dist/gptragent-X.Y.Z.brxt (the same bytes) and dist/
 It refuses unless:
 
 * manifest.json, pyproject.toml, src/gptr_mcp_bridge/__init__.py, the README's "Current version"
-  line, the Claude Code and Codex plugin manifests and the plugin's entry in the Claude Code
-  marketplace (../.claude-plugin/marketplace.json) carry the same X.Y.Z;
+  line, the Claude Code and Codex plugin manifests, the plugin's entry in the Claude Code
+  marketplace (../.claude-plugin/marketplace.json) and server.json carry the same X.Y.Z;
 * the project depends on nothing outside Python's standard library, and uv.lock was made for this
   version of it;
 * no declared environment value is a secret with a default;
@@ -125,6 +125,7 @@ def check(root: Path, previous: Optional[Path] = None) -> tuple:
     init_text = (source / "__init__.py").read_text(encoding="utf-8") if (source / "__init__.py").is_file() else ""
     init_match = INIT_VERSION.search(init_text)
     readme_match = README_VERSION.search((root / "README.md").read_text(encoding="utf-8"))
+    server = json.loads((root / "server.json").read_text(encoding="utf-8")) if (root / "server.json").is_file() else {}
     versions = {
         "manifest.json": version,
         "pyproject.toml": project.get("version"),
@@ -133,6 +134,8 @@ def check(root: Path, previous: Optional[Path] = None) -> tuple:
         ".claude-plugin/plugin.json": _plugin_version(root / ".claude-plugin" / "plugin.json"),
         ".codex-plugin/plugin.json": _plugin_version(root / ".codex-plugin" / "plugin.json"),
         "../.claude-plugin/marketplace.json": _plugin_version(root.parent / ".claude-plugin" / "marketplace.json", True),
+        "server.json": server.get("version"),
+        "server.json (package)": (server.get("packages") or [{}])[0].get("version"),
     }
     if len(set(versions.values())) != 1:
         raise Refused(f"the versions disagree: {versions}. Run scripts/version.py.")

@@ -1,0 +1,56 @@
+$ CLAUDE_CONFIG_DIR=<isolated> claude plugin marketplace add <worktree>; claude plugin install gptr@gptr
+$ claude plugin list
+Installed plugins:
+
+  ❯ gptr@gptr
+    Version: 1.4.0
+    Read from: <worktree>/mcp-bridge
+    Scope: user
+    Status: ✔ enabled
+
+$ claude mcp list   (cwd: the served R session folder)
+plugin:gptr:gptr: uv run --locked --script <worktree>/mcp-bridge/server.py - ✔ Connected
+
+$ scripted MCP client running the installed copy: uv run --locked --script <plugin cache>/server.py
+serverInfo: {'name': 'gptragent', 'title': "gptr's MCP bridge", 'version': '1.4.0'} protocol: 2025-06-18
+tool: sessions {'title': 'R sessions', 'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False} args: ['attach']
+tool: inspect {'title': 'Inspect the R session', 'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False} args: ['code', 'timeout', 'session']
+tool: r {'title': 'Run R in the session', 'readOnlyHint': False, 'destructiveHint': True, 'idempotentHint': False, 'openWorldHint': False} args: ['code', 'timeout', 'session']
+
+### sessions {} isError=False
+Attached to R session "rwork", pid 26664, folder <scratch>/rwork, R 4.6.1, gptr 1.3.2, mode auto, since 2026-12-04T18:47:56.780Z.
+Mode auto: changes run without asking; gptr still refuses level-4 actions (deleting the project or files outside it, rm(list = ls()), moving the working folder out of the project, its own configuration) and reads of registered secrets.
+R: R version 4.6.1 (2026-06-24) 
+Working folder: <scratch>/rwork 
+Attached packages: stats, graphics, grDevices, utils, datasets, methods, base 
+Objects in memory:
+bmi_z : function (d)  
+cohort : 'data.frame':	200 obs. of  4 variables:
+ $ id   : int  1 2 3 4 5 ...
+ $ age  : num  56 60 62 51 45 ...
+ $ bmi  : chr  "21.6" "29.4" ...
+ $ group: chr  "case" "case" ...
+srv : Class 'gptr_mcp_handle' <environment: 0x8c9619e38> 
+Last traceback:
+1: bmi_z(cohort)
+Last error message: Error in d$bmi - mean(d$bmi) : non-numeric argument to binary operator
+ 
+(The traceback shows the failing calls, not the name the result was being assigned to.)
+
+### inspect {"code": "str(cohort)"} isError=False
+'data.frame':	200 obs. of  4 variables:
+ $ id   : int  1 2 3 4 5 6 7 8 9 10 ...
+ $ age  : num  56 60 62 51 45 51 53 71 65 58 ...
+ $ bmi  : chr  "21.6" "29.4" "27,4" "21.3" ...
+ $ group: chr  "case" "case" "control" "case" ...
+
+### r {"code": "cohort$bmi = as.numeric(chartr(\",\", \".\", cohort$bmi)); cohort$z = bmi_z(cohort); summary(cohort$z)"} isError=False
+    Min.  1st Qu.   Median     Mean  3rd Qu.     Max. 
+-2.54109 -0.70335 -0.05199  0.00000  0.67496  3.55371 
+~ cohort <data.frame> modified
+
+### inspect {"code": "stopifnot(is.numeric(cohort$bmi), !anyNA(cohort$z)); class(cohort$bmi)"} isError=False
+[1] "numeric"
+
+### r {"code": "rm(list = ls())"} isError=True
+Permission denied: a critical action (level 4); nobody can approve it while gptr serves requests in the background. Ask the user to run it at the R prompt. Nothing in this call ran.

@@ -3,8 +3,8 @@
     uv run python scripts/version.py 1.4.0
 
 It rewrites manifest.json, pyproject.toml, src/gptr_mcp_bridge/__init__.py, the README's
-"Current version" line, the Claude Code and Codex plugin manifests and the plugin's entry in the
-Claude Code marketplace (../.claude-plugin). The
+"Current version" line, the Claude Code and Codex plugin manifests, the plugin's entry in the
+Claude Code marketplace (../.claude-plugin) and both versions in server.json (the MCP Registry). The
 User-Agent the bridge sends to gptr is built from __version__, so it moves with them. It refuses
 a version that does not move forward. Then run uv lock, the tests and scripts/build_brxt.py.
 The bridge release tag is bridge-v<version>. The R package has its own version in DESCRIPTION.
@@ -40,11 +40,11 @@ def bump(root: Path, version: str) -> str:
     ]
     edits += [(path, r'"version": "[^"]+"', f'"version": "{version}"')
               for path in (root / ".claude-plugin" / "plugin.json", root / ".codex-plugin" / "plugin.json",
-                           root.parent / ".claude-plugin" / "marketplace.json")]
+                           root.parent / ".claude-plugin" / "marketplace.json", root / "server.json")]
     for path, pattern, replacement in edits:
         text = path.read_text(encoding="utf-8")
-        new, count = re.subn(pattern, replacement, text, count=1)
-        if count != 1:
+        new, count = re.subn(pattern, replacement, text)
+        if not count:
             raise SystemExit(f"{os.path.relpath(path, root)} has no version line to move.")
         path.write_text(new, encoding="utf-8")
     manifest["version"] = version
