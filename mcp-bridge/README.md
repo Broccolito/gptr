@@ -12,7 +12,7 @@ reloading data. Every call passes gptr's permission checks, and gptr records the
 so the work can be replayed as a script. In Claude Code and Codex it is the plugin `gptr`; in
 Biorouter, the extension gptr Agent.
 
-Current version: **1.4.0**
+Current version: **1.5.0**
 <!-- mcp-name: io.github.Broccolito/gptr -->
 
 The bridge and the gptr R package have independent versions and release schedules.

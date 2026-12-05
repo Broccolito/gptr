@@ -2,7 +2,7 @@
   "name": "gptragent",
   "display_name": "gptr Agent",
   "description": "gptr is a coding agent that lives inside R, with the model you choose (hosted, private or local), the MCP servers you add and its own permission checks. This extension lets you work through gptr in an R session you already have open: inspect, analyse, plot and fix the objects in memory without reloading data, with gptr's checks on every call. Needs R with the gptr package (1.0 or later) and uv.",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "entry_point": "gptragent",
   "repository": "https://github.com/Broccolito/gptr",
   "tools_count": 3,
