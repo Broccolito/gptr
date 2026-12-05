@@ -265,16 +265,17 @@ script. With `mode = "manual"` the agent can only read. See
 [MCP](https://broccolito.github.io/gptr/articles/mcp.html) for the
 details.
 
-The gptr R package and its MCP bridge are versioned and released
-independently. Find R package releases by GitHub tag or through the
-usual R package distribution channels, including CRAN. GitHub's latest
-release stays on `v1.3.1` for older Biorouter updaters. Compatibility is
-based on the negotiated MCP protocol and the tools the running R session
-advertises. Once installed, bridge 1.4.0 stops an operation and explains
-what is missing if the session cannot negotiate a supported protocol or
-offer the required tool. Bridge 1.3.1 retains its existing compatibility
-behavior. The R session enforces its configured permissions on every
-call.
+The gptr R package and its MCP bridge share a version number at each
+joint release, such as 1.5.0; a fix to only one of them moves just its
+patch number. Each has its own GitHub release. Find R package releases
+by GitHub tag or through the usual R package distribution channels,
+including CRAN. GitHub's latest release stays on `v1.3.1` for older
+Biorouter updaters. Compatibility is based on the negotiated MCP
+protocol and the tools the running R session advertises. Once installed,
+bridge 1.4.0 or later stops an operation and explains what is missing if
+the session cannot negotiate a supported protocol or offer the required
+tool. Bridge 1.3.1 retains its existing compatibility behavior. The R
+session enforces its configured permissions on every call.
 
 ## Learn more
 

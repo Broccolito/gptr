@@ -15,7 +15,8 @@ Biorouter, the extension gptr Agent.
 Current version: **1.5.0**
 <!-- mcp-name: io.github.Broccolito/gptr -->
 
-The bridge and the gptr R package have independent versions and release schedules.
+The bridge and the gptr R package share a version number at each joint release; a fix to only
+one of them moves just its patch number.
 
 ## What you need
 

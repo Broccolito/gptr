@@ -1,6 +1,8 @@
 # Releasing the MCP bridge
 
-The bridge (`mcp-bridge/`) is versioned and released apart from the R package. Move its version
+The bridge (`mcp-bridge/`) has its own GitHub releases, apart from the R package's. At a joint
+release both get the same version number, which `DESCRIPTION` holds for R; a fix to only the
+bridge moves just its patch number, and a published version is never reused. Move its version
 with `uv run python scripts/version.py X.Y.Z` from `mcp-bridge/`, then:
 
 With `GPTR_NAMED_BUNDLE` enabled, dispatch `mcp-bridge` on `main` with the approved full commit
