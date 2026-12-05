@@ -35,6 +35,8 @@ standing skill and the gptr case study are in `/Users/wgu/Desktop/seo-skill` (`B
 
 ## For the 1.5.0 release
 
+GitHub has the releases since 2026-12-05: `v1.5.0` (R) and the prerelease `bridge-v1.5.0`.
+
 1. **CRAN.** Submit 1.5.0 once CRAN reopens after its winter break (usually about Dec 22 to Jan 7;
    check https://cran.r-project.org/submit.html). The new DESCRIPTION wording, keywords and guide
    titles reach CRAN, its mirrors and rdrr.io only then; they still show the 0.7.0 title.
