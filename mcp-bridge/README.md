@@ -254,6 +254,15 @@ The bridge depends on the [gptr R package](https://github.com/Broccolito/gptr)
 (gptr >=1.0, Apache-2.0). The R package is installed independently and is not
 bundled with the bridge.
 
+## Provenance and credits
+
+Curated and organized by Wanjun Gu, Baranzini Lab, UCSF.
+Made by the Baranzini Lab (Wanjun Gu, UCSF).
+
+The bridge depends on the [gptr R package](https://github.com/Broccolito/gptr)
+(gptr >=1.0, Apache-2.0). The R package is installed independently and is not
+bundled with the bridge.
+
 ## Licence
 
 Apache-2.0. See `LICENSE` and `NOTICE`.
