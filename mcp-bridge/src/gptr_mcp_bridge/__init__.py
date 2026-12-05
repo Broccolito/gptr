@@ -1,3 +1,3 @@
 """gptr's MCP bridge: an agent works inside an R session the user already has open, through gptr."""
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"

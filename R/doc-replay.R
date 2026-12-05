@@ -756,13 +756,18 @@ doc_edit_queued = function(path, kind) {
 #' it changed; NULL for any other file (contract 7.0, 7.10) and for a bound notebook that is not
 #' open (the edit tool writes it). A bound script this process runs under Rscript or a bound
 #' notebook open in its Jupyter kernel is never edited: an error result, never NULL, which would
-#' let the edit tool write it (D-109, IC-50).
+#' let the edit tool write it (D-109, IC-50). The notebook of an until loop is edited by its cells'
+#' source text, open or not (D-423).
 #' @noRd
 doc_edit_service = function(path, edits, session) {
   st = doc_state()
   if (isTRUE(st$in_edit)) return(NULL)
   if (!rlang::is_string(path) || !nzchar(path)) return(NULL)
   full = path_norm(path)
+  lp = if (!is.null(session)) session_live(session)$run$opts$loop
+  if (identical(lp$format, "ipynb") && identical(path_key(lp$path), path_key(full))) {
+    return(loop_nb_edit(full, edits))
+  }
   site = doc_site_service(session)
   if (is.null(site) || !identical(path_key(site$path), path_key(full)) || !file.exists(full)) {
     return(NULL)
@@ -1870,7 +1875,8 @@ doc_blocks_ipynb = function(text) {
 #' Inspect, prune or clear gptr's caches
 #'
 #' `info` lists the System 1 answer cache (held in memory for the R session while there is no
-#' `.gptr/`), the System 2 answer cache used for replay, temporary spill files and unapplied
+#' `.gptr/`), the System 2 answer cache used for replay, temporary files (spill files and the
+#' records of finished `until` loops, also those of documents outside any `.gptr/`) and unapplied
 #' document sidecars (deferred or pending blocks; a second row lists
 #' those of documents outside any `.gptr/`, kept in the user cache; they are never removed here:
 #' apply them with `gptr_doc(path, sync = TRUE)`). `prune` removes System 2 answers
@@ -1909,16 +1915,18 @@ gptr_cache = function(action = c("info", "prune", "clear"), kind = c("all", "s1"
 }
 
 #' Files of one cache kind under the workspace root (`sidecar`: the unapplied document sidecars,
-#' which are never removed, IC-51, with those of documents outside any `.gptr/` in
-#' doc_pending_dir(); the S1 cache's `salt` file is not an entry)
+#' which are never removed, IC-51; `sidecar` and `tmp` with those of documents outside any
+#' `.gptr/` in doc_pending_dir(), the sidecars and the records of `until` loops; the S1 cache's
+#' `salt` file is not an entry)
 #' @noRd
 doc_cache_files = function(kind) {
   if (!kind %in% c("s1", "s2", "tmp", "sidecar")) return(character())
   side = "^pending-.*[.](json|rds)$"
   pending = character()
-  if (identical(kind, "sidecar")) {
+  away = switch(kind, sidecar = side, tmp = "^loop-.*[.]json$")
+  if (!is.null(away)) {
     p = doc_pending_dir()
-    pending = list.files(p, pattern = side, full.names = TRUE)
+    pending = list.files(p, pattern = away, full.names = TRUE)
     pending = pending[path_inside(pending, p) & path_info(pending)$isdir %in% FALSE]
   }
   root = doc_root()

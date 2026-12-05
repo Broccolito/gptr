@@ -1,11 +1,59 @@
-# gptr 1.3.2
+# gptr 1.5.0
 
-* The gptr R package 1.3.2 and MCP bridge 1.4.0 ship separately. Find the R package
-  release by its GitHub tag. GitHub's latest release stays on `v1.3.1` for older
-  Biorouter updaters.
-* After installation, bridge 1.4.0 checks the negotiated MCP protocol and the tools
-  available in the R session before proceeding. Bridge 1.3.1 retains its existing
-  compatibility behavior.
+A document can now improve itself: with `peter(until =)`, Peter edits the code above the call in
+rounds until a condition holds. gptr's plugin is ready for Claude's plugin directory and for
+Codex, and the plugins and gptr Agent work with every gptr from 1.0.0. The R package skips 1.4.0
+to share the number 1.5.0 with its MCP bridge, and 1.3.2 was not released, so its changes are
+listed here.
+
+## Improvement loops
+
+* `peter(until =)` turns the R Markdown, Quarto or Jupyter chunk that holds the call, or the end
+  of a sourced script, into an improvement loop: Peter edits the code above the call, gptr runs
+  it again and evaluates `until` (such as `auc >= 0.85`), keeps only the rounds that improve the
+  score and stops at the target, after `budget$runs` rounds or at a stall. The score is the left
+  side of `until`, and only the document is written back, not other files the model changed. A
+  loop that ended is not started again while the document is unchanged. See "Reproducible LLM
+  analyses".
+* The re-runs execute the model's code, so they need a permission mode that runs R code without
+  asking (`auto`, the default, or `yolo`); where gptr would ask or refuse, the loop stops, puts
+  the best version back and says why. In JupyterLab and Jupyter Notebook, choose Revert when the
+  front end says the notebook changed on disk, to load the edited cells. In RStudio a loop needs
+  the rstudioapi package and shows each change in the editor. `gptr_cache("prune", "tmp")` and
+  `gptr_cache("clear", "tmp")` also remove the records of finished loops.
+
+## Serving R to local agents
+
+* The discovery record and gptr's MCP `serverInfo` and `clientInfo` name the gptr that runs, not
+  the one installed: after `install.packages("gptr")` without restarting R they named the new
+  version. With gptr 1.0 or 1.1, whose record the bridge's `r/attach.R` writes, bridges 1.3.1 and
+  1.4.0 then refused the session overview, and 1.4.0 also `inspect`; bridge 1.5.0's `r/attach.R`
+  names the running version too.
+* Bridge 1.5.0 (the Claude Code and Codex plugin `gptr` and Biorouter's gptr Agent) works with
+  every gptr from 1.0.0; plan mode needs gptr 1.2.0 or later, and recording 1.3.0. The published
+  bridges 1.3.1 and 1.4.0 work with gptr 1.5.0.
+* Since bridge 1.4.0, the bridge checks the negotiated MCP protocol and the tools the R session
+  offers, and stops an operation and says what is missing when the protocol is not supported or
+  a tool is missing. Bridge 1.3.1 keeps its earlier behavior.
+* The Claude Code and Codex plugins start the bridge from a locked script,
+  `uv run --locked --script server.py`, as Claude's plugin directory requires: `server.py` has no
+  dependencies, so no package is fetched at start, and uv checks its lock, `server.py.lock`. This
+  needs uv 0.5.23 or later. Biorouter's gptr Agent starts as before.
+* The plugin carries what Claude's plugin directory and Codex show: an icon, privacy and support
+  links, and for Codex a short description, the category Data & Analytics and three starter
+  prompts. Codex shows the marketplace as `gptr`.
+* The bridge's README is the plugin's listing text in Claude's directory: what you need, serving
+  and installing, sample data with three prompts to try, the tools, what the bridge runs, reads
+  and sends, privacy, troubleshooting and limits.
+* `.github/SECURITY.md` names the releases that get security fixes. Report a vulnerability
+  privately with **Report a vulnerability** on the repository's Security tab, not in a public
+  issue.
+
+## Releases and guides
+
+* The R package and its MCP bridge share a version number at each joint release; a fix to only
+  one of them moves just its patch number. Find the R package release by its GitHub tag or on
+  CRAN. GitHub's latest release stays on `v1.3.1` for older Biorouter updaters.
 * Four guides now say what they cover in their titles, for example "Typed decisions: classify
   data with LLMs" and "MCP: call MCP tools from R and serve your session". The website gains a
   social card and structured data that describe the package to search engines.

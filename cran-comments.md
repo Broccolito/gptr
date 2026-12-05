@@ -1,26 +1,19 @@
 ## Submission
 
-This is a minor update (1.1.0 -> 1.3.0); 1.2.0 was not released on CRAN, so this update carries
-its changes too. It follows 1.1.0 (published 2026-11-19) this soon because it fixes a permission
-defect of every earlier 1.x release, described below. NEWS.md lists each change. No exported
-function or argument was removed.
+This is a minor update (1.3.0 -> 1.5.0). No 1.3.2 or 1.4.0 of the package was released; 1.5.0
+matches the version of the package's MCP bridge (outside the package, see Consent and side
+effects), released with it. NEWS.md lists each change. No exported function or argument was
+removed: `peter()` gains the argument `until`, and its `budget` the field `runs`.
 
-1.2.0 lets agents on the same computer find a served R session and work in it with a read-only
-tool: `gptr_mcp_serve(advertise = TRUE)` writes a discovery record (see Consent and side effects),
-the server offers `inspect`, R code that runs only when gptr classifies it as read-only, and
-`mode =` chooses the served session's permission mode. A server started as before behaves as
-before, apart from also offering `inspect`.
-
-1.3.0 records an outside agent's served R calls on the server's session and in a bound document,
-shows each tool call as one console row, asks the installed 'Claude Code' or 'Codex' CLI which
-models it offers and which one it starts with, accepts any model id, and refreshes the offline
-model catalog (models.dev, MIT; its notice is in `inst/COPYRIGHTS`). It fixes a permission
-defect: with `HOME` naming a folder that does not exist, `tools::R_user_dir()` warned and gptr
-classed literal paths as unknown, so deleting a file outside the project ran without asking in
-the `auto` and `yolo` modes. Some defaults change for existing users, as NEWS.md says: the
-compact console view is on (`gptr_config(compact_calls = FALSE)` restores the full one),
-`codex/default` runs the model the user's 'Codex' starts with, and a model alias names the
-newest model of its family.
+1.5.0 adds improvement loops. A call such as `peter("Improve the model", until = auc >= 0.85)` at
+the top level of an R Markdown or Quarto chunk, a Jupyter notebook cell or a script run with
+`source()` lets the model edit the code above the call in that document, in rounds: after each,
+gptr runs that code again in the user's environment and evaluates `until`, keeps a round only if
+it improves the score and otherwise writes the best version back, and stops when `until` holds,
+after `budget$runs` rounds (5 by default) or after two rounds in a row without improvement. 1.5.0
+also fixes the version a served session reports: after `install.packages("gptr")` without
+restarting R, the discovery record and the MCP `serverInfo` and `clientInfo` named the installed
+gptr instead of the loaded one.
 
 The preceding major update (0.7.0 -> 1.0.0) was a complete rewrite by the same maintainer. gptr now
 runs language model agents in an existing R session, where generated code can inspect and modify
@@ -40,11 +33,11 @@ MIT-licensed material are in `inst/COPYRIGHTS`.
   or environment changes.
 * Files are written only into a path the user passes (for example `gptr_init(path)`, which has
   no default path), into a project `.gptr/` directory once it exists, into documents the user
-  named with `gptr_doc()` or confirmed interactively, into `tools::R_user_dir("gptr")`
-  (settings, trust decisions and credentials the user stores, and small caches), into
-  `tempdir()`, or by model code that a prompt of the user starts, as its permission mode allows
-  (next point). Without that consent gptr itself writes nothing else outside `tempdir()` in a
-  non-interactive session.
+  named with `gptr_doc()` or confirmed interactively, into the document whose `peter(until =)`
+  call the user runs (below), into `tools::R_user_dir("gptr")` (settings, trust decisions and
+  credentials the user stores, and small caches), into `tempdir()`, or by model code that a
+  prompt of the user starts, as its permission mode allows (next point). Without that consent
+  gptr itself writes nothing else outside `tempdir()` in a non-interactive session.
 * Model-generated R code is evaluated in the environment the user passes to `peter()` or
   `gptr_mcp_serve()` (by default the caller's frame), or in a separate R process for worker
   sub-agents. Model code runs only after the user gives `peter()` a prompt or serves the session
@@ -63,6 +56,21 @@ MIT-licensed material are in `inst/COPYRIGHTS`.
   run, and in a plain `peter()` sub-agent it starts, draws from the user's random-number stream,
   as the user's own code would; members of a team, a fan-out or `gptr_parallel()` draw from their
   own stream, and the user's `.Random.seed` is restored after them.
+* `peter(until =)` runs only when the user's document calls it at the top level of an R Markdown
+  or Quarto chunk, a Jupyter notebook cell or a script run with `source()`; it is refused in a
+  script that `Rscript` runs. Each round the model edits that document, as the permission mode
+  allows, and gptr runs the code above the call again in the call's environment, gated as model
+  code that nobody can approve: where gptr would ask or refuse, the loop stops. gptr itself
+  writes only that document: it puts the best version back after a round that did not improve
+  the score, and in RStudio and Positron it first saves the document's editor buffer (in RStudio
+  it also writes each change into that buffer and saves it). Other files the model changed are
+  not restored. A finished loop leaves one small record, the SHA-256 of the document it left and
+  how it ended, as `loop-<hash>.json` in the `.gptr/cache/tmp/` of the document's project or, for a
+  document outside any `.gptr/`, in `file.path(tools::R_user_dir("gptr", "cache"), "pending")`,
+  so that running the unchanged document again asks no model. `gptr_cache("prune", "tmp")`
+  removes the records older than `getOption("gptr.spill_days", 7)` days and
+  `gptr_cache("clear", "tmp")` all of them (those under a `.gptr/` when run in its project). A
+  loop records no block in the document.
 * Data is sent to a model provider only when the user runs a prompt with that provider's model,
   or when model code that the permission mode allowed starts a sub-agent with that model.
   Before automatic session context first goes to a provider, gptr shows what it contains
@@ -133,9 +141,8 @@ MIT-licensed material are in `inst/COPYRIGHTS`.
 
 ## Test environments
 
-* Local: macOS (aarch64), R 4.6.1: the test files this release changed (71 files, 18,099
-  expectations), and `R CMD check --as-cran` of the submission archive with CRAN's remote
-  incoming checks.
+* Local: macOS (aarch64), R 4.6.1: the whole offline test suite, and `R CMD check --as-cran` of
+  the submission archive with CRAN's remote incoming checks.
 * win-builder: Windows, R-devel, the submission archive.
 * GitHub Actions, `R CMD check --as-cran`, each job failing on any warning: the whole offline test
   suite in shards on macOS (release), Windows (release) and Ubuntu (release, under `LC_ALL=C`), and
@@ -146,25 +153,18 @@ MIT-licensed material are in `inst/COPYRIGHTS`.
 
 ## R CMD check results
 
-The submission archive `gptr_1.3.0.tar.gz` (sha256
-`ce7159ede33b7cdf29db27049247f7d323ff656d52117ad94a141752eee213d4`; its package files are those
-of `main` at a78ca77e):
-
-* macOS, `R CMD check --as-cran --no-manual` with `NOT_CRAN` unset: Status OK, 0 errors,
-  0 warnings, 0 notes, in 123 s; a second run with CRAN's remote incoming checks: OK.
-* win-builder, Windows R-devel (2026-11-17 r90926 ucrt): Status OK, installation 90 s, check
-  516 s (R code 284 s, tests 42 s, examples 30 s, PDF manual 24 s).
-* GitHub Actions: every check above passes on the release branch's head (11214460) and on `main`
-  after the merge (a78ca77e), including both CRAN-mode jobs within their 480 s and 600 s budgets.
+PLACEHOLDER, not yet run for 1.5.0. Fill in before submitting: the submission archive
+`gptr_1.5.0.tar.gz` (sha256 and the commit of its package files), and the status, notes and times
+of each check under Test environments.
 
 ## Installed size
 
-The installed size (above) is mostly `R`, the byte-compiled code of 129 R files, with no data sets
+The installed size is mostly `R`, the byte-compiled code of 130 R files, with no data sets
 and no compiled code, and `doc`, the 15 HTML vignettes. Current R versions report the size as
 INFO; the older R 4.2 check reported it as a NOTE while keeping the package source.
 
 ## Reverse dependencies
 
-`tools::package_dependencies("gptr", reverse = TRUE, which = "all")` run on 2026-11-26:
+`tools::package_dependencies("gptr", reverse = TRUE, which = "all")` run on 2026-12-04:
 none.
 No package depends on, imports, links to or suggests gptr.

@@ -23,6 +23,15 @@ tool_call = function(name, code) {
   mcp_test_msg("tools/call", list(name = name, arguments = list(code = code)))
 }
 
+test_that("the record names the gptr that runs, not one installed under it since", {
+  # install.packages("gptr") without restarting R changes only the installed files, which
+  # packageVersion() reads
+  local_mocked_bindings(packageVersion = function(...) package_version("99.0.0"),
+                        .package = "utils")
+  local_advertised(envir = new.env(), advertise = TRUE)
+  expect_identical(read_record()$gptr_version, as.character(getNamespaceVersion("gptr")))
+})
+
 test_that("a server writes no discovery record unless asked to advertise", {
   local_advertised(envir = new.env())
   expect_false(file.exists(record_path()))
@@ -48,7 +57,7 @@ test_that("an advertised server's record is private, complete and removed at sto
   expect_identical(rec$mode, "manual")
   expect_identical(unlist(rec$tools), c("inspect", "r", "read", "edit", "write"))
   expect_identical(rec$r_version, as.character(getRversion()))
-  expect_identical(rec$gptr_version, as.character(utils::packageVersion("gptr")))
+  expect_identical(rec$gptr_version, as.character(getNamespaceVersion("gptr")))
   expect_identical(rec$front_end, front_end())
   expect_match(rec$started, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$")
   if (.Platform$OS.type == "unix") {

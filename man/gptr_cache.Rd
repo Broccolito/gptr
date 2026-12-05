@@ -21,7 +21,8 @@ gptr_cache(
 }
 \description{
 \code{info} lists the System 1 answer cache (held in memory for the R session while there is no
-\verb{.gptr/}), the System 2 answer cache used for replay, temporary spill files and unapplied
+\verb{.gptr/}), the System 2 answer cache used for replay, temporary files (spill files and the
+records of finished \code{until} loops, also those of documents outside any \verb{.gptr/}) and unapplied
 document sidecars (deferred or pending blocks; a second row lists
 those of documents outside any \verb{.gptr/}, kept in the user cache; they are never removed here:
 apply them with \code{gptr_doc(path, sync = TRUE)}). \code{prune} removes System 2 answers

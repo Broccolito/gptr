@@ -449,7 +449,7 @@ gateway_choice_labels = function(choices) {
 #' Validates the value arguments of peter(); forces each on entry (leaf function)
 #' @noRd
 gateway_args = function(parallel, choices, lvls, threshold, min_confidence, uncertain, background,
-                        budget, replay, opts, run, stdin) {
+                        budget, replay, opts, run, stdin, until = NULL) {
   force(parallel)
   force(choices)
   force(lvls)
@@ -498,17 +498,25 @@ gateway_args = function(parallel, choices, lvls, threshold, min_confidence, unce
   check_flag(stdin, ".stdin")
   if (!is.null(budget)) {
     check_list(budget, "budget", named = TRUE)
-    bad = setdiff(names(budget), c("tokens", "cost", "turns"))
+    bad = setdiff(names(budget), c("tokens", "cost", "turns", "runs"))
     if (length(bad)) {
       gptr_abort(paste0("Unknown budget field: ", paste(bad, collapse = ", "), "."),
-                 "invalid_argument", arg = "budget", expected = "tokens, cost and turns")
+                 "invalid_argument", arg = "budget", expected = "tokens, cost, turns and runs")
     }
     for (k in names(budget)) check_number(budget[[k]], paste0("budget$", k), min = 0, null = TRUE)
+    if (!is.null(budget$runs)) {
+      check_number(budget$runs, "budget$runs", min = 1, int = TRUE)
+      if (is.null(until)) {
+        gptr_abort("`budget$runs` caps the rounds of an `until` loop; this call has no `until`.",
+                   "invalid_argument", arg = "budget", expected = "runs together with until")
+      }
+    }
   }
   rep_mode = if (is.null(replay)) NULL else gateway_choice(replay, replay_modes(), "replay")
   list(parallel = par_n, choices = choices, levels = lvls, threshold = threshold,
        min_confidence = min_confidence, uncertain = uncertain, background = background,
-       budget = budget, replay = rep_mode, opts = gateway_opts(opts), run = run, stdin = stdin)
+       budget = budget, replay = rep_mode, opts = gateway_opts(opts), run = run, stdin = stdin,
+       until = until)
 }
 
 # ------------------------------------------------------------------ the gptr_call record (7.8)

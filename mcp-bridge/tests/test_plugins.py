@@ -43,10 +43,12 @@ class PluginTests(unittest.TestCase):
     @unittest.skipIf(shutil.which("uv") is None, "uv is not installed")
     def test_the_server_answers_as_each_host_starts_it(self):
         # Claude Code expands ${CLAUDE_PLUGIN_ROOT} and starts the server in the user's folder;
-        # Codex expands nothing and resolves a relative cwd against the plugin's root
+        # Codex expands nothing and resolves a relative cwd against the plugin's root.
+        # Both run server.py with its uv script lock, as Claude's plugin directory asks of `uv run`
         claude, codex = CLAUDE["mcpServers"]["gptr"], CODEX["mcpServers"]["gptr"]
         self.assertEqual((claude["command"], codex["command"]), ("uv", "uv"))
-        self.assertIn("${CLAUDE_PLUGIN_ROOT}/src", claude["args"])
+        self.assertEqual(claude["args"], ["run", "--locked", "--script", "${CLAUDE_PLUGIN_ROOT}/server.py"])
+        self.assertEqual((codex["args"], codex["cwd"]), (["run", "--locked", "--script", "server.py"], "."))
         self.assertNotIn("${", json.dumps(codex))
         requests = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
                     {"jsonrpc": "2.0", "method": "notifications/initialized"},

@@ -3,10 +3,12 @@
 
 # gptr <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Broccolito/gptr/main/man/figures/logo-dark.png"/><img src="https://raw.githubusercontent.com/Broccolito/gptr/main/man/figures/logo.png" align="right" width="120" height="139" alt="gptr logo"/></picture>
 
-gptr runs large language model (LLM) agents in your current R session,
-with Claude, OpenAI, Gemini, local Ollama models or a Claude Code or
-Codex login. Agents can analyze objects already in memory and create R
-objects that you can inspect, reuse or modify.
+gptr is a coding agent, like Claude Code or Codex, that lives inside
+your R session. It works with the model you choose (Claude, OpenAI,
+Gemini, a private OpenAI-compatible endpoint, a local Ollama model, or a
+Claude Code or Codex login) and the MCP servers you add, under its own
+permission and privacy settings. The agent analyzes objects already in
+memory and creates R objects that you can inspect, reuse or modify.
 
 - **Work with live R objects.** Continue an analysis across prompts
   using the same data and intermediate results.
@@ -36,7 +38,7 @@ if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak")
 pak::pak("Broccolito/gptr")
 ```
 
-This README describes gptr 1.3.2; `packageVersion("gptr")` shows yours.
+This README describes gptr 1.5.0; `packageVersion("gptr")` shows yours.
 After installation, load the package:
 
 ``` r
@@ -240,8 +242,8 @@ for what coaching may change and how gptr decides what to keep.
 
 ## Work from Claude Code, Codex or Biorouter
 
-Serve your session, and an agent outside R works in it on the same
-objects:
+Serve your session, and Claude Code, Codex or Biorouter work in it
+through gptr, on the same objects:
 
 ``` r
 gptr_mcp_serve(advertise = TRUE, mode = "auto")
@@ -263,16 +265,17 @@ script. With `mode = "manual"` the agent can only read. See
 [MCP](https://broccolito.github.io/gptr/articles/mcp.html) for the
 details.
 
-The gptr R package and its MCP bridge are versioned and released
-independently. Find R package releases by GitHub tag or through the
-usual R package distribution channels, including CRAN. GitHub's latest
-release stays on `v1.3.1` for older Biorouter updaters. Compatibility is
-based on the negotiated MCP protocol and the tools the running R session
-advertises. Once installed, bridge 1.4.0 stops an operation and explains
-what is missing if the session cannot negotiate a supported protocol or
-offer the required tool. Bridge 1.3.1 retains its existing compatibility
-behavior. The R session enforces its configured permissions on every
-call.
+The gptr R package and its MCP bridge share a version number at each
+joint release, such as 1.5.0; a fix to only one of them moves just its
+patch number. Each has its own GitHub release. Find R package releases
+by GitHub tag or through the usual R package distribution channels,
+including CRAN. GitHub's latest release stays on `v1.3.1` for older
+Biorouter updaters. Compatibility is based on the negotiated MCP
+protocol and the tools the running R session advertises. Once installed,
+bridge 1.4.0 or later stops an operation and explains what is missing if
+the session cannot negotiate a supported protocol or offer the required
+tool. Bridge 1.3.1 retains its existing compatibility behavior. The R
+session enforces its configured permissions on every call.
 
 ## Learn more
 

@@ -11388,3 +11388,201 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Tests: test_bundle (the renamed bundle and its serverInfo name), test_discovery
   (`GPTR_RSCRIPT`); both bundles install with `uv sync` and answer `initialize` through their entry
   points.
+
+## D-400 - P37 The plugins start the bridge from a locked uv script (2026-12-04)
+- Rule: `mcp-bridge/server.py` (PEP 723 header: Python 3.11 or later, no dependencies) puts
+  `src/` on the path and runs `gptr_mcp_bridge.server.main`; `server.py.lock` is its uv lock
+  (`uv lock --script server.py`). Claude Code runs `uv run --locked --script
+  ${CLAUDE_PLUGIN_ROOT}/server.py`; Codex runs `uv run --locked --script server.py` with
+  `cwd = "."` and keeps D-374's timeouts and `env_vars`. Replaces D-374's `uv run --no-project
+  --python ">=3.11" --directory .../src python -m ...`, which Claude's plugin directory blocks
+  ("Run `uv run` with `--locked` or `--frozen`"; `--frozen` is a no-op with `--no-project`) and
+  holds (a server not started from a file). The `.brxt` bundles and their entry point are
+  unchanged.
+- Rule: uv 0.5.23 or later. Measured: 0.4.19 to 0.5.22 run with a warning that `--locked` is a
+  no-op for scripts; older uv stops with "unexpected argument '--script'"; a stale lock stops with
+  "needs to be updated". Agreed with P38 (gptr-compat), which owns `mcp-bridge/tests`.
+- Contract-visible: none in the R package; the bridge README states the uv floor.
+- Tests: test_plugins (exact launch lines; the server answers as each host starts it, offline,
+  which also checks the lock). Evidence: progress/P37.md Task 2.
+
+## D-401 - P37 Listing metadata in the plugin manifests (2026-12-04)
+- Rule: the Claude manifest sets `icon` (`./assets/icon.png`, the gptr logo padded unchanged to a
+  1200 px transparent square: the directory wants a 512 to 2048 px square PNG or JPEG and reads it
+  once, at the first portal save), `privacyPolicyUrl` (the README's Privacy section on GitHub) and
+  `supportUrl` (the issue tracker). The Codex manifest adds `skills: "./skills/"` and an
+  `interface` block within the directory's final-submission limits (display name `gptr`, a
+  27-character short description, developer `Wanjun Gu`, category "Data & Analytics", three
+  default prompts, the same icon as logo and composer icon, website and privacy URLs). The Codex
+  marketplace gets `interface.displayName` and the same category in place of "Coding".
+- Contract-visible: none in the R package.
+- Tests: `claude plugin validate mcp-bridge --profile directory --strict` reports nothing; Codex
+  0.174.0 lists and loads the plugin. Evidence: progress/P37.md Tasks 2 and 4.
+
+## D-402 - P37 The bridge README is the listing text (2026-12-04)
+- Rule: Claude's directory shows `mcp-bridge/README.md` as the listing description, so it is
+  written for users: requirements (uv floor, the apps that start local servers), serving, install,
+  sample data with three prompts that run as written, the tools, what the bridge runs, reads and
+  sends, privacy, troubleshooting, limits, support and security. The maintainer's release steps
+  move unchanged to `dev/release/mcp-bridge.md`. The phrases `test_bundle` checks are kept.
+- Contract-visible: none in the R package.
+- Tests: test_bundle; the three prompts ran live in Codex. Evidence: progress/P37.md Tasks 3, 4.
+
+## D-403 - P37 The directory tracks plugin-release (accepted, 2026-12-04)
+- Rule (accepted by the maintainer 2026-12-04): Claude's directory tracks `plugin-release`, a protected
+  branch that only fast-forwards to the commit of a published `bridge-vX.Y.Z` release, updated by
+  the GitHub push webhook, with auto-publish off so the maintainer publishes each version. `main`
+  is not tracked because every commit on the tracked branch is scanned and publishable, and main
+  carries unreleased bridge code under the last released version.
+- Contract-visible: none.
+- Tests: none. The branch is created at the first 1.5.0 bridge release, on the maintainer's word;
+  the release step is in dev/release/mcp-bridge.md. Packet: dev/directory/claude-directory.md.
+
+## D-404 - P37 No OpenAI directory listing for now (2026-12-04)
+- Rule: OpenAI's plugin directory (ChatGPT and Codex) lists remote MCP servers, and local (stdio)
+  ones only for organizations its staff allowlist ("Local MCP submissions are limited to approved
+  partners"). gptr's server is local by design, so Codex users keep installing from the
+  repository's marketplace. The allowlisting request went through OpenAI's help center chat on
+  2026-12-04 and was escalated to a human specialist; the answer is pending.
+- Contract-visible: none.
+- Tests: none. Packet: dev/directory/openai.md.
+
+## D-405 - P37 Community listings: awesome-codex-plugins and the MCP Registry (proposed, 2026-12-04)
+- Rule (proposed): list the Codex plugin in hashgraph-online/awesome-codex-plugins (one README line;
+  its scan needs 75 of 100). Publish the bridge to PyPI as `gptragent` with each bridge release and
+  register it in the official MCP Registry as `io.github.Broccolito/gptr` (`mcp-bridge/server.json`,
+  ownership marker in the README), so any MCP client runs it with `uvx gptragent`. The wheel carries
+  `r/attach.R`; `scripts/version.py` moves server.json's versions and `build_brxt.py` checks them.
+  `.github/SECURITY.md` names the supported releases and the private reporting route.
+- Contract-visible: none; `uvx gptragent` runs the same bridge as the bundles.
+- Tests: the bridge suite and `build_brxt.py --check`; server.json against the 2025-12-11 schema;
+  a built wheel answers `initialize` and lists the three tools; plugin-scanner 3.61.0 scores 86.
+  Packet: dev/directory/community-listings.md.
+
+## D-410 - P38 Records and serverInfo name the gptr that runs (2026-12-04)
+- Rule: the discovery record's `gptr_version`, the record `r/attach.R` writes for gptr 1.0 and 1.1,
+  and gptr's MCP `serverInfo`/`clientInfo` give the version of the loaded gptr namespace
+  (`getNamespaceVersion("gptr")`), not `utils::packageVersion("gptr")`, which reads the installed
+  files. After `install.packages("gptr")` without restarting R those name the new version while
+  the old one runs: a gptr 1.1.0 session then advertised 1.3.2, and the bridge (1.4.0) turned off
+  the read-only check it uses for gptr 1.0 and 1.1, so inspect and the session overview were
+  refused; bridge 1.3.1's overview failed the same way. Found by the P38 matrix.
+- Contract-visible: the record's fields, format and path are unchanged; only the value is right
+  in that case. Ships in 1.5.0 of both the R package and the bridge (D-426); earlier bridges
+  keep the old `r/attach.R`.
+- Tests: test-mcp-advertise.R (a mocked installed version does not reach the record),
+  mcp-bridge/tests/test_attach.py (a stub updated on disk under the loaded one), and the matrix
+  check `upgraded_on_disk`.
+
+## D-411 - P38 CI runs the bridge against published versions on either side (2026-12-04)
+- Rule: the `live-versions` job of `mcp-bridge.yaml` runs the live bridge tests of this checkout's
+  bridge against gptr 1.0.0, 1.1.0 and 1.3.0 (from CRAN, current or archived) and 1.2.0 (its tag;
+  never on CRAN), and those of the published legacy bridge v1.3.1 (Biorouter's gptragent bundle,
+  whose src/ and r/ are the tag's, checked byte for byte on 2026-12-04) against this checkout's
+  gptr, one job per pairing. `live-cran` follows whichever gptr CRAN serves now, so 1.3.0 stays
+  covered after R 1.5.0 replaces it there. Staging a bridge release needs all of them.
+  `R/mcp-client.R`, which writes the record's version, joins the workflow's paths. The P38 matrix
+  (`dev/progress/P38/compat_matrix.py`: bridges x gptr versions x Claude Code, Codex and
+  Biorouter) is rerun before each bridge or R release.
+- Contract-visible: none.
+- Tests: the job's two steps ran locally on 2026-12-04 (1.0.0 and 1.2.0 installed into a private
+  library; v1.3.1's live tests against this checkout's gptr: 12 tests OK).
+
+## D-420 - P39 peter(until =): a document's improvement loop (2026-12-04)
+- Rule: `peter(until =)` takes an R expression, kept unevaluated and evaluated in `envir`. A
+  top-level call with `until` in a document (an Rmd or qmd chunk, a notebook cell, a script run
+  with `source()`) runs rounds: the model edits the file, gptr runs the R code above the call
+  again from the file in `envir` (eval_r(), plots captured off screen), then evaluates `until`.
+  It stops when `until` is TRUE (also on entry: no model call), after `budget$runs` rounds
+  (default 5), after two rounds in a row without improvement, or after a round that leaves the
+  file unchanged. When `until` compares a value with a bound (`>`, `>=`, `<`, `<=`), that value is
+  the score; only a round that improves it is kept, and any other round (no gain, an error, a
+  change to the calling chunk, cell or line or anything after it) is undone by writing the best
+  text back and running it again. Without a score every round that runs is kept. The first
+  message names the document, the calling chunk and the rule and carries the code above the
+  call; later ones report the score. A loop records no block and needs no recording consent.
+- Rule: refused with `agents`, `parallel`, `background`, `.run = FALSE`, a classifier model,
+  inside a run, outside a document, and under `Rscript` (R reads that script while it runs).
+  A document open in RStudio or Positron is saved before the loop reads it. The call returns its
+  session invisibly, NULL when no model was asked; each round prints one line.
+- Contract-visible: the `peter()` formal `until` and the `budget` field `runs` (refused without
+  `until`); the route `loop` (order 5) of builtin:documents.
+- Tests: test-doc-loop.
+
+## D-421 - P39 a finished until loop is not started again (2026-12-04)
+- Rule: a loop that ended is recorded by document, prompt and `until`, with the SHA-256 of the
+  code it left (the file's lines; a notebook's cell types and sources, so outputs a front end
+  saves are not a change), beside the document sidecars (`.gptr/cache/tmp/loop-<sha1>.json`, else the user
+  cache). While the document is unchanged a new run asks no model and says how the loop ended,
+  so a second render, Restart and Run All, or `quarto preview` rendering the edited file again
+  starts no new loop. `replay = "live"` starts it again; under `replay = "replay"` a loop only
+  evaluates `until`. A loop stopped by the permission gate or an interrupt is not recorded.
+- Contract-visible: none beyond D-420.
+- Tests: test-doc-loop (record, replay modes).
+
+## D-422 - P39 an until loop's re-run is gated as the model's code (2026-12-04)
+- Rule: the re-run executes code the model wrote, so gptr gates it as an `r` call of the session
+  that nobody can approve at that moment, through the session's policies (mode, rules, critical,
+  secret and protect), as the idle gate of served R does (IC-57). Auto and yolo run it; a policy
+  that would ask or deny stops the loop, the best text is written back and the reason is said.
+  Restoring the best version runs code that the person ran or the gate allowed, so it is not
+  gated again. `gptr.unsafe_no_permissions` skips the gate, as everywhere.
+- Contract-visible: none beyond D-420.
+- Tests: test-doc-loop (a re-run that would need approval in edits mode).
+
+## D-423 - P39 an until loop edits the notebook open in its kernel (2026-12-04)
+- Rule: IC-50 (never write a notebook open in its Jupyter kernel) stays for recording; an until
+  loop's purpose is to edit that notebook, so its rounds and restores write it. In a loop,
+  gptr's edit tool edits a notebook's code cells by their source text (each `oldText` once in one
+  code cell), not the JSON. JupyterLab and Jupyter Notebook show the round lines and, on their
+  next save, a "File Changed" dialog whose Revert loads the edits; with jupyter-collaboration
+  JupyterLab shows the edits live, but the running cell loses its output at the first change. In
+  a notebook the first message says that the edit tool matches cell source text, not JSON. CLI routes that edit files natively
+  (Codex, Claude Code) are checked by the loop's protected-tail rule after each round.
+- Contract-visible: the doc.edit service's loop branch.
+- Tests: test-doc-loop (notebook in a kernel).
+
+## D-424 - P39 an until loop in RStudio shows each change and prints its lines (2026-12-04)
+- Rule: RStudio reloads a file changed on disk only when its window gains focus, so after each
+  round, and after a restore, gptr writes the file's text into the document's editor buffer and
+  saves it, when that editor is active and still holds the text the loop last showed there (a
+  buffer the person changed is left alone). The loop's own lines (`peter(until =): Round ...`)
+  are printed through gptr's console writer, not signalled as messages: RStudio's inline chunk
+  output takes every message and drops a chunk's messages once its code drew on an off-screen
+  device, as each re-run does (seen live; plain `pdf(NULL); plot(1:3); dev.off()` does the same).
+  `gptr.quiet` still silences them. In RStudio or Positron without rstudioapi, the refusal names
+  the package.
+- Contract-visible: none beyond D-420 (the lines were never part of the condition contract).
+- Tests: test-doc-loop (RStudio buffer, printed lines under a handler that takes messages,
+  rstudioapi refusal); test-doc-locate (an R Markdown chunk run while the console has focus).
+
+## D-425 - P39 an until loop leaves earlier peter() calls out of its re-runs (2026-12-04)
+- Rule: the code a loop sends with its brief and runs again each round leaves out the statements
+  above the call that call `peter()` (or a harness) and their recorded blocks: run again from the
+  loop's re-run, which no document locates, a plain call would ask its model every round and an
+  earlier loop would refuse. A loop's record is keyed also by the call's place counted from the
+  document's end (the protected tail's length, which no round changes), so two identical loop
+  calls in one document keep a record each. The records of documents outside any `.gptr/` are
+  temporary files for `gptr_cache()` (`prune` by age, `clear`), as those inside one already were.
+  The loop keeps the best version as `doc_read()`'s record and writes it back with `doc_write()`.
+  A decision-only model is refused by the session's own check (IC-74) on the first round, before
+  any request, instead of by the loop (the loop's file sits in layer L4 of the doc area).
+- Contract-visible: `gptr_cache("prune"|"clear", "tmp")` also removes those loop records; a
+  classifier loop's refusal is the kernel's "decision-only (classifier) model" error.
+- Tests: test-doc-loop (an earlier `peter()` call, two loops, two identical loops, the cache, a
+  classifier model); test-arch-layers (`doc-loop.R` in the layer table).
+
+## D-426 - 1.5.0 One version number for the R package and the bridge (2026-12-04)
+- Rule: the R package and gptr's MCP bridge share one version number at each joint release
+  (1.5.0, 1.6.0, ...); a fix to only one of them raises just its patch number (for example bridge
+  1.5.1 while R stays 1.5.0), and a published version is never reused. They stay separate GitHub
+  releases with Latest disabled, and GitHub Latest stays on the legacy `v1.3.1` for older
+  Biorouter updaters. The maintainer chose one announced number; it replaces PR #134's fully
+  independent numbering, under which this release was planned as R 1.4.0 and bridge 1.5.0.
+  Bridge 1.4.0 is published (prerelease `bridge-v1.4.0`, 2026-12-03) and stays as it is, so 1.5.0
+  is the first number both can take: R goes from 1.3.2 to 1.5.0. Neither 1.3.2 nor 1.4.0 was
+  released as an R package (CRAN has 1.3.0; no tag), and CRAN accepts a skipped version.
+- Contract-visible: DESCRIPTION's `Version`; the bridge's manifests, package and lock through
+  `scripts/version.py`; NEWS, one `# gptr 1.5.0` section; CLAUDE.md "Release policy".
+- Tests: the bridge suite, 148 OK; `build_brxt.py --check --previous` against v1.3.1's
+  `gptragent.brxt`, and the gptr-named build against bridge-v1.4.0's `gptr-1.4.0.brxt`, both pass.

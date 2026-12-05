@@ -67,6 +67,7 @@ P08, P11 -> P14 ;  P08, P10 -> P15 ;  P11, P15 -> P16 ;  P08, P10 -> P17
 P10, P11 -> P18 ;  P11, P14, P15, P17 -> P19 ;  P12, P18, P19 -> P20 ;  P06, P14 -> P21
 P10, P11 -> P22 ;  P10, P11, P14, P16 -> P23
 P01..P23 -> P24 -> P25 -> P26 -> P27 -> P28 -> P29
+P34 -> P38 ;  P34, P38 -> P37 ;  P15, P36 -> P39
 ```
 
 | Plan | Title | Milestone | Depends on | R files |
@@ -100,6 +101,9 @@ P01..P23 -> P24 -> P25 -> P26 -> P27 -> P28 -> P29
 | P27 | Windows coverage | post-M5 | P01-P26 | 0 |
 | P28 | Codex-style peter() console | post-M5 | P01-P27 | 2 |
 | P29 | Coached harnesses | post-M5 | P01-P28 | 3 |
+| P37 | Directory listings | 1.5.0 | P34, P38 | 0 |
+| P38 | Plugins across gptr versions | 1.5.0 | P34 | 0 |
+| P39 | Notebook improvement loops | 1.5.0 | P15, P36 | 1 |
 
 ## Requirements coverage
 

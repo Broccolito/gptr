@@ -292,6 +292,55 @@ A notebook that nbconvert, papermill or Quarto runs takes no input, so gptr asks
 question and says so once. Bind it with `gptr_doc()` in a cell before its calls to record, and
 allow the agent's code as for `Rscript` above.
 
+## Improvement loops: `until`
+
+A call with `until` makes the document that holds it improve itself in rounds. Put the call in
+the last chunk of an R Markdown or Quarto document, the last cell of a Jupyter notebook or the
+last lines of a script you run with `source()`:
+
+```{r, eval = FALSE}
+# The last chunk of credit.Rmd. The chunks above load the data, split it, clean it,
+# engineer features, fit a model and compute `auc` on the validation set.
+library(gptr)
+peter("Improve the validation ROC AUC by editing the chunks clean, features and model.
+Keep the data split and the evaluate chunk as they are.",
+      until = auc >= 0.85, budget = list(runs = 4))
+```
+
+Each round, Peter edits the code above the call in place in the file; gptr sends that code with
+the prompt. When the round ends, gptr runs the code again from the file in the same R session,
+without earlier `peter()` calls and their blocks (they would ask a model again), and evaluates
+`until`. Because `until` compares `auc` with a bound, `auc`, the left side, is the score; put the
+score on the left, since in `0.85 <= auc` the score is the constant 0.85, which no round improves.
+A round that raises it is kept. A round that lowers it, fails, or changes the calling chunk or
+anything after it is undone: gptr writes the best version of the document back. Only the document
+is written back: a file the model changes besides it, as the session's mode allows, stays changed. The loop stops when `until` holds, after
+`budget$runs` rounds (5 by default), after two rounds in a row without improvement, or when a
+round leaves the file unchanged. Each round prints one line, such as
+`Round 2 of 4: auc = 0.8318, kept.`
+
+The chunks above the call keep the outputs of their first run, so run the document again to
+show the final code's tables and plots. gptr remembers a loop that ended with the text it left,
+and while the document stays unchanged a new run asks no model: it says how the loop ended. Edit
+the document, or pass `replay = "live"`, to start again; under `replay = "replay"` the call only
+evaluates `until`. This also stops `quarto preview` from starting a new loop when it renders the
+edited file again.
+
+The re-run executes code the model wrote, so gptr checks it as it checks the agent's own R code
+when nobody can answer a question: it runs in the `auto` and `yolo` modes, and in a mode that
+would ask, the loop stops and keeps the best version. A loop records no block. `until` does not
+combine with `agents`, `parallel`, `background` or `.run = FALSE`, and a script that `Rscript`
+runs cannot loop, because R reads that file while it runs.
+
+In JupyterLab and Jupyter Notebook the round lines appear under the running cell, and when the
+front end next saves the notebook it says the file changed on disk: choose Revert to load the
+edited cells (Overwrite would put the old code back). With the `jupyter-collaboration` package,
+JupyterLab shows the cells change while the loop runs instead, but the running cell loses its
+lines at the first change; run the notebook again to see how the loop ended. gptr saves the
+document's editor buffer in RStudio or Positron before the loop starts. Positron then shows each
+change; in RStudio, where a loop needs the rstudioapi package, gptr writes each change into the
+editor and saves it.
+
 ## Harness calls and coaching calls
 
 A harness made with `gptr_tailor()` or `gptr_coach()` is called like `peter()`, and its

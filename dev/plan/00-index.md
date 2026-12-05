@@ -111,7 +111,7 @@ Other one-time facts:
 ## 4. Execution order
 
 Numeric order is a valid topological order of 05's dependency graph: every plan depends only on
-lower-numbered plans. "Depends on" lists 05's direct dependencies.
+lower-numbered plans, except P37, which follows P38. "Depends on" lists 05's direct dependencies.
 
 | # | Plan | M | Depends on | Tasks | Goal |
 |---|---|---|---|---|---|
@@ -149,6 +149,9 @@ lower-numbered plans. "Depends on" lists 05's direct dependencies.
 | 33 | [P33 Undo of large objects](P33-undo-large-objects.md) | 1.1.0 | P32 | 8 | undo keeps old values by reference and writes nothing before a call, one capture rule in every front end, memory and disk limits that hold after every call in one setting `gptr_config(undo = ...)`, a change made after a turn is a conflict instead of being overwritten, and counts and messages that are true and name the limit to raise |
 | 35 | [P35 Compact tool calls](P35-compact-calls.md) | 1.3.0 | P34 | 4 | a tool call is one row in the console by default (its name, first line and `(+N more lines)`, an edit's `edited <path> · +a -r`, at most 5 rows of printed output a call), the setting `compact_calls` turns it off as any setting, an approval still shows the whole code it gates, and `/calls [n]` shows recent calls in full |
 | 36 | [P36 Models: native discovery, write-in models, a current catalog](P36-model-discovery.md) | 1.3.0 | P34 | 6 | the claude and codex routes list the models and the default their CLIs report (Claude Code's `initialize` and `get_settings`, Codex's `app-server` `model/list` and `config/read`), start from the user's own default and follow the CLI's updates; any model id can be written in for any route or provider; aliases, defaults and request shapes come from catalog data, not name rules; a shipped snapshot built from models.dev and checked against providers' lists |
+| 37 | [P37 Directory listings: gptr's plugin in Claude's directory and OpenAI's](P37-directory-listings.md) | 1.5.0 | P34, P38 | 8 | the plugin passes Claude's plugin directory checks (a locked uv script launcher, icon, privacy and support URLs), the bridge README is the listing text, submission packets for Claude's directory and OpenAI's (local MCP servers need OpenAI's allowlisting), every description calls gptr a coding agent of its own inside R, and the awesome-codex-plugins and MCP Registry (PyPI) listings are prepared; the maintainer submits each |
+| 38 | [P38 Plugins across gptr versions](P38-plugin-version-compat.md) | 1.5.0 | P34 | 7 | the Claude Code and Codex plugins and gptr Agent work with every published gptr (1.0.0 to 1.3.x and main) and bridge (1.3.1, 1.4.0), checked by a bridge x gptr x host matrix; records and serverInfo name the gptr that runs; CI runs the live tests across published versions |
+| 39 | [P39 Notebook improvement loops](P39-notebook-loops.md) | 1.5.0 | P15, P36 | 4 | `peter(until =)`: the last chunk of an Rmd, qmd or Jupyter notebook improves the chunks above it in rounds that gptr runs again and checks; it stops at the target, a round cap or a stall, keeps only improving edits, gates the re-runs by the permission mode, and a finished loop is not started again by the next run of the document |
 
 Tasks per milestone: M0 55, M1 56, M2 58, M3 47, M4 40, M5 51; total 307.
 

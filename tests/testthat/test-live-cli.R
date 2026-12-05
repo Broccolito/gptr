@@ -73,6 +73,24 @@ test_that("Codex in a non-git temporary directory calls the gptr r tool", {
   expect_match(s$text, "55", fixed = TRUE)
 })
 
+test_that("a codex until loop edits an R Markdown chunk until its rule holds (P39)", {
+  skip_if_not_installed("knitr")
+  skip_live_cli("codex")
+  dir = withr::local_tempdir()
+  withr::local_dir(dir)
+  writeLines(c("```{r model}", "k = 1", "```", "", "```{r evaluate}", "score = k / 10", "```", "",
+               "```{r peter}",
+               "gptr::peter(\"Raise score by editing the chunk named model.\",",
+               "            until = score >= 0.3, budget = list(runs = 2),",
+               "            model = \"codex/default\", mode = \"auto\",",
+               "            .opts = list(context = \"none\"))",
+               "```"), "loop.Rmd")
+  e = new.env(parent = globalenv())
+  knitr::knit("loop.Rmd", envir = e, quiet = TRUE)
+  expect_gte(e$score, 0.3)
+  expect_false(identical(readLines("loop.Rmd")[2L], "k = 1"))
+})
+
 # ---- coaching sessions on the claude plan (P29, 08 section 3.7) ----------------------------------
 # In-process with `the$coach_role` set, as a coaching child sets it; T7's child runner adds the
 # child-process tests (sign-in from a child, the fence).

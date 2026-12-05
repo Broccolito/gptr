@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "gptragent"
-version = "1.4.0"
+version = "1.5.0"
 description = "The MCP server through which an agent works inside an R session the user already has open, with gptr"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -19,3 +19,6 @@ gptragent = "gptr_mcp_bridge.server:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/gptr_mcp_bridge"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"r/attach.R" = "gptr_mcp_bridge/r/attach.R"

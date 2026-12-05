@@ -81,6 +81,7 @@ doc-io,100,25,121
 doc-jupyter,1,2,1
 doc-knitr,20,9,13
 doc-locate,3,3,5
+doc-loop,9,9,14
 doc-replay,82,107,182
 env-describe,2,2,3
 env-history,4,2,3
