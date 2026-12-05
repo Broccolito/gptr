@@ -63,7 +63,7 @@ class AttachTests(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         base = Path(cls.tmp.name)
         cls.libs = {}
-        for version in ("1.1.0", "0.9.0"):
+        for version in ("1.1.0", "0.9.0", "1.3.0"):
             src = base / f"stub-{version}"
             (src / "R").mkdir(parents=True)
             (src / "DESCRIPTION").write_text(
@@ -84,12 +84,12 @@ class AttachTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def run_attach(self, attach, setup="", version="1.1.0"):
+    def run_attach(self, attach, setup="", version="1.1.0", lib=None):
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / "probe.R"
             script.write_text(f"source({r_string((ROOT / 'r' / 'attach.R').as_posix())})\n{setup}\n"
                               + PROBE.format(attach=attach))
-            lib = str(self.libs[version])
+            lib = str(lib or self.libs[version])
             env = dict(os.environ, R_LIBS=lib, R_LIBS_USER=lib, R_USER_CACHE_DIR=str(Path(tmp) / "cache"))
             done = subprocess.run([R, "--vanilla", "--quiet", "-f", str(script)], capture_output=True,
                                   text=True, env=env, timeout=120)
@@ -154,6 +154,21 @@ class AttachTests(unittest.TestCase):
         self.assertIn("biorouter_gptr_detach()", result)
         self.assertTrue(running)
         self.assertIsNone(record)
+
+    def test_the_record_names_the_running_gptr_after_an_update_on_disk(self):
+        # install.packages("gptr") without restarting R: the installed files name another version
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = Path(tmp) / "lib"
+            shutil.copytree(self.libs["1.1.0"], lib)
+            copies = "; ".join(
+                f"invisible(file.copy({r_string((self.libs['1.3.0'] / 'gptr' / f).as_posix())}, "
+                f"{r_string((lib / 'gptr' / f).as_posix())}, overwrite = TRUE))"
+                for f in ("DESCRIPTION", "Meta/package.rds"))
+            setup = f'invisible(loadNamespace("gptr")); {copies}; cat("ON-DISK", format(packageVersion("gptr")), "\\n")'
+            result, _, record, out = self.run_attach('biorouter_gptr_attach(mode = "auto")', setup=setup, lib=lib)
+        self.assertIn("ON-DISK 1.3.0", out)
+        self.assertEqual(result, "ATTACHED", out)
+        self.assertEqual(record["gptr_version"], "1.1.0")
 
     def test_a_server_whose_tools_cannot_be_read_gets_no_record(self):
         result, running, record, out = self.run_attach(

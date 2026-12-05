@@ -26,7 +26,8 @@ test_that("login and MCP examples show their exact guards and original calls", {
   mcp_expected = parse(text = c(
     "if (interactive() && rlang::is_installed(c(\"httpuv\", \"later\", \"openssl\"))) {",
     "h = gptr_mcp_serve(envir = new.env())", "h$config$codex", "gptr_mcp_serve(stop = TRUE)",
-    "}"), keep.source = FALSE)
+    "gptr_mcp_serve(envir = globalenv(), mode = \"auto\", advertise = TRUE)",
+    "gptr_mcp_serve(stop = TRUE)", "}"), keep.source = FALSE)
   expect_identical(login$exprs[[1L]], login_expected[[1L]])
   expect_identical(mcp$exprs[[1L]], mcp_expected[[1L]])
 })
@@ -66,12 +67,19 @@ test_that("MCP example skips listeners unless both exact prerequisites hold", {
     }, .package = "rlang")
     scope = new.env(parent = baseenv())
     scope$interactive = function() human
-    scope$gptr_mcp_serve = function(envir = NULL, stop = FALSE) {
+    scope$gptr_mcp_serve = function(envir = NULL, stop = FALSE, mode = NULL, advertise = FALSE) {
       if (stop) {
         expect_null(envir)
         st$calls = c(st$calls, "stop")
         return(invisible(NULL))
       }
+      if (isTRUE(advertise)) {
+        expect_identical(envir, globalenv())
+        expect_identical(mode, "auto")
+        st$calls = c(st$calls, "advertise")
+        return(invisible(NULL))
+      }
+      expect_null(mode)
       expect_true(is.environment(envir))
       expect_identical(parent.env(envir), scope)
       st$calls = c(st$calls, "start")
@@ -85,7 +93,7 @@ test_that("MCP example skips listeners unless both exact prerequisites hold", {
   expect_identical(run(FALSE, TRUE), list(calls = character(), checks = 0L, config = NULL))
   expect_identical(run(TRUE, FALSE), list(calls = character(), checks = 1L, config = NULL))
   expect_identical(run(TRUE, TRUE),
-                   list(calls = c("start", "stop"), checks = 1L,
+                   list(calls = c("start", "stop", "advertise", "stop"), checks = 1L,
                         config = "controlled redacted configuration"))
 })
 

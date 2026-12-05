@@ -249,10 +249,11 @@ mcp_client_caps = function() {
   list(elicitation = list(form = json_obj()), roots = list(listChanged = FALSE))
 }
 
-#' clientInfo gptr sends
+#' clientInfo and serverInfo gptr sends, and the version its discovery record names: the gptr
+#' that runs (install.packages() without restarting R changes only the installed files)
 #' @noRd
 mcp_client_info = function() {
-  list(name = "gptr", version = as.character(utils::packageVersion("gptr")))
+  list(name = "gptr", version = as.character(getNamespaceVersion("gptr")))
 }
 
 #' The per-request _meta fields of 2026-07-28

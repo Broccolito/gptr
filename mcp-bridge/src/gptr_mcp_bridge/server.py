@@ -1,7 +1,7 @@
 """gptr's MCP bridge, an MCP server (stdio, newline-delimited JSON-RPC, standard library only).
 
 Biorouter starts it as ``uv run --directory <install dir> gptragent``, the Claude Code and Codex
-plugins as ``python -m gptr_mcp_bridge`` in src/ through ``uv run --no-project``. It finds the R sessions
+plugins with the ``uv run`` command their manifests name. It finds the R sessions
 gptr advertises on this computer and forwards three tools to the one the chat works in:
 
 * ``sessions``: list the advertised sessions, attach to one and see what is in it;
