@@ -11485,3 +11485,86 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Contract-visible: none.
 - Tests: the job's two steps ran locally on 2026-12-04 (1.0.0 and 1.2.0 installed into a private
   library; v1.3.1's live tests against this checkout's gptr: 12 tests OK).
+## D-420 - P39 peter(until =): a document's improvement loop (2026-12-04)
+- Rule: `peter(until =)` takes an R expression, kept unevaluated and evaluated in `envir`. A
+  top-level call with `until` in a document (an Rmd or qmd chunk, a notebook cell, a script run
+  with `source()`) runs rounds: the model edits the file, gptr runs the R code above the call
+  again from the file in `envir` (eval_r(), plots captured off screen), then evaluates `until`.
+  It stops when `until` is TRUE (also on entry: no model call), after `budget$runs` rounds
+  (default 5), after two rounds in a row without improvement, or after a round that leaves the
+  file unchanged. When `until` compares a value with a bound (`>`, `>=`, `<`, `<=`), that value is
+  the score; only a round that improves it is kept, and any other round (no gain, an error, a
+  change to the calling chunk, cell or line or anything after it) is undone by writing the best
+  text back and running it again. Without a score every round that runs is kept. The first
+  message names the document, the calling chunk and the rule and carries the code above the
+  call; later ones report the score. A loop records no block and needs no recording consent.
+- Rule: refused with `agents`, `parallel`, `background`, `.run = FALSE`, a classifier model,
+  inside a run, outside a document, and under `Rscript` (R reads that script while it runs).
+  A document open in RStudio or Positron is saved before the loop reads it. The call returns its
+  session invisibly, NULL when no model was asked; each round prints one line.
+- Contract-visible: the `peter()` formal `until` and the `budget` field `runs` (refused without
+  `until`); the route `loop` (order 5) of builtin:documents.
+- Tests: test-doc-loop.
+
+## D-421 - P39 a finished until loop is not started again (2026-12-04)
+- Rule: a loop that ended is recorded by document, prompt and `until`, with the SHA-256 of the
+  code it left (the file's lines; a notebook's cell types and sources, so outputs a front end
+  saves are not a change), beside the document sidecars (`.gptr/cache/tmp/loop-<sha1>.json`, else the user
+  cache). While the document is unchanged a new run asks no model and says how the loop ended,
+  so a second render, Restart and Run All, or `quarto preview` rendering the edited file again
+  starts no new loop. `replay = "live"` starts it again; under `replay = "replay"` a loop only
+  evaluates `until`. A loop stopped by the permission gate or an interrupt is not recorded.
+- Contract-visible: none beyond D-420.
+- Tests: test-doc-loop (record, replay modes).
+
+## D-422 - P39 an until loop's re-run is gated as the model's code (2026-12-04)
+- Rule: the re-run executes code the model wrote, so gptr gates it as an `r` call of the session
+  that nobody can approve at that moment, through the session's policies (mode, rules, critical,
+  secret and protect), as the idle gate of served R does (IC-57). Auto and yolo run it; a policy
+  that would ask or deny stops the loop, the best text is written back and the reason is said.
+  Restoring the best version runs code that the person ran or the gate allowed, so it is not
+  gated again. `gptr.unsafe_no_permissions` skips the gate, as everywhere.
+- Contract-visible: none beyond D-420.
+- Tests: test-doc-loop (a re-run that would need approval in edits mode).
+
+## D-423 - P39 an until loop edits the notebook open in its kernel (2026-12-04)
+- Rule: IC-50 (never write a notebook open in its Jupyter kernel) stays for recording; an until
+  loop's purpose is to edit that notebook, so its rounds and restores write it. In a loop,
+  gptr's edit tool edits a notebook's code cells by their source text (each `oldText` once in one
+  code cell), not the JSON. JupyterLab and Jupyter Notebook show the round lines and, on their
+  next save, a "File Changed" dialog whose Revert loads the edits; with jupyter-collaboration
+  JupyterLab shows the edits live, but the running cell loses its output at the first change. In
+  a notebook the first message says that the edit tool matches cell source text, not JSON. CLI routes that edit files natively
+  (Codex, Claude Code) are checked by the loop's protected-tail rule after each round.
+- Contract-visible: the doc.edit service's loop branch.
+- Tests: test-doc-loop (notebook in a kernel).
+
+## D-424 - P39 an until loop in RStudio shows each change and prints its lines (2026-12-04)
+- Rule: RStudio reloads a file changed on disk only when its window gains focus, so after each
+  round, and after a restore, gptr writes the file's text into the document's editor buffer and
+  saves it, when that editor is active and still holds the text the loop last showed there (a
+  buffer the person changed is left alone). The loop's own lines (`peter(until =): Round ...`)
+  are printed through gptr's console writer, not signalled as messages: RStudio's inline chunk
+  output takes every message and drops a chunk's messages once its code drew on an off-screen
+  device, as each re-run does (seen live; plain `pdf(NULL); plot(1:3); dev.off()` does the same).
+  `gptr.quiet` still silences them. In RStudio or Positron without rstudioapi, the refusal names
+  the package.
+- Contract-visible: none beyond D-420 (the lines were never part of the condition contract).
+- Tests: test-doc-loop (RStudio buffer, printed lines under a handler that takes messages,
+  rstudioapi refusal); test-doc-locate (an R Markdown chunk run while the console has focus).
+
+## D-425 - P39 an until loop leaves earlier peter() calls out of its re-runs (2026-12-04)
+- Rule: the code a loop sends with its brief and runs again each round leaves out the statements
+  above the call that call `peter()` (or a harness) and their recorded blocks: run again from the
+  loop's re-run, which no document locates, a plain call would ask its model every round and an
+  earlier loop would refuse. A loop's record is keyed also by the call's place counted from the
+  document's end (the protected tail's length, which no round changes), so two identical loop
+  calls in one document keep a record each. The records of documents outside any `.gptr/` are
+  temporary files for `gptr_cache()` (`prune` by age, `clear`), as those inside one already were.
+  The loop keeps the best version as `doc_read()`'s record and writes it back with `doc_write()`.
+  A decision-only model is refused by the session's own check (IC-74) on the first round, before
+  any request, instead of by the loop (the loop's file sits in layer L4 of the doc area).
+- Contract-visible: `gptr_cache("prune"|"clear", "tmp")` also removes those loop records; a
+  classifier loop's refusal is the kernel's "decision-only (classifier) model" error.
+- Tests: test-doc-loop (an earlier `peter()` call, two loops, two identical loops, the cache, a
+  classifier model); test-arch-layers (`doc-loop.R` in the layer table).

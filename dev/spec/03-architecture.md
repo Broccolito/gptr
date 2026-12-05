@@ -427,6 +427,7 @@ declares, if any.
 | `doc-formats.R` | L4 | formats `r`, `rmd`, `qmd`, `ipynb` (own serializer), `transcript` | documents | P15 |
 | `doc-replay.R` | L4 | replay decisions (the mode is resolved by `replay_mode()`, P08), S2 answer cache, `gptr_doc()`, `gptr_source()`, `gptr_blocks()`, `gptr_cache()` | - | P15 |
 | `doc-export.R` | L4 | deterministic exports of a synchronized, explicitly recorded R document | - | P15 |
+| `doc-loop.R` | L4 | `peter(until =)`: the improvement loop of a document (route `loop`), its re-run, record and notebook edits | - | P39 |
 | `doc-knitr.R` | L5 | `knit_print` methods, stale-chunk label hooks | - | P15 |
 | `ckpt-objects.R` | L4 | copy-safe object pre-images, capture policy, settle, spill [G7]; the exported `gptr_preimage()` S3 generic | - | P16 |
 | `ckpt-files.R` | L4 | content-addressed file store, baseline and walk, 3-way restore | - | P16 |
