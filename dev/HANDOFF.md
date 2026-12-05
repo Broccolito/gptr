@@ -1,4 +1,38 @@
-## Current checkpoint — gptr 1.5.0 release branch, 2026-12-04
+## Current checkpoint — gptr 1.5.0 published on GitHub, 2026-12-05
+
+CRAN has gptr 1.3.0, and GitHub Latest stays on the legacy `v1.3.1` for older Biorouter updaters.
+`main` (0340f8b9) holds gptr 1.5.0, the R package and its MCP bridge. At the maintainer's request it
+is released as `v1.5.0` (R, Latest disabled, with `gptr_1.5.0.tar.gz`, SHA-256 234068f9...) and
+the prerelease `bridge-v1.5.0` (`gptr.brxt` = `gptr-1.5.0.brxt`, SHA-256 aa5dcb09..., staged by
+run 47497607113 and identical to a local build). PR #137 merged the release branch (P37-P39,
+D-426). PR #138 then merged #136 (IndexNow pings after each site deploy), the bridge provenance
+branch whose text P37 had already applied, and the READMEs' release pointers. It also made gptr
+Agent a public Biorouter extension in the bridge README (the maintainer's decision, 2026-12-05)
+and moved the jobs that pin Python 3.12.10 to `ubuntu-24.04`. The remote keeps only `main`.
+
+- CRAN feasibility (nothing submitted): `R CMD check --as-cran` with CRAN's remote incoming
+  checks on a8b37e7b's archive, macOS R 4.6.1, Status OK with no notes. Exact-tarball run
+  47495024608 on d3a724c5, the release tree: Windows (release, devel), macOS (release) and Ubuntu
+  (release, devel) and the dependency profiles all pass. The released archive is that run's.
+- Waits for the maintainer:
+  - CRAN after its winter break (about Dec 22 to Jan 7), with `cran-comments.md`'s results
+    filled from the final archive.
+  - The Claude directory submission ([packet](directory/claude-directory.md)). D-403 has the
+    directory track `plugin-release`. That branch is not created, because the maintainer asked
+    to keep only `main`, so decide at submission between creating it at the release commit and
+    tracking `main`.
+  - D-405 ([packet](directory/community-listings.md)): the awesome-codex-plugins PR, and the
+    maintainer's PyPI account (UCSF email), then PyPI and the MCP Registry at bridge 1.5.0.
+  - Biorouter's catalog switch to `bridge-v1.5.0`. The Biorouter orchestrator has the tag and
+    digest, and makes gptr Agent public on BaranziniLab/biorouter `fix/gptr-public`.
+  - The announcements in [VISIBILITY.md](VISIBILITY.md), after CRAN.
+- Open: OpenAI's human specialist's answer to the allowlisting request
+  ([packet](directory/openai.md), D-404). Also the maintainer's to decide: the per-serve nonce
+  ([proposal](progress/P38/nonce-proposal.md)), the commit-trailer policy, an R Journal paper, an
+  LLM CRAN Task View and the personal-site cleanup. And P39 G13: one RStudio run whose editor kept
+  round 1's code after round 2, not reproduced.
+
+## Historical checkpoint — gptr 1.5.0 release branch, 2026-12-04
 
 CRAN has gptr 1.3.0, and GitHub Latest stays on the legacy `v1.3.1` for older Biorouter updaters.
 `main` (f68ec74f) holds R 1.3.2, never released, and bridge 1.4.0, published as the prerelease
