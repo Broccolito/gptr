@@ -3,14 +3,14 @@ name: gptr-live-r
 description: Work inside the user's live R session through gptr's MCP bridge. Use when the user refers to objects, data, models or errors in an R session they have open (RStudio, Positron, R.app or R in a terminal), or asks to analyse, plot, debug or fix something there without reloading.
 license: Apache-2.0
 metadata:
-  extension: gptragent
+  extension: gptr
 ---
 
 # Working in a live R session
 
 The user's data is already loaded in an R session they have open. The gptr tools reach
 that session through gptr: `sessions`, `inspect` and `r` (hosts prefix these names, as in
-`gptragent__r`). Objects persist between calls and belong to the user.
+`gptr__r`). Objects persist between calls and belong to the user.
 
 1. **Find the session.** Call `sessions`. If none is listed, give the user the one line it
    returns and stop until they have run it; do not start R yourself. If several are listed, ask

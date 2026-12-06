@@ -1,6 +1,6 @@
 """gptr's MCP bridge, an MCP server (stdio, newline-delimited JSON-RPC, standard library only).
 
-Biorouter starts it as ``uv run --directory <install dir> gptragent``, the Claude Code and Codex
+Biorouter starts it as ``uv run --directory <install dir> gptr``, the Claude Code and Codex
 plugins with the ``uv run`` command their manifests name. It finds the R sessions
 gptr advertises on this computer and forwards three tools to the one the chat works in:
 
@@ -681,7 +681,7 @@ class Server:
             version = asked if asked in SUPPORTED_PROTOCOLS else DEFAULT_PROTOCOL
             self._reply(mid, {"protocolVersion": version,
                               "capabilities": {"tools": {"listChanged": False}},
-                              "serverInfo": {"name": "gptragent", "title": "gptr's MCP bridge", "version": __version__},
+                              "serverInfo": {"name": "gptr", "title": "gptr's MCP bridge", "version": __version__},
                               "instructions": INSTRUCTIONS})
         elif method == "ping":
             self._reply(mid, {})

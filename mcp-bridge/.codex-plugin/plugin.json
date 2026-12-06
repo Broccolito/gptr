@@ -30,7 +30,7 @@
       "command": "uv",
       "args": ["run", "--locked", "--script", "server.py"],
       "cwd": ".",
-      "env_vars": ["GPTR_MCP_DISCOVERY_DIR", "GPTR_RSCRIPT", "GPTRAGENT_RSCRIPT", "R_USER_CACHE_DIR", "XDG_CACHE_HOME"],
+      "env_vars": ["GPTR_MCP_DISCOVERY_DIR", "GPTR_RSCRIPT", "R_USER_CACHE_DIR", "XDG_CACHE_HOME"],
       "startup_timeout_sec": 60,
       "tool_timeout_sec": 300
     }

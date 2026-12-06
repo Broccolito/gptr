@@ -195,7 +195,7 @@ def format_refusal(value) -> Optional[str]:
                 f"format {RECORD_FORMAT})")
     if number > RECORD_FORMAT:
         return (f"it is in record format {number}, newer than the format {RECORD_FORMAT} this "
-                "bridge reads: the bridge is behind, so update the gptr plugin or gptr Agent")
+                "bridge reads: the bridge is behind, so update the gptr plugin or the gptr extension")
     return (f"it is in record format {number}, older than the format {RECORD_FORMAT} this "
             "bridge reads: gptr is behind, so update gptr in R (install.packages(\"gptr\")), "
             "restart R and serve the session again")
@@ -390,8 +390,7 @@ PROBE_CODE = (
 def find_rscript(env: Optional[Mapping[str, str]] = None, os_name: Optional[str] = None) -> Optional[str]:
     env = os.environ if env is None else env
     os_name = os.name if os_name is None else os_name
-    # GPTRAGENT_RSCRIPT is the earlier name
-    override = (env.get("GPTR_RSCRIPT") or env.get("GPTRAGENT_RSCRIPT") or "").strip()
+    override = env.get("GPTR_RSCRIPT", "").strip()
     if override:
         return override if os.path.isfile(override) else None
     exe = "Rscript.exe" if os_name == "nt" else "Rscript"
