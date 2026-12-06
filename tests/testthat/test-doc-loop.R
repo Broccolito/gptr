@@ -16,6 +16,32 @@ loop_knit = function(rmd, envir = new.env(parent = globalenv())) {
   list(envir = envir, md = paste(readLines(md), collapse = "\n"))
 }
 
+# Run the three chunks of loop.Rmd from a mocked RStudio editor of document "ed1", its text in
+# ed$buffer (RStudio's R runs no script; the test runner may); `...` replaces editor functions
+loop_rstudio = function(ed, ..., call = loop_rmd()[10L], .env = parent.frame(),
+                        steps = list(loop_edit("loop.Rmd", "k = 1", "k = 2"), "k is 2.",
+                                     loop_edit("loop.Rmd", "k = 2", "k = 3"), "k is 3.")) {
+  local_doc_e2e(steps, .env = .env)
+  rmd = file.path(getwd(), "loop.Rmd")
+  lines = loop_rmd(call = call)
+  writeLines(lines, rmd)
+  ed$buffer = c(lines, "")
+  mocks = utils::modifyList(list(
+    doc_rscript_running = function() NULL,
+    doc_site_ide = function(call, ph, call0) {
+      list(kind = "ide", path = path_norm(rmd), ide_id = "ed1", contents = ed$buffer,
+           cursor = NA_integer_, backend = "rstudio")
+    },
+    doc_ide_context = function(id = NULL) list(id = "ed1", path = rmd, contents = ed$buffer),
+    doc_ide_modify = function(edit, id) ed$buffer = c(readLines(rmd), ""),
+    doc_ide_save = function(id) invisible(NULL)
+  ), list(...))
+  do.call(testthat::local_mocked_bindings, c(mocks, .env = .env))
+  e = new.env(parent = globalenv())
+  for (x in lines[c(2L, 6L, 10L)]) eval(str2lang(x), e)
+  e
+}
+
 loop_user_texts = function(fake) {
   unique(unlist(lapply(fake_requests(fake), function(req) {
     vapply(Filter(function(m) identical(m$role, "user"), req$messages), msg_text, "")
@@ -253,33 +279,55 @@ test_that("outputs a notebook front end saves are not a change of the code", {
 })
 
 test_that("a loop run from RStudio writes each change into the editor buffer", {
-  env = local_doc_e2e(list(loop_edit("loop.Rmd", "k = 1", "k = 0"), "Lowered.",
-                           loop_edit("loop.Rmd", "k = 1", "k = 2"), "k is 2."))
-  rmd = file.path(getwd(), "loop.Rmd")
-  lines = loop_rmd(call = "peter(\"Raise score.\", until = score >= 0.2)")
-  writeLines(lines, rmd)
   ed = new.env()
-  ed$buffer = c(lines, "")
   ed$texts = character()
-  # RStudio's R runs no script (the test runner may: `Rscript dev/ci/isolated-check.R`)
-  testthat::local_mocked_bindings(
-    doc_rscript_running = function() NULL,
-    doc_site_ide = function(call, ph, call0) {
-      list(kind = "ide", path = path_norm(rmd), ide_id = "ed1", contents = ed$buffer,
-           cursor = NA_integer_, backend = "rstudio")
-    },
-    doc_ide_context = function() list(id = "ed1", path = rmd, contents = ed$buffer),
-    doc_ide_modify = function(edit, id) {
-      ed$texts = c(ed$texts, edit$text)
-      ed$buffer = c(readLines(rmd), "")
-    },
-    doc_ide_save = function(id) invisible(NULL)
-  )
-  e = new.env(parent = globalenv())
-  for (x in c(lines[2L], lines[6L], lines[10L])) eval(str2lang(x), e)
+  call = "peter(\"Raise score.\", until = score >= 0.2)"
+  e = loop_rstudio(ed, call = call,
+                   steps = list(loop_edit("loop.Rmd", "k = 1", "k = 0"), "Lowered.",
+                                loop_edit("loop.Rmd", "k = 1", "k = 2"), "k is 2."),
+                   doc_ide_modify = function(edit, id) {
+                     ed$texts = c(ed$texts, edit$text)
+                     ed$buffer = c(readLines("loop.Rmd"), "")
+                   })
   expect_identical(e$score, 0.2)
-  expect_identical(readLines(rmd), loop_rmd(k = 2, call = lines[10L]))
+  expect_identical(readLines("loop.Rmd"), loop_rmd(k = 2, call = call))
   expect_identical(ed$texts, c("k = 0\n", "k = 1\n", "k = 2\n"))
+})
+
+test_that("a loop keeps the RStudio buffer in step after RStudio reloads the file itself", {
+  # RStudio reloads a clean buffer on its own triggers (focus, a watched folder): here in round 1
+  # before gptr's write, and not in round 2
+  ed = new.env()
+  loop_rstudio(ed, doc_ide_context = function(id = NULL) {
+    if (identical(readLines("loop.Rmd")[2L], "k = 2")) ed$buffer = c(readLines("loop.Rmd"), "")
+    list(id = "ed1", path = "loop.Rmd", contents = ed$buffer)
+  })
+  expect_identical(ed$buffer, c(loop_rmd(k = 3), ""))
+})
+
+test_that("a save that strips trailing whitespace, or another active editor, keeps the writes", {
+  ed = new.env()
+  loop_rstudio(ed, steps = list(loop_edit("loop.Rmd", "k = 1", "k = 2  "), "k is 2.",
+                                loop_edit("loop.Rmd", "k = 2", "k = 3"), "k is 3."),
+               doc_ide_context = function(id = NULL) {
+                 if (!identical(id, "ed1")) return(list(id = "ed2", contents = "x = 1"))
+                 list(id = "ed1", path = "loop.Rmd", contents = ed$buffer)
+               },
+               doc_ide_save = function(id) {
+                 ed$buffer = sub("[ \t]+$", "", ed$buffer)
+                 writeLines(ed$buffer[-length(ed$buffer)], "loop.Rmd")
+               })
+  expect_identical(readLines("loop.Rmd"), loop_rmd(k = 3))
+  expect_identical(ed$buffer, c(loop_rmd(k = 3), ""))
+})
+
+test_that("a write the RStudio editor did not apply is not saved", {
+  ed = new.env()
+  ed$saved = character()
+  loop_rstudio(ed, doc_ide_modify = function(edit, id) ed$buffer = c("x", ed$buffer),
+               doc_ide_save = function(id) ed$saved = c(ed$saved, readLines("loop.Rmd")[2L]))
+  expect_identical(readLines("loop.Rmd"), loop_rmd(k = 3))
+  expect_identical(ed$saved, "k = 1")
 })
 
 test_that("a re-run that would need approval ends the loop with the best text kept", {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>gptr cheatsheet</title>
-<meta name="description" content="Agents in your R session with gptr: setup, the console, peter() calls and pipes, System 1 and System 2 models, providers, recorded documents, tools, extensions and coached harnesses.">
+<meta name="description" content="Agents in your R session with gptr: setup, the console, peter() calls and pipes, System 1 and System 2 models, providers, recorded documents and improvement loops, tools, serving your session to Claude Code, Codex and Biorouter, extensions and coached harnesses.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <script>
   // Follow the site's light switch: pkgdown stores "light", "dark" or "auto"; light by default.
@@ -120,7 +120,7 @@ figure svg { display: block; width: 100%; max-width: 360px; height: auto; }
   .head { margin-bottom: 0.1in; }
   .head .logo { width: 0.6in; }
   .cols { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 0.16in; columns: auto; }
-  td { padding-top: 1px; padding-bottom: 1px; }
+  td { padding-top: 0; padding-bottom: 0; }
   .col { display: block; }
   dt { line-height: 12.22px; overflow: visible; }
   dd { margin-top: 0; }
@@ -223,7 +223,7 @@ s = peter("Fit mpg on wt.", mtcars,
   mtcars, mode = "auto")</dt><dd>Prompt, then data. <code>auto</code>, the default, permits ordinary changes; critical actions still ask.</dd>
           <dt>fit_s$text; fit_s$value; fit_s$turns</dt><dd>Answer, newest <code>gptr_return()</code> value (else NULL), prompt count.</dd>
           <dt>peter("Summarize.", mtcars,
-  budget = list(tokens = 5e4, turns = 5))</dt><dd>Per-call limits; <code>turns</code> counts model requests.</dd>
+  budget = list(tokens = 5e4, turns = 5))</dt><dd>Per-call limits; <code>turns</code> counts model requests; <code>runs</code> caps <code>until</code> rounds.</dd>
         </dl>
       </section>
       <section class="panel">
@@ -348,9 +348,9 @@ abstracts[rct]; sum(rct)</dt><dd>P(yes); subset and count these typed answers.</
     </div>
   </div>
   <footer class="foot">
-    <span>gptr 1.3.0 · Apache License 2.0</span>
+    <span>gptr 1.5.0 · Apache License 2.0</span>
     <span class="spacer"></span>
-    <span><a href="https://broccolito.github.io/gptr/">broccolito.github.io/gptr</a> · Updated 2026-11</span>
+    <span><a href="https://broccolito.github.io/gptr/">broccolito.github.io/gptr</a> · Updated 2026-12</span>
   </footer>
 </section>
 
@@ -384,7 +384,7 @@ abstracts[rct]; sum(rct)</dt><dd>P(yes); subset and count these typed answers.</
         </table>
         <dl>
           <dt>gptr_models(provider = "ollama",
-  refresh = TRUE)</dt><dd>Installed models on a running Ollama server.</dd>
+  refresh = TRUE)</dt><dd>Models on a running Ollama server, or those your CLI offers for <code>"codex"</code> and <code>"claude-cli"</code>.</dd>
           <dt data-kind="template">gptr_register(gptr_provider("corp",
   "openai-completions",
   base_url = "https://HOST/v1",
@@ -442,7 +442,8 @@ gptr_blocks("analysis.R")</dt><dd>Replay; list fresh/stale/edited/undone blocks.
           <dt>gptr_export("analysis.R", "peter.R",
   format = "peter")</dt><dd>Calls run; code is commented. Live runs need the provider.</dd>
           <dt data-kind="existing-file">gptr_doc("report.Rmd")</dt><dd>Existing report: bind in setup before calls; rmarkdown/Pandoc renders it. Quarto needs its CLI.</dd>
-          <dt data-kind="existing-file">gptr_doc("analysis.ipynb", sync = TRUE)</dt><dd>Existing recorded notebook: close before syncing.</dd>
+          <dt>peter("Raise AUC.", until = auc >= 0.85)</dt><dd>In an Rmd, Qmd or Jupyter chunk, Peter edits the code above until it holds, keeping better rounds, at most <code>budget$runs</code> (5). Needs auto or yolo.</dd>
+          <dt data-kind="existing-file">gptr_doc("analysis.ipynb", sync = TRUE)</dt><dd>Existing recorded notebook: close it first.</dd>
         </dl>
         <p>Replay needs the code's inputs/packages; cached text needs .gptr/. Top-level <code>gptr_coach()</code> replays too.</p>
       </section>
@@ -488,8 +489,7 @@ if (nrow(apps))
           <dt data-kind="external-service">gptr_mcp_add("docs",
   url = "http://127.0.0.1:8000/mcp")</dt><dd>Your server's URL (or command for stdio); connects on use.</dd>
           <dt data-kind="template">peter$mcp[["SERVER"]][["TOOL"]]()</dt><dd>Template: replace names and tool arguments.</dd>
-          <dt data-kind="external-service">mcp = gptr_mcp_serve()
-as.character(mcp$config$claude_code)</dt><dd>httpuv/later/openssl needed. Paste into Claude Code; keep R idle (from Peter: <code>/mcp serve</code>). When done: <code>mcp$stop()</code>.</dd>
+          <dt data-kind="external-service">mcp = gptr_mcp_serve(advertise = TRUE)</dt><dd>Claude Code, Codex or Biorouter work here through gptr's plugin or the gptr extension. Needs httpuv/later/openssl; keep R idle (from Peter: <code>/mcp serve</code>). <code>mode = "manual"</code> only reads. Stop: <code>mcp$stop()</code>.</dd>
           <dt>up = gptr_tool("shout", "Upper-case.",
   fun = function(x) toupper(x))
 off = gptr_register(up)</dt><dd>Register a tool; off() removes it.</dd>
@@ -540,9 +540,9 @@ h = gptr_tailor(readRDS("h.rds"))</dt><dd>Rebuild a saved harness; checks it and
     </div>
   </div>
   <footer class="foot">
-    <span>gptr 1.3.0 · Apache License 2.0</span>
+    <span>gptr 1.5.0 · Apache License 2.0</span>
     <span class="spacer"></span>
-    <span><a href="https://broccolito.github.io/gptr/">broccolito.github.io/gptr</a> · Updated 2026-11</span>
+    <span><a href="https://broccolito.github.io/gptr/">broccolito.github.io/gptr</a> · Updated 2026-12</span>
   </footer>
 </section>
 </main>

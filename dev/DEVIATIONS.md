@@ -11586,3 +11586,47 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   `scripts/version.py`; NEWS, one `# gptr 1.5.0` section; CLAUDE.md "Release policy".
 - Tests: the bridge suite, 148 OK; `build_brxt.py --check --previous` against v1.3.1's
   `gptragent.brxt`, and the gptr-named build against bridge-v1.4.0's `gptr-1.4.0.brxt`, both pass.
+
+## D-427 - 1.5.0 One GitHub release per version, no legacy path (2026-12-05)
+- Rule (the maintainer's decisions, 2026-12-05): gptr 1.5.0 is re-cut as one GitHub release
+  `v1.5.0`, marked Latest, with `gptr_1.5.0.tar.gz`, `gptr.brxt` and `SHA256SUMS`; the R package
+  and the bridge stay 1.5.0 though the bundle's bytes change. From then on every release is
+  `vX.Y.Z`, marked Latest, with the current R source archive, `gptr.brxt` and `SHA256SUMS`;
+  D-426's shared number and patch rule stand. No `bridge-vX.Y.Z` prereleases, gptragent-named
+  bundles, Latest pinned to `v1.3.1`, `GPTR_NAMED_BUNDLE` gate or legacy-bundle check.
+- Rule: gptr counts as never installed in Biorouter before; users reinstall. Biorouter dropped
+  "<Name> Agent" names, so the extension's id and display name are both `gptr` (manifest name,
+  display name and entry point, the pyproject project and its only script, serverInfo name, skill
+  `extension: gptr`, tools `gptr__*`), installed from Biorouter's marketplace or with
+  `biorouter extension install gptr.brxt` (stable download
+  `https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt`); it stays a public
+  extension. `GPTRAGENT_RSCRIPT`, `build_brxt.py --name` and the copy `gptr-X.Y.Z.brxt` are gone;
+  `--previous` checks against the newest earlier `vX.Y.Z` release with a `gptr.brxt`. server.json's
+  PyPI identifier follows the project name, `gptr` (free on PyPI, checked 2026-12-05). Claude Code
+  and Codex keep the plugin `gptr`. The published v1.3.x, `bridge-v1.4.0` and `bridge-v1.5.0` stay
+  as history, not install paths; NEWS for 1.3.1 and older is unchanged.
+- Amends: D-372 and D-374 (the `gptragent` id, names and assets), D-397's second rule, D-398
+  (whole), D-403's `bridge-vX.Y.Z` (the branch follows `vX.Y.Z` releases), D-405's PyPI name,
+  D-411's legacy bridge v1.3.1 pairing, and D-426's separate releases with Latest disabled and on
+  `v1.3.1`.
+- Contract-visible: none in the R package (`?gptr_mcp_serve` names Biorouter's gptr extension);
+  CLAUDE.md and AGENTS.md "Release policy", dev/release/mcp-bridge.md, `mcp-bridge.yaml`.
+- Tests: mcp-bridge/tests: test_bundle (name, display name and entry point `gptr`; SHA256SUMS lists
+  `gptr.brxt` only; a forward release with the same name and skills passes `--previous`),
+  test_plugins (serverInfo name `gptr`), test_discovery (`GPTR_RSCRIPT`).
+
+## D-428 - P39 an until loop keeps the RStudio editor in step (2026-12-05)
+- Rule (G13; amends D-424): RStudio reloads a clean buffer from disk on its own, not only when its
+  window gains focus: 500 ms after the editor gains focus (gptr's own `modifyRange` focuses it),
+  and on a file change of the active document when the Files pane lists its folder or the open
+  project holds it; a check within 1 s of the last is skipped. Its save may also change the text
+  (a project's `StripTrailingWhitespace`). D-424's loop took any buffer other than the text it
+  last wrote for the person's and never wrote again, so after one such reload or save the editor
+  could keep round 1 while the file held round 2. Now, after each round and restore, the loop
+  reads the editor of its document by id (`getSourceEditorContext(id)`, rstudioapi 0.14), active
+  or not: a buffer that holds the file is in step; one that holds the text the loop last showed
+  is rewritten, read back and saved only if it then holds the file; the text shown is the file
+  read again after the save. Any other buffer is still the person's and left alone.
+- Contract-visible: none.
+- Tests: test-doc-loop (RStudio reloads the file in round 1; a save that strips trailing
+  whitespace while another editor is active; a write the editor did not apply is not saved).

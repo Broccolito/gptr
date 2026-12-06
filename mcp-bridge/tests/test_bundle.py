@@ -41,11 +41,10 @@ class BundleTests(unittest.TestCase):
     def test_the_bundle_is_reproducible_and_holds_only_the_allowlist(self):
         manifest, files = build_brxt.check(ROOT)
         out = Path(self.tmp.name) / "dist"
-        first, _, digest = build_brxt.build(ROOT, out, files, manifest)
+        first, digest = build_brxt.build(ROOT, out, files, manifest)
         data = first.read_bytes()
-        again, versioned, digest2 = build_brxt.build(ROOT, out, files, manifest)
+        again, digest2 = build_brxt.build(ROOT, out, files, manifest)
         self.assertEqual(again.read_bytes(), data)
-        self.assertEqual(versioned.read_bytes(), data)
         self.assertEqual(digest, digest2)
         with zipfile.ZipFile(first) as archive:
             names = set(archive.namelist())
@@ -57,11 +56,11 @@ class BundleTests(unittest.TestCase):
                     "skills/gptr-live-r/SKILL.md", "src/gptr_mcp_bridge/__init__.py", "src/gptr_mcp_bridge/__main__.py",
                     "src/gptr_mcp_bridge/server.py", "src/gptr_mcp_bridge/discovery.py", "src/gptr_mcp_bridge/client.py"}
         self.assertEqual(names, expected)
-        self.assertIn(f"{digest}  gptragent.brxt", (out / "SHA256SUMS").read_text())
+        self.assertEqual((out / "SHA256SUMS").read_text(), f"{digest}  gptr.brxt\n")
 
     def test_biorouters_four_structural_checks_pass(self):
         manifest, files = build_brxt.check(ROOT)
-        bundle, _, _ = build_brxt.build(ROOT, Path(self.tmp.name) / "dist", files, manifest)
+        bundle, _ = build_brxt.build(ROOT, Path(self.tmp.name) / "dist", files, manifest)
         with zipfile.ZipFile(bundle) as archive:
             names = archive.namelist()
             shipped = json.loads(archive.read("manifest.json"))
@@ -71,28 +70,9 @@ class BundleTests(unittest.TestCase):
         self.assertTrue(any(n.startswith("src/") for n in names))
         for key in ("name", "display_name", "description", "version", "entry_point", "repository"):
             self.assertTrue(shipped[key])
-        self.assertEqual(shipped["name"], "gptragent")
+        self.assertEqual((shipped["name"], shipped["display_name"], shipped["entry_point"]), ("gptr", "gptr", "gptr"))
         self.assertEqual(shipped["tools_count"], 3)
         self.assertEqual(shipped["env_vars"], [])
-
-    def test_a_bundle_under_biorouters_new_name_renames_only_the_extension(self):
-        with tempfile.TemporaryDirectory() as work:
-            root = build_brxt.renamed(ROOT, "gptr", Path(work))
-            manifest, files = build_brxt.check(root)
-            bundle, _, _ = build_brxt.build(root, Path(self.tmp.name) / "dist", files, manifest)
-        with zipfile.ZipFile(bundle) as archive:
-            shipped = json.loads(archive.read("manifest.json"))
-            project = tomllib.loads(archive.read("pyproject.toml").decode())["project"]
-            skill = archive.read("skills/gptr-live-r/SKILL.md").decode()
-            server = archive.read("src/gptr_mcp_bridge/server.py").decode()
-        self.assertEqual(bundle.name, "gptr.brxt")
-        self.assertIn('"serverInfo": {"name": "gptr", ', server)
-        self.assertEqual((shipped["name"], shipped["entry_point"], shipped["display_name"]), ("gptr", "gptragent", "gptr Agent"))
-        self.assertEqual(project["name"], "gptr")
-        self.assertEqual(project["scripts"], {name: "gptr_mcp_bridge.server:main" for name in ("gptr", "gptragent")})
-        self.assertIn("extension: gptr\n", skill)
-        self.assertIn("`gptr__r`", skill)
-        self.assertNotIn("gptragent", skill)
 
     def test_versions_agree(self):
         manifest = json.loads((ROOT / "manifest.json").read_text())
@@ -100,44 +80,23 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(project["version"], manifest["version"])
         self.assertEqual(project["dependencies"], [])
 
-    def test_the_bridge_version_is_independent_of_the_r_package(self):
+    def test_the_bridge_version_is_not_read_from_description(self):
         work = self.copy()
         (work.parent / "DESCRIPTION").write_text("Package: gptr\nVersion: 123.4.5\n")
         manifest, _ = build_brxt.check(work)
         self.assertNotEqual(manifest["version"], "123.4.5")
         self.assertEqual(manifest["repository"], "https://github.com/Broccolito/gptr")
 
-    def test_the_named_track_compares_with_the_previous_named_bundle(self):
-        out = Path(self.tmp.name) / "previous"
-        manifest, files = build_brxt.check(ROOT)
-        legacy, _, _ = build_brxt.build(ROOT, out, files, manifest)
-        with tempfile.TemporaryDirectory() as renamed_dir:
-            root = build_brxt.renamed(ROOT, "gptr", Path(renamed_dir))
-            manifest, files = build_brxt.check(root)
-            named, _, _ = build_brxt.build(root, out, files, manifest)
-            with self.assertRaises(build_brxt.Refused) as caught:
-                build_brxt.check(root, legacy)
-            self.assertIn("manifest name changed", caught.exception.message)
-            with self.assertRaises(build_brxt.Refused) as caught:
-                build_brxt.check(root, named)
-            self.assertIn("does not move forward", caught.exception.message)
-
-    def test_the_named_track_accepts_a_forward_release_with_the_same_entry_point_and_skills(self):
+    def test_a_forward_release_with_the_same_name_and_skills_is_accepted(self):
         work = self.copy()
-        with tempfile.TemporaryDirectory() as renamed_dir:
-            old_root = build_brxt.renamed(work, "gptr", Path(renamed_dir))
-            old_manifest, old_files = build_brxt.check(old_root)
-            previous, _, _ = build_brxt.build(old_root, Path(self.tmp.name) / "previous", old_files, old_manifest)
-
+        old_manifest, old_files = build_brxt.check(work)
+        previous, _ = build_brxt.build(work, Path(self.tmp.name) / "previous", old_files, old_manifest)
         new_version = "999.0.0"
         old_version = version_py.bump(work, new_version)
         lock = work / "uv.lock"
         lock.write_text(lock.read_text().replace(f'version = "{old_version}"', f'version = "{new_version}"'))
-        with tempfile.TemporaryDirectory() as renamed_dir:
-            root = build_brxt.renamed(work, "gptr", Path(renamed_dir))
-            manifest, _ = build_brxt.check(root, previous)
+        manifest, _ = build_brxt.check(work, previous)
         self.assertEqual(manifest["version"], new_version)
-        self.assertEqual(manifest["entry_point"], old_manifest["entry_point"])
         self.assertEqual(manifest["skills"], old_manifest["skills"])
 
     def test_one_gptr_floor_everywhere_it_is_stated(self):
@@ -205,7 +164,7 @@ class BundleTests(unittest.TestCase):
 
     def test_a_previous_release_must_keep_its_skills_and_move_forward(self):
         manifest, files = build_brxt.check(ROOT)
-        previous, _, _ = build_brxt.build(ROOT, Path(self.tmp.name) / "prev", files, manifest)
+        previous, _ = build_brxt.build(ROOT, Path(self.tmp.name) / "prev", files, manifest)
         with self.assertRaises(build_brxt.Refused) as caught:
             build_brxt.check(ROOT, previous)
         self.assertIn("does not move forward", caught.exception.message)

@@ -21,12 +21,11 @@ overrides its body.
 
 - The gptr R package and its MCP bridge share one version number at each joint release (1.5.0,
   1.6.0, ...); a fix to only one of them bumps just its patch number, and a published version is
-  never reused. Release them separately: publish R package GitHub releases by tag with latest
-  explicitly disabled. The package also follows its usual library distribution channels,
-  including CRAN.
-- Keep GitHub's `/releases/latest` on the legacy `v1.3.1` release for older Biorouter updaters.
-  Preserve published legacy assets and URLs. Publish the named bridge separately and leave
-  latest disabled. Use the bridge's actual version for its artifacts and release tag.
+  never reused. The package also follows its usual library distribution channels, including CRAN.
+- Each release is one GitHub release `vX.Y.Z`, marked Latest, with the current R source archive
+  (`gptr_X.Y.Z.tar.gz`), the bridge bundle `gptr.brxt` and `SHA256SUMS`
+  (`dev/release/mcp-bridge.md`). In Biorouter the bridge is the extension `gptr`. Earlier
+  releases (v1.3.x, `bridge-vX.Y.Z`) are history, not install paths.
 - Determine compatibility from the negotiated MCP protocol and the capabilities advertised
   by the running R session. Stop operations with unsupported protocols or missing capabilities.
   Keep gptr's R-side permission checks active for every call.

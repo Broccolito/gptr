@@ -10,9 +10,9 @@ This bridge lets you work through gptr from Claude Code, Codex or Biorouter, in 
 already have open: the agent inspects, analyses, plots and fixes the objects in memory without
 reloading data. Every call passes gptr's permission checks, and gptr records the code that ran,
 so the work can be replayed as a script. In Claude Code and Codex it is the plugin `gptr`; in
-Biorouter, the extension gptr Agent.
+Biorouter, the extension `gptr`.
 
-Current version: **1.5.0** (release `bridge-v1.5.0`)
+Current version: **1.5.0**
 <!-- mcp-name: io.github.Broccolito/gptr -->
 
 The bridge and the gptr R package share a version number at each joint release; a fix to only
@@ -86,14 +86,12 @@ its approval settings allow the server's tools.
 
 ### Biorouter
 
-Install **gptr Agent** from the BAAM marketplace, or from a downloaded bundle:
+Install **gptr** from Biorouter's marketplace, or from a downloaded bundle,
+[`gptr.brxt`](https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt):
 
 ```bash
-biorouter extension install gptragent.brxt
+biorouter extension install gptr.brxt
 ```
-
-The legacy bundle is `gptragent.brxt` on [gptr v1.3.1](https://github.com/Broccolito/gptr/releases/tag/v1.3.1).
-Named `gptr.brxt` bundles use explicitly pinned `bridge-vX.Y.Z` prereleases.
 
 ## Try it
 
@@ -133,7 +131,7 @@ change in place, fix from the traceback and verify.
 
 - **Runs.** The bridge's own source, Python's standard library only. Claude Code and Codex start
   `uv run --locked --script server.py` in this folder, as the lockfile `server.py.lock` pins it;
-  Biorouter starts the bundle's `gptragent` entry point with `uv run --directory <install
+  Biorouter starts the bundle's `gptr` entry point with `uv run --directory <install
   folder>`, as `uv.lock` pins it. The first time, uv downloads a Python 3.11 or later if your
   computer has none. While no session record is found, the bridge runs `Rscript` at most once a minute,
   in a new empty folder, to ask R where its cache folder is.
@@ -171,8 +169,7 @@ was killed. The bridge looks for records in, in order:
    see a shell's variables.
 
 Codex passes a plugin only a few environment variables; the plugin forwards
-`GPTR_MCP_DISCOVERY_DIR`, `GPTR_RSCRIPT` (or its earlier name `GPTRAGENT_RSCRIPT`), `R_USER_CACHE_DIR`
-and `XDG_CACHE_HOME`.
+`GPTR_MCP_DISCOVERY_DIR`, `GPTR_RSCRIPT`, `R_USER_CACHE_DIR` and `XDG_CACHE_HOME`.
 
 It uses a record only when it is your own regular file with no group or other permissions (on
 macOS and Linux) and names a loopback address. It talks to gptr with Python's `http.client`, never
@@ -188,8 +185,9 @@ A live R session can hold anything, including clinical extracts. What the tools 
 by your agent app to the model you chose, under that provider's terms: Anthropic's for Claude
 Code, OpenAI's for Codex. Serve only a session whose data you may share with that provider, or
 serve with `mode = "manual"`. To keep the data with a private or local model, use gptr's own
-agent in R, `peter()`, with that model. Biorouter's marketplace lists gptr Agent as a public
-extension, so chats on public and private models can both use it. What its tools return goes to
+agent in R, `peter()`, with that model. From the Biorouter release after 1.94.9, Biorouter lists
+gptr as a public extension, so chats on public and private models can both use it; earlier
+releases give its tools only to private models. What its tools return goes to
 the model the chat uses, so for private data use a private model (for example Versa, Llama Server
 or a local Ollama), as with any public extension.
 
@@ -234,17 +232,14 @@ The folder is part of the gptr repository and outside the R package. From `mcp-b
 ```bash
 uv sync --locked
 uv run python -m unittest discover -s tests -v
-uv run python scripts/build_brxt.py          # dist/gptragent.brxt and SHA256SUMS
-uv run python scripts/build_brxt.py --name gptr --out dist-gptr   # the named bundle
+uv run python scripts/build_brxt.py          # dist/gptr.brxt and SHA256SUMS
 GPTR_MCP_BRIDGE_LIVE=1 uv run python -m unittest tests.test_live -v   # needs R with gptr (macOS, Linux)
 ```
 
 `scripts/version.py X.Y.Z` moves the bridge version across the manifests, Python package and this
 README. Run `uv lock` to update the lockfile, and `uv lock --script server.py` when the header of
-`server.py` changes. `DESCRIPTION` is the R package version. The named bundle uses the extension id
-`gptr` (tools such as `gptr__r`) and keeps the `gptragent` entry point used by installed
-configurations. Both bundles and both plugins run the same Python module. The release steps are in
-[`dev/release/mcp-bridge.md`](https://github.com/Broccolito/gptr/blob/main/dev/release/mcp-bridge.md).
+`server.py` changes. `DESCRIPTION` is the R package version. The bundle and both plugins run the
+same Python module. The release steps are in [`dev/release/mcp-bridge.md`](https://github.com/Broccolito/gptr/blob/main/dev/release/mcp-bridge.md).
 
 ## Provenance and credits
 

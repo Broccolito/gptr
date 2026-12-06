@@ -179,7 +179,7 @@ class RecordTests(unittest.TestCase):
         path = self.record()
         self.rewrite(path, lambda d: d.update(format=2))
         self.assertRejected(path, "record format 2, newer than the format 1")
-        self.assertRejected(path, "the bridge is behind, so update the gptr plugin or gptr Agent")
+        self.assertRejected(path, "the bridge is behind, so update the gptr plugin or the gptr extension")
 
     def test_an_older_format_says_gptr_is_behind(self):
         path = self.record()
@@ -342,7 +342,7 @@ class ScanTests(unittest.TestCase):
         self.assertEqual(found.records, [])
         self.assertEqual(len(found.notes), 1)
         self.assertIn("serve-11.json was skipped", found.notes[0])
-        self.assertIn("update the gptr plugin or gptr Agent", found.notes[0])
+        self.assertIn("update the gptr plugin or the gptr extension", found.notes[0])
 
     def test_a_missing_folder_is_not_an_error(self):
         found = discovery.scan([os.path.join(self.tmp.name, "none")])
@@ -362,8 +362,8 @@ class ProbeTests(unittest.TestCase):
         self.assertIsNone(probe.gptr)
         self.assertIn("not found", probe.error)
 
-    def test_the_earlier_name_of_the_rscript_variable_still_works(self):
-        self.assertEqual(discovery.find_rscript({"GPTRAGENT_RSCRIPT": sys.executable, "PATH": ""}), sys.executable)
+    def test_the_rscript_variable_names_rscript(self):
+        self.assertEqual(discovery.find_rscript({"GPTR_RSCRIPT": sys.executable, "PATH": ""}), sys.executable)
 
     @unittest.skipUnless(POSIX, "a shell script stands in for Rscript")
     def test_a_probe_reads_the_version_and_the_cache_folder(self):

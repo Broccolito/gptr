@@ -1,22 +1,26 @@
-# Releasing the MCP bridge
+# Releasing gptr
 
-The bridge (`mcp-bridge/`) has its own GitHub releases, apart from the R package's. At a joint
-release both get the same version number, which `DESCRIPTION` holds for R; a fix to only the
-bridge moves just its patch number, and a published version is never reused. Move its version
-with `uv run python scripts/version.py X.Y.Z` from `mcp-bridge/`, then:
+Each release is one GitHub release, `vX.Y.Z`, marked Latest, with three assets: the R source
+archive `gptr_X.Y.Z.tar.gz`, the bridge bundle `gptr.brxt` (Biorouter's extension `gptr`) and
+`SHA256SUMS`. At a joint release the R package and the bridge (`mcp-bridge/`) get the same version
+number, which `DESCRIPTION` holds for R; a fix to only one of them moves just its patch number,
+and the release carries the other's current archive or bundle. A published version is never
+reused. Move the bridge's version with `uv run python scripts/version.py X.Y.Z` from
+`mcp-bridge/`, then:
 
-With `GPTR_NAMED_BUNDLE` enabled, dispatch `mcp-bridge` on `main` with the approved full commit
-SHA. The workflow reruns the bridge test matrix and stages `gptr-bridge-release-<sha>` after
-checking the pinned legacy archive and any preceding named archive. Use the candidate from that
-successful run at the reviewed SHA.
+Dispatch `Exact source tarball` and `mcp-bridge` on `main` with the approved full commit SHA. The
+first builds and checks the R source archive (artifact `exact-source-tarball`). The second reruns
+the bridge test matrix and stages `gptr-release-<sha>` (`gptr.brxt`, `SHA256SUMS` and
+`provenance.txt`), checked against the `gptr.brxt` of the newest earlier `vX.Y.Z` release that
+has one. Use the candidates from those successful runs at the reviewed SHA.
 
-With the maintainer's release approval, create a draft prerelease for `bridge-vX.Y.Z` targeting
-that SHA. Include the source SHA in the release notes and attach `gptr.brxt`, `gptr-X.Y.Z.brxt`
-and `SHA256SUMS`. Check that the draft targets the reviewed commit, that it contains exactly
-those assets, and that the downloaded draft bytes match the staged artifact before publishing
-with Latest disabled. Then verify the tag resolves to that commit, verify the public bytes and
-record the tag and digest before any Biorouter catalog change. The catalog switch also requires a
-compatible Biorouter release and the maintainer's approval.
+With the maintainer's release approval, create a draft release `vX.Y.Z` targeting that SHA.
+Include the source SHA in the release notes and attach `gptr_X.Y.Z.tar.gz`, `gptr.brxt` and
+`SHA256SUMS`, the staged file with the archive's line added (`sha256sum gptr_X.Y.Z.tar.gz >>
+SHA256SUMS`). Check that the draft targets the reviewed commit, that it contains exactly those
+assets, and that the downloaded draft bytes match the staged artifacts before publishing it as
+Latest. Then verify the tag resolves to that commit and that
+`https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt` serves the staged bytes.
 
 After verifying the public bytes, fast-forward `plugin-release`, the branch Claude's plugin
 directory tracks (D-403), to the release commit: `git push origin <release commit>:refs/heads/plugin-release`,
@@ -25,11 +29,6 @@ validates and scans the new commit; with auto-publish off, select **Publish** at
 https://claude.ai/directory/manage after reading the result.
 
 Once D-405 is accepted, publish the same commit to PyPI and the MCP Registry. From `mcp-bridge/`:
-`uv build`, then `uv publish` to PyPI as `gptragent`; then `mcp-publisher login github` and
+`uv build`, then `uv publish` to PyPI as `gptr`; then `mcp-publisher login github` and
 `mcp-publisher publish`, which reads `server.json`. Check the entry at
 `https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.Broccolito/gptr`.
-
-Keep `v1.3.1` as the GitHub Latest release while older Biorouter clients use `/releases/latest`
-and install its first `.brxt`. The R package has its own full `vX.Y.Z` releases with Latest
-disabled and no bridge assets. Verify `/releases/latest` still resolves to `v1.3.1` after either
-release.
