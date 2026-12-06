@@ -2,9 +2,9 @@
 
 A document can now improve itself: with `peter(until =)`, Peter edits the code above the call in
 rounds until a condition holds. gptr's plugin is ready for Claude's plugin directory and for
-Codex, and the plugins and gptr Agent work with every gptr from 1.0.0. The R package skips 1.4.0
-to share the number 1.5.0 with its MCP bridge, and 1.3.2 was not released, so its changes are
-listed here.
+Codex, and the plugin and the gptr extension in Biorouter work with every gptr from 1.0.0. The R
+package skips 1.4.0 to share the number 1.5.0 with its MCP bridge, and 1.3.2 was not released,
+so its changes are listed here.
 
 ## Improvement loops
 
@@ -26,19 +26,16 @@ listed here.
 
 * The discovery record and gptr's MCP `serverInfo` and `clientInfo` name the gptr that runs, not
   the one installed: after `install.packages("gptr")` without restarting R they named the new
-  version. With gptr 1.0 or 1.1, whose record the bridge's `r/attach.R` writes, bridges 1.3.1 and
-  1.4.0 then refused the session overview, and 1.4.0 also `inspect`; bridge 1.5.0's `r/attach.R`
-  names the running version too.
-* Bridge 1.5.0 (the Claude Code and Codex plugin `gptr` and Biorouter's gptr Agent) works with
-  every gptr from 1.0.0; plan mode needs gptr 1.2.0 or later, and recording 1.3.0. The published
-  bridges 1.3.1 and 1.4.0 work with gptr 1.5.0.
-* Since bridge 1.4.0, the bridge checks the negotiated MCP protocol and the tools the R session
-  offers, and stops an operation and says what is missing when the protocol is not supported or
-  a tool is missing. Bridge 1.3.1 keeps its earlier behavior.
+  version. The bridge's `r/attach.R`, which writes the record for gptr 1.0 and 1.1, names the
+  running version too.
+* Bridge 1.5.0 (the Claude Code and Codex plugin `gptr` and the Biorouter extension `gptr`) works
+  with every gptr from 1.0.0; plan mode needs gptr 1.2.0 or later, and recording 1.3.0.
+* The bridge checks the negotiated MCP protocol and the tools the R session offers, and stops an
+  operation and says what is missing when the protocol is not supported or a tool is missing.
 * The Claude Code and Codex plugins start the bridge from a locked script,
   `uv run --locked --script server.py`, as Claude's plugin directory requires: `server.py` has no
   dependencies, so no package is fetched at start, and uv checks its lock, `server.py.lock`. This
-  needs uv 0.5.23 or later. Biorouter's gptr Agent starts as before.
+  needs uv 0.5.23 or later.
 * The plugin carries what Claude's plugin directory and Codex show: an icon, privacy and support
   links, and for Codex a short description, the category Data & Analytics and three starter
   prompts. Codex shows the marketplace as `gptr`.
@@ -52,8 +49,11 @@ listed here.
 ## Releases and guides
 
 * The R package and its MCP bridge share a version number at each joint release; a fix to only
-  one of them moves just its patch number. Find the R package release by its GitHub tag or on
-  CRAN. GitHub's latest release stays on `v1.3.1` for older Biorouter updaters.
+  one of them moves just its patch number. Each release is one GitHub release, `vX.Y.Z`, marked
+  Latest, with the R source archive, the bridge bundle `gptr.brxt` and `SHA256SUMS`.
+* In Biorouter the bridge is the extension `gptr` (its id and display name; tools such as
+  `gptr__r`). Install it from Biorouter's marketplace or with
+  `biorouter extension install gptr.brxt`.
 * Four guides now say what they cover in their titles, for example "Typed decisions: classify
   data with LLMs" and "MCP: call MCP tools from R and serve your session". The website gains a
   social card and structured data that describe the package to search engines.

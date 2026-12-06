@@ -2,7 +2,7 @@
 
 **Status (2026-12-04):** approved by the maintainer (fc071e4f). Nothing is submitted and no portal
 draft is saved. The maintainer submits from https://claude.ai/directory/manage on their Ultra
-account once bridge 1.5.0 is released and `plugin-release` points to it. Plan P37, decisions
+account once `v1.5.0` is released and `plugin-release` points to it. Plan P37, decisions
 D-400 to D-404.
 
 ## What is submitted
@@ -59,11 +59,12 @@ user's computer; untested here.
 ## Before submitting (the maintainer)
 
 1. Done 2026-12-04: the maintainer approved this packet's text and the README as of fc071e4f.
-2. Release bridge 1.5.0 from a commit that contains P37 and P38. `bridge-v1.4.0` (693340f3,
-   published 2026-12-03) predates the new launcher and listing fields, and installed copies use
-   `version` to see an update. Integration set 1.5.0, shared with the R package (D-426).
+2. Release `v1.5.0` from a commit that contains P37 and P38 (D-427). The earlier `bridge-v1.4.0`
+   prerelease (693340f3, history) predates the new launcher and listing fields, and installed
+   copies use `version` to see an update. Integration set 1.5.0, shared with the R package
+   (D-426).
 3. Create the tracked branch at the 1.5.0 release commit, on the maintainer's word:
-   `git push origin <bridge release commit>:refs/heads/plugin-release`. Protect it: no force
+   `git push origin <release commit>:refs/heads/plugin-release`. Protect it: no force
    push, maintainer only.
 4. Done 2026-12-04: private vulnerability reporting is on for `Broccolito/gptr` (GitHub's API
    reports it enabled). The directory terms require a way to receive vulnerability reports, and
@@ -82,13 +83,13 @@ and the bridge keeps its version until a release, so new installs could get unre
 a released version. The maintainer accepted on 2026-12-04:
 
 - The directory tracks **`plugin-release`**, a branch that only fast-forwards to the commit of a
-  published `bridge-vX.Y.Z` release. Nothing else is ever pushed to it; protect it (no force push,
+  published `vX.Y.Z` release. Nothing else is ever pushed to it; protect it (no force push,
   maintainer only).
 - Updates: **GitHub push webhook**. **Auto-publish passing versions: off**, so the maintainer
   reads each scan result and selects **Publish**.
-- Per bridge release: raise the version (`scripts/version.py`), release as now, then fast-forward
-  `plugin-release` to the release commit. The bridge release steps (`dev/release/mcp-bridge.md`)
-  carry this step.
+- Per release: raise the version (`scripts/version.py`), release as now, then fast-forward
+  `plugin-release` to the release commit. The release steps (`dev/release/mcp-bridge.md`) carry
+  this step.
 - Optional, same branch for the self-hosted marketplaces: `claude plugin marketplace add
   Broccolito/gptr@plugin-release` and `codex plugin marketplace add Broccolito/gptr --ref
   plugin-release` would give marketplace users released bridges only. The README keeps `main` until
@@ -190,7 +191,7 @@ Send only if a reviewer asks how to test (through **Get help**), after the maint
 
 ## Open questions for the maintainer
 
-Answered 2026-12-04: track `plugin-release`; bridge 1.5.0 carries P37 and P38; private
+Answered 2026-12-04: track `plugin-release`; 1.5.0 carries P37 and P38; private
 vulnerability reporting is on; the contact email is `wanjun.gu@ucsf.edu`; the packet and README
 text are approved; submit, and answer a reviewer when asked. The email below is drafted and held.
 Nothing is open here.

@@ -52,14 +52,14 @@ a dashboard) and paid checkmarks. Both are the maintainer's choice; neither chan
 [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io) is the official
 registry of MCP servers. It holds metadata only, and several MCP directories copy from it. A server
 is listed through a package on a public registry. The bridge is already a Python project with no
-dependencies, so the route is PyPI. `gptragent` is free there (checked 2026-12-04). Once
-published, any MCP client starts the bridge with `uvx gptragent`. The registry also takes `.mcpb`
+dependencies, so the route is PyPI. `gptr` is free there (checked 2026-12-05). Once
+published, any MCP client starts the bridge with `uvx gptr`. The registry also takes `.mcpb`
 bundles from GitHub releases, but the bridge ships `.brxt` (Biorouter's format), and the asset URL
 must contain "mcp", so that route would need a second bundle format.
 
 Prepared on this branch:
 
-- `mcp-bridge/server.json`: name `io.github.Broccolito/gptr`, package `pypi` `gptragent`, stdio. It
+- `mcp-bridge/server.json`: name `io.github.Broccolito/gptr`, package `pypi` `gptr`, stdio. It
   is valid against the 2025-12-11 schema. `scripts/version.py` moves its versions and
   `scripts/build_brxt.py` checks them.
 - `mcp-bridge/README.md` (the PyPI description) carries the hidden ownership marker
