@@ -33,8 +33,9 @@ and v1.3.x stay as history, not install paths.
 - Open: OpenAI's human specialist's answer to the allowlisting request
   ([packet](directory/openai.md), D-404). Also the maintainer's to decide: the per-serve nonce
   ([proposal](progress/P38/nonce-proposal.md)), the commit-trailer policy, an R Journal paper, an
-  LLM CRAN Task View and the personal-site cleanup. And P39 G13: one RStudio run whose editor kept
-  round 1's code after round 2, not reproduced.
+  LLM CRAN Task View and the personal-site cleanup. P39 G13 (the RStudio editor keeping round
+  1's code) is fixed (D-428) and verified with a mocked rstudioapi; a live RStudio check is still
+  to run. G15 (Knit or Render on Save starting a second loop) is recorded, not fixed.
 
 ## Historical checkpoint — gptr 1.5.0 published on GitHub, 2026-12-05
 

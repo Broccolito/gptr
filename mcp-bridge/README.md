@@ -185,8 +185,9 @@ A live R session can hold anything, including clinical extracts. What the tools 
 by your agent app to the model you chose, under that provider's terms: Anthropic's for Claude
 Code, OpenAI's for Codex. Serve only a session whose data you may share with that provider, or
 serve with `mode = "manual"`. To keep the data with a private or local model, use gptr's own
-agent in R, `peter()`, with that model. Biorouter's marketplace lists gptr as a public
-extension, so chats on public and private models can both use it. What its tools return goes to
+agent in R, `peter()`, with that model. From the Biorouter release after 1.94.9, Biorouter lists
+gptr as a public extension, so chats on public and private models can both use it; earlier
+releases give its tools only to private models. What its tools return goes to
 the model the chat uses, so for private data use a private model (for example Versa, Llama Server
 or a local Ollama), as with any public extension.
 
