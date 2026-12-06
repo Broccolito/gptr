@@ -69,8 +69,8 @@ codex route does not use this server.
 }
 \details{
 With \code{advertise = TRUE}, or a label, the server also writes a discovery record so local clients
-(Biorouter's gptr Agent, for example) find this session without your copying its address and
-token: \verb{serve-<pid>.json} in \code{file.path(tools::R_user_dir("gptr", "cache"), "mcp-serve")}. It
+(Biorouter's gptr extension, for example) find this session without your copying its address
+and token: \verb{serve-<pid>.json} in \code{file.path(tools::R_user_dir("gptr", "cache"), "mcp-serve")}. It
 holds the address, the token, R's process id, the working folder, the label (by default the
 folder's name), the mode, the served tools and the R, gptr and front-end versions. On Unix it
 is readable only by you (mode 0600 in a folder of mode 0700); on Windows your user profile's

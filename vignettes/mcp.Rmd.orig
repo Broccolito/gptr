@@ -248,9 +248,10 @@ codex plugin marketplace add Broccolito/gptr
 codex plugin add gptr@gptr
 ```
 
-In Biorouter, install gptr Agent from the BAAM marketplace, or `gptragent.brxt` from gptr's
-GitHub releases with `biorouter extension install gptragent.brxt`. Biorouter updates it with
-each gptr release.
+In Biorouter, install the gptr extension from its marketplace, or download
+[`gptr.brxt`](https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt) from gptr's
+latest release and run `biorouter extension install gptr.brxt`. Biorouter updates it with each
+gptr release.
 
 Then serve the session as above and ask the agent about your objects. It gets three tools:
 `sessions` lists the advertised sessions and attaches to one (it asks which when there are

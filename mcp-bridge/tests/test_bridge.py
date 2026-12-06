@@ -93,7 +93,7 @@ class NoSessionTests(BridgeCase):
         self.advertise(fake, 90, format=2)
         text = text_of(self.bridge().call("sessions", {}))
         self.assertIn("serve-90.json was skipped: it is in record format 2", text)
-        self.assertIn("update the gptr plugin or gptr Agent", text)
+        self.assertIn("update the gptr plugin or the gptr extension", text)
         self.assertEqual(fake.tool_calls(), [])
 
     def test_the_agent_is_told_the_same_on_every_host(self):

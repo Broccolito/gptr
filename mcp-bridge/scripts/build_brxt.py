@@ -1,6 +1,6 @@
 """Check the release rules, then build the extension bundle.
 
-Writes dist/gptragent.brxt, dist/gptragent-X.Y.Z.brxt (the same bytes) and dist/SHA256SUMS.
+Writes dist/gptr.brxt and dist/SHA256SUMS.
 
     uv run python scripts/build_brxt.py                  # check and build
     uv run python scripts/build_brxt.py --check          # check only
@@ -21,9 +21,6 @@ It refuses unless:
   annotations Biorouter's approval reads;
 * with --previous, the name, repository and entry point are unchanged and the version moved forward.
 
-With --name it changes the manifest, project, server and skill names and adds a matching script
-alias. It keeps the manifest entry point and original script for installed configurations (D-398).
-
 The bundle is built from an explicit allowlist with fixed timestamps, so the same tree always
 gives the same bytes.
 """
@@ -35,13 +32,11 @@ import hashlib
 import importlib
 import json
 import re
-import shutil
 import sys
-import tempfile
 import tomllib
 import zipfile
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED_FILES = ("manifest.json", "README.md", "LICENSE", "NOTICE", "pyproject.toml", "uv.lock", "r/attach.R")
@@ -221,51 +216,10 @@ def check(root: Path, previous: Optional[Path] = None) -> tuple:
     return manifest, files
 
 
-def renamed(root: Path, name: str, work: Path) -> Path:
-    """A copy of this folder in `work`, with the marketplace beside it, under extension name `name`."""
-    if not NAME.fullmatch(name):
-        raise Refused(f"{name!r} is not a valid extension name.")
-    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    old = manifest["name"]
-    copy = work / root.name
-    shutil.copytree(root.parent / ".claude-plugin", work / ".claude-plugin")
-    shutil.copytree(root, copy, ignore=shutil.ignore_patterns(".git", ".venv", "dist*", "previous", "__pycache__"))
-    swaps = {"manifest.json": [f'"name": "{old}"'],
-             "pyproject.toml": [f'name = "{old}"'], "uv.lock": [f'name = "{old}"']}
-    # Biorouter names an extension that its config leaves unnamed after serverInfo.name
-    for server in (copy / "src").glob("*/server.py"):
-        swaps[server.relative_to(copy).as_posix()] = [f'"serverInfo": {{"name": "{old}"']
-    for skill in (copy / "skills").glob("*/SKILL.md"):
-        swaps[skill.relative_to(copy).as_posix()] = [f"extension: {old}"]
-    for relative, texts in swaps.items():
-        path = copy / relative
-        content = path.read_text(encoding="utf-8")
-        for text in texts:
-            if content.count(text) != 1:
-                raise Refused(f"{relative} does not hold {text.strip()!r} once.")
-            content = content.replace(text, text.replace(old, name))
-        if relative.startswith("skills/"):
-            content = content.replace(f"{old}__", f"{name}__")
-        path.write_text(content, encoding="utf-8")
-    project = copy / "pyproject.toml"
-    content = project.read_text(encoding="utf-8")
-    entry_point = manifest["entry_point"]
-    script = tomllib.loads(content)["project"]["scripts"][entry_point]
-    if name != entry_point:
-        header = "[project.scripts]\n"
-        if content.count(header) != 1:
-            raise Refused("pyproject.toml must have one [project.scripts] table.")
-        content = content.replace(header, f"{header}{name} = {json.dumps(script)}\n")
-        project.write_text(content, encoding="utf-8")
-    return copy
-
-
 def build(root: Path, out: Path, files: list, manifest: dict) -> tuple:
-    name, version = manifest["name"], manifest["version"]
     out.mkdir(parents=True, exist_ok=True)
-    stable = out / f"{name}.brxt"
-    versioned = out / f"{name}-{version}.brxt"
-    with zipfile.ZipFile(stable, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+    bundle = out / f"{manifest['name']}.brxt"
+    with zipfile.ZipFile(bundle, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for path in sorted(files, key=lambda p: p.relative_to(root).as_posix()):
             info = zipfile.ZipInfo(path.relative_to(root).as_posix(), date_time=ZIP_TIME)
             info.compress_type = zipfile.ZIP_DEFLATED
@@ -275,28 +229,23 @@ def build(root: Path, out: Path, files: list, manifest: dict) -> tuple:
             info.external_attr = 0o100644 << 16
             # one line ending everywhere, so a Windows checkout builds the same bytes
             archive.writestr(info, path.read_bytes().replace(b"\r\n", b"\n"))
-    data = stable.read_bytes()
-    versioned.write_bytes(data)
-    digest = hashlib.sha256(data).hexdigest()
-    (out / "SHA256SUMS").write_text(f"{digest}  {stable.name}\n{digest}  {versioned.name}\n", encoding="utf-8")
-    return stable, versioned, digest
+    digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
+    (out / "SHA256SUMS").write_text(f"{digest}  {bundle.name}\n", encoding="utf-8")
+    return bundle, digest
 
 
 def main(argv: Optional[list] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--previous", type=Path, help="the previous release's gptragent.brxt, for the skill path and identity checks")
+    parser.add_argument("--previous", type=Path, help="the previous release's gptr.brxt, for the skill path and identity checks")
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     parser.add_argument("--check", action="store_true", help="run the checks and write nothing")
-    parser.add_argument("--name", help="build under this extension name instead of the manifest's")
     args = parser.parse_args(argv)
-    with tempfile.TemporaryDirectory() as work:
-        root = renamed(ROOT, args.name, Path(work)) if args.name else ROOT
-        manifest, files = check(root, args.previous)
-        if args.check:
-            print(f"{manifest['name']} {manifest['version']}: every release check passed ({len(files)} files).")
-            return 0
-        stable, versioned, digest = build(root, args.out, files, manifest)
-    print(f"{stable.name} and {versioned.name}: {len(files)} files, {stable.stat().st_size} bytes, SHA-256 {digest}")
+    manifest, files = check(ROOT, args.previous)
+    if args.check:
+        print(f"{manifest['name']} {manifest['version']}: every release check passed ({len(files)} files).")
+        return 0
+    bundle, digest = build(ROOT, args.out, files, manifest)
+    print(f"{bundle.name}: {len(files)} files, {bundle.stat().st_size} bytes, SHA-256 {digest}")
     return 0
 
 

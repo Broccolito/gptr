@@ -7,16 +7,18 @@ separate from the listing.
 
 ## README.Rmd, section "Work from Claude Code, Codex or Biorouter"
 
-Replaces the sentence "Then install gptr's plugin in Claude Code or Codex, or gptr Agent from
-Biorouter's marketplace:" and the code block after it (then knit README.md):
+Replaces the sentence "Then install gptr's plugin in Claude Code or Codex, or the gptr extension
+in Biorouter, ..." and the code block after it (then knit README.md):
 
 ````markdown
 Then add gptr's plugin from Claude's plugin directory (on claude.ai or in the Claude desktop app,
-**Customize > Plugins**; in Claude Code, `/plugin directory`), install it in Codex, or install
-gptr Agent from Biorouter's marketplace:
+**Customize > Plugins**; in Claude Code, `/plugin directory`), install it in Codex, or install the
+gptr extension in Biorouter, from its marketplace or from
+[`gptr.brxt`](https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt):
 
 ``` bash
 codex plugin marketplace add Broccolito/gptr && codex plugin add gptr@gptr
+biorouter extension install gptr.brxt
 ```
 
 Claude Code can also install it from this repository:
@@ -42,11 +44,6 @@ codex plugin marketplace add Broccolito/gptr
 codex plugin add gptr@gptr
 ```
 ````
-
-Separately, and not a directory change: the same section says the bridge "ships with each gptr
-release" and that Biorouter "updates it with each gptr release". Since the bridge is versioned and
-released apart from the R package, the owner of the vignette may want "ships with each bridge
-release".
 
 ## mcp-bridge/README.md, "Install > Claude Code"
 
@@ -75,11 +72,11 @@ After the first PyPI and MCP Registry publish (D-405, `community-listings.md`), 
 ````markdown
 ### Other MCP clients
 
-Any client that starts local (stdio) MCP servers runs the bridge from PyPI with `uvx gptragent`,
+Any client that starts local (stdio) MCP servers runs the bridge from PyPI with `uvx gptr`,
 for example:
 
 ```json
-{"mcpServers": {"gptr": {"command": "uvx", "args": ["gptragent"]}}}
+{"mcpServers": {"gptr": {"command": "uvx", "args": ["gptr"]}}}
 ```
 
 Allow long tool calls if the client has a limit; the plugins use 300 seconds.
@@ -102,5 +99,5 @@ direction of 2026-12-04: gptr is a coding agent of its own that lives inside R.
 
   > A coding agent that lives inside your R session, for scientific computing. Works on objects in memory with Claude, OpenAI, Gemini, private or local models and MCP servers, under its own permission checks; typed decisions and runnable records. Also a plugin for Claude Code and Codex.
 
-- Biorouter's BAAM listing of gptr Agent: if its text is entered by hand rather than read from the
-  bundle, use the `description` of `mcp-bridge/manifest.json`.
+- Biorouter's marketplace listing of the gptr extension: if its text is entered by hand rather than
+  read from the bundle, use the `description` of `mcp-bridge/manifest.json`.
