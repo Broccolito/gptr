@@ -11586,3 +11586,19 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   `scripts/version.py`; NEWS, one `# gptr 1.5.0` section; CLAUDE.md "Release policy".
 - Tests: the bridge suite, 148 OK; `build_brxt.py --check --previous` against v1.3.1's
   `gptragent.brxt`, and the gptr-named build against bridge-v1.4.0's `gptr-1.4.0.brxt`, both pass.
+
+## D-427 - P39 an until loop keeps the RStudio editor in step (2026-12-05)
+- Rule (G13; amends D-424): RStudio reloads a clean buffer from disk on its own, not only when its
+  window gains focus: 500 ms after the editor gains focus (gptr's own `modifyRange` focuses it),
+  and on a file change of the active document when the Files pane lists its folder or the open
+  project holds it; a check within 1 s of the last is skipped. Its save may also change the text
+  (a project's `StripTrailingWhitespace`). D-424's loop took any buffer other than the text it
+  last wrote for the person's and never wrote again, so after one such reload or save the editor
+  could keep round 1 while the file held round 2. Now, after each round and restore, the loop
+  reads the editor of its document by id (`getSourceEditorContext(id)`, rstudioapi 0.14), active
+  or not: a buffer that holds the file is in step; one that holds the text the loop last showed
+  is rewritten, read back and saved only if it then holds the file; the text shown is the file
+  read again after the save. Any other buffer is still the person's and left alone.
+- Contract-visible: none.
+- Tests: test-doc-loop (RStudio reloads the file in round 1; a save that strips trailing
+  whitespace while another editor is active; a write the editor did not apply is not saved).

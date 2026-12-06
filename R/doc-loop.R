@@ -181,19 +181,28 @@ loop_brief = function(prompt, lp, until, name, chk, runs, code) {
          "The code above the call:\n", above, "\n</until_loop>")
 }
 
-#' Write the file into the RStudio editor buffer that shows `shown`, the text the loop last showed
-#' there, and save it: RStudio reloads a changed file only when its window gains focus. A buffer
-#' the person changed meanwhile, or another active editor, is left alone. Returns the text shown.
+#' Write the file into the RStudio editor buffer of document `id` and save it: RStudio reloads a
+#' changed file only on its own triggers (focus, a watched folder), so the editor could keep an
+#' older round. A buffer that holds the file already (RStudio reloaded it) is in step; one that
+#' holds `shown`, the text the loop last showed there, is rewritten and saved once it holds the
+#' file; any other buffer is the person's and is left alone. Returns the text shown, read again
+#' after the save, which may strip trailing whitespace.
 #' @noRd
 loop_ide_show = function(id, path, shown) {
   disk = doc_read(path)$lines
-  ctx = doc_ide_context()
-  if (identical(disk, shown) || is.null(ctx) || !identical(ctx$id, id)) return(shown)
-  buffer = as_utf8(as.character(ctx$contents))
-  if (!identical(buffer, shown) && !identical(buffer, c(shown, ""))) return(shown)
-  doc_ide_modify(doc_ide_edit_range(buffer, c(disk, buffer[-seq_along(shown)])), id)
+  if (identical(disk, shown)) return(shown)
+  buffer = function() {
+    ctx = doc_ide_context(id)
+    if (identical(ctx$id, id)) as_utf8(as.character(ctx$contents))
+  }
+  holds = function(b, x) identical(b, x) || identical(b, c(x, ""))
+  b = buffer()
+  if (holds(b, disk)) return(disk)
+  if (!holds(b, shown)) return(shown)
+  doc_ide_modify(doc_ide_edit_range(b, c(disk, b[-seq_along(shown)])), id)
+  if (!holds(buffer(), disk)) return(shown)
   doc_own_write(path, function() doc_ide_save(id))
-  disk
+  doc_read(path)$lines
 }
 
 #' The record file of a loop: by document, prompt, rule and the call's place counted from the

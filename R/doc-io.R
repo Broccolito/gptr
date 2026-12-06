@@ -338,10 +338,11 @@ doc_ide_available = function() {
     isTRUE(tryCatch(rstudioapi::hasFun("getSourceEditorContext"), error = function(e) FALSE))
 }
 
-#' The active source editor context list(id, path, contents, selection), or NULL
+#' The source editor context list(id, path, contents, selection) of document `id` (rstudioapi
+#' 0.14 or later), else of the active one, or NULL
 #' @noRd
-doc_ide_context = function() {
-  tryCatch(rstudioapi::getSourceEditorContext(), error = function(e) NULL)
+doc_ide_context = function(id = NULL) {
+  tryCatch(do.call(rstudioapi::getSourceEditorContext, as.list(id)), error = function(e) NULL)
 }
 
 #' Is the console the focused editor ("#console" in RStudio and Positron)?
