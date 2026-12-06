@@ -1,25 +1,24 @@
-## Current checkpoint — gptr 1.5.0 re-cut as one GitHub release, 2026-12-05
+## Current checkpoint — gptr 1.5.0 released as one GitHub release, 2026-12-05
 
-CRAN has gptr 1.3.0. On the maintainer's decisions of 2026-12-05 (D-427), gptr 1.5.0 is re-cut as
-one GitHub release, `v1.5.0`, marked Latest, with `gptr_1.5.0.tar.gz`, `gptr.brxt` and
-`SHA256SUMS`. The R package and the bridge stay 1.5.0 though both archives' bytes change, and
-every later release is a `vX.Y.Z` of the same form ([procedure](release/mcp-bridge.md)).
-`claude/gptr-1.5.0-docs`, over `main` (b13e6f8b), carries the change: in Biorouter the bridge is
-the extension `gptr`, installed from Biorouter's marketplace or with
-`biorouter extension install gptr.brxt` (stable download
-`https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt`), and the legacy
-`gptragent` paths are gone, since gptr counts as never installed in Biorouter before. The re-cut
-takes the place of the first `v1.5.0` (R only, Latest disabled); `bridge-v1.5.0`, `bridge-v1.4.0`
-and v1.3.x stay as history, not install paths.
+CRAN has gptr 1.3.0. On the maintainer's decisions of 2026-12-05 (D-427), gptr 1.5.0 is one
+GitHub release, `v1.5.0` at `main` 94783ffd (PR #140), marked Latest, with `gptr_1.5.0.tar.gz`
+(SHA-256 d1cc173b...), `gptr.brxt` (SHA-256 7cf1d5ee..., staged by run 47623213455 and identical
+to a local build) and `SHA256SUMS`. Every later release is a `vX.Y.Z` of the same form
+([procedure](release/mcp-bridge.md)). In Biorouter the bridge is the extension `gptr`, installed
+from Biorouter's marketplace or with `biorouter extension install gptr.brxt` (stable download
+`https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt`). The legacy `gptragent`
+paths are gone, since gptr counts as never installed in Biorouter before: an existing gptr Agent
+install refuses the update and is reinstalled. This release replaces the first `v1.5.0` (R only,
+Latest disabled); `bridge-v1.5.0`, `bridge-v1.4.0` and v1.3.x stay as history, not install paths.
+The remote keeps only `main`.
 
-- CRAN feasibility (nothing submitted): `R CMD check --as-cran` with CRAN's remote incoming
-  checks on a8b37e7b's archive, macOS R 4.6.1, Status OK with no notes. Exact-tarball run
-  47495024608 on d3a724c5: Windows (release, devel), macOS (release) and Ubuntu (release, devel)
-  and the dependency profiles all pass. The re-cut's archive comes from a new run at its commit.
+- CRAN feasibility (nothing submitted): Exact-tarball run 47625259370 on 94783ffd, the release
+  tree: `R CMD check --as-cran` with CRAN's remote incoming checks on Windows (release, devel),
+  macOS (release) and Ubuntu (release, devel), and the dependency profiles, all pass. The
+  released archive is that run's.
 - Waits for the maintainer:
-  - CI and the merge of `claude/gptr-1.5.0-docs`, then the re-cut at the reviewed commit: the
-    `Exact source tarball` and `mcp-bridge` runs, and the draft `v1.5.0` checked and published
-    as Latest ([procedure](release/mcp-bridge.md)).
+  - Biorouter's marketplace pin of `v1.5.0`'s `gptr.brxt` (the Biorouter session). Delete
+    `bridge-v1.5.0` only after that lands and on the maintainer's word.
   - CRAN after its winter break (about Dec 22 to Jan 7), with `cran-comments.md`'s results
     filled from the final archive.
   - The Claude directory submission ([packet](directory/claude-directory.md)). D-403 has the
