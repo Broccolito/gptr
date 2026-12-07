@@ -431,12 +431,13 @@ test_that("until is refused outside a document and with arguments a loop cannot 
 
 # A fake script that the judge's child process receives by value, so it holds only data: the
 # worker gets `replies[[n]]` for its nth request (the last repeats); a judge's request, which
-# carries a reply schema, gets "met" when `met` occurs in it (its evidence), else `verdict`
+# carries a reply schema, gets "met" when `met` occurs in it (its evidence), else `verdict`, with
+# a reason whose final period gptr drops
 loop_script = function(replies, met = NULL, verdict = "not_met") {
   f = function(req) {
     if (!is.null(req$params$returns)) {
       v = if (!is.null(met) && grepl(met, req$last_user, fixed = TRUE)) "met" else verdict
-      return(list(json = list(verdict = v, reason = paste("the judge's", v, "reason"))))
+      return(list(json = list(verdict = v, reason = paste0("the judge's ", v, " reason."))))
     }
     replies[[min(req$n, length(replies))]]
   }
@@ -446,8 +447,8 @@ loop_script = function(replies, met = NULL, verdict = "not_met") {
 }
 
 # loop.Rmd with a /goal call, its score printed by the chunk above it
-goal_rmd = function(k = 1) {
-  x = loop_rmd(k, call = "peter(\"/goal the score is at least 0.3\")")
+goal_rmd = function(k = 1, call = "peter(\"/goal the score is at least 0.3\")") {
+  x = loop_rmd(k, call = call)
   x[6L] = "(score = k / 10)"
   x
 }
@@ -540,6 +541,8 @@ test_that("a /goal or /loop call in no document runs its rounds as turns of one 
   expect_true(any(grepl("peter(/goal): the goal is met after 2 rounds.", out, fixed = TRUE)))
   # a round that calls no tool changes nothing: the judge rules on it, then the loop ends
   out = utils::capture.output(eval(str2lang("peter(\"/goal x equals five\")"), e))
+  expect_true(any(grepl("Round 1 of 5: the judge says not met (the judge's not_met reason).", out,
+                        fixed = TRUE)))
   expect_true(any(grepl("round 1 called no tool.", out, fixed = TRUE)))
   out = utils::capture.output(eval(str2lang("peter(\"/loop tidy up\")"), e))
   expect_true(any(grepl("peter(/loop): round 1 called no tool.", out, fixed = TRUE)))
@@ -549,6 +552,67 @@ test_that("a /goal or /loop call in no document runs its rounds as turns of one 
   out = utils::capture.output(eval(str2lang(capped), e))
   expect_identical(e$x, 4)
   expect_true(any(grepl("peter(/goal): it ran 1 round.", out, fixed = TRUE)))
+})
+
+test_that("a round that calls no tool can meet the goal, and a duration is /loop's alone", {
+  local_worker_lib()
+  env = local_doc_e2e(loop_script(list("x is 3 already."), met = "x is 3 already"))
+  local_gptr_options(quiet = FALSE)
+  testthat::local_mocked_bindings(doc_rscript_running = function() NULL)
+  out = utils::capture.output(eval(str2lang("peter(\"/goal 2d grid has x equal to 3\")"),
+                                   new.env(parent = globalenv())))
+  expect_true(any(grepl("peter(/goal): the goal is met after 1 round.", out, fixed = TRUE)))
+  expect_length(fake_requests(env$fake), 1L)
+})
+
+test_that("the judge reads the tool calls of every round so far", {
+  local_worker_lib()
+  # met only in round 2, and only when round 1's call (x = 3) is in its evidence
+  f = function(req) {
+    if (is.null(req$params$returns)) return(replies[[min(req$n, length(replies))]])
+    ok = grepl("round 2 of", req$last_user, fixed = TRUE) &&
+      grepl("x = 3", req$last_user, fixed = TRUE)
+    list(json = list(verdict = if (ok) "met" else "not_met", reason = "checked"))
+  }
+  replies = list(fake_tool("r", code = "x = 3"), "Set x.", "x is 3 already.")
+  environment(f) = list2env(list(replies = replies), parent = globalenv())
+  env = local_doc_e2e(f)
+  local_gptr_options(quiet = FALSE)
+  testthat::local_mocked_bindings(doc_rscript_running = function() NULL)
+  e = new.env(parent = globalenv())
+  out = utils::capture.output(eval(str2lang("peter(\"/goal x equals three\")"), e))
+  expect_identical(e$x, 3)
+  expect_true(any(grepl("peter(/goal): the goal is met after 2 rounds.", out, fixed = TRUE)))
+})
+
+test_that("a judge that gives no verdict stops the loop", {
+  local_worker_lib()
+  env = local_doc_e2e(loop_script(list("Done."), verdict = "maybe"))
+  testthat::local_mocked_bindings(doc_rscript_running = function() NULL)
+  expect_error(eval(str2lang("peter(\"/goal x equals three\")"), new.env(parent = globalenv())),
+               "The judge of /goal gave no verdict: its reply was not the JSON object asked for.",
+               fixed = TRUE, class = "gptr_error_provider")
+  expect_length(fake_requests(env$fake), 1L)
+})
+
+test_that("a /goal round whose code fails is restored and judged on the version kept", {
+  skip_if_not_installed("knitr")
+  local_worker_lib()
+  # the failed run prints "partial", which its code does not hold; the judge finds the goal met
+  # only when that output reaches it
+  bad = "k = 9; print(paste0(\"par\", \"tial\")); stop(\"boom\")"
+  env = local_doc_e2e(loop_script(list(loop_edit("loop.Rmd", "k = 1", bad), "Edited."),
+                                  met = "partial"))
+  local_gptr_options(quiet = FALSE)
+  call = "peter(\"/goal the score is at least 0.3\", budget = list(runs = 1))"
+  rmd = file.path(getwd(), "loop.Rmd")
+  writeLines(goal_rmd(call = call), rmd)
+  res = loop_knit(rmd)
+  expect_identical(readLines(rmd), goal_rmd(call = call))
+  expect_identical(res$envir$score, 0.1)
+  expect_match(res$md, paste0("Round 1 of 1: chunk model: boom; restored the last version that ",
+                              "ran; the judge says not met"), fixed = TRUE)
+  expect_match(res$md, "peter(/goal): it ran 1 round.", fixed = TRUE)
 })
 
 test_that("a computed /goal prompt is no command, and budget$runs without a loop is ignored", {

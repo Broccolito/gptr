@@ -781,14 +781,18 @@ elided_image_ids = function(d) {
 
 # ---------------------------------------------------------------------------- answers and state
 
-#' Structured final answers (`opts$returns`, INFRA-25): the final text parsed, validated and
-#' designated as the run's value; a mismatch, or a schema that cannot be applied, is a notice
+#' Structured final answers (`opts$returns`, INFRA-25): the final text, or the content of the one
+#' code fence it is (D-434), parsed, validated and designated as the run's value; a mismatch, or a
+#' schema that cannot be applied, is a notice
 #' @noRd
 run_returns = function(run) {
   schema = run$opts$returns
   if (is.null(schema)) return(invisible(NULL))
   s = run$shell
   txt = session_data(s)$last_text
+  if (rlang::is_string(txt)) {
+    txt = sub("(?s)^\\s*```\\w*[ \t]*\r?\n(.*?)\r?\n[ \t]*```\\s*$", "\\1", txt, perl = TRUE)
+  }
   val = if (rlang::is_string(txt)) tryCatch(json_decode(txt), error = function(e) NULL) else NULL
   chk = if (is.null(val)) NULL else tryCatch(schema_validate(schema, val), error = function(e) e)
   if (is.null(chk) || inherits(chk, "error") || !isTRUE(chk$ok)) {

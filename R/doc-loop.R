@@ -21,11 +21,15 @@ loop_rule = function(call) {
   list(kind = substr(call$template, 2L, 5L), text = trimws(substring(call$prompt, 6L)))
 }
 
-#' Refuse a loop of `kind` ("until", "goal" or "loop"): why, and where it runs
+#' The name of a loop of `kind` ("until", "goal" or "loop") in a message
+#' @noRd
+loop_name = function(kind) if (identical(kind, "until")) "`until`" else paste0("`/", kind, "`")
+
+#' Refuse a loop of `kind`: why, and where it runs
 #' @noRd
 loop_refuse = function(why, kind = "until") {
   until = identical(kind, "until")
-  gptr_abort(c(paste0(if (until) "`until`" else paste0("`/", kind, "`"), " ", why, "."),
+  gptr_abort(c(paste0(loop_name(kind), " ", why, "."),
                paste0("Call ", if (until) "peter(\"...\", until = ...)" else
                  paste0("peter(\"/", kind, " ...\") at the console or"),
                  " at the top level of an R Markdown or Quarto chunk, a Jupyter notebook cell or ",
@@ -348,7 +352,8 @@ loop_run = function(call) {
       "does not combine with `until =`"
     } else if (!nzchar(rule$text)) {
       paste("needs", if (identical(kind, "goal")) "a condition" else "a prompt")
-    } else if (grepl("^[0-9]+(\\.[0-9]+)?[smhd]([[:space:]]|$)", rule$text)) {
+    } else if (identical(kind, "loop") &&
+                 grepl("^[0-9]+(\\.[0-9]+)?[smhd]([[:space:]]|$)", rule$text)) {
       "takes no duration: rounds are not timed, and budget$runs caps them"
     }
     if (!is.null(why)) loop_refuse(why, kind)
@@ -381,9 +386,9 @@ loop_run = function(call) {
     unlink(mark)
     disk = if (!is.null(behind)) doc_read(site$path)$lines
     if (identical(behind, loop_sha(disk)) && !loop_holds(loop_ide_buffer(site$ide_id), disk)) {
-      gptr_abort(c(paste0(if (until) "`until`" else paste0("`/", kind, "`"), " did not run: ",
-                          doc_rel(site$path), " holds the last loop's result, and the editor ",
-                          "holds unsaved text that may be older."),
+      gptr_abort(c(paste0(loop_name(kind), " did not run: ", doc_rel(site$path), " holds the ",
+                          "last loop's result, and the editor holds unsaved text that may be ",
+                          "older."),
                    paste0("Reopen the file to keep the loop's result, or run the document ",
                           "again to save the editor's text over it.")), "doc_write")
     }
@@ -451,11 +456,12 @@ loop_run = function(call) {
   }
   rstudio = doc && identical(site$backend, "rstudio")
   seen = if (doc) list(doc_read(lp$path)$lines)
-  # the tool calls of a round, which change a session; in RStudio each version of the file after
-  # a tool call, on every route: RStudio may reload one into the editor between two edits (G16)
+  # the tool calls of the loop's session (any before it has one), which change it; in RStudio
+  # each version of the file after a tool call, on every route: RStudio may reload one into the
+  # editor between two edits (G16)
   used = 0L
   hook = hook_add("tool_execution_end", function(event, ctx) {
-    used <<- used + 1L
+    if (is.null(s) || identical(event$session, session_data(s)$id)) used <<- used + 1L
     x = if (rstudio) tryCatch(doc_read(lp$path)$lines, error = function(e) NULL)
     if (!is.null(x)) seen <<- unique(c(seen, list(x)))
     NULL
@@ -472,8 +478,9 @@ loop_run = function(call) {
   msg = loop_brief(rule$text %||% call$prompt, rule, lp, runs, best$code, a$until, name, chk)
   stall = 0L
   end = NULL
+  # the judge reads the tool calls and results of every round so far, as a conversation shows them
+  n0 = if (is.null(s)) 0L else length(s$messages)
   for (r in seq_len(runs)) {
-    n0 = if (is.null(s)) 0L else length(s$messages)
     used0 = used
     s = loop_round(call, s, msg, lp)
     status = session_data(s)$status
@@ -548,7 +555,7 @@ loop_run = function(call) {
     }
     msgs = s$messages
     v = judge(s, rule$text, paste("round", r, "of", runs), s$text, msgs[seq_along(msgs) > n0],
-              if (!doc) NULL else if (better) shown else c(res$output, note))
+              if (doc) c(shown, if (!better) note))
     say(paste0(head, if (doc) paste0(note, "; "), "the judge says ", sub("_", " ", v$verdict),
                " (", v$reason, ")."))
     if (!identical(v$verdict, "not_met")) {

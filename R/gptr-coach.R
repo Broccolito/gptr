@@ -222,8 +222,8 @@ coach_texts = list(
     "Reply with one JSON object: {\"label\": \"<the label of the attempt you pick>\"}."),
   goal = c(
     paste("You judge one round of work toward a goal. Judge only from the evidence below: the",
-          "condition, the round, its answer, its tool calls and results and, for a document,",
-          "the printed output of gptr's run of its code."),
+          "condition, the round, its answer, the tool calls and results of the rounds so far",
+          "and, for a document, the printed output of gptr's run of its code."),
     "- met: the evidence shows that the condition holds;",
     paste("- impossible: the condition cannot be met, or the round asks the person for",
           "something;"),
@@ -731,9 +731,11 @@ coach_charge = function(res, s = run_current()$shell) {
 #' `function(s, goal, round, answer, msgs, output = NULL)`: one tool-less, unrecorded session in a
 #' coaching child under `budget`, its usage charged to `s` (the worker session; NULL charges the
 #' session-less log), that reads as quoted evidence the condition `goal`, `round` (its label),
-#' the round's `answer`, its tool calls and results (from `msgs`, the messages it added) and, in a
-#' document, the `output` of gptr's re-run; it gives list(verdict = "met", "not_met" or
-#' "impossible", reason), not_met when the judge gave no usable verdict (D-432)
+#' the round's `answer`, the tool calls and results of the rounds so far (from `msgs`, the
+#' messages the loop added) and, in a document, the `output` of gptr's re-run (these two keep
+#' their end when clipped, where the latest results come); it gives list(verdict = "met",
+#' "not_met" or "impossible", reason) and signals `gptr_error_provider` when the judge gave no
+#' usable verdict (D-432)
 #' @noRd
 loop_judge_service = function(model, budget = NULL) {
   model = model %||% gateway_model_ref(NULL)
@@ -759,21 +761,30 @@ loop_judge_service = function(model, budget = NULL) {
                      "# The answer",
                      coach_obs(if (rlang::is_string(answer) && !is.na(answer)) answer else "none",
                                10000L),
-                     "# Tool calls and results",
-                     if (length(calls)) coach_obs(child_transcript(calls), 20000L) else "none",
+                     "# Tool calls and results of the rounds so far",
+                     if (length(calls)) coach_obs(child_transcript(calls), 20000L, TRUE) else
+                       "none",
                      if (!is.null(output)) {
-                       c("# The printed output of gptr's re-run", coach_obs(output, 10000L))
+                       c("# The printed output of gptr's re-run", coach_obs(output, 10000L, TRUE))
                      }, "</evidence>"), collapse = "\n")
     res = coach_run_jobs(list(list(id = "judge", role = "judge", prompt = prompt, model = model,
                                    schema = schema, budget = budget)))
     coach_charge(res, s)
     coach_plan_merge(res)
-    v = res[[1L]]$value
-    if (!identical(res[[1L]]$status, "idle") || !is.list(v) || !rlang::is_string(v$reason) ||
+    r = res[[1L]]
+    v = r$value
+    if (!identical(r$status, "idle") || !is.list(v) || !rlang::is_string(v$reason) ||
           !isTRUE(v$verdict %in% verdicts)) {
-      return(list(verdict = "not_met", reason = "the judge gave no verdict"))
+      gptr_abort(paste0("The judge of /goal gave no verdict: ", if (identical(r$status, "idle")) {
+        "its reply was not the JSON object asked for"
+      } else {
+        paste0("its session ended with status ", r$status, if (rlang::is_string(r$error)) {
+          paste0(" (", r$error, ")")
+        })
+      }, "."), "provider")
     }
-    list(verdict = v$verdict, reason = strtrim(gsub("\\s+", " ", trimws(v$reason)), 300L))
+    list(verdict = v$verdict,
+         reason = sub("[.]$", "", strtrim(gsub("\\s+", " ", trimws(v$reason)), 300L)))
   }
 }
 
@@ -874,9 +885,12 @@ coach_deliverables = function(r, clip) {
     })
 }
 
-#' One observation as evidence: its lines, clipped at `clip` characters and quoted
+#' One observation as evidence: its lines, clipped at `clip` characters (keeping the last ones
+#' with `tail`) and quoted
 #' @noRd
-coach_obs = function(v, clip) coach_quote(child_clip(as_utf8(paste(v, collapse = "\n")), clip))
+coach_obs = function(v, clip, tail = FALSE) {
+  coach_quote(child_clip(as_utf8(paste(v, collapse = "\n")), clip, tail))
+}
 
 #' The judge's prompt: its job, then as untrusted evidence the task and what each passing final
 #' delivered under its label; never a harness, a transcript, a rule or `check`

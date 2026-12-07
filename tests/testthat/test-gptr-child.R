@@ -545,6 +545,12 @@ test_that("a large UTF-8 file keeps its text when the read stops inside a charac
   expect_match(big, "[... clipped: ", fixed = TRUE)
 })
 
+test_that("a clip keeps the first characters, or with tail the last ones", {
+  expect_identical(child_clip("abcdef", 6L), "abcdef")
+  expect_identical(child_clip("abcdef", 2L), "ab\n[... clipped: 4 more characters]")
+  expect_identical(child_clip("abcdef", 2L, tail = TRUE), "[... clipped: 4 earlier characters]\nef")
+})
+
 test_that("a run that needs approval ends blocked", {
   skip_on_cran()
   local_project()

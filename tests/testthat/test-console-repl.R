@@ -1206,7 +1206,7 @@ test_that("/goal at peter> runs its rounds as console turns, capped by the conso
   # the judge's child process receives the script by value
   script = function(req) {
     if (!is.null(req$params$returns)) {
-      return(list(json = list(verdict = "not_met", reason = "x is not 3 yet")))
+      return(list(json = list(verdict = "not_met", reason = "x is not 3 yet.")))
     }
     if (length(req$last_results)) return("Raised x.")
     list(tool = "r", input = list(code = "x = x + 1"))
