@@ -207,7 +207,7 @@ commands available in the current session, including any supplied by plugins or 
 | `/permissions` | Show the permission rules. |
 | `/permissions allow|ask|deny|remove <rule>` | Change a rule for this R process, for example `/permissions allow r(fn:saveRDS)`. |
 | `/retry` | Undo the last turn and send its recovered prompt again, with the `!` notes it was sent with when it is the latest message sent; may make a model request. |
-| `/goal <condition>` | Work in rounds until a judge, one request to the model without tools, finds the condition met or impossible, at most `budget$runs` rounds (5); each round is a turn you can steer or abort. |
+| `/goal <condition>` | Work in rounds until a judge, one request to the model without tools, finds the condition met or impossible, or a round calls no tool, at most `budget$runs` rounds (5); each round is a turn you can steer or abort. |
 | `/loop <prompt>` | Repeat the prompt in rounds until a round calls no tool, at most `budget$runs` rounds (5). |
 | `/undo` | Undo the last turn's restorable objects, files and conversation. |
 | `/redo` | Redo what the last rewind undid. |

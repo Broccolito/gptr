@@ -27,12 +27,15 @@ so its changes are listed here.
 * `/goal <condition>` and `/loop <prompt>` state the rule in words, at the `peter>` prompt or as
   the prompt of a call: `peter("/goal raise the silhouette score to at least 0.4")`. After each
   round of a goal, a judge, one request to the session's model without tools, reads the round's
-  answer, its tool results and, in a document, the output of gptr's re-run, and decides whether
-  the condition is met, not met yet, or cannot be met; its reason guides the next round. A loop
-  repeats its prompt until Peter changes nothing. In a document both edit the code above the
-  call as `until` does, keeping every round that runs; elsewhere the rounds are turns of one
-  session. Both stop after `budget$runs` rounds (5 by default) and when a round is aborted.
-  Only a prompt written in the call is a command: text computed from data is sent as it is.
+  answer, the tool results of the rounds so far and, in a document, the output of gptr's re-run, and
+  decides whether the condition is met, not met yet, or cannot be met; its reason guides the next
+  round, and a judge that gives no verdict stops the loop with an error. A loop repeats its prompt
+  until Peter changes nothing. In a document both edit the code above the call as `until` does,
+  keeping every round that runs; elsewhere the rounds are turns of one session. Both stop after
+  `budget$runs` rounds (5 by default) and when a round is aborted. Only a prompt written in the call
+  is a command: text computed from data is sent as it is.
+* A final answer for `.opts = list(returns = <schema>)` that comes inside one code fence, as some
+  models write it, is read as the JSON in the fence instead of being rejected.
 
 ## Serving R to local agents
 

@@ -356,18 +356,19 @@ peter("/goal raise the mean silhouette width above 0.4 without dropping any cell
 peter("/loop tidy the figures: readable axis labels, one palette, no overplotting")
 ```
 
-Such a call runs the same rounds as `until`, in the same places, with the same record, replay
-and permission rules, but in words. After each round of a goal, gptr runs the code above the call
-again and asks a judge: one request to the session's model, made without tools in a separate R
-process, which reads the round's answer and tool results and the printed output of that re-run,
-and answers whether the condition is met, not met yet, or cannot be met. Its one-sentence reason
-goes to the next round as the judge's assessment. The judge sees only what is printed or said,
-so the brief asks Peter to print the values the goal names. Before the first round gptr runs the
-code once and asks the judge, so a goal already met asks no more, as `until` does when it holds.
-A loop asks no judge: it ends when a round leaves the code unchanged, which is how Peter says that
-another round would not help. Without a score to compare, gptr keeps every round whose code runs
-and undoes only a round that fails; give `until` a score when only better rounds should stay.
-Both stop after `budget$runs` rounds (5 by default).
+Such a call runs the same rounds as `until`, in the same places, with the same record, replay and
+permission rules, but in words. After each round of a goal, gptr runs the code above the call again
+and asks a judge: one request to the session's model, made without tools in a separate R process,
+which reads the round's answer, the tool results of the rounds so far and the printed output of that
+re-run, and answers whether the condition is met, not met yet, or cannot be met. Its one-sentence
+reason goes to the next round as the judge's assessment; a judge that gives no verdict stops the
+loop with an error. The judge sees only what is printed or said, so the brief asks Peter to print
+the values the goal names. Before the first round gptr runs the code once and asks the judge, so a
+goal already met asks no more, as `until` does when it holds. A loop asks no judge: it ends when a
+round leaves the code unchanged, which is how Peter says that another round would not help. Without
+a score to compare, gptr keeps every round whose code runs and undoes only a round that fails; give
+`until` a score when only better rounds should stay. Both stop after `budget$runs` rounds (5 by
+default).
 
 Only a prompt written in the call is a command, so text computed from data never starts a loop;
 `{value}` interpolation inside it still works. A call outside any document, at the R console or

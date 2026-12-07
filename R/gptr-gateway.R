@@ -70,21 +70,22 @@
 #'
 #' @section Goals and loops in words:
 #' A literal prompt that starts with `/goal` and a space names a condition, one that starts with
-#' `/loop` work to repeat: `peter("/goal raise the silhouette width above 0.4")`. Text computed
-#' from data is never a command and is sent as it is; `{name}` interpolation inside the literal
-#' still works. After each round of a goal a judge, one request to the model without tools in a
-#' separate R process, charged to the session, reads the condition, the round's answer, its tool
-#' calls and results and, in a document, the printed output of gptr's re-run, and finds the
-#' condition met, not met or impossible; its reason goes to the next round as the judge's
-#' assessment. A loop asks no judge. In a document, where `until` loops, the rounds edit the code
-#' above the call as for `until`, keep every round whose code runs and stop after a round that
-#' leaves the file unchanged; a goal the judge finds met before the first round starts none. At
-#' the R console, the `peter>` prompt (`/goal`, `/loop`) or `Rscript -e`, the rounds are turns of
-#' one session, and a round that calls no tool ends the loop. Every loop stops after
-#' `budget$runs` rounds (5 by default) and after a round that does not leave the session idle.
-#' Refused before the first round: an empty condition or prompt, a leading duration such as
-#' `/loop 5m`, `until` with either, and for `/goal` a model the judge cannot use (a router,
-#' another process adapter).
+#' `/loop` work to repeat: `peter("/goal raise the silhouette width above 0.4")`. Text computed from
+#' data is never a command and is sent as it is; `{name}` interpolation inside the literal still
+#' works. After each round of a goal a judge, one request to the model without tools in a separate R
+#' process, its usage counted in the session's (in [gptr_usage()] before a session exists), reads
+#' the condition, the round's answer, the tool calls and results of the rounds so far and, in a
+#' document, the printed output of gptr's re-run, and finds the condition met, not met or
+#' impossible; its reason goes to the next round as the judge's assessment, and a judge that gives
+#' no verdict stops the loop with an error. A loop asks no judge. In a document, where `until`
+#' loops, the rounds edit the code above the call as for `until`, keep every round whose code runs
+#' and stop after a round that leaves the file unchanged; a goal the judge finds met before the
+#' first round starts none. At the R console, the `peter>` prompt (`/goal`, `/loop`) or
+#' `Rscript -e`, the rounds are turns of one session, and a round that calls no tool ends the
+#' loop. Every loop stops after `budget$runs` rounds (5 by default) and after a round that does
+#' not leave the session idle. Refused before the first round: an empty condition or prompt, a
+#' leading duration such as `/loop 5m`, `until` with either, and for `/goal` a model the judge
+#' cannot use (a router, another process adapter).
 #'
 #' @section Finding APIs:
 #' Inside agent R code, `peter$search("provider setup")` searches callable members, skills, tools
