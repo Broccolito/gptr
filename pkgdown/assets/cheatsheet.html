@@ -287,6 +287,7 @@ session |&gt; peter()</dt><dd>Interactive R: bind a transcript, then chat. <code
           <tr><td><code>/permissions</code></td><td>Show or change rules</td></tr>
           <tr><td><code>/undo</code> <code>/redo</code></td><td>Undo or redo a turn</td></tr>
           <tr><td><code>/retry</code></td><td>Resend the last prompt</td></tr>
+          <tr><td><code>/goal</code> <code>/loop</code></td><td>Rounds until judged met or done</td></tr>
           <tr><td><code>/rewind [k]</code></td><td>Keep turns 1 to k</td></tr>
           <tr><td><code>/exit</code></td><td>Leave; return the session</td></tr>
         </table>
@@ -442,7 +443,8 @@ gptr_blocks("analysis.R")</dt><dd>Replay; list fresh/stale/edited/undone blocks.
           <dt>gptr_export("analysis.R", "peter.R",
   format = "peter")</dt><dd>Calls run; code is commented. Live runs need the provider.</dd>
           <dt data-kind="existing-file">gptr_doc("report.Rmd")</dt><dd>Existing report: bind in setup before calls; rmarkdown/Pandoc renders it. Quarto needs its CLI.</dd>
-          <dt>peter("Raise AUC.", until = auc >= 0.85)</dt><dd>In an Rmd, Qmd or Jupyter chunk, Peter edits the code above until it holds, keeping better rounds, at most <code>budget$runs</code> (5). Needs auto or yolo.</dd>
+          <dt>peter("Raise AUC.", until = auc >= 0.85)
+peter("/goal raise AUC above 0.85")</dt><dd>In an Rmd, Qmd or Jupyter chunk, Peter edits the code above until it holds (keeping better rounds) or a judge finds the goal met, at most <code>budget$runs</code> (5). Needs auto or yolo.</dd>
           <dt data-kind="existing-file">gptr_doc("analysis.ipynb", sync = TRUE)</dt><dd>Existing recorded notebook: close it first.</dd>
         </dl>
         <p>Replay needs the code's inputs/packages; cached text needs .gptr/. Top-level <code>gptr_coach()</code> replays too.</p>

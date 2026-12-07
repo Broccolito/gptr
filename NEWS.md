@@ -1,7 +1,8 @@
 # gptr 1.5.0
 
 A document can now improve itself: with `peter(until =)`, Peter edits the code above the call in
-rounds until a condition holds. gptr's plugin is ready for Claude's plugin directory and for
+rounds until a condition holds, and with `/goal` and `/loop` the condition or the work is said in
+words. gptr's plugin is ready for Claude's plugin directory and for
 Codex, and the plugin and the gptr extension in Biorouter work with every gptr from 1.0.0. The R
 package skips 1.4.0 to share the number 1.5.0 with its MCP bridge, and 1.3.2 was not released,
 so its changes are listed here.
@@ -23,6 +24,15 @@ so its changes are listed here.
   file itself. Text typed into the document during a loop stays in the editor, and the next run
   stops once rather than save it over the loop's result. `gptr_cache("prune", "tmp")` and
   `gptr_cache("clear", "tmp")` also remove the records of finished loops.
+* `/goal <condition>` and `/loop <prompt>` state the rule in words, at the `peter>` prompt or as
+  the prompt of a call: `peter("/goal raise the silhouette score to at least 0.4")`. After each
+  round of a goal, a judge, one request to the session's model without tools, reads the round's
+  answer, its tool results and, in a document, the output of gptr's re-run, and decides whether
+  the condition is met, not met yet, or cannot be met; its reason guides the next round. A loop
+  repeats its prompt until Peter changes nothing. In a document both edit the code above the
+  call as `until` does, keeping every round that runs; elsewhere the rounds are turns of one
+  session. Both stop after `budget$runs` rounds (5 by default) and when a round is aborted.
+  Only a prompt written in the call is a command: text computed from data is sent as it is.
 
 ## Serving R to local agents
 
