@@ -305,6 +305,60 @@ test_that("a loop keeps the RStudio buffer in step after RStudio reloads the fil
   expect_identical(ed$buffer, c(loop_rmd(k = 3), ""))
 })
 
+test_that("a loop keeps the RStudio buffer in step after a reload between two edits of a round", {
+  # the buffer then holds neither the text before the round nor the file after it (G16)
+  ed = new.env()
+  off = gptr_register(test_tool("reload", function(ctx) {
+    ed$buffer = c(readLines("loop.Rmd"), "")
+    "reloaded"
+  }))
+  withr::defer(off())
+  loop_rstudio(ed, steps = list(loop_edit("loop.Rmd", "k = 1", "k = 2"), fake_tool("reload"),
+                                loop_edit("loop.Rmd", "k = 2", "k = 3"), "k is 3."))
+  expect_identical(ed$buffer, c(loop_rmd(k = 3), ""))
+})
+
+test_that("text typed in RStudio during a loop is saved over its result only on a second run", {
+  # G17: the editor keeps the person's unsaved text, older than the file; Run All saves it first
+  ed = new.env()
+  mine = c("# mine", loop_rmd(), "")
+  off = gptr_register(test_tool("type", function(ctx) {
+    ed$buffer = mine
+    "typed"
+  }))
+  withr::defer(off())
+  local_gptr_options(quiet = FALSE)
+  steps = list(fake_tool("type"), loop_edit("loop.Rmd", "k = 1", "k = 2"), "k is 2.",
+               loop_edit("loop.Rmd", "k = 2", "k = 3"), "k is 3.")
+  save = function(id) writeLines(ed$buffer[-length(ed$buffer)], "loop.Rmd")
+  out = utils::capture.output({
+    e = loop_rstudio(ed, steps = steps, doc_ide_save = save)
+  })
+  expect_identical(ed$buffer, mine)
+  expect_true(any(grepl("reopen the file", out, fixed = TRUE)))
+  again = str2lang(loop_rmd()[10L])
+  expect_error(eval(again, e), "loop.Rmd holds the last loop's result",
+               class = "gptr_error_doc_write")
+  expect_identical(readLines("loop.Rmd"), loop_rmd(k = 3))
+  eval(again, e)
+  expect_identical(readLines("loop.Rmd"), mine[-length(mine)])
+})
+
+test_that("text typed in RStudio during a loop that changed nothing is saved by the next run", {
+  ed = new.env()
+  mine = c("# mine", loop_rmd(), "")
+  off = gptr_register(test_tool("type", function(ctx) {
+    ed$buffer = mine
+    "typed"
+  }))
+  withr::defer(off())
+  save = function(id) writeLines(ed$buffer[-length(ed$buffer)], "loop.Rmd")
+  e = loop_rstudio(ed, steps = list(fake_tool("type"), "No change."), doc_ide_save = save)
+  expect_identical(readLines("loop.Rmd"), loop_rmd())
+  eval(str2lang(loop_rmd()[10L]), e)
+  expect_identical(readLines("loop.Rmd"), mine[-length(mine)])
+})
+
 test_that("a save that strips trailing whitespace, or another active editor, keeps the writes", {
   ed = new.env()
   loop_rstudio(ed, steps = list(loop_edit("loop.Rmd", "k = 1", "k = 2  "), "k is 2.",

@@ -11630,3 +11630,26 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Contract-visible: none.
 - Tests: test-doc-loop (RStudio reloads the file in round 1; a save that strips trailing
   whitespace while another editor is active; a write the editor did not apply is not saved).
+
+## D-429 - P39 an until loop keeps the RStudio editor in step across reloads and typing (2026-12-06)
+- Rule (G16; amends D-428): RStudio may reload the buffer from disk between two edits of one
+  round (the editor regains focus, a watched folder changes), so the buffer held neither the text
+  the loop last showed nor the file, and D-428 took it for the person's. The loop now notes the
+  file's text after each tool call on every route (a `tool_execution_end` hook while it runs:
+  gptr's own tools, those it serves to the claude and codex CLIs, and Codex's own file changes
+  and commands); a buffer that holds any version noted since the loop began is rewritten as in
+  D-428. Any other buffer is still the person's.
+- Rule (G17): a loop that changed the file and ends with the person's text in the open editor
+  says so and leaves a marker by the document (the file's hash, beside the loop records). The
+  next run from the editor would save that text, which may be older, over the loop's result, so
+  while the file is as the loop left it and the editor does not hold it, that run refuses once
+  (`gptr_error_doc_write`), saying how to keep either; the run after it saves the editor's text
+  as before. A loop that left the file as it found it leaves no marker.
+- Residual: a person's filter `-hook:tool_execution_end` also drops the loop's hook, and the loop
+  then behaves as under D-428 (the editor may stay behind; G17's guard still holds). A marker that
+  no later loop run consumed can refuse one unrelated run while the file is unchanged.
+- Contract-visible: the refusal and the loop's last line; `gptr_cache("prune" | "clear", "tmp")`
+  also removes the markers (`loop-*.json`, as the records).
+- Tests: test-doc-loop (RStudio reloads between two edits of a round; text typed during a loop is
+  saved over its result only on a second run, and by the next run when the loop changed nothing).
+  Live in RStudio 2026.11.1 (dev/progress/P39.md): both cases, and eight earlier cases unchanged.

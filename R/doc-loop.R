@@ -181,40 +181,73 @@ loop_brief = function(prompt, lp, until, name, chk, runs, code) {
          "The code above the call:\n", above, "\n</until_loop>")
 }
 
-#' Write the file into the RStudio editor buffer of document `id` and save it: RStudio reloads a
-#' changed file only on its own triggers (focus, a watched folder), so the editor could keep an
-#' older round. A buffer that holds the file already (RStudio reloaded it) is in step; one that
-#' holds `shown`, the text the loop last showed there, is rewritten and saved once it holds the
-#' file; any other buffer is the person's and is left alone. Returns the text shown, read again
-#' after the save, which may strip trailing whitespace.
+#' The text of the RStudio editor of document `id`, NULL when it is not open
 #' @noRd
-loop_ide_show = function(id, path, shown) {
-  disk = doc_read(path)$lines
-  if (identical(disk, shown)) return(shown)
-  buffer = function() {
-    ctx = doc_ide_context(id)
-    if (identical(ctx$id, id)) as_utf8(as.character(ctx$contents))
-  }
-  holds = function(b, x) identical(b, x) || identical(b, c(x, ""))
-  b = buffer()
-  if (holds(b, disk)) return(disk)
-  if (!holds(b, shown)) return(shown)
-  doc_ide_modify(doc_ide_edit_range(b, c(disk, b[-seq_along(shown)])), id)
-  if (!holds(buffer(), disk)) return(shown)
-  doc_own_write(path, function() doc_ide_save(id))
-  doc_read(path)$lines
+loop_ide_buffer = function(id) {
+  ctx = doc_ide_context(id)
+  if (identical(ctx$id, id)) as_utf8(as.character(ctx$contents))
 }
 
-#' The record file of a loop: by document, prompt, rule and the call's place counted from the
-#' document's end (the protected tail's length, which no round changes), beside the document
-#' sidecars
+#' Does editor text `b` hold file lines `x`? (The editor adds an empty line after a final newline.)
 #' @noRd
-loop_record_path = function(lp, template, until) {
-  ws = workspace_dir(dirname(path_norm(lp$path)))
+loop_holds = function(b, x) identical(b, x) || identical(b, c(x, ""))
+
+#' Write the file into the RStudio editor buffer of document `id` and save it: RStudio reloads a
+#' changed file only on its own triggers (focus, a watched folder), so the editor could keep an
+#' older version. A buffer that holds the file is in step; one that holds a version in `seen` (the
+#' versions of the file since the loop began, the first at its start, any of which RStudio may
+#' have reloaded) is rewritten and saved once it holds the file; any other buffer is the
+#' person's and is left alone, and when the loop has changed the file the document's marker
+#' tells the next loop (G17). Returns `seen` with the file read after the save, which may strip
+#' trailing whitespace.
+#' @noRd
+loop_ide_show = function(id, path, seen) {
+  disk = doc_read(path)$lines
+  b = loop_ide_buffer(id)
+  old = Find(function(x) loop_holds(b, x), seen)
+  step = is.null(b) || loop_holds(b, disk)
+  if (!step && !is.null(old)) {
+    doc_ide_modify(doc_ide_edit_range(b, c(disk, b[-seq_along(old)])), id)
+    step = loop_holds(loop_ide_buffer(id), disk)
+    if (step) {
+      doc_own_write(path, function() doc_ide_save(id))
+      disk = doc_read(path)$lines
+    }
+  }
+  mark = loop_record_path(path)
+  if (step || identical(disk, seen[[1L]])) {
+    unlink(mark)
+  } else {
+    loop_write(mark, list(behind = loop_sha(disk)))
+  }
+  unique(c(seen, list(disk)))
+}
+
+#' The record file of a loop: by document and `...` (prompt, rule and the call's place counted
+#' from the document's end: the protected tail's length, which no round changes), beside the
+#' document sidecars. With the document alone, its marker of an editor the loop left behind.
+#' @noRd
+loop_record_path = function(path, ...) {
+  ws = workspace_dir(dirname(path_norm(path)))
   dir = if (is.null(ws)) doc_pending_dir() else file.path(ws, "cache", "tmp")
-  key = c(path_key(lp$path), template %||% "", deparse(until), length(lp$tail))
+  key = c(path_key(path), ...)
   file.path(dir, paste0("loop-", cli::hash_sha1(paste(key, collapse = "\n")), ".json"))
 }
+
+#' Read a record file, NULL when there is none
+#' @noRd
+loop_read = function(file) tryCatch(json_decode(read_utf8(file)$text), error = function(e) NULL)
+
+#' Write a record file
+#' @noRd
+loop_write = function(file, x) {
+  dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
+  write_atomic(file, json_encode(x))
+}
+
+#' The hash of code units or of a file's lines
+#' @noRd
+loop_sha = function(x) hash_sha256(paste(unlist(x), collapse = "\n"))
 
 #' One round: the model's turn on `msg`, in a new session or continuing `s`. A later round
 #' continues the session the first one started, without the call's context, which went with it.
@@ -251,7 +284,21 @@ loop_run = function(call) {
   if (identical(site$kind, "rscript")) {
     loop_refuse("cannot edit a script that Rscript runs, as R reads it while it runs")
   }
-  if (identical(site$kind, "ide")) doc_ide_save(site$ide_id)
+  if (identical(site$kind, "ide")) {
+    # the last loop changed the file and left the person's unsaved text in the editor (G17):
+    # saving that text, which may be older, could undo the loop, so the first run after refuses
+    mark = loop_record_path(site$path)
+    behind = loop_read(mark)$behind
+    unlink(mark)
+    disk = if (!is.null(behind)) doc_read(site$path)$lines
+    if (identical(behind, loop_sha(disk)) && !loop_holds(loop_ide_buffer(site$ide_id), disk)) {
+      gptr_abort(c(paste0("`until` did not run: ", doc_rel(site$path), " holds the last loop's ",
+                          "result, and the editor holds unsaved text that may be older."),
+                   paste0("Reopen the file to keep the loop's result, or run the document ",
+                          "again to save the editor's text over it.")), "doc_write")
+    }
+    doc_ide_save(site$ide_id)
+  }
   until = a$until
   envir = call$envir
   dir = loop_dir(until)
@@ -278,19 +325,28 @@ loop_run = function(call) {
   }
   best = list(doc = doc_read(lp$path), units = units(), score = chk$score, code = loop_code(lp))
   units0 = best$units
-  sha = function(u) hash_sha256(paste(unlist(u), collapse = "\n"))
-  rec_file = loop_record_path(lp, call$template %||% call$prompt, until)
-  rec = tryCatch(json_decode(read_utf8(rec_file)$text), error = function(e) NULL)
-  if (!identical(mode, "live") && identical(rec$sha, sha(best$units))) {
+  rec_file = loop_record_path(lp$path, call$template %||% call$prompt %||% "", deparse(until),
+                              length(lp$tail))
+  rec = loop_read(rec_file)
+  if (!identical(mode, "live") && identical(rec$sha, loop_sha(best$units))) {
     say(paste0("this loop ended earlier (", rec$end, ") and the document has not changed ",
                "since, so no model was asked. Run it with replay = \"live\" to start again."))
     return(invisible(NULL))
   }
   runs = as.integer(a$budget$runs %||% 5L)
-  shown = doc_read(lp$path)$lines
-  show = function() {
-    if (identical(site$backend, "rstudio")) shown <<- loop_ide_show(site$ide_id, lp$path, shown)
+  rstudio = identical(site$backend, "rstudio")
+  seen = list(doc_read(lp$path)$lines)
+  if (rstudio) {
+    # each version of the file after a tool call, on every route: RStudio may reload one into
+    # the editor between two edits of a round (G16)
+    hook = hook_add("tool_execution_end", function(event, ctx) {
+      x = tryCatch(doc_read(lp$path)$lines, error = function(e) NULL)
+      if (!is.null(x)) seen <<- unique(c(seen, list(x)))
+      NULL
+    })
+    on.exit(hook_remove(hook), add = TRUE)
   }
+  show = function() if (rstudio) seen <<- loop_ide_show(site$ide_id, lp$path, seen)
   restore = function() {
     if (!identical(units(), best$units)) doc_write(best$doc, best$doc$lines, check = FALSE)
     show()
@@ -349,14 +405,15 @@ loop_run = function(call) {
     }
   }
   end = end %||% paste0("it ran ", runs, if (runs == 1L) " round" else " rounds")
-  again = if (!identical(best$units, units0)) {
+  show()
+  again = if (rstudio && file.exists(loop_record_path(lp$path))) {
+    " The editor keeps unsaved text older than the file: reopen the file to see the loop's result."
+  } else if (!identical(best$units, units0)) {
     " The file changed: run the document again to show its outputs."
   }
   end = paste0(end, if (!is.null(name)) paste0("; best ", loop_now(name, best)))
   say(paste0(end, ".", again))
-  rec = list(sha = sha(best$units), end = end)
-  dir.create(dirname(rec_file), recursive = TRUE, showWarnings = FALSE)
-  write_atomic(rec_file, json_encode(rec))
+  loop_write(rec_file, list(sha = loop_sha(best$units), end = end))
   invisible(s)
 }
 

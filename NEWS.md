@@ -19,7 +19,9 @@ so its changes are listed here.
   asking (`auto`, the default, or `yolo`); where gptr would ask or refuse, the loop stops, puts
   the best version back and says why. In JupyterLab and Jupyter Notebook, choose Revert when the
   front end says the notebook changed on disk, to load the edited cells. In RStudio a loop needs
-  the rstudioapi package and shows each change in the editor. `gptr_cache("prune", "tmp")` and
+  the rstudioapi package and shows each change in the editor, also after RStudio reloads the
+  file itself. Text typed into the document during a loop stays in the editor, and the next run
+  stops once rather than save it over the loop's result. `gptr_cache("prune", "tmp")` and
   `gptr_cache("clear", "tmp")` also remove the records of finished loops.
 
 ## Serving R to local agents
