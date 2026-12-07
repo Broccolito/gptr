@@ -36,7 +36,8 @@ The before-runs of 2026-12-04 (evidence in `dev/progress/P39.md`) found nine gap
 | D-424 | In RStudio, after each round and a restore, gptr writes the file's text into the document's editor buffer and saves it, when that editor is active and still holds the text the loop last showed (RStudio reloads a changed file only when its window gains focus). The loop prints its own lines rather than signalling messages: RStudio's inline chunk output drops a chunk's messages once its code drew on an off-screen device, as each re-run does. Without rstudioapi in RStudio or Positron the refusal names the package. | D-420 |
 | D-425 | The re-run and the brief leave out the statements above the call that call peter() and their recorded blocks (re-run, each would ask its model again, or refuse as a second loop). A loop's record key adds the call's place counted from the document's end, so identical loop calls keep separate records. Loop records outside any `.gptr/` are temporary files for `gptr_cache()`. A decision-only model is refused by the session's own check (IC-74) before any request. | D-420 |
 
-Next free decision: D-429 (D-426 and D-427 are the 1.5.0 release's; D-428 amends D-424).
+Next free decision: D-431 (D-426, D-427 and D-430 are the 1.5.0 release's; D-428 amends D-424
+and D-429 amends D-428).
 
 **Depends on:** P15 (documents), P36. **Milestone:** 1.5.0.
 

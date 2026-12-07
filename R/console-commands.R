@@ -35,8 +35,24 @@ console_commands = function() {
     gptr_command("permissions", cmd_permissions,
                  paste("Show or change the rules of this R session:",
                        "/permissions [<verb> <rule>] (allow, ask, deny or remove)")),
-    gptr_command("retry", cmd_retry, "Undo the last turn and send its prompt again")
+    gptr_command("retry", cmd_retry, "Undo the last turn and send its prompt again"),
+    gptr_command("goal", cmd_rounds("goal"),
+                 "Work in rounds until the judge finds the condition met: /goal <condition>"),
+    gptr_command("loop", cmd_rounds("loop"), "Repeat the prompt in rounds: /loop <prompt>")
   )
+}
+
+#' The handler of /goal or /loop (`kind`; D-433): without text a one-line usage, else the line is
+#' sent as the prompt, whose literal /goal or /loop the `loop` route runs as a loop of console turns
+#' @noRd
+cmd_rounds = function(kind) {
+  force(kind)
+  function(args, ctx) {
+    if (!nzchar(args)) {
+      return(paste0("Usage: /", kind, if (kind == "goal") " <condition>" else " <prompt>", "."))
+    }
+    list(prompt = paste0("/", kind, " ", args))
+  }
 }
 
 #' Split a command line into list(name, args, full, rest); NULL when `text` is not a command

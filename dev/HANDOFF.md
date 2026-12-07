@@ -33,8 +33,19 @@ The remote keeps only `main`.
   ([packet](directory/openai.md), D-404). Also the maintainer's to decide: the per-serve nonce
   ([proposal](progress/P38/nonce-proposal.md)), the commit-trailer policy, an R Journal paper, an
   LLM CRAN Task View and the personal-site cleanup. P39 G13 (the RStudio editor keeping round
-  1's code) is fixed (D-428) and verified with a mocked rstudioapi; a live RStudio check is still
-  to run. G15 (Knit or Render on Save starting a second loop) is recorded, not fixed.
+  1's code) is fixed (D-428) for the reported case, checked live on 2026-12-06. That check found
+  two more faults, both now fixed (D-429) and checked live: a round of several edits could leave
+  the editor stale (G16), and Run All after typing during a loop overwrote the loop's result
+  (G17). G15 (Knit or Render on Save starting a second loop) and G18 (a stray RStudio prompt) are
+  recorded, not fixed.
+- P40 (D-431 to D-434, the maintainer's request of 2026-12-06): goals and loops in words. A
+  literal `peter("/goal <condition>")` or `peter("/loop <work>")`, and `/goal` and `/loop` at the
+  `peter>` prompt, run the same rounds as `until`; after each round of a goal a tool-less judge
+  reads the rounds' tool calls and results (and a document's re-run output) and finds the
+  condition met, not met or impossible. Checked live on the claude CLI (Codex was at its usage
+  limit): an R Markdown render, a sourced script, the `peter>` console, RStudio Run All and two
+  gated tests ([log](progress/P40.md)). It goes into 1.5.0 with G16 and G17: `v1.5.0` moves to
+  the merge commit with a new archive and `SHA256SUMS`; `gptr.brxt` is unchanged.
 
 ## Historical checkpoint — gptr 1.5.0 published on GitHub, 2026-12-05
 

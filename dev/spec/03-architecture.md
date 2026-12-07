@@ -380,7 +380,7 @@ declares, if any.
 | `gptr-config.R` | L6 | settings layers, `gptr_config()`, `gptr_init()`, `gptr_trust()`, egress acknowledgement, settings I/O used by `gptr_permissions()`, `replay_mode()` and `replay_guard()` | - | P08 |
 | `gptr-tailor.R` | L6 | `gptr_tailor()` and the harness object (`gptr_harness`): the call rewrite to `peter()`, merged fixed arguments, `$coaching`/`$record`/`$report`, `print()`, `dir =`; coaching validation, text checks and hash; never and require rules and their matching; the keyed coaching factory and the finish hook [IC-83, IC-85, IC-89] | - | P29 |
 | `gptr-child.R` | L6 | coaching jobs, each in its own R process: `coach_run_jobs()` on the worker pool (two at once per plan account), the `child` entry `child_main()`, the fence, the event stream and its line reader, the plain JSON transport `plain_encode()`/`plain_decode()` read in the safe direction [IC-86] | - | P29 |
-| `gptr-coach.R` | L6 | `gptr_coach()`: the propose, probe, compose loop, parallel or sequential, with its blind judge, the coach texts, evidence and reply schema, the coach's reply check in its child, `passes()`, the record and the report cache [IC-84] | - | P29 |
+| `gptr-coach.R` | L6 | `gptr_coach()`: the propose, probe, compose loop, parallel or sequential, with its blind judge, the coach texts, evidence and reply schema, the coach's reply check in its child, `passes()`, the record and the report cache [IC-84]; the judge of a `/goal` loop (service `loop.judge`) | - | P29, P40 |
 | `eval-core.R` | L4 svc | hand-rolled evaluator: parse, capture, per-expression time limit, interrupts, state diff [12 §4.3]; `rng_swap()` [IC-61]; the `evaluator` record `r` | - | P09 |
 | `eval-plots.R` | L4 svc | plot capture and replay to PNG (768x512, res 120) | - | P09 |
 | `eval-guard.R` | L4 svc | static guard (forbidden calls), interactive-function traps, `peter` symbol shim | - | P09 |
@@ -427,7 +427,7 @@ declares, if any.
 | `doc-formats.R` | L4 | formats `r`, `rmd`, `qmd`, `ipynb` (own serializer), `transcript` | documents | P15 |
 | `doc-replay.R` | L4 | replay decisions (the mode is resolved by `replay_mode()`, P08), S2 answer cache, `gptr_doc()`, `gptr_source()`, `gptr_blocks()`, `gptr_cache()` | - | P15 |
 | `doc-export.R` | L4 | deterministic exports of a synchronized, explicitly recorded R document | - | P15 |
-| `doc-loop.R` | L4 | `peter(until =)`: the improvement loop of a document (route `loop`), its re-run, record and notebook edits | - | P39 |
+| `doc-loop.R` | L4 | `peter(until =)` and the literal prompts `/goal` and `/loop`: one loop driver (route `loop`) for a document's rounds and a session's, the re-run, record and notebook edits | - | P39, P40 |
 | `doc-knitr.R` | L5 | `knit_print` methods, stale-chunk label hooks | - | P15 |
 | `ckpt-objects.R` | L4 | copy-safe object pre-images, capture policy, settle, spill [G7]; the exported `gptr_preimage()` S3 generic | - | P16 |
 | `ckpt-files.R` | L4 | content-addressed file store, baseline and walk, 3-way restore | - | P16 |

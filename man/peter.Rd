@@ -86,7 +86,8 @@ model requests, retries and sub-agents' requests included; \code{session$turns} 
 instead. \code{cost} counts priced requests only: a model without prices (such as Codex, or a
 \code{\link[=gptr_provider]{gptr_provider()}} without \code{prices}) has an unknown cost that counts nothing, so the call says
 once that its cost limit is not enforced; the \code{tokens} and \code{turns} limits still apply. \code{runs}
-caps the rounds of an \code{until} loop (default 5); the other limits apply to each round.}
+caps the rounds of a loop (\code{until}, \verb{/goal} or \verb{/loop}, default 5) and is ignored by a call
+without one; the other limits apply to each round.}
 
 \item{until}{An R expression, such as \code{auc >= 0.85}, that makes a call in a document an
 improvement loop. Each round Peter edits the code above the call in the file; gptr runs that
@@ -101,8 +102,8 @@ written back; other files the model changes, as the session's mode allows, stay 
 loop that ended is not started again while the document stays unchanged; \code{replay = "live"}
 starts it again. The call must be at the top level of an R Markdown or Quarto chunk, a
 Jupyter notebook cell or a script run with \code{\link[=source]{source()}}; the re-runs need a permission mode
-that runs R code without asking (\code{"auto"} or \code{"yolo"}). See
-\code{vignette("script-as-history", package = "gptr")}.}
+that runs R code without asking (\code{"auto"} or \code{"yolo"}). It does not combine with a \verb{/goal} or
+\verb{/loop} prompt. See \code{vignette("script-as-history", package = "gptr")}.}
 
 \item{replay}{Document replay mode: \code{"auto"}, \code{"replay"}, \code{"live"} or \code{"record"}.}
 
@@ -319,6 +320,27 @@ A pipe such as \code{session |> peter("Explain the result.")} adds work to the s
 and kept workspace. Use \code{\link[=gptr_fork]{gptr_fork()}} to branch explicitly. The last turn's answer is
 \code{session$text}; \code{session$value} is the newest R value selected by \code{\link[=gptr_return]{gptr_return()}} in any turn,
 so a turn that selects none keeps it. Agent-created objects remain in \code{envir}.
+}
+
+\section{Goals and loops in words}{
+
+A literal prompt that starts with \verb{/goal} and a space names a condition, one that starts with
+\verb{/loop} work to repeat: \code{peter("/goal raise the silhouette width above 0.4")}. Text computed from
+data is never a command and is sent as it is; \code{{name}} interpolation inside the literal still
+works. After each round of a goal a judge, one request to the model without tools in a separate R
+process, its usage charged to the session (to the session-less log of \code{\link[=gptr_usage]{gptr_usage()}} before a
+document's first round), reads the condition, the round's answer, the tool calls and results of
+the rounds so far and, in a document, the printed output of gptr's re-run, and finds the
+condition met, not met or impossible; its reason goes to the next round as the judge's
+assessment, and a judge that gives no verdict stops the loop with an error. A loop asks no judge.
+In a document, where \code{until} loops, the rounds edit the code above the call as for \code{until}, keep
+every round whose code runs and stop after a round that leaves the file unchanged; a goal the
+judge finds met before the first round starts none. At the R console, the \verb{peter>} prompt
+(\verb{/goal}, \verb{/loop}) or \code{Rscript -e}, the rounds are turns of one session, and a round that calls
+no tool ends the loop. Every loop stops after \code{budget$runs} rounds (5 by default) and after a
+round that does not leave the session idle. Refused before the first round: an empty condition or
+prompt, a leading duration such as \verb{/loop 5m}, \code{until} with either, and for \verb{/goal} a model the
+judge cannot use (a router, another process adapter).
 }
 
 \section{Finding APIs}{

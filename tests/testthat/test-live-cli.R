@@ -91,6 +91,43 @@ test_that("a codex until loop edits an R Markdown chunk until its rule holds (P3
   expect_false(identical(readLines("loop.Rmd")[2L], "k = 1"))
 })
 
+test_that("a claude /goal loop edits an R Markdown chunk until the judge finds it met (P40)", {
+  skip_if_not_installed("knitr")
+  skip_live_cli("claude")
+  local_worker_lib()
+  local_gptr_options(quiet = FALSE)
+  dir = withr::local_tempdir()
+  withr::local_dir(dir)
+  writeLines(c("```{r model}", "k = 1", "```", "", "```{r evaluate}", "(score = k / 10)", "```", "",
+               "```{r peter}",
+               "gptr::peter(\"/goal score is at least 0.3; edit only the chunk named model\",",
+               "            budget = list(runs = 2), model = \"claude-cli/sonnet\",",
+               "            mode = \"auto\", .opts = list(context = \"none\"))",
+               "```"), "goal.Rmd")
+  e = new.env(parent = globalenv())
+  out = knitr::knit("goal.Rmd", envir = e, quiet = TRUE)
+  expect_gte(e$score, 0.3)
+  expect_false(identical(readLines("goal.Rmd")[2L], "k = 1"))
+  expect_match(paste(readLines(out), collapse = "\n"), "peter(/goal): the goal is met after",
+               fixed = TRUE)
+})
+
+test_that("a claude /goal call in no document runs session turns until the judge finds it met", {
+  skip_live_cli("claude")
+  local_worker_lib()
+  local_gptr_options(quiet = FALSE)
+  # a test file run by Rscript is no document of this call
+  testthat::local_mocked_bindings(doc_rscript_running = function() NULL)
+  e = new.env(parent = globalenv())
+  # the judge on Claude Haiku, which fences its JSON (D-434)
+  out = utils::capture.output(eval(str2lang(paste0(
+    "peter(\"/goal the R variable `live_goal` equals 42; set it with the r tool\", ",
+    "model = \"claude-cli/claude-haiku-4-5\", mode = \"auto\", budget = list(runs = 2), ",
+    ".opts = list(context = \"none\"))")), e))
+  expect_equal(e$live_goal, 42)
+  expect_true(any(grepl("peter(/goal): the goal is met after", out, fixed = TRUE)))
+})
+
 # ---- coaching sessions on the claude plan (P29, 08 section 3.7) ----------------------------------
 # In-process with `the$coach_role` set, as a coaching child sets it; T7's child runner adds the
 # child-process tests (sign-in from a child, the fence).

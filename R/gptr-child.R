@@ -996,11 +996,14 @@ child_text = function(m) {
   paste(body[nzchar(body)], collapse = "\n")
 }
 
-#' Clip a text to `n` characters, saying how much was left out
+#' Clip a text to `n` characters, its last ones with `tail`, saying how much was left out
 #' @noRd
-child_clip = function(x, n) {
+child_clip = function(x, n, tail = FALSE) {
   x = iconv(x, "UTF-8", "UTF-8", sub = "?")
   k = nchar(x)
   if (k <= n) return(x)
+  if (tail) {
+    return(paste0("[... clipped: ", k - n, " earlier characters]\n", substring(x, k - n + 1L)))
+  }
   paste0(substr(x, 1L, n), "\n[... clipped: ", k - n, " more characters]")
 }

@@ -67,7 +67,7 @@ P08, P11 -> P14 ;  P08, P10 -> P15 ;  P11, P15 -> P16 ;  P08, P10 -> P17
 P10, P11 -> P18 ;  P11, P14, P15, P17 -> P19 ;  P12, P18, P19 -> P20 ;  P06, P14 -> P21
 P10, P11 -> P22 ;  P10, P11, P14, P16 -> P23
 P01..P23 -> P24 -> P25 -> P26 -> P27 -> P28 -> P29
-P34 -> P38 ;  P34, P38 -> P37 ;  P15, P36 -> P39
+P34 -> P38 ;  P34, P38 -> P37 ;  P15, P36 -> P39 ;  P14, P29, P39 -> P40
 ```
 
 | Plan | Title | Milestone | Depends on | R files |
@@ -104,6 +104,7 @@ P34 -> P38 ;  P34, P38 -> P37 ;  P15, P36 -> P39
 | P37 | Directory listings | 1.5.0 | P34, P38 | 0 |
 | P38 | Plugins across gptr versions | 1.5.0 | P34 | 0 |
 | P39 | Notebook improvement loops | 1.5.0 | P15, P36 | 1 |
+| P40 | Goals and loops in natural language | 1.5.0 | P14, P29, P39 | 0 |
 
 ## Requirements coverage
 

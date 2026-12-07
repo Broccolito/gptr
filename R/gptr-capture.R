@@ -504,13 +504,8 @@ gateway_args = function(parallel, choices, lvls, threshold, min_confidence, unce
                  "invalid_argument", arg = "budget", expected = "tokens, cost, turns and runs")
     }
     for (k in names(budget)) check_number(budget[[k]], paste0("budget$", k), min = 0, null = TRUE)
-    if (!is.null(budget$runs)) {
-      check_number(budget$runs, "budget$runs", min = 1, int = TRUE)
-      if (is.null(until)) {
-        gptr_abort("`budget$runs` caps the rounds of an `until` loop; this call has no `until`.",
-                   "invalid_argument", arg = "budget", expected = "runs together with until")
-      }
-    }
+    # `runs` caps a loop's rounds; a call without a loop ignores it (D-431)
+    check_number(budget$runs, "budget$runs", min = 1, int = TRUE, null = TRUE)
   }
   rep_mode = if (is.null(replay)) NULL else gateway_choice(replay, replay_modes(), "replay")
   list(parallel = par_n, choices = choices, levels = lvls, threshold = threshold,
@@ -522,8 +517,9 @@ gateway_args = function(parallel, choices, lvls, threshold, min_confidence, unce
 # ------------------------------------------------------------------ the gptr_call record (7.8)
 
 #' Builds the gptr_call record (IC-13): an environment with the bindings of contract 7.8, plus
-#' `interp` (the sorted `name=value` pairs of 6.1.4) and `hold` (TRUE while a started run still
-#' needs the record after peter() returned)
+#' `interp` (the sorted `name=value` pairs of 6.1.4), `literal` (TRUE when the prompt was written
+#' in the call, so `template` was given; D-431) and `hold` (TRUE while a started run still needs
+#' the record after peter() returned)
 #' @noRd
 call_new = function(prompt = NULL, template = NULL, interp = character(), session = NULL,
                     context = list(), values = NULL, envir = NULL, ids = list(), args = list(),
@@ -532,6 +528,7 @@ call_new = function(prompt = NULL, template = NULL, interp = character(), sessio
   call$id = id_new("c", 8L)
   call$prompt = prompt
   call$template = template %||% prompt
+  call$literal = !is.null(template)
   call$interp = interp
   call$session = session
   call$context = context

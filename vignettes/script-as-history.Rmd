@@ -363,7 +363,43 @@ JupyterLab shows the cells change while the loop runs instead, but the running c
 lines at the first change; run the notebook again to see how the loop ended. gptr saves the
 document's editor buffer in RStudio or Positron before the loop starts. Positron then shows each
 change; in RStudio, where a loop needs the rstudioapi package, gptr writes each change into the
-editor and saves it.
+editor and saves it. Text you type into the document while the loop runs stays in the editor,
+unsaved; the next run of the document then stops once, since saving that text would undo the
+loop. Reopen the file to keep the loop's result, or run the document again to save your text.
+
+## Goals and loops in words: `/goal` and `/loop`
+
+When the target is easier to say than to compute, state it in words. A prompt that starts with
+`/goal` names a condition; one that starts with `/loop` names work to repeat:
+
+```{r, eval = FALSE}
+# The last chunk of clusters.Rmd: the chunks above cluster the cells and print `silhouette`.
+peter("/goal raise the mean silhouette width above 0.4 without dropping any cells")
+
+# Or: repeat a piece of work until Peter finds nothing left to improve.
+peter("/loop tidy the figures: readable axis labels, one palette, no overplotting")
+```
+
+Such a call runs the same rounds as `until`, in the same places, with the same record, replay and
+permission rules, but in words. After each round of a goal, gptr runs the code above the call again
+and asks a judge: one request to the session's model, made without tools in a separate R process,
+which reads the round's answer, the tool results of the rounds so far and the printed output of that
+re-run, and answers whether the condition is met, not met yet, or cannot be met. Its one-sentence
+reason goes to the next round as the judge's assessment; a judge that gives no verdict stops the
+loop with an error. The judge sees only what is printed or said, so the brief asks Peter to print
+the values the goal names. Before the first round gptr runs the code once and asks the judge, so a
+goal already met asks no more, as `until` does when it holds. A loop asks no judge: it ends when a
+round leaves the code unchanged, which is how Peter says that another round would not help. Without
+a score to compare, gptr keeps every round whose code runs and undoes only a round that fails; give
+`until` a score when only better rounds should stay. Both stop after `budget$runs` rounds (5 by
+default).
+
+Only a prompt written in the call is a command, so text computed from data never starts a loop;
+`{value}` interpolation inside it still works. A call outside any document, at the R console or
+in `Rscript -e`, runs its rounds as turns of one session, and a round that calls no tool ends
+the loop, because Peter answered or needs you. At the `peter>` prompt, `/goal` and `/loop` work
+the same way, as turns you can steer or abort; open the console with
+`peter(budget = list(runs = 10))` for more rounds.
 
 ## Harness calls and coaching calls
 

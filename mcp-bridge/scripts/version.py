@@ -7,8 +7,8 @@ It rewrites manifest.json, pyproject.toml, src/gptr_mcp_bridge/__init__.py, the 
 Claude Code marketplace (../.claude-plugin) and both versions in server.json (the MCP Registry). The
 User-Agent the bridge sends to gptr is built from __version__, so it moves with them. It refuses
 a version that does not move forward. Then run uv lock, the tests and scripts/build_brxt.py.
-The release tag is v<version>. DESCRIPTION holds the R package's version: at a joint release
-both get the same number, and a fix to only the bridge moves just its patch number.
+The release tag is v<version>. DESCRIPTION holds the R package's version, the same number,
+which moves only when the maintainer names a new one; a fix updates the current release.
 """
 
 from __future__ import annotations

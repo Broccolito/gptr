@@ -1,7 +1,8 @@
 # gptr 1.5.0
 
 A document can now improve itself: with `peter(until =)`, Peter edits the code above the call in
-rounds until a condition holds. gptr's plugin is ready for Claude's plugin directory and for
+rounds until a condition holds, and with `/goal` and `/loop` the condition or the work is said in
+words. gptr's plugin is ready for Claude's plugin directory and for
 Codex, and the plugin and the gptr extension in Biorouter work with every gptr from 1.0.0. The R
 package skips 1.4.0 to share the number 1.5.0 with its MCP bridge, and 1.3.2 was not released,
 so its changes are listed here.
@@ -19,8 +20,22 @@ so its changes are listed here.
   asking (`auto`, the default, or `yolo`); where gptr would ask or refuse, the loop stops, puts
   the best version back and says why. In JupyterLab and Jupyter Notebook, choose Revert when the
   front end says the notebook changed on disk, to load the edited cells. In RStudio a loop needs
-  the rstudioapi package and shows each change in the editor. `gptr_cache("prune", "tmp")` and
+  the rstudioapi package and shows each change in the editor, also after RStudio reloads the
+  file itself. Text typed into the document during a loop stays in the editor, and the next run
+  stops once rather than save it over the loop's result. `gptr_cache("prune", "tmp")` and
   `gptr_cache("clear", "tmp")` also remove the records of finished loops.
+* `/goal <condition>` and `/loop <prompt>` state the rule in words, at the `peter>` prompt or as
+  the prompt of a call: `peter("/goal raise the silhouette score to at least 0.4")`. After each
+  round of a goal, a judge, one request to the session's model without tools, reads the round's
+  answer, the tool results of the rounds so far and, in a document, the output of gptr's re-run, and
+  decides whether the condition is met, not met yet, or cannot be met; its reason guides the next
+  round, and a judge that gives no verdict stops the loop with an error. A loop repeats its prompt
+  until Peter changes nothing. In a document both edit the code above the call as `until` does,
+  keeping every round that runs; elsewhere the rounds are turns of one session. Both stop after
+  `budget$runs` rounds (5 by default) and when a round is aborted. Only a prompt written in the call
+  is a command: text computed from data is sent as it is.
+* A final answer for `.opts = list(returns = <schema>)` that comes inside one code fence, as some
+  models write it, is read as the JSON in the fence instead of being rejected.
 
 ## Serving R to local agents
 
@@ -48,9 +63,9 @@ so its changes are listed here.
 
 ## Releases and guides
 
-* The R package and its MCP bridge share a version number at each joint release; a fix to only
-  one of them moves just its patch number. Each release is one GitHub release, `vX.Y.Z`, marked
-  Latest, with the R source archive, the bridge bundle `gptr.brxt` and `SHA256SUMS`.
+* The R package and its MCP bridge share one version number, and a fix updates the current
+  release under that number. Each release is one GitHub release, `vX.Y.Z`, marked Latest, with
+  the R source archive, the bridge bundle `gptr.brxt` and `SHA256SUMS`.
 * In Biorouter the bridge is the extension `gptr` (its id and display name; tools such as
   `gptr__r`). Install it from Biorouter's marketplace or with
   `biorouter extension install gptr.brxt`.

@@ -786,6 +786,10 @@ test_that("returns = <schema> designates the parsed final answer; a mismatch is 
   d$last_text = "{\"n\": 32}"
   run_returns(run)
   expect_identical(s$value$n, 32L)
+  # a reply in one code fence, which models write despite the instruction, is read as its content
+  d$last_text = "```json\n{\"n\": 33}\n```"
+  run_returns(run)
+  expect_identical(s$value$n, 33L)
   d$last_text = "no JSON here"
   withr::local_options(gptr.quiet = FALSE)
   expect_message(run_returns(run), class = "gptr_message_notice")

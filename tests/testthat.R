@@ -41,7 +41,8 @@ if (identical(Sys.getenv("NOT_CRAN"), "true") &&
     }
   })
 } else if (!identical(Sys.getenv("NOT_CRAN"), "true")) {
-  cran = c("aaa-state", "auth-redact", "auth-secrets", "perm-gate", "perm-plan", "perm-rules", "zzz")
+  cran = c("aaa-state", "auth-redact", "auth-secrets", "perm-gate", "perm-plan", "perm-rules",
+           "zzz")
   test_check("gptr", filter = paste0("^(", paste(cran, collapse = "|"), ")$"))
 } else {
   test_check("gptr")
