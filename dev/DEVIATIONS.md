@@ -11653,3 +11653,20 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Tests: test-doc-loop (RStudio reloads between two edits of a round; text typed during a loop is
   saved over its result only on a second run, and by the next run when the loop changed nothing).
   Live in RStudio 2026.11.1 (dev/progress/P39.md): both cases, and eight earlier cases unchanged.
+
+## D-430 - 1.5.0 The version moves only on the maintainer's word (2026-12-06)
+- Rule (the maintainer's decision, 2026-12-06): the version number the R package and the bridge
+  share moves only when the maintainer names a new one. A fix to either goes into the current
+  release under the same number: the `vX.Y.Z` tag moves to the fixed commit on `main`, the
+  changed assets and `SHA256SUMS` are replaced on the same GitHub release, and its notes name the
+  new source commit. An asset whose bytes did not change stays, so an R-only fix leaves
+  `gptr.brxt`, whose digest Biorouter pins, as it is; Biorouter's maintainers hear first when it
+  must change. A number CRAN or another registry already has takes no fix; the maintainer then
+  names a new one. First applied to D-429, shipped in gptr 1.5.0.
+- Amends: D-426's patch rule (a fix to one of them raises its patch number; a published version
+  is never reused) and its restatement in D-427.
+- Deferred: the bridge's README still states D-426's patch rule. `gptr.brxt` packs that README,
+  so it changes with the bridge's next bundle.
+- Contract-visible: none in the package; CLAUDE.md and AGENTS.md "Release policy",
+  dev/release/mcp-bridge.md, the docstring of mcp-bridge/scripts/version.py.
+- Tests: none (release process).

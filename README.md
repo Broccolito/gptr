@@ -269,9 +269,9 @@ script. With `mode = "manual"` the agent can only read. See
 [MCP](https://broccolito.github.io/gptr/articles/mcp.html) for the
 details.
 
-The gptr R package and its MCP bridge share a version number at each
-joint release, such as 1.5.0; a fix to only one of them moves just its
-patch number. Each release is one [GitHub
+The gptr R package and its MCP bridge share one version number, such as
+1.5.0, and a fix updates the current release under that number. Each
+release is one [GitHub
 release](https://github.com/Broccolito/gptr/releases), such as `v1.5.0`,
 with the R source archive, the bridge's `gptr.brxt` and `SHA256SUMS`.
 Compatibility is based on the negotiated MCP protocol and the tools the

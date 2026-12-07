@@ -19,9 +19,11 @@ overrides its body.
 
 ## Release policy
 
-- The gptr R package and its MCP bridge share one version number at each joint release (1.5.0,
-  1.6.0, ...); a fix to only one of them bumps just its patch number, and a published version is
-  never reused. The package also follows its usual library distribution channels, including CRAN.
+- The gptr R package and its MCP bridge share one version number (1.5.0, 1.6.0, ...), which moves
+  only when the maintainer says so (D-430). A fix to either goes into the current release under
+  the same number: its `vX.Y.Z` tag moves to the fixed commit on `main`, and the changed assets
+  and `SHA256SUMS` are replaced. The package also follows its usual library distribution
+  channels, including CRAN.
 - Each release is one GitHub release `vX.Y.Z`, marked Latest, with the current R source archive
   (`gptr_X.Y.Z.tar.gz`), the bridge bundle `gptr.brxt` and `SHA256SUMS`
   (`dev/release/mcp-bridge.md`). In Biorouter the bridge is the extension `gptr`. Earlier

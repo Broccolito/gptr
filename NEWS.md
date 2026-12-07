@@ -50,9 +50,9 @@ so its changes are listed here.
 
 ## Releases and guides
 
-* The R package and its MCP bridge share a version number at each joint release; a fix to only
-  one of them moves just its patch number. Each release is one GitHub release, `vX.Y.Z`, marked
-  Latest, with the R source archive, the bridge bundle `gptr.brxt` and `SHA256SUMS`.
+* The R package and its MCP bridge share one version number, and a fix updates the current
+  release under that number. Each release is one GitHub release, `vX.Y.Z`, marked Latest, with
+  the R source archive, the bridge bundle `gptr.brxt` and `SHA256SUMS`.
 * In Biorouter the bridge is the extension `gptr` (its id and display name; tools such as
   `gptr__r`). Install it from Biorouter's marketplace or with
   `biorouter extension install gptr.brxt`.
