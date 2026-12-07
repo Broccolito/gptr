@@ -977,8 +977,9 @@ builtin_documents = function(gptr) {
                           description = paste("a call located in a history document: replay",
                                               "its fresh block or record its new one")))
   gptr$register(gptr_spec("route", "loop", order = 5, match = function(call) {
-    !is.null(call$args$until)
-  }, run = loop_run, description = "a call with until = improves its document in rounds"))
+    !is.null(call$args$until) || !is.null(loop_rule(call))
+  }, run = loop_run, description = paste("a call with until =, or a literal /goal or /loop",
+                                         "prompt, runs in rounds")))
   gptr$register(gptr_prompt_section("documents", doc_section_text, tier = "T0", order = 500L,
                                     budget = 250L))
   gptr$on("agent_end", doc_on_agent_end)

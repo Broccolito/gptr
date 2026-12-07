@@ -123,7 +123,7 @@ service_plans = c(
   "trust.get" = "P08", "identifier.resolve" = "P08", "secret.lookup" = "P03",
   "ctx.kernel" = "P06", "ctx.input" = "P07", "ns.names" = "P10", "eval.r" = "P09",
   "describe" = "P09", "router.call" = "P08", "session.add_tools" = "P07",
-  "search.sources" = "P10"
+  "search.sources" = "P10", "loop.judge" = "P40"
 )
 
 #' Register a service in the bootstrap table (contract section 7.1)

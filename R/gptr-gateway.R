@@ -68,6 +68,24 @@
 #' `session$text`; `session$value` is the newest R value selected by [gptr_return()] in any turn,
 #' so a turn that selects none keeps it. Agent-created objects remain in `envir`.
 #'
+#' @section Goals and loops in words:
+#' A literal prompt that starts with `/goal` and a space names a condition, one that starts with
+#' `/loop` work to repeat: `peter("/goal raise the silhouette width above 0.4")`. Text computed
+#' from data is never a command and is sent as it is; `{name}` interpolation inside the literal
+#' still works. After each round of a goal a judge, one request to the model without tools in a
+#' separate R process, charged to the session, reads the condition, the round's answer, its tool
+#' calls and results and, in a document, the printed output of gptr's re-run, and finds the
+#' condition met, not met or impossible; its reason goes to the next round as the judge's
+#' assessment. A loop asks no judge. In a document, where `until` loops, the rounds edit the code
+#' above the call as for `until`, keep every round whose code runs and stop after a round that
+#' leaves the file unchanged; a goal the judge finds met before the first round starts none. At
+#' the R console, the `peter>` prompt (`/goal`, `/loop`) or `Rscript -e`, the rounds are turns of
+#' one session, and a round that calls no tool ends the loop. Every loop stops after
+#' `budget$runs` rounds (5 by default) and after a round that does not leave the session idle.
+#' Refused before the first round: an empty condition or prompt, a leading duration such as
+#' `/loop 5m`, `until` with either, and for `/goal` a model the judge cannot use (a router,
+#' another process adapter).
+#'
 #' @section Finding APIs:
 #' Inside agent R code, `peter$search("provider setup")` searches callable members, skills, tools
 #' and gptr's public APIs and help topics; API rows follow the members, skills and tools it finds
@@ -145,7 +163,8 @@
 #'   instead. `cost` counts priced requests only: a model without prices (such as Codex, or a
 #'   [gptr_provider()] without `prices`) has an unknown cost that counts nothing, so the call says
 #'   once that its cost limit is not enforced; the `tokens` and `turns` limits still apply. `runs`
-#'   caps the rounds of an `until` loop (default 5); the other limits apply to each round.
+#'   caps the rounds of a loop (`until`, `/goal` or `/loop`, default 5) and is ignored by a call
+#'   without one; the other limits apply to each round.
 #' @param until An R expression, such as `auc >= 0.85`, that makes a call in a document an
 #'   improvement loop. Each round Peter edits the code above the call in the file; gptr runs that
 #'   code again in `envir`, without earlier `peter()` calls and their blocks, and evaluates
@@ -159,8 +178,8 @@
 #'   loop that ended is not started again while the document stays unchanged; `replay = "live"`
 #'   starts it again. The call must be at the top level of an R Markdown or Quarto chunk, a
 #'   Jupyter notebook cell or a script run with [source()]; the re-runs need a permission mode
-#'   that runs R code without asking (`"auto"` or `"yolo"`). See
-#'   `vignette("script-as-history", package = "gptr")`.
+#'   that runs R code without asking (`"auto"` or `"yolo"`). It does not combine with a `/goal` or
+#'   `/loop` prompt. See `vignette("script-as-history", package = "gptr")`.
 #' @param replay Document replay mode: `"auto"`, `"replay"`, `"live"` or `"record"`.
 #' @param .opts Rare switches such as `thinking`, `max_turns`, `context`, `returns`, `images`,
 #'   `preset`, and entries named by a plugin namespace. `thinking` applies to this call and to the
