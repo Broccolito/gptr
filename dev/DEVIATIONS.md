@@ -11670,3 +11670,69 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Contract-visible: none in the package; CLAUDE.md and AGENTS.md "Release policy",
   dev/release/mcp-bridge.md, the docstring of mcp-bridge/scripts/version.py.
 - Tests: none (release process).
+
+## D-431 - P40 /goal and /loop: loops with a rule in words (2026-12-06)
+- Rule: a `peter()` call whose literal prompt (written in the call, before interpolation; at
+  `peter>` the command line) starts with `/goal` or `/loop` and a space is a loop; computed text
+  is never a command (`call$literal`). `/goal <condition>` works toward the condition and asks a
+  judge after every round (D-432); `/loop <prompt>` repeats the prompt and asks none. One driver,
+  the `loop` route's `loop_run()`, serves `until`, `/goal` and `/loop`; only the check after a
+  round differs. Every loop stops at `budget$runs` rounds (default 5), after a round that changes
+  nothing and after a round that does not leave the session idle; `until` keeps D-420's other
+  stops. Refused before the first round: an empty condition or prompt, a leading duration of
+  `/loop` (`/loop 5m ...`: rounds are not timed), and `until` with either.
+- Amends: D-420. `budget$runs` without a loop is now ignored, not refused, so the console call's
+  budget caps the loops typed at its prompt.
+- Residual: a prompt built by `do.call(peter, list("/goal ..."))` reaches `peter()` as a constant
+  and counts as written in the call; R cannot tell the two apart.
+- Contract-visible: the `gptr_call` binding `literal` (04 §7.8); the route `loop` also matches a
+  literal `/goal` or `/loop` prompt; the `budget$runs` refusal is gone.
+- Tests: test-doc-loop (refusals, the computed prompt, the cap, a duration is /loop's alone).
+
+## D-432 - P40 the judge of /goal (2026-12-06)
+- Rule: the `loop.judge` service (P40) is one confined, tool-less request on the call's or
+  session's model in a coaching child (gptr_coach()'s judge role: no recording, no store, not
+  `gptr_last()`, Codex with its output schema, claude without tools), its usage charged to the
+  worker session (before a document's first round, when there is none, to the session-less log
+  of `gptr_usage()`). It reads as quoted, untrusted evidence the condition, the round and cap, the
+  round's answer, the tool calls and results of the loop's rounds so far (as a conversation
+  shows them: a round that rightly changes nothing still shows what earlier rounds did; on a CLI
+  route, whose session holds only the CLI's answers, the calls it made to gptr's MCP server, kept
+  by the loop from their start and end events) and, in
+  a document, the printed output of gptr's re-run of the version kept; the tool calls and the
+  output are clipped from the start, so the latest results survive. It answers `met`, `not_met` or `impossible` (also when the round asks
+  the person for something) with one sentence; `not_met` sends the next round with that sentence
+  quoted as the judge's assessment, not the person's words. The judge rules on every round
+  before the no-change stop. A model the judge cannot use (a router, another process adapter) is
+  refused before the first round; a judge that gives no verdict (its session did not end idle,
+  or its reply is not the JSON asked for) stops the loop with `gptr_error_provider`.
+- Contract-visible: the service `loop.judge` (04 §7.0); `child_clip(tail = TRUE)`.
+- Tests: test-doc-loop (met on re-run output, impossible, met on a round without a tool, no
+  verdict, a failed round judged on the version kept), test-console-repl, test-gptr-child.
+
+## D-433 - P40 where /goal and /loop run (2026-12-06)
+- Rule: at D-420's document sites `/goal` and `/loop` run D-420's document loop: the model edits
+  the code above the call, gptr runs it again from the file, keeps every round that runs (there
+  is no score) and restores one that fails, with D-421's record, D-422's gate, D-423's notebook
+  edits and D-424/D-428/D-429's RStudio display. After D-421's record and replay checks, a
+  document `/goal` runs the code above once and asks the judge; a goal met on entry asks no more
+  and records nothing. A call in no document (the R console, `peter>`, `Rscript -e`) runs its
+  rounds as turns of one session, where a round that calls no tool of that session changed
+  nothing, and ignores `replay`; a call in a document anywhere else is refused as `until` is. At
+  `peter>`, `/goal` and `/loop` send their line as such a call, so the rounds render, steer and
+  stop as console turns. Each round prints one line (`peter(/goal): ...`); the brief asks the
+  model to print or state the values the goal is judged by.
+- Contract-visible: the console commands `/goal` and `/loop` (usage without text); the printed
+  lines.
+- Tests: test-doc-loop (Rmd under knitr, sourced script, session loops), test-console-commands,
+  test-console-repl (`/goal` at `peter>` capped by the console's budget). Live in
+  dev/progress/P40.md.
+
+## D-434 - P40 a structured answer in a code fence is read (2026-12-06)
+- Rule: a final answer for `.opts = list(returns = <schema>)` that is one code fence (a model
+  wrote ```` ```json ... ``` ```` despite the instruction) is read as the fence's content, then
+  parsed and validated as before. Live, Claude Haiku as the judge of `/goal` fenced every reply,
+  so every round read as "no verdict".
+- Amends: INFRA-25 (the final text parsed as JSON).
+- Contract-visible: 04's `.opts$returns`.
+- Tests: test-agent-run.

@@ -1,0 +1,24 @@
+---
+title: "Iris clusters"
+output: html_document
+---
+
+```{r data}
+x = scale(iris[, 1:4])
+```
+
+```{r cluster}
+set.seed(1)
+km = kmeans(x, centers = 6, nstart = 1)
+```
+
+```{r evaluate}
+sil = cluster::silhouette(km$cluster, dist(x))
+score = mean(sil[, "sil_width"])
+score
+```
+
+```{r peter}
+gptr::peter("/goal raise the mean silhouette width `score` to at least 0.55 by editing only the cluster chunk",
+            model = "claude-cli/sonnet", mode = "auto", budget = list(runs = 3))
+```
