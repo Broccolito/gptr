@@ -677,6 +677,19 @@ test_that("/retry preloads the undone prompt's skills again, and none of a later
   expect_null(rs$next_skills)
 })
 
+test_that("/goal and /loop show their usage, or send their line as the prompt", {
+  local_console_commands()
+  rs = repl_state(NULL, new.env())
+  expect_identical(run_command(rs, "/goal")$out, "Usage: /goal <condition>.")
+  expect_identical(run_command(rs, "/loop")$out, "Usage: /loop <prompt>.")
+  sent = new.env(parent = emptyenv())
+  r = run_command(rs, "/loop tidy the code", send = function(text) {
+    sent$text = text
+  })
+  expect_identical(r$res, "prompt")
+  expect_identical(sent$text, "/loop tidy the code")
+})
+
 test_that("/skill:<name> preloads the skill for the next prompt", {
   local_console_commands()
   old = the$services

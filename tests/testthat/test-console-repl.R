@@ -1197,6 +1197,38 @@ test_that("a scripted .stdin console session (acceptance 2)", {
   expect_true("[1] 2 3" %in% out)
 })
 
+test_that("/goal at peter> runs its rounds as console turns, capped by the console's budget", {
+  skip_on_cran()
+  local_worker_lib()
+  local_console_test()
+  local_scripted_ui()
+  local_gptr_options(quiet = FALSE)
+  # the judge's child process receives the script by value
+  script = function(req) {
+    if (!is.null(req$params$returns)) {
+      return(list(json = list(verdict = "not_met", reason = "x is not 3 yet")))
+    }
+    if (length(req$last_results)) return("Raised x.")
+    list(tool = "r", input = list(code = "x = x + 1"))
+  }
+  environment(script) = globalenv()
+  fake = gptr_fake_provider(script)
+  e = new.env(parent = globalenv())
+  e$x = 0
+  local_console_stdin(c("/goal x is 3", "/exit"))
+  s = NULL
+  out = utils::capture.output({
+    s = peter(.stdin = TRUE, model = fake, budget = list(runs = 2), envir = e)
+  })
+  expect_identical(e$x, 2)
+  expect_identical(s$turns, 2L)
+  expect_length(fake_requests(fake), 4L)
+  expect_match(fake_requests(fake)[[1L]]$last_user, "x is 3\n\n<goal_loop>", fixed = TRUE)
+  expect_true(any(grepl("peter(/goal): Round 2 of 2: the judge says not met (x is not 3 yet).",
+                        out, fixed = TRUE)))
+  expect_true(any(grepl("peter(/goal): it ran 2 rounds.", out, fixed = TRUE)))
+})
+
 test_that("the end of piped input leaves the REPL like /exit", {
   skip_on_cran()
   local_console_test()
