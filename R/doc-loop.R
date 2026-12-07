@@ -456,17 +456,34 @@ loop_run = function(call) {
   }
   rstudio = doc && identical(site$backend, "rstudio")
   seen = if (doc) list(doc_read(lp$path)$lines)
-  # the tool calls of the loop's session (any before it has one), which change it; in RStudio
-  # each version of the file after a tool call, on every route: RStudio may reload one into the
-  # editor between two edits (G16)
+  # the tool calls of the loop's session (any before it has one), which change it, and as
+  # messages for the judge those a CLI route ran through gptr's MCP server (an end that carries
+  # its result), which its session's messages do not hold; in RStudio each version of the file
+  # after a tool call, on every route: RStudio may reload one into the editor between two edits
+  # (G16)
   used = 0L
-  hook = hook_add("tool_execution_end", function(event, ctx) {
-    if (is.null(s) || identical(event$session, session_data(s)$id)) used <<- used + 1L
+  served = list()
+  inputs = list()
+  ours = function(event) is.null(s) || identical(event$session, session_data(s)$id)
+  hooks = list(hook_add("tool_execution_start", function(event, ctx) {
+    if (ours(event)) inputs[[event$tool_call_id]] <<- event$input
+    NULL
+  }), hook_add("tool_execution_end", function(event, ctx) {
+    if (ours(event)) {
+      used <<- used + 1L
+      if (!is.null(event$content)) {
+        call = list(type = "tool_call", name = event$tool_name,
+                    arguments = inputs[[event$tool_call_id]])
+        served <<- c(served, list(list(role = "assistant", content = list(call)),
+                                  list(role = "tool_result", tool_name = event$tool_name,
+                                       content = event$content)))
+      }
+    }
     x = if (rstudio) tryCatch(doc_read(lp$path)$lines, error = function(e) NULL)
     if (!is.null(x)) seen <<- unique(c(seen, list(x)))
     NULL
-  })
-  on.exit(hook_remove(hook), add = TRUE)
+  }))
+  on.exit(for (h in hooks) hook_remove(h), add = TRUE)
   show = function() if (rstudio) seen <<- loop_ide_show(site$ide_id, lp$path, seen)
   restore = function() {
     if (doc && !identical(units(), best$units)) doc_write(best$doc, best$doc$lines, check = FALSE)
@@ -554,8 +571,8 @@ loop_run = function(call) {
       next
     }
     msgs = s$messages
-    v = judge(s, rule$text, paste("round", r, "of", runs), s$text, msgs[seq_along(msgs) > n0],
-              if (doc) c(shown, if (!better) note))
+    v = judge(s, rule$text, paste("round", r, "of", runs), s$text,
+              c(msgs[seq_along(msgs) > n0], served), if (doc) c(shown, if (!better) note))
     say(paste0(head, if (doc) paste0(note, "; "), "the judge says ", sub("_", " ", v$verdict),
                " (", v$reason, ")."))
     if (!identical(v$verdict, "not_met")) {

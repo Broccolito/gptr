@@ -585,6 +585,33 @@ test_that("the judge reads the tool calls of every round so far", {
   expect_true(any(grepl("peter(/goal): the goal is met after 2 rounds.", out, fixed = TRUE)))
 })
 
+test_that("the judge reads the calls a CLI route made to gptr's tools", {
+  skip_on_cran()
+  source(testthat::test_path("fixtures", "cli", "local-fake-cli.R"), local = TRUE)
+  f = local_fake_cli("claude", "tool")
+  old = the$services
+  withr::defer({
+    the$services = old
+  })
+  got = new.env(parent = emptyenv())
+  ext_service_set("loop.judge", function(model, budget = NULL) {
+    function(s, goal, round, answer, msgs, output = NULL) {
+      got$evidence = child_transcript(msgs)
+      list(verdict = "met", reason = "seen")
+    }
+  }, provided_by = "P40")
+  testthat::local_mocked_bindings(doc_rscript_running = function() NULL)
+  e = new.env(parent = globalenv())
+  e$big_vector = c(2, 4, 6, 8, 40)
+  e$answer = 1
+  eval(str2lang(paste0("peter(\"/goal answer is twice the mean of big_vector\", model = \"",
+                       f$model, "\", mode = \"auto\")")), e)
+  expect_identical(e$answer, 24)
+  # the claude CLI ran the r call through gptr's MCP server: its session's messages hold no call
+  expect_match(got$evidence, "## assistant\n[tool call r] ", fixed = TRUE)
+  expect_match(got$evidence, "## tool result (r)\n", fixed = TRUE)
+})
+
 test_that("a judge that gives no verdict stops the loop", {
   local_worker_lib()
   env = local_doc_e2e(loop_script(list("Done."), verdict = "maybe"))

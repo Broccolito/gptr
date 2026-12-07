@@ -732,10 +732,10 @@ coach_charge = function(res, s = run_current()$shell) {
 #' coaching child under `budget`, its usage charged to `s` (the worker session; NULL charges the
 #' session-less log), that reads as quoted evidence the condition `goal`, `round` (its label),
 #' the round's `answer`, the tool calls and results of the rounds so far (from `msgs`, the
-#' messages the loop added) and, in a document, the `output` of gptr's re-run (these two keep
-#' their end when clipped, where the latest results come); it gives list(verdict = "met",
-#' "not_met" or "impossible", reason) and signals `gptr_error_provider` when the judge gave no
-#' usable verdict (D-432)
+#' messages the loop added and the calls a CLI route made to gptr's tools) and, in a document,
+#' the `output` of gptr's re-run (these two keep their end when clipped, where the latest results
+#' come); it gives list(verdict = "met", "not_met" or "impossible", reason) and signals
+#' `gptr_error_provider` when the judge gave no usable verdict (D-432)
 #' @noRd
 loop_judge_service = function(model, budget = NULL) {
   model = model %||% gateway_model_ref(NULL)
