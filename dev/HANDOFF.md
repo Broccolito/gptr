@@ -1,18 +1,21 @@
-## Current checkpoint — gptr 1.5.0 released as one GitHub release, 2026-12-05
+## Current checkpoint — gptr 1.5.0 released as one GitHub release, updated 2026-12-06
 
-CRAN has gptr 1.3.0. On the maintainer's decisions of 2026-12-05 (D-427), gptr 1.5.0 is one
-GitHub release, `v1.5.0` at `main` 94783ffd (PR #140), marked Latest, with `gptr_1.5.0.tar.gz`
-(SHA-256 d1cc173b...), `gptr.brxt` (SHA-256 7cf1d5ee..., staged by run 47623213455 and identical
-to a local build) and `SHA256SUMS`. Every later release is a `vX.Y.Z` of the same form
-([procedure](release/mcp-bridge.md)). In Biorouter the bridge is the extension `gptr`, installed
-from Biorouter's marketplace or with `biorouter extension install gptr.brxt` (stable download
+CRAN has gptr 1.3.0. On the maintainer's decisions of 2026-12-05 (D-427), gptr 1.5.0 is one GitHub
+release, `v1.5.0`, marked Latest, with `gptr_1.5.0.tar.gz`, `gptr.brxt` and `SHA256SUMS`. On
+2026-12-06 it was updated in place under the same number (D-430): the tag moved from 94783ffd
+(PR #140) to `main` 858d2833 (PR #143, which also carried #142), the archive is now SHA-256
+6c044077... (was d1cc173b...) and `SHA256SUMS` 263f887c...; `gptr.brxt` is unchanged (SHA-256
+7cf1d5ee..., which mcp-bridge run 47765081590 staged again byte for byte). Every later release is a
+`vX.Y.Z` of the same form ([procedure](release/mcp-bridge.md)). In Biorouter the bridge is the
+extension `gptr`, installed from Biorouter's marketplace or with `biorouter extension install
+gptr.brxt` (stable download
 `https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt`). The legacy `gptragent`
 paths are gone, since gptr counts as never installed in Biorouter before: an existing gptr Agent
 install refuses the update and is reinstalled. This release replaces the first `v1.5.0` (R only,
 Latest disabled); `bridge-v1.5.0`, `bridge-v1.4.0` and v1.3.x stay as history, not install paths.
 The remote keeps only `main`.
 
-- CRAN feasibility (nothing submitted): Exact-tarball run 47625259370 on 94783ffd, the release
+- CRAN feasibility (nothing submitted): Exact-tarball run 47765078273 on 858d2833, the release
   tree: `R CMD check --as-cran` with CRAN's remote incoming checks on Windows (release, devel),
   macOS (release) and Ubuntu (release, devel), and the dependency profiles, all pass. The
   released archive is that run's.
@@ -32,20 +35,19 @@ The remote keeps only `main`.
 - Open: OpenAI's human specialist's answer to the allowlisting request
   ([packet](directory/openai.md), D-404). Also the maintainer's to decide: the per-serve nonce
   ([proposal](progress/P38/nonce-proposal.md)), the commit-trailer policy, an R Journal paper, an
-  LLM CRAN Task View and the personal-site cleanup. P39 G13 (the RStudio editor keeping round
-  1's code) is fixed (D-428) for the reported case, checked live on 2026-12-06. That check found
-  two more faults, both now fixed (D-429) and checked live: a round of several edits could leave
-  the editor stale (G16), and Run All after typing during a loop overwrote the loop's result
-  (G17). G15 (Knit or Render on Save starting a second loop) and G18 (a stray RStudio prompt) are
-  recorded, not fixed.
+  LLM CRAN Task View and the personal-site cleanup. P39 G13 (the RStudio editor keeping round 1's
+  code) is fixed (D-428) for the reported case, checked live on 2026-12-06. That check found two
+  more faults, both fixed (D-429), checked live and released in `v1.5.0`: a round of several edits
+  could leave the editor stale (G16), and Run All after typing during a loop overwrote the loop's
+  result (G17). G15 (Knit or Render on Save starting a second loop) and G18 (a stray RStudio prompt)
+  are recorded, not fixed.
 - P40 (D-431 to D-434, the maintainer's request of 2026-12-06): goals and loops in words. A
   literal `peter("/goal <condition>")` or `peter("/loop <work>")`, and `/goal` and `/loop` at the
   `peter>` prompt, run the same rounds as `until`; after each round of a goal a tool-less judge
   reads the rounds' tool calls and results (and a document's re-run output) and finds the
   condition met, not met or impossible. Checked live on the claude CLI (Codex was at its usage
   limit): an R Markdown render, a sourced script, the `peter>` console, RStudio Run All and two
-  gated tests ([log](progress/P40.md)). It goes into 1.5.0 with G16 and G17: `v1.5.0` moves to
-  the merge commit with a new archive and `SHA256SUMS`; `gptr.brxt` is unchanged.
+  gated tests ([log](progress/P40.md)). Released in `v1.5.0` with G16 and G17 (above).
 
 ## Historical checkpoint — gptr 1.5.0 published on GitHub, 2026-12-05
 
