@@ -34,9 +34,10 @@ The remote keeps only `main`.
   ([proposal](progress/P38/nonce-proposal.md)), the commit-trailer policy, an R Journal paper, an
   LLM CRAN Task View and the personal-site cleanup. P39 G13 (the RStudio editor keeping round
   1's code) is fixed (D-428) for the reported case, checked live on 2026-12-06. That check found
-  two faults 1.5.0 still has: a round of several edits can leave the editor stale (G16), and Run
-  All after typing during a loop overwrites the loop's result (G17). G15 (Knit or Render on Save
-  starting a second loop) and G18 (a stray RStudio prompt) are recorded, not fixed.
+  two more faults, both now fixed (D-429) and checked live: a round of several edits could leave
+  the editor stale (G16), and Run All after typing during a loop overwrote the loop's result
+  (G17). G15 (Knit or Render on Save starting a second loop) and G18 (a stray RStudio prompt) are
+  recorded, not fixed.
 
 ## Historical checkpoint — gptr 1.5.0 published on GitHub, 2026-12-05
 
