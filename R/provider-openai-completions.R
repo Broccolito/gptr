@@ -40,24 +40,23 @@ compat_flags = function(provider, model) {
   hosts = paste0("cerebras\\.ai|api\\.x\\.ai|together\\.(ai|xyz)|deepseek\\.com|api\\.z\\.ai|",
                  "moonshot|nvidia\\.com|chutes\\.ai")
   local = isTRUE(rec[["local"]])
-  openrouter = grepl("openrouter\\.ai", base)
+  openrouter = identical(rec[["id"]], "openrouter") || grepl("openrouter\\.ai", base)
   if (grepl(hosts, base) || local || openrouter) {
     out$supports_store = FALSE
     out$supports_developer_role = FALSE
   }
-  if (local) out$max_tokens_field = "max_tokens"
+  if (local || openrouter) out$max_tokens_field = "max_tokens"
   if (openrouter) {
     out$thinking_format = "openrouter"
     out$session_affinity = "openrouter"
-    out$cache_control_format = "anthropic"
+    writes = model[["prices"]][c("cache_write_5m", "cache_write_1h")]
+    out$cache_control_format = if (all(is.na(unlist(writes)))) "none" else "anthropic"
   }
   over = rec[["compat"]]
   if (length(over) && !is.null(names(over))) {
     names(over) = compat_snake(names(over))
     for (k in intersect(names(over), names(out))) if (!is.null(over[[k]])) out[[k]] = over[[k]]
   }
-  writes = model[["prices"]][c("cache_write_5m", "cache_write_1h")]
-  if (openrouter && all(is.na(unlist(writes)))) out$cache_control_format = "none"
   out
 }
 

@@ -2744,5 +2744,58 @@ test_that("a turn cut at the output limit says so in one notice", {
     s = peter("Average x.", model = fake, envir = new.env())
   }), 1L)
   expect_identical(s$status, "idle")
+  expect_length(fake_requests(fake), 1L)
   expect_identical(said(peter(s, "Again.")), 0L)
+})
+
+test_that("empty stop_reason length recovers once via continuation nudge then succeeds", {
+  local_project()
+  local_gptr_options(quiet = FALSE)
+  fake = local_fake_provider(list(
+    list(thinking = "Long reasoning that hits max_tokens...", stop = "length"),
+    "Recovered answer."
+  ))
+  s = NULL
+  msgs = testthat::capture_messages({
+    s = peter("Solve x.", model = fake, envir = new.env())
+  })
+  expect_identical(s$status, "idle")
+  expect_identical(s$text, "Recovered answer.")
+  expect_length(fake_requests(fake), 2L)
+  expect_false(any(grepl("output limit", msgs, fixed = TRUE)))
+  req2 = fake_requests(fake)[[2L]]$messages
+  last = req2[[length(req2)]]
+  expect_identical(last$role, "operator")
+  expect_match(msg_text(last), "output token limit", fixed = TRUE)
+})
+
+test_that("empty stop_reason length counter resets after a normal tool turn", {
+  local_project()
+  local_tool("echo_val", function(input, ctx) "tool_ok")
+  fake = local_fake_provider(list(
+    list(thinking = "Thinking 1...", stop = "length"),
+    fake_tool("echo_val"),
+    list(thinking = "Thinking 2...", stop = "length"),
+    "Final after second recovery."
+  ))
+  s = peter("Do work.", model = fake, mode = "auto", envir = new.env())
+  expect_identical(s$status, "idle")
+  expect_identical(s$text, "Final after second recovery.")
+  expect_length(fake_requests(fake), 4L)
+})
+
+test_that("repeated empty stop_reason length fails with status error and gptr_error_provider", {
+  local_project()
+  fake = local_fake_provider(list(
+    list(thinking = "Thinking attempt 1...", stop = "length"),
+    list(thinking = "Thinking attempt 2...", stop = "length"),
+    "Should never reach a third call."
+  ))
+  cnd = expect_error(
+    peter("Solve x.", model = fake, envir = new.env()),
+    class = "gptr_error_provider"
+  )
+  expect_identical(cnd$session$status, "error")
+  expect_length(fake_requests(fake), 2L)
+  expect_match(conditionMessage(cnd), "output token limit", fixed = TRUE)
 })

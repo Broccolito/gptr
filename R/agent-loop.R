@@ -8,7 +8,8 @@ queue_sources = c(queue_user_sources, "extension", "agent")
 
 #' Create a loop state machine (class `gptr_loop`)
 #' `steering` returns every queued steer (D-242); `follow_up` at most one queued message;
-#' `finish_turn(turn)` returns NULL or `list(action = "end", reason)`.
+#' `finish_turn(turn)` returns NULL, `list(action = "end", reason)` or
+#' `list(action = "continue", messages)`.
 #' @noRd
 loop_new = function(max_turns = NULL, steering = function() list(), follow_up = function() list(),
                     finish_turn = function(turn) NULL, emit = function(type, ...) invisible(NULL)) {
@@ -82,11 +83,14 @@ loop_next = function(lp) {
       if (is.list(decision) && identical(decision$action, "end")) {
         return(loop_end(lp, decision$reason %||% "stop"))
       }
+      if (is.list(decision) && identical(decision$action, "continue")) {
+        lp$has_more = TRUE
+      }
       # never dequeue input a capped run cannot send; it stays queued for the next run
       if (loop_at_limit(lp)) {
         return(loop_end(lp, if (lp$has_more) "max_turns" else "stop"))
       }
-      lp$pending = lp$steering()
+      lp$pending = c(if (is.list(decision)) decision$messages, lp$steering())
       if (identical(lp$state, "done")) next
       lp$state = "inner"
     } else if (identical(st, "outer")) {
