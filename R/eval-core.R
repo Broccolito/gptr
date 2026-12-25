@@ -340,6 +340,14 @@ eval_loop = function(st, exprs) {
       break
     }
     st$n_done = i
+    if (i == length(exprs) && is.finite(st$deadline) && eval_now() >= st$deadline) {
+      msg = sprintf(
+        "Timed out after %gs during expression %d of %d (exceeded limit before returning).",
+        st$timeout, i, st$n_total
+      )
+      eval_error(st, msg, "gptr_timeout", timeout = TRUE)
+      st$status = "timeout"
+    }
   }
   invisible(st)
 }
