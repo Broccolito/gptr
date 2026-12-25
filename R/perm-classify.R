@@ -370,10 +370,19 @@ risk_target = function(w, op, root, dirs = root) {
               "control")) {
       pc = "control"
     }
-    if (identical(op, "read") && identical(pc, "critical")) {
-      # a directory read whole has its files' class; the child is joined with one "/", as
-      # file.path("/", "x") is "//x", a UNC path on Windows
-      pc = risk_path_class(paste0(sub("[/\\\\]+\\z", "", p, perl = TRUE), "/x"), root)
+    if (identical(pc, "critical") && op %in% c("read", "write")) {
+      # a directory read whole has its files' class, and a write to tempdir() (not home, root or
+      # a drive root) has its files' "temp" class; join with one "/", as file.path("/", "x") is
+      # "//x", a UNC path on Windows
+      child = risk_path_class(paste0(sub("[/\\\\]+\\z", "", p, perl = TRUE), "/x"), root)
+      if (identical(op, "read")) {
+        pc = child
+      } else if (identical(child, "temp")) {
+        key = tryCatch(suppressWarnings(path_key(p)), error = function(e) "")
+        if (identical(key, path_key(tempdir())) && !identical(key, path_key(user_home()))) {
+          pc = "temp"
+        }
+      }
     }
     lv = risk_op_level(pc, op)
     sec = identical(op, "read") && !is.na(p) &&

@@ -2049,3 +2049,43 @@ test_that("a missing HOME never lowers a path class (S6)", {
   expect_identical(level("file.remove('.env')"), 4L)
   expect_identical(level("writeLines('{}', '.gptr/settings.json')"), 4L)
 })
+
+test_that("directory-targeted writes into tempdir() are temp, not critical (#148)", {
+  root = local_project()
+  td = tempdir()
+  for (code in c("untar('a.tar', exdir = tempdir())",
+                 "unzip('a.zip', exdir = tempdir())",
+                 "dir.create(tempdir())",
+                 "untar('a.tar', exdir = paste0(tempdir(), '/'))",
+                 "untar('a.tar', exdir = file.path(tempdir(), 'sub'))")) {
+    r = gptr_risk(code, root = root)
+    expect_identical(list(r$level, r$label, unique(r$flagged$path_class)),
+                     list(1L, "local", "temp"), label = code)
+  }
+  # other critical targets and deletes stay level 4 critical
+  for (code in c("untar('a.tar', exdir = '.')",
+                 "dir.create('.')",
+                 "untar('a.tar', exdir = '~')",
+                 "untar('a.tar', exdir = '/')",
+                 "untar('a.tar', exdir = 'C:/')",
+                 "unlink(tempdir(), recursive = TRUE)",
+                 "unlink('.', recursive = TRUE)")) {
+    r = gptr_risk(code, root = root)
+    expect_identical(list(r$level, unique(r$flagged$path_class)),
+                     list(4L, "critical"), label = code)
+  }
+  # shell writes into tempdir() are temp, while rm -rf tempdir() stays critical
+  f_mkdir = risk_command(paste("mkdir", shQuote(td, "sh")), root)
+  expect_identical(list(flags_level(f_mkdir), unique(f_mkdir$path_class)), list(1L, "temp"))
+  f_cp = risk_command(paste("cp a.txt", shQuote(td, "sh")), root)
+  expect_identical(list(flags_level(f_cp), unique(f_cp$path_class)), list(2L, "temp"))
+  f_rm = risk_command(paste("rm -rf", shQuote(td, "sh")), root)
+  expect_identical(list(flags_level(f_rm), unique(f_rm$path_class)), list(4L, "critical"))
+  # when tempdir() is also the project root or HOME, writes targeting it stay critical
+  r_root = gptr_risk("untar('a.tar', exdir = tempdir())", root = td)
+  expect_identical(list(r_root$level, unique(r_root$flagged$path_class)), list(4L, "critical"))
+  withr::with_envvar(c(HOME = td, USERPROFILE = td), {
+    r_home = gptr_risk("untar('a.tar', exdir = tempdir())", root = root)
+    expect_identical(list(r_home$level, unique(r_home$flagged$path_class)), list(4L, "critical"))
+  })
+})
