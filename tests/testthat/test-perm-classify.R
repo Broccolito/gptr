@@ -2049,3 +2049,64 @@ test_that("a missing HOME never lowers a path class (S6)", {
   expect_identical(level("file.remove('.env')"), 4L)
   expect_identical(level("writeLines('{}', '.gptr/settings.json')"), 4L)
 })
+
+test_that("untar() and unzip() with list = TRUE classify as archive reads (#147)", {
+  root = local_project()
+  out = path_norm(withr::local_tempdir(tmpdir = dirname(tempdir())))
+  r = function(code) gptr_risk(code, root = root)
+  for (code in c("untar('archive.tar', list = TRUE)",
+                 "unzip('archive.zip', list = TRUE)",
+                 "utils::untar('archive.tar', list = TRUE, exdir = tempdir())",
+                 "utils::unzip('archive.zip', list = TRUE, exdir = '.')",
+                 "utils::untar('archive.tar', NULL, TRUE)",
+                 "utils::unzip('archive.zip', NULL, TRUE)",
+                 "untar('archive.tar', li = TRUE)",
+                 "unzip('archive.zip', li = TRUE)",
+                 "do.call(untar, list('archive.tar', list = TRUE))")) {
+    x = r(code)
+    expect_identical(list(x$level, x$label, nrow(x$flagged), x$targets$files),
+                     list(0L, "read-only", 0L, character()), label = code)
+  }
+  expect_identical(
+    risk_plan_disallowed("untar('archive.tar', list = TRUE); unzip('archive.zip', list = TRUE)",
+                         root),
+    character()
+  )
+  expect_true("untar" %in% risk_plan_disallowed("untar('archive.tar')", root))
+  for (code in c("untar('archive.tar', TRUE)",
+                 "unzip('archive.zip', TRUE)",
+                 "untar('archive.tar', list = FALSE)",
+                 "unzip('archive.zip', list = FALSE)",
+                 "untar('archive.tar', list = flag)",
+                 "unzip('archive.zip', list = flag)",
+                 "lapply(files, untar)",
+                 "lapply(files, unzip)")) {
+    x = r(code)
+    expect_identical(list(x$level, x$flagged$category, x$flagged$path_class),
+                     list(4L, "file_write", "critical"), label = code)
+  }
+  for (code in c("untar('archive.tar', list = flag, exdir = 'out')",
+                 "unzip('archive.zip', exdir = 'out')")) {
+    x = r(code)
+    expect_identical(list(x$level, x$flagged$category, x$flagged$path_class),
+                     list(2L, "file_write", "workspace"), label = code)
+  }
+  for (p in c("a.tar", "a.zip")) {
+    fn = if (endsWith(p, ".tar")) "untar" else "unzip"
+    x = r(sprintf("%s(%s, list = TRUE)", fn, deparse(file.path(out, p))))
+    expect_identical(list(x$level, x$categories, x$flagged$path_class),
+                     list(1L, "read", "outside"), label = p)
+  }
+  x = r("untar(f, list = TRUE)")
+  expect_identical(list(x$level, x$categories, x$flagged$path_class), list(1L, "read", "unknown"))
+  for (code in c("untar('.secrets/a.tar', list = TRUE)", "unzip('.secrets/a.zip', list = TRUE)")) {
+    x = r(code)
+    expect_identical(list(x$level, x$categories, x$flagged$path_class),
+                     list(2L, "read", "protected"), label = code)
+  }
+  for (code in c("untar('.env.tar', list = TRUE)", "unzip('.ssh/a.zip', list = TRUE)")) {
+    x = r(code)
+    expect_identical(list(x$level, x$categories, x$flagged$path_class),
+                     list(3L, "secret", "protected"), label = code)
+  }
+})
