@@ -515,6 +515,28 @@ test_that("signed and redacted thinking replay byte for byte only to the same mo
   expect_identical(kinds[[1L]], "text")
 })
 
+test_that("length-truncated unsigned thinking never replays as an unsigned thinking block", {
+  model = test_model(api)
+  nudge = msg_operator("reminder", "Keep reasoning brief and answer now.")
+  trunc_text = msg_assistant(list(block_thinking("partial thought", signature = NULL)),
+                             api = api, provider = model$provider, model = model$id,
+                             stop_reason = "length", timestamp = 2)
+  body = json_decode(anthropic_build(model, ctx_fixture(list(msg_user("hi"), trunc_text, nudge)),
+                                     list())$body)
+  asst_parts = body$messages[[2L]]$content
+  expect_false(any(vapply(asst_parts, function(p) identical(p$type, "thinking"), logical(1))))
+  expect_identical(asst_parts[[1L]]$type, "text")
+  expect_identical(asst_parts[[1L]]$text, "partial thought")
+  trunc_empty = msg_assistant(list(block_thinking("   ", signature = NULL)),
+                              api = api, provider = model$provider, model = model$id,
+                              stop_reason = "length", timestamp = 2)
+  body2 = json_decode(anthropic_build(model,
+                                      ctx_fixture(list(msg_user("hi"), trunc_empty, nudge)),
+                                      list())$body)
+  roles = vapply(body2$messages, function(m) m$role, "")
+  expect_false("assistant" %in% roles)
+})
+
 test_that("named levels get adaptive thinking and effort; a budget model an enabled budget", {
   skip_on_cran()
   body = json_decode(anthropic_build(test_model(api),

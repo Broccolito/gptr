@@ -21,7 +21,7 @@ provider_table = function() {
     list(id = "openrouter", api = "openai-completions", base_url = "https://openrouter.ai/api/v1",
          auth = "OPENROUTER_API_KEY",
          compat = list(thinking_format = "openrouter", supports_developer_role = FALSE,
-                       cache_control_format = "anthropic", session_affinity = "openrouter"),
+                       max_tokens_field = "max_tokens", session_affinity = "openrouter"),
          headers = list(`HTTP-Referer` = "https://cran.r-project.org/package=gptr",
                         `X-OpenRouter-Title` = "gptr")),
     list(id = "groq", api = "openai-completions", base_url = "https://api.groq.com/openai/v1",

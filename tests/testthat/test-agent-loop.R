@@ -119,6 +119,33 @@ test_that("finish_turn can end the loop with a reason", {
   expect_identical(out$requests, 1L)
 })
 
+test_that("finish_turn can continue the loop with injected messages and respects max_turns", {
+  sent = list()
+  once = FALSE
+  nudge = msg_operator("reminder", "continue")
+  lp = loop_new(finish_turn = function(turn) {
+    if (once) return(NULL)
+    once <<- TRUE
+    list(action = "continue", messages = list(nudge))
+  })
+  repeat {
+    act = loop_next(lp)
+    if (identical(act$action, "end")) break
+    if (identical(act$action, "request")) {
+      sent[[length(sent) + 1L]] = act$messages
+      loop_response(lp, reply_text())
+    }
+  }
+  expect_identical(act$reason, "stop")
+  expect_length(sent, 2L)
+  expect_identical(sent[[2L]], list(nudge))
+  capped = loop_new(max_turns = 1L,
+                    finish_turn = function(turn) list(action = "continue", messages = list(nudge)))
+  out = drive(capped, list(reply_text()))
+  expect_identical(out$reason, "max_turns")
+  expect_identical(out$requests, 1L)
+})
+
 test_that("queue items become relays, user messages, extension notes and agent reports (IC-55)", {
   skip_on_cran()
   it = function(source, name = NULL) {

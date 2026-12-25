@@ -33,6 +33,11 @@ test_that("request_build returns the adapter context of contract 8.1", {
   expect_identical(cx$session_id, session_data(s)$id)
   expect_identical(cx$params$tool_choice, "auto")
   expect_identical(cx$params$max_tokens, 8192L)
+  unknown = model_resolve("fake/fake-1")
+  unknown$max_output = NA_real_
+  expect_identical(request_build(s, unknown)$context$params$max_tokens, 16384L)
+  expect_identical(request_fallback(list(shell = s, opts = list()),
+                                    unknown)$context$params$max_tokens, 16384L)
   expect_named(cx$cache_plan, c("anchors", "tail_ttl", "key"))
   expect_match(cx$cache_plan$key, "^gptr:[0-9a-f]{12}$")
   expect_identical(names(req$components),
