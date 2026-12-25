@@ -2052,7 +2052,7 @@ test_that("a missing HOME never lowers a path class (S6)", {
 
 test_that("directory-targeted writes into tempdir() are temp, not critical (#148)", {
   root = local_project()
-  td = tempdir()
+  td = path_norm(tempdir())
   for (code in c("untar('a.tar', exdir = tempdir())",
                  "unzip('a.zip', exdir = tempdir())",
                  "dir.create(tempdir())",
@@ -2077,6 +2077,9 @@ test_that("directory-targeted writes into tempdir() are temp, not critical (#148
   # shell writes into tempdir() are temp, while rm -rf tempdir() stays critical
   f_mkdir = risk_command(paste("mkdir", shQuote(td, "sh")), root)
   expect_identical(list(flags_level(f_mkdir), unique(f_mkdir$path_class)), list(1L, "temp"))
+  f_mkdir_argv = risk_command(c("mkdir", tempdir()), root)
+  expect_identical(list(flags_level(f_mkdir_argv), unique(f_mkdir_argv$path_class)),
+                   list(1L, "temp"))
   f_cp = risk_command(paste("cp a.txt", shQuote(td, "sh")), root)
   expect_identical(list(flags_level(f_cp), unique(f_cp$path_class)), list(2L, "temp"))
   f_rm = risk_command(paste("rm -rf", shQuote(td, "sh")), root)
