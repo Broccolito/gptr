@@ -369,6 +369,84 @@ test_that("a timeout stops a busy loop with status timeout", {
   expect_match(ev_of(res, "error")[[1]]$message, "^Timed out after 1s")
 })
 
+test_that("a single or final expression finishing past timeout reports status timeout", {
+  clock = new.env(parent = emptyenv())
+  clock$now = 0
+  local_mocked_bindings(eval_now = function() clock$now)
+
+  e = new.env()
+  e$clock = clock
+  res = eval_r("{ clock$now = 12; x = 42; cat('done\\n') }", e, timeout = 10)
+  expect_equal(res$status, "timeout")
+  expect_identical(res$n_done, 1L)
+  expect_identical(res$n_total, 1L)
+  expect_identical(e$x, 42)
+  errs = ev_of(res, "error")
+  expect_length(errs, 1L)
+  expect_identical(errs[[1L]]$class, "gptr_timeout")
+  expect_true(isTRUE(errs[[1L]]$timeout))
+  expect_identical(errs[[1L]]$line, 1L)
+  expect_match(
+    errs[[1L]]$message,
+    "^Timed out after 10s during expression 1 of 1 \\(exceeded limit before returning\\)\\.$"
+  )
+  expect_identical(r_doc_outputs(res)[[1L]]$lines, "done")
+  txt = format_eval_result(res, 1000)$text
+  expect_match(txt, "Timed out after 10s during expression 1 of 1", fixed = TRUE)
+  expect_match(txt, "[status: timeout; 1 of 1 top-level expressions completed;", fixed = TRUE)
+
+  clock$now = 0
+  e2 = new.env()
+  e2$clock = clock
+  res2 = eval_r("a = 1\n{ clock$now = 12; b = 2 }", e2, timeout = 10)
+  expect_equal(res2$status, "timeout")
+  expect_identical(res2$n_done, 2L)
+  expect_identical(res2$n_total, 2L)
+  expect_identical(e2$a, 1)
+  expect_identical(e2$b, 2)
+  errs2 = ev_of(res2, "error")
+  expect_length(errs2, 1L)
+  expect_identical(errs2[[1L]]$class, "gptr_timeout")
+  expect_true(isTRUE(errs2[[1L]]$timeout))
+  expect_identical(errs2[[1L]]$line, 2L)
+  expect_match(errs2[[1L]]$message, "^Timed out after 10s during expression 2 of 2")
+})
+
+test_that("an earlier expression finishing past timeout stops before the next expression", {
+  clock = new.env(parent = emptyenv())
+  clock$now = 0
+  local_mocked_bindings(eval_now = function() clock$now)
+
+  e = new.env()
+  e$clock = clock
+  res = eval_r("{ clock$now = 12; a = 1 }\nb = 2", e, timeout = 10)
+  expect_equal(res$status, "timeout")
+  expect_identical(res$n_done, 1L)
+  expect_identical(res$n_total, 2L)
+  expect_identical(e$a, 1)
+  expect_false(exists("b", envir = e, inherits = FALSE))
+  errs = ev_of(res, "error")
+  expect_length(errs, 1L)
+  expect_identical(errs[[1L]]$class, "gptr_timeout")
+  expect_true(isTRUE(errs[[1L]]$timeout))
+  expect_match(errs[[1L]]$message, "^Timed out after 10s before expression 2 of 2\\.$")
+})
+
+test_that("a fast expression completing within timeout returns status ok", {
+  clock = new.env(parent = emptyenv())
+  clock$now = 0
+  local_mocked_bindings(eval_now = function() clock$now)
+
+  e = new.env()
+  e$clock = clock
+  res = eval_r("{ clock$now = 2; x = 7 }", e, timeout = 10)
+  expect_equal(res$status, "ok")
+  expect_identical(res$n_done, 1L)
+  expect_identical(res$n_total, 1L)
+  expect_identical(e$x, 7)
+  expect_length(ev_of(res, "error"), 0L)
+})
+
 test_that("a plot yields one 768x512 PNG image block and no Rplots.pdf", {
   skip_on_cran()
   skip_if_not(isTRUE(capabilities("png")) || requireNamespace("ragg", quietly = TRUE))
