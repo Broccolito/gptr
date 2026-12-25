@@ -924,8 +924,42 @@ test_that("with gptr.noninteractive_ask = 'deny' the model receives a denial (IC
   expect_identical(s$status, "idle")
   res = fake_requests(fake)[[2]]$last_results[[1]]
   expect_true(res$is_error)
-  expect_match(msg_text(res), "^Permission denied")
+  txt = msg_text(res)
+  expect_match(txt, "^Permission denied")
+  expect_match(txt, "mode manual, risk level 3 (dangerous)", fixed = TRUE)
+  expect_match(txt, "[flagged: unlink (file_delete, workspace)]", fixed = TRUE)
+  expect_match(txt, "no one can approve this action in this run", fixed = TRUE)
   expect_true(file.exists(file.path(root, "data", "keep.csv")))
+
+  code = paste(
+    "x = 1 + 1",
+    "writeLines('ok', 'notes.txt')",
+    "unlink('old.txt')",
+    "untar('archive.tar', exdir = '/')",
+    sep = "\n"
+  )
+  fake_auto = local_fake_provider(list(fake_tool("r", code = code), "Blocked."),
+                                  name = "fake-auto")
+  s_auto = peter("Unpack archive.", model = fake_auto, envir = new.env(), mode = "auto")
+  expect_identical(s_auto$status, "idle")
+  txt_auto = msg_text(fake_requests(fake_auto)[[2]]$last_results[[1]])
+  expect_match(txt_auto, "a critical action (level 4)", fixed = TRUE)
+  expect_match(txt_auto, "[flagged: untar (file_write, critical)]", fixed = TRUE)
+  expect_false(grepl("writeLines", txt_auto, fixed = TRUE))
+  expect_false(grepl("unlink", txt_auto, fixed = TRUE))
+
+  local_vault()
+  withr::local_envvar(DENY_GATE_SECRET = "sk-gate-secret-1234")
+  secret_register("sk-gate-secret-1234", "DENY_GATE_SECRET")
+  sec_code = "unlink('old.txt')\nSys.getenv('DENY_GATE_SECRET')"
+  fake_sec = local_fake_provider(list(fake_tool("r", code = sec_code), "Blocked."),
+                                 name = "fake-sec")
+  peter("Read secret.", model = fake_sec, envir = new.env(), mode = "auto")
+  txt_sec = msg_text(fake_requests(fake_sec)[[2]]$last_results[[1]])
+  expect_match(txt_sec, "reads a registered secret or dumps the environment", fixed = TRUE)
+  expect_match(txt_sec, "[flagged: secret_env_registered (secret)]", fixed = TRUE)
+  expect_false(grepl("unlink", txt_sec, fixed = TRUE))
+  expect_false(grepl("sk-gate-secret-1234", txt_sec, fixed = TRUE))
 })
 
 test_that("a throwing policy denies the call (IC-53 item 1)", {

@@ -719,7 +719,7 @@ perm_ask = function(call, run, out, risk) {
     return(perm_result("deny", why, call$input, risk, "user", how = how, feedback = fb))
   }
   if (identical(snap$noninteractive_ask, "deny")) {
-    return(perm_result("deny", "no one can approve this action in this run", call$input, risk,
+    return(perm_result("deny", perm_noninteractive_reason(req, out$rule), call$input, risk,
                        how = "Choose an approach that needs no approval, or report what you need."))
   }
   how = if (identical(tier, "ask_human")) {
@@ -744,6 +744,72 @@ perm_ask = function(call, run, out, risk) {
   }
   perm_result("deny", "approval is needed and no one can answer in this run", call$input, risk,
               how = "The run stops here.")
+}
+
+#' Denial reason when gptr.noninteractive_ask = "deny": policy reason and blocking flagged rows
+#' @noRd
+perm_noninteractive_reason = function(req, rule = NULL) {
+  base = "no one can approve this action in this run"
+  why = trimws(redact(perm_reason(req$reason), "context"))
+  flagged = perm_flagged_summary(req$risk, rule)
+  detail = if (nzchar(why) && nzchar(flagged)) {
+    paste0(why, " [flagged: ", flagged, "]")
+  } else if (nzchar(why)) {
+    why
+  } else if (nzchar(flagged)) {
+    paste0("flagged: ", flagged)
+  } else {
+    ""
+  }
+  if (nzchar(detail)) paste0(detail, "; ", base) else base
+}
+
+#' Compact summary of redacted blocking flagged rows (top 3 unique fn + category/path_class)
+#' @noRd
+perm_flagged_summary = function(risk, rule = NULL) {
+  fl = if (is.list(risk)) risk[["flagged"]] else NULL
+  if (!is.data.frame(fl) || !nrow(fl) || !"level" %in% names(fl)) return("")
+  lv = suppressWarnings(as.integer(fl$level))
+  keep = which(!is.na(lv) & lv >= 1L)
+  if (!length(keep)) return("")
+  col = function(nm) {
+    if (nm %in% names(fl)) as.character(fl[[nm]])[keep] else rep(NA_character_, length(keep))
+  }
+  lv = lv[keep]
+  fn = col("fn")
+  categ = col("category")
+  pc = col("path_class")
+  hit = if (identical(rule, "secret_guard")) {
+    categ %in% "secret"
+  } else if (identical(rule, "critical_guard")) {
+    lv >= 4L | categ %in% "control" | pc %in% "control"
+  } else {
+    rep(FALSE, length(lv))
+  }
+  idx = if (any(hit)) which(hit) else seq_along(lv)
+  idx = idx[order(-lv[idx])]
+  items = vapply(idx, function(i) {
+    head = if (!is.na(fn[i])) trimws(gsub("[[:space:]]+", " ", fn[i])) else ""
+    if (nchar(head) > 60L) head = paste0(substr(head, 1L, 57L), "...")
+    tags = unique(c(categ[i], pc[i]))
+    tags = tags[!is.na(tags) & nzchar(tags)]
+    if (nzchar(head) && length(tags)) {
+      paste0(head, " (", paste(tags, collapse = ", "), ")")
+    } else if (nzchar(head)) {
+      head
+    } else if (length(tags)) {
+      paste(tags, collapse = ", ")
+    } else {
+      ""
+    }
+  }, "")
+  items = unique(items[nzchar(items)])
+  if (!length(items)) return("")
+  if (length(items) > 3L) {
+    paste0(paste(items[1:3], collapse = ", "), " (+", length(items) - 3L, " more)")
+  } else {
+    paste(items, collapse = ", ")
+  }
 }
 
 #' How to allow a call nobody can answer: where the run's mode came from (the gateway's

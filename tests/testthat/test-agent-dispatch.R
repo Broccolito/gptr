@@ -479,12 +479,49 @@ test_that("a hook answering allow to an ask_human is ignored (IC-53)", {
 
 test_that("gptr.noninteractive_ask = \"deny\" returns a denial the model sees", {
   local_gptr_options(noninteractive_ask = "deny")
-  local_policy("mode", function(call, ctx) list(decision = "ask", reason = "level 2"))
+  local_vault()
+  secret_register("sk-deny-secret-9999", "DENY_TEST_KEY")
+  st = new.env(parent = emptyenv())
+  st$why = "level 2"
+  local_policy("mode", function(call, ctx) list(decision = "ask", reason = st$why))
   run = test_run(test_session())
   dec = perm_check(a_call(), run)
   expect_identical(dec$decision, "deny")
   expect_null(run$blocked)
+  expect_identical(dec$reason, "level 2; no one can approve this action in this run")
   expect_match(perm_denial_text(dec), "no one can approve", fixed = TRUE)
+
+  fl = data.frame(
+    call = c("readRDS('a')", "writeLines('a','b')", "writeLines('c','d')", "unlink('x')",
+             "download.file('u','f')", "file.remove('y')", "Sys.chmod('f')"),
+    fn = c("readRDS", "writeLines", "writeLines", "unlink", "download.file", "file.remove",
+           "sk-deny-secret-9999"),
+    level = c(0L, 2L, 2L, 3L, 3L, 3L, 1L),
+    category = c("read", "file_write", "file_write", "file_delete", "network", "file_delete",
+                 "file_write"),
+    path_class = c("workspace", "workspace", "workspace", "workspace", "url", "workspace", NA),
+    stringsAsFactors = FALSE
+  )
+  dec2 = perm_check(a_call(), run, risk = list(level = 3L, flagged = fl))
+  expect_identical(
+    dec2$reason,
+    paste0("level 2 [flagged: unlink (file_delete, workspace), download.file (network, url), ",
+           "file.remove (file_delete, workspace) (+2 more)]; ",
+           "no one can approve this action in this run")
+  )
+
+  st$why = "key sk-deny-secret-9999"
+  dec_sec = perm_check(a_call(), run, risk = list(level = 2L, flagged = fl[7L, , drop = FALSE]))
+  expect_false(grepl("sk-deny-secret-9999", dec_sec$reason, fixed = TRUE))
+  expect_match(dec_sec$reason, "[secret:DENY_TEST_KEY]", fixed = TRUE)
+
+  st$why = ""
+  expect_identical(perm_check(a_call(), run)$reason,
+                   "no one can approve this action in this run")
+  expect_identical(
+    perm_check(a_call(), run, risk = list(level = 3L, flagged = fl[4L, , drop = FALSE]))$reason,
+    "flagged: unlink (file_delete, workspace); no one can approve this action in this run"
+  )
 })
 
 test_that("the end of a refused call says why it did not run; an error's does not (console-3)", {
