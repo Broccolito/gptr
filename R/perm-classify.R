@@ -2998,6 +2998,12 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
           pc)
       return(TRUE)
     }
+    if (name %in% c("untar", "unzip") && identical(row$package, "utils") &&
+        isTRUE(risk_arg(a, "list"))) {
+      add_path(risk_path_exprs(a, if (name == "untar") "tarfile" else "zipfile"), "read", 0L, ctx,
+               label, name)
+      return(TRUE)
+    }
     if (name %in% c("gptr_cache", "gptr_scrub", "gptr_jobs", "gptr_trust")) {
       x = switch(name, gptr_cache = risk_arg(a, "action", 1L),
                  gptr_scrub = risk_arg(a, "dry_run", 2L), gptr_trust = risk_arg(a, "trust", 2L),
