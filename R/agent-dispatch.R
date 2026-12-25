@@ -749,67 +749,46 @@ perm_ask = function(call, run, out, risk) {
 #' Denial reason when gptr.noninteractive_ask = "deny": policy reason and blocking flagged rows
 #' @noRd
 perm_noninteractive_reason = function(req, rule = NULL) {
-  base = "no one can approve this action in this run"
-  why = trimws(redact(perm_reason(req$reason), "context"))
-  flagged = perm_flagged_summary(req$risk, rule)
+  why = trimws(redact(req$reason, "context"))
+  fl = req$risk$flagged
+  flagged = ""
+  if (is.data.frame(fl) && nrow(fl) && "level" %in% names(fl)) {
+    fl = fl[!is.na(fl$level) & fl$level >= 1L, , drop = FALSE]
+    if (nrow(fl)) {
+      hit = switch(rule %||% "",
+                   secret_guard = (fl$category %||% "") %in% "secret",
+                   critical_guard = fl$level >= 4L | (fl$category %||% "") %in% "control" |
+                     (fl$path_class %||% "") %in% "control",
+                   logical(nrow(fl)))
+      if (any(hit)) fl = fl[hit, , drop = FALSE]
+      fl = fl[order(-fl$level), , drop = FALSE]
+      items = vapply(seq_len(nrow(fl)), function(i) {
+        head = fl$fn[i] %||% ""
+        if (is.na(head)) head = ""
+        tags = unique(c(fl$category[i], fl$path_class[i]))
+        tags = tags[!is.na(tags) & nzchar(tags)]
+        if (nzchar(head) && length(tags)) {
+          paste0(head, " (", paste(tags, collapse = ", "), ")")
+        } else {
+          paste(c(head[nzchar(head)], tags), collapse = ", ")
+        }
+      }, "")
+      items = unique(items[nzchar(items)])
+      flagged = if (length(items) > 3L) {
+        paste0(paste(items[1:3], collapse = ", "), " (+", length(items) - 3L, " more)")
+      } else {
+        paste(items, collapse = ", ")
+      }
+    }
+  }
   detail = if (nzchar(why) && nzchar(flagged)) {
     paste0(why, " [flagged: ", flagged, "]")
-  } else if (nzchar(why)) {
-    why
   } else if (nzchar(flagged)) {
     paste0("flagged: ", flagged)
   } else {
-    ""
+    why
   }
-  if (nzchar(detail)) paste0(detail, "; ", base) else base
-}
-
-#' Compact summary of redacted blocking flagged rows (top 3 unique fn + category/path_class)
-#' @noRd
-perm_flagged_summary = function(risk, rule = NULL) {
-  fl = if (is.list(risk)) risk[["flagged"]] else NULL
-  if (!is.data.frame(fl) || !nrow(fl) || !"level" %in% names(fl)) return("")
-  lv = suppressWarnings(as.integer(fl$level))
-  keep = which(!is.na(lv) & lv >= 1L)
-  if (!length(keep)) return("")
-  col = function(nm) {
-    if (nm %in% names(fl)) as.character(fl[[nm]])[keep] else rep(NA_character_, length(keep))
-  }
-  lv = lv[keep]
-  fn = col("fn")
-  categ = col("category")
-  pc = col("path_class")
-  hit = if (identical(rule, "secret_guard")) {
-    categ %in% "secret"
-  } else if (identical(rule, "critical_guard")) {
-    lv >= 4L | categ %in% "control" | pc %in% "control"
-  } else {
-    rep(FALSE, length(lv))
-  }
-  idx = if (any(hit)) which(hit) else seq_along(lv)
-  idx = idx[order(-lv[idx])]
-  items = vapply(idx, function(i) {
-    head = if (!is.na(fn[i])) trimws(gsub("[[:space:]]+", " ", fn[i])) else ""
-    if (nchar(head) > 60L) head = paste0(substr(head, 1L, 57L), "...")
-    tags = unique(c(categ[i], pc[i]))
-    tags = tags[!is.na(tags) & nzchar(tags)]
-    if (nzchar(head) && length(tags)) {
-      paste0(head, " (", paste(tags, collapse = ", "), ")")
-    } else if (nzchar(head)) {
-      head
-    } else if (length(tags)) {
-      paste(tags, collapse = ", ")
-    } else {
-      ""
-    }
-  }, "")
-  items = unique(items[nzchar(items)])
-  if (!length(items)) return("")
-  if (length(items) > 3L) {
-    paste0(paste(items[1:3], collapse = ", "), " (+", length(items) - 3L, " more)")
-  } else {
-    paste(items, collapse = ", ")
-  }
+  paste(c(detail[nzchar(detail)], "no one can approve this action in this run"), collapse = "; ")
 }
 
 #' How to allow a call nobody can answer: where the run's mode came from (the gateway's
