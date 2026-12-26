@@ -429,7 +429,12 @@ test_that("an earlier expression finishing past timeout stops before the next ex
   expect_length(errs, 1L)
   expect_identical(errs[[1L]]$class, "gptr_timeout")
   expect_true(isTRUE(errs[[1L]]$timeout))
-  expect_match(errs[[1L]]$message, "^Timed out after 10s before expression 2 of 2\\.$")
+  expect_identical(errs[[1L]]$line, 1L)
+  expect_length(ev_of(res, "source"), 1L)
+  expect_match(
+    errs[[1L]]$message,
+    "^Timed out after 10s during expression 1 of 2 \\(exceeded limit before returning\\)\\.$"
+  )
 })
 
 test_that("a fast expression completing within timeout returns status ok", {
