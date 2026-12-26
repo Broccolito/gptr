@@ -64,6 +64,24 @@ test_that("OpenRouter sends cache_control only to models whose prices bill cache
   expect_identical(format("anthropic/claude-sonnet-5-5"), "none")
   expect_false(compat_flags("openrouter", list(id = "openai/gpt-6-sol"))$supports_developer_role)
   expect_identical(compat_flags("openrouter", list(id = "x/y"))$session_affinity, "openrouter")
+  expect_identical(compat_flags("openrouter", list(id = "x/y"))$max_tokens_field, "max_tokens")
+  # proxy base_url on openrouter keeps all OpenRouter compat flags, and explicit overrides win
+  proxy = list(id = "openrouter", base_url = "https://proxy.example/v1")
+  pf = compat_flags(proxy, list(id = "x/y", prices = writes))
+  expect_identical(pf$thinking_format, "openrouter")
+  expect_identical(pf$session_affinity, "openrouter")
+  expect_identical(pf$max_tokens_field, "max_tokens")
+  expect_false(pf$supports_store)
+  expect_false(pf$supports_developer_role)
+  expect_identical(pf$cache_control_format, "anthropic")
+  forced_cc = list(id = "openrouter", base_url = "https://openrouter.ai/api/v1",
+                   compat = list(cache_control_format = "anthropic"))
+  expect_identical(compat_flags(forced_cc, list(id = "x/y", prices = reads))$cache_control_format,
+                   "anthropic")
+  no_cc = list(id = "openrouter", base_url = "https://openrouter.ai/api/v1",
+               compat = list(cache_control_format = "none"))
+  expect_identical(compat_flags(no_cc, list(id = "x/y", prices = writes))$cache_control_format,
+                   "none")
 })
 
 test_that("compat_flags() applies a record's compat in snake_case or Pi's camelCase", {
@@ -556,10 +574,12 @@ test_that("thinking formats, tool_choice and auth headers follow the compat reco
   model = test_model(api, provider = "openrouter", id = "openai/gpt-6-sol")
   forced = list(type = "tool", name = "read")
   req = completions_build(model, ctx_fixture(list(msg_user("x")),
-                                             params = list(thinking = "low",
+                                             params = list(thinking = "low", max_tokens = 4096L,
                                                            tool_choice = forced)),
                           list(credential = fake_handle("OPENROUTER_API_KEY")))
   body = json_decode(req$body)
+  expect_identical(body$max_tokens, 4096L)
+  expect_null(body$max_completion_tokens)
   expect_equal(body$reasoning, list(effort = "low"))
   expect_equal(body$tool_choice, list(type = "function", `function` = list(name = "read")))
   expect_identical(req$headers$authorization, list("Bearer ", fake_handle("OPENROUTER_API_KEY")))

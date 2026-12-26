@@ -48,6 +48,7 @@ run_new = function(s, opts, outer) {
   run$requested = FALSE
   run$counted_turn = FALSE
   run$attempt = 0L
+  run$empty_length_retries = 0L
   run$overflow_used = FALSE
   run$transfers = character()
   run$timers = character()
@@ -709,7 +710,7 @@ request_fallback = function(run, target) {
                  tools_json = json_verbatim(fr$tools_json %||% "[]"), tools = tools,
                  messages = msgs,
                  cache_plan = list(anchors = character(), tail_ttl = "5m", key = ""),
-                 params = list(max_tokens = if (is.finite(max_out)) as.integer(max_out) else 8192L,
+                 params = list(max_tokens = if (is.finite(max_out)) as.integer(max_out) else 16384L,
                                thinking = target$thinking, effort = NULL, tool_choice = "auto",
                                returns = run$opts$returns, temperature = NULL),
                  session_id = d$id, request_id = id_new("q", 12L))
@@ -1164,12 +1165,37 @@ run_take = function(run, which) {
   lapply(items, queue_item_message, which, relay = isTRUE(run$requested))
 }
 
-#' The loop's finish_turn hook: a blocked gate or an abort ends the run; a turn that ended at the
-#' model's output limit is a notice
+#' Did a turn hit the output token limit before producing any visible text or tool call?
+#' @noRd
+run_empty_length = function(msg) {
+  is.list(msg) && identical(msg$stop_reason, "length") &&
+    !length(msg_calls(msg)) && !nzchar(trimws(msg_text(msg)))
+}
+
+#' The loop's finish_turn hook: a blocked gate or an abort ends the run; an empty length stop gets
+#' one bounded continuation nudge before failing with status error; a partial reply at the output
+#' limit is a notice
 #' @noRd
 run_finish_turn = function(run, turn) {
   if (!is.null(run$blocked)) return(list(action = "end", reason = "blocked"))
   if (isTRUE(run$signal$aborted)) return(list(action = "end", reason = "aborted"))
+  if (run_empty_length(turn$message)) {
+    if (run$empty_length_retries < 1L) {
+      run$empty_length_retries = run$empty_length_retries + 1L
+      nudge = msg_operator(
+        "reminder",
+        paste0("Your previous response hit the output token limit before producing any reply or ",
+               "tool call. Keep reasoning brief and output your reply or tool call now.")
+      )
+      return(list(action = "continue", messages = list(nudge)))
+    }
+    run$condition = run_condition(
+      run, turn$message, "provider",
+      message = "The model hit its output token limit before producing a reply or tool call."
+    )
+    return(list(action = "end", reason = "error"))
+  }
+  run$empty_length_retries = 0L
   if (identical(turn$message$stop_reason, "length")) {
     gptr_inform("The reply stopped at the model's output limit, so it may be incomplete.", "notice")
   }

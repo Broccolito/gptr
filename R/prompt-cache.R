@@ -37,7 +37,7 @@ prompt_request_context = function(s, target, extra = NULL) {
        tools = Filter(Negate(is.null), tools),
        messages = msgs,
        cache_plan = NULL,
-       params = list(max_tokens = if (is.finite(mo)) as.integer(mo) else 8192L,
+       params = list(max_tokens = if (is.finite(mo)) as.integer(mo) else 16384L,
                      thinking = thinking, effort = NULL, tool_choice = "auto",
                      returns = session_live(s)$run$opts$returns, temperature = NULL),
        session_id = d$id, request_id = id_new("q", 12L))

@@ -101,8 +101,10 @@ command-line tools.
 
 \itemize{
 \item \code{gptr.r_timeout} (seconds, \code{3600}): time limit of the \code{r} tool when nobody is present. It
-stops R code that is computing; in a non-interactive R it does not end \code{Sys.sleep()} or
-\code{system()}, which \code{peter$sh(timeout = )} does for a command.
+stops R code that is computing; in-process native C/C++ calls that do not check
+\code{R_CheckUserInterrupt()} (and in non-interactive R, \code{Sys.sleep()} or \code{system()}) cannot be
+interrupted mid-call and are reported as timed out once they return. Use
+\code{peter$sh(timeout = )} for hard timeouts on external commands.
 \item \code{gptr.r_output_tokens} (integer, \code{4000}): estimated tokens of one \code{r} result.
 \item \code{gptr.r_max_images} (integer, \code{3}): plot images attached to one \code{r} result.
 \item \code{gptr.helper_output_tokens} (integer, \code{1500}): printed size of \verb{peter$} helper results.

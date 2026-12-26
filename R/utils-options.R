@@ -618,8 +618,10 @@ s3_register = function(generic, class, method = NULL) {
 #'
 #' @section Evaluation and tools:
 #' - `gptr.r_timeout` (seconds, `3600`): time limit of the `r` tool when nobody is present. It
-#'   stops R code that is computing; in a non-interactive R it does not end `Sys.sleep()` or
-#'   `system()`, which `peter$sh(timeout = )` does for a command.
+#'   stops R code that is computing; in-process native C/C++ calls that do not check
+#'   `R_CheckUserInterrupt()` (and in non-interactive R, `Sys.sleep()` or `system()`) cannot be
+#'   interrupted mid-call and are reported as timed out once they return. Use
+#'   `peter$sh(timeout = )` for hard timeouts on external commands.
 #' - `gptr.r_output_tokens` (integer, `4000`): estimated tokens of one `r` result.
 #' - `gptr.r_max_images` (integer, `3`): plot images attached to one `r` result.
 #' - `gptr.helper_output_tokens` (integer, `1500`): printed size of `peter$` helper results.
