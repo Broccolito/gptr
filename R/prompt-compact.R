@@ -12,6 +12,13 @@ model_output_cap = function(window, max_output) {
   if (is.na(window)) mo else min(mo, window / 2)
 }
 
+#' Request `max_tokens` for `target`: its capped `max_output`, or 16384 when unknown
+#' @noRd
+model_request_max_tokens = function(target) {
+  mo = model_output_cap(target[["context"]], target[["max_output"]])
+  if (is.finite(mo)) as.integer(mo) else 16384L
+}
+
 #' Compaction threshold (contract section 7.7; architecture section 6.11)
 #' The cap is setting `compact_at` (process-wide, contract 5: no session); null, `NA` or `Inf`
 #' disables it (contract 11.2). An unknown window gives the cap alone.
