@@ -705,12 +705,11 @@ request_fallback = function(run, target) {
   msgs = images_elide(s, msgs, target)
   tools = lapply(fr$tool_names %||% character(), function(n) tool_lookup(n, d$id))
   tools = Filter(Negate(is.null), tools)
-  max_out = model_output_cap(target[["context"]], target[["max_output"]])
   context = list(system = list(t0 = fr$t0 %||% "", t1 = fr$t1 %||% ""),
                  tools_json = json_verbatim(fr$tools_json %||% "[]"), tools = tools,
                  messages = msgs,
                  cache_plan = list(anchors = character(), tail_ttl = "5m", key = ""),
-                 params = list(max_tokens = if (is.finite(max_out)) as.integer(max_out) else 16384L,
+                 params = list(max_tokens = model_request_max_tokens(target),
                                thinking = target$thinking, effort = NULL, tool_choice = "auto",
                                returns = run$opts$returns, temperature = NULL),
                  session_id = d$id, request_id = id_new("q", 12L))
