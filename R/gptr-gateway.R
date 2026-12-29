@@ -58,9 +58,8 @@
 #'
 #' gptr reads as a grammar for Peter, after Peter Naur and Peter Cathcart Wason. In the spirit of
 #' Naur's readable language definitions, gptr records sessions as runnable documents; Wason's
-#' reasoning research with Jonathan Evans inspires its System 1 and System 2 roles. See
-#' `vignette("why-peter", package = "gptr")` for the history and sources. A user object named
-#' `peter` hides the gateway; call `gptr::peter()` then.
+#' reasoning research with Jonathan Evans inspires its System 1 and System 2 roles. A user object
+#' named `peter` hides the gateway; call `gptr::peter()` then.
 #'
 #' @section Sessions and results:
 #' A pipe such as `session |> peter("Explain the result.")` adds work to the same session
