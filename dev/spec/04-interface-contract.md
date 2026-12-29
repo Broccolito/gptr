@@ -1427,7 +1427,7 @@ that uses cached results or filesystem discovery unless `check = TRUE`, IC-65), 
 version and capability probes for CLIs; never a paid request). With both `check = FALSE` and
 `check_login = FALSE`, listing performs no network or process I/O.
 `check_login = TRUE` independently checks CLI-reported login using supported `codex login status` and
-`claude auth status` commands (3 s timeout per subprocess, closed stdin, no model request). It adds a
+`claude auth status` commands (10 s timeout per subprocess, closed stdin, no model request). It adds a
 `login` column: `signed in`, `not signed in`, or `unknown`; non-CLI providers report `not applicable`.
 Unsupported commands, missing tools and failed checks report `unknown`. Raw account/key output is never
 returned or displayed. A signed-in report does not guarantee online credential validity or quota.
@@ -3317,7 +3317,7 @@ subagent_backend(gptr_agent(model = "codex"), model_resolve("codex"))     # "cli
 | `builtin_cli(gptr)` | `cli-common.R` | registers providers `claude-cli` (alias `claude_code`, `type = "cli"`) and `codex` (alias `codex`), adapters `cli-claude` and `cli-codex` (`transport = "process_jsonl"`), a `status` function per provider for `gptr_providers()` | P02 load |
 | `pcli_find(cli = c("claude", "codex"))` | `cli-common.R` | path from `gptr.cli_path`, then PATH, then the per-OS known locations of IC-65; native binaries only for claude (the npm `claude.cmd` shim is refused with an install hint); `gptr_error_cli_missing` otherwise | P20 |
 | `pcli_version(path)`, `pcli_probe(path)` | `cli-common.R` | `package_version` from `--version` and a capability probe of `--help` (cached per path and mtime; run only on first use or `check = TRUE`); below the minimum (`claude` >= 2.0.0), or a `-p` that defaults to `--bare` without a documented opt-out, signals `gptr_error_cli_version` | P20 (`status()` reads the cache only unless `gptr_providers(check = TRUE)`, IC-65) |
-| `pcli_login_status(cli)` | `cli-common.R` | help-gated CLI login-status commands, closed stdin and 3 s timeout per subprocess; returns only `signed in`, `not signed in`, or `unknown`, never raw auth output; no model request | P05 when `check_login = TRUE` |
+| `pcli_login_status(cli)` | `cli-common.R` | help-gated CLI login-status commands, closed stdin and 10 s timeout per subprocess; returns only `signed in`, `not signed in`, or `unknown`, never raw auth output; no model request | P05 when `check_login = TRUE` |
 | `pcli_discover_models(provider)` | `cli-common.R`, `cli-claude.R`, `cli-codex.R` | sparse model records from Claude SDK initialization or the help-gated `codex debug models` JSON catalog; no user prompt or inference, no direct credential-file reads, 30 s timeout; unsupported discovery returns `NULL`, a successful empty catalog returns `list()`, failures omit raw CLI/account output; the Claude wait runs the reactor; called only on explicit refresh (D-325) | P05 provider discovery |
 
 CLI catalogs describe selectable choices and may be cached or bundled; they do not verify
@@ -5519,7 +5519,7 @@ document are exact.
   The providers' `status()` functions use cached results or filesystem discovery unless
   `gptr_providers(check = TRUE)` requests version and capability probes. With both `check = FALSE` and
   `check_login = FALSE`, listing never spawns a process. `check_login = TRUE` is an explicit exception:
-  help-gated CLI login-status commands run with closed stdin and a 3 s timeout per subprocess, never
+  help-gated CLI login-status commands run with closed stdin and a 10 s timeout per subprocess, never
   a model request. Only sanitized login states are returned; unknown/error states never imply signed out.
   A signed-in state includes supported API-key authentication and does not establish subscription
   billing or online credential validity.
