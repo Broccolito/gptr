@@ -11776,7 +11776,10 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Code that timed out is shown with `eval=FALSE`, and a second chunk holds what completed, so a
   rerun neither hangs nor loses the objects.
 - A chunk counts as undone by the rule of `ckpt_wanted()`: not on the path to the target of the last
-  rewind that restored the workspace.
+  rewind that restored the workspace. What the workspace held when a chunk that stays ran is kept too,
+  so a rerun may make an object more than the session had, not one less (120 random sequences of
+  turns and rewinds, with and without compaction: the only other differences were in objects that
+  `gptr_rewind()` said it had not restored).
 - Cost: 0.2 ms CPU per `r` call, 1% of a call of the fake provider (40 calls, 9 pairs with
   `transcript = "off"`: 142.0 against 140.5 ms on a loaded machine); 14 ms to write the whole record
   of 40 calls again.

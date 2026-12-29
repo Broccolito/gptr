@@ -99,26 +99,45 @@ record_lines = function(path, seen = new.env(parent = emptyenv())) {
     unlist(Map(record_entry, x$entries, record_live(x$entries), MoreArgs = list(seen = seen))))
 }
 
-#' Did an entry's rewind restore the workspace?
+#' Is an entry a rewind that restored objects or files? Not one of the conversation alone, nor one
+#' without checkpoints
 #' @noRd
 record_restores = function(e) {
-  identical(e$custom_type, "gptr.rewind") && !identical(e$data$restore, "conversation")
+  identical(e$custom_type, "gptr.rewind") && length(c(e$data$undone, e$data$redone)) > 0L
 }
 
-#' For each entry, is its work part of the workspace? Entries before the last rewind that restored
-#' the workspace count only when they are on the path to its target, as in gptr_rewind(); a
-#' workspace-only rewind on that path leads on to its own target
+#' Did an entry run R code?
+#' @noRd
+record_ran = function(e) {
+  identical(e$message$tool_name, "r") || isTRUE(e$custom_type %in% c("gptr.direct", "gptr.mcp_r"))
+}
+
+#' For each entry, does its work count? It does after the last rewind that restored the workspace,
+#' and before it on the path to its target, as in gptr_rewind(). Code that counts may need what the
+#' workspace held when it ran, so that counts too: a rewind of the conversation alone left it there,
+#' and a later one may have undone it
 #' @noRd
 record_live = function(entries) {
-  n = length(entries)
-  i = max(0L, which(vapply(entries, record_restores, NA)))
-  live = seq_len(n) > i
-  ids = vapply(entries, function(e) e$id, "")
-  while (i > 0L) {
-    e = entries[[i]]
-    back = match(if (record_restores(e)) e$data$to else e$parent_id, ids)
-    i = c(back[!is.na(back) & back < i], 0L)[[1L]]
-    live[i] = TRUE
+  at = seq_along(entries)
+  restores = vapply(entries, record_restores, NA)
+  ran = vapply(entries, record_ran, NA)
+  back = vapply(entries, function(e) {
+    (if (record_restores(e)) e$data$to else e$parent_id) %||% ""
+  }, "")
+  back = match(back, vapply(entries, function(e) e$id, ""), nomatch = 0L)
+  live = logical(length(at))
+  # from the last rewind to the first, the entries between two up to the last one that counts
+  end = length(at)
+  for (start in rev(c(0L, which(restores)))) {
+    if (end >= start) {
+      live[at > start & at <= end] = TRUE
+      i = start
+      while (i > 0L) {
+        i = if (back[i] < i) back[i] else 0L
+        live[i] = TRUE
+      }
+    }
+    end = max(0L, which(live & ran & at < start))
   }
   live
 }

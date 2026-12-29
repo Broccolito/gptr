@@ -853,10 +853,7 @@ gptr_resume = function(x = NULL, envir = parent.frame(), block = NULL, child = N
 #' back, to the model with its next request; returns the session
 #' @noRd
 resume_note = function(s) {
-  ran = vapply(session_data(s)$entries, function(e) {
-    identical(e$message$tool_name, "r") || isTRUE(e$custom_type %in% c("gptr.direct", "gptr.mcp_r"))
-  }, NA)
-  if (!any(ran)) return(s)
+  if (!any(vapply(session_data(s)$entries, record_ran, NA))) return(s)
   record = record_of(s)
   note = c(prompt_text("restarted"),
            if (!is.null(record)) sprintf(prompt_text("restarted_history"), record))

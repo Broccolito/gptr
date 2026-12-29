@@ -140,6 +140,34 @@ test_that("a rewind stops undone code from running again, unless it kept the wor
   expect_identical(sum(grepl("^## 2 ", record_text(s))), 2L)
 })
 
+test_that("a rewind keeps the code that surviving code ran after, and no other undone code", {
+  skip_on_cran()
+  local_project()
+  fake = gptr_fake_provider(function(req) {
+    if (length(req$last_results)) return("Done.")
+    fake_tool("r", code = req$last_user)
+  })
+  home = NULL
+  start = function() {
+    home <<- new.env()
+    s = peter("raw = 1:10", model = fake, mode = "auto", envir = home)
+    s |> gptr_rewind(restore = "conversation") |> peter("total = sum(raw)")
+  }
+  # the conversation forgot `raw`, the workspace did not: `total` needs it
+  s = start() |> peter("extra = 1") |> gptr_rewind()
+  expect_identical(home$total, 55L)
+  expect_identical(as.list(rerun_record(s), sorted = TRUE), list(raw = 1:10, total = 55L))
+  # nothing survives this one, so nothing runs
+  s = start() |> gptr_rewind(restore = "workspace")
+  expect_length(ls(home), 0L)
+  expect_length(ls(rerun_record(s)), 0L)
+  # without checkpoints a rewind restores no object
+  local_gptr_options(checkpoint = "off")
+  s = start() |> gptr_rewind()
+  expect_identical(sort(ls(home)), c("raw", "total"))
+  expect_identical(sort(ls(rerun_record(s))), c("raw", "total"))
+})
+
 test_that("no text of a session runs when its record runs again", {
   skip_on_cran()
   root = local_project(files = list("notes.Rmd" = c(

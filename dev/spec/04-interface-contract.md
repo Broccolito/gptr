@@ -4163,7 +4163,9 @@ A chunk holds the code, then its output as `#> ` lines as the model saw it; its 
 backticks in the code, and code whose first line starts with `#|` gets a blank line before it. Header `{r}` for code
 that ran; `{r, error=1}` for code that failed (it stops at the failure as it did; `error=TRUE` would go on);
 `{r, eval=FALSE}` for code that was refused, timed out, was interrupted, was undone by a rewind of the workspace, or
-was an inspection (`record = false`, all code of plan mode). A rewind does not undo the person's own line: such a
+was an inspection (`record = false`, all code of plan mode). A rewind undoes what is not on the path to its target,
+when it restored anything, but not the code that ran before code that stays: that may need it, as after a rewind of the
+conversation alone. A rewind does not undo the person's own line: such a
 `gptr.direct` gets `{r, error=1}`, as it may need what was undone. After code that timed out or was interrupted a second
 chunk holds the expressions that completed. In all other text a fence's `{name` becomes `{.name` and `` `r `` becomes
 `` ` r ``, because knitr finds chunks and inline code by pattern wherever they stand.
