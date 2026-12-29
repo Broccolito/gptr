@@ -12,6 +12,16 @@ record_path = function(file) {
   file.path(dirname(dirname(file)), "transcripts", sub("[.]jsonl$", ".Rmd", basename(file)))
 }
 
+#' The record of a session as a path from `root`, also before its first entry is stored; NULL when
+#' none is kept
+#' @noRd
+record_of = function(s, root = project_root()) {
+  if (identical(setting_get("transcript"), "off")) return(NULL)
+  d = session_data(s)
+  file = record_path(d$file %||% store_new_path(d))
+  if (!is.null(file)) path_rel(file, root)
+}
+
 #' The id of the session a text is the record of, or NULL when it is no record
 #' @noRd
 record_id = function(lines) {

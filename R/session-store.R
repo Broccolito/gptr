@@ -803,7 +803,8 @@ file_chunk_lines = function(path, from_end, n) {
 
 #' @description
 #' `gptr_resume()` returns a session of this process, or rebuilds one from its file. Resuming
-#' restores the conversation, not the workspace, and runs no code; supply the objects in `envir`.
+#' restores the conversation, not the workspace, and runs no code: [gptr_source()] on the session's
+#' record in `.gptr/transcripts/` makes its objects again.
 #' @param x `NULL` (the most recently updated stored session), a session id, a file path, or a
 #'   `gptr_session` read back with `readRDS()`.
 #' @param envir The workspace of a rebuilt session.
@@ -830,8 +831,9 @@ gptr_resume = function(x = NULL, envir = parent.frame(), block = NULL, child = N
   check_env(envir, "envir")
   if (inherits(x, "gptr_session")) {
     session_control_check("gptr_resume", x)
+    live = session_live(x)
     session_attach(x, envir)
-    return(x)
+    return(if (is.null(live)) resume_note(x) else x)
   }
   if (rlang::is_string(x) && grepl("^s[0-9a-f]{10}$", x)) {
     live_s = session_by_id(x)
@@ -842,7 +844,27 @@ gptr_resume = function(x = NULL, envir = parent.frame(), block = NULL, child = N
   }
   path = resume_path(x)
   session_control_check("gptr_resume", NULL)
-  store_rebuild(path, envir)
+  live = names(live_all())
+  s = store_rebuild(path, envir)
+  if (session_data(s)$id %in% live) s else resume_note(s)
+}
+
+#' Say what a restart of R took from a session that ran R code: to the person how its objects come
+#' back, to the model with its next request; returns the session
+#' @noRd
+resume_note = function(s) {
+  ran = vapply(session_data(s)$entries, function(e) {
+    identical(e$message$tool_name, "r") || isTRUE(e$custom_type %in% c("gptr.direct", "gptr.mcp_r"))
+  }, NA)
+  if (!any(ran)) return(s)
+  record = record_of(s)
+  note = c(prompt_text("restarted"),
+           if (!is.null(record)) sprintf(prompt_text("restarted_history"), record))
+  prompt_pending_add(s, msg_operator("reminder", paste(note, collapse = " ")))
+  gptr_inform(paste0("Objects are not restored.", if (!is.null(record)) {
+    paste0(" gptr_source(\"", record_of(s, getwd()), "\") rebuilds them.")
+  }), "notice")
+  s
 }
 
 #' The file gptr_resume() rebuilds from; a miss outside a `.gptr/` workspace says why the store is

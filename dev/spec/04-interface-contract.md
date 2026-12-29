@@ -1894,6 +1894,10 @@ block in this process, or signals `gptr_error_replay_unbound`; it never falls ba
 workspace the store lasts until R exits: a store miss (`x = NULL` with no stored session, or an id no stored file
 matches) then adds the line "Without a .gptr/ workspace, sessions last until R exits; gptr_init(\".\") keeps them."
 to its `invalid_argument` error. Conditions: `invalid_argument`, `split_brain`, `busy`, `replay_unbound`.
+When it made a session that ran R code live again, a `notice` says "Objects are not restored.
+gptr_source(\"<record>\") rebuilds them.", and the next request holds an operator `reminder`: "R was restarted since
+this conversation: objects it made may be gone. The {r} chunks of <record> made them." Without a record
+(`transcript` is `"off"`) each keeps its first sentence (D-456).
 
 `gptr_last()`: the most recently active session of this process, held **strongly** (IC-71), including one whose
 call was interrupted before assignment, or `NULL`.

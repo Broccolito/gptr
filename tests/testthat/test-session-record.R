@@ -329,3 +329,70 @@ test_that("sub-agents of a record answer from their own sessions, and rebuild th
   expect_s3_class(err$parent, "gptr_error_not_recorded")
   expect_identical(length(fake$log$requests), asked)
 })
+
+test_that("the agent finds in the record what a checkpoint left out, and a new session does", {
+  skip_on_cran()
+  for (kept in c(TRUE, FALSE)) {
+    local_project(gptr = kept)
+    fake = gptr_fake_provider(function(req) {
+      if (length(req$last_results)) return(msg_text(req$last_results[[1L]]))
+      if (grepl("^<compaction_request>", req$last_user)) return("The data were read.")
+      if (!grepl("^recall", req$last_user)) return("The batch effect was 0.731.")
+      expect_no_match(paste(rapply(req$messages, as.character, how = "unlist"), collapse = " "),
+                      "0.731", fixed = TRUE)
+      env = Filter(function(b) identical(b$kind, "environment"), req$messages[[1L]]$content)
+      path = sub("(?s)^.*\nHistory: (\\S+) \\(earlier sessions beside it\\)\n.*$", "\\1",
+                 env[[1L]]$text, perl = TRUE)
+      if (grepl("folder", req$last_user)) path = dirname(path)
+      fake_tool("r", code = paste0("peter$grep('batch effect', '", path, "')"))
+    })
+    s = peter("how large is the effect?", model = fake, mode = "auto", envir = new.env())
+    compact_run(s, "manual")
+    s |> peter("recall it", mode = "plan")
+    expect_match(s$text, "0.731", fixed = TRUE)
+    new = peter("recall it from the folder", model = fake, mode = "plan", envir = new.env())
+    expect_match(new$text, "0.731", fixed = TRUE)
+  }
+  # the checkpoint of a fork names its own record
+  f = gptr_fork(s) |> peter("go on")
+  compact_run(f, "manual")
+  last = Filter(function(e) identical(e$type, "compaction"), session_data(f)$entries)
+  expect_match(utils::tail(last, 1L)[[1L]]$gptr$blocks[[2L]]$text,
+               paste("Search", record_of(f), "when you need"), fixed = TRUE)
+})
+
+test_that("a session resumed in a new R process says once that its objects may be gone", {
+  skip_on_cran()
+  local_project()
+  local_gptr_options(quiet = FALSE)
+  fake = gptr_fake_provider(function(req) {
+    if (length(req$last_results) || !grepl("^make", req$last_user)) return("Done.")
+    fake_tool("r", code = "x = 1")
+  })
+  restart = function(s) {
+    file = session_data(s)$file
+    live_forget(s)
+    lock_release(lock_path(file))
+    file
+  }
+  notes = function() {
+    sent = utils::tail(fake$log$requests, 1L)[[1L]]$messages
+    ops = Filter(function(m) identical(m$role, "operator"), sent)
+    grep("^R was restarted", vapply(ops, prompt_operator_text, ""), value = TRUE)
+  }
+  file = restart(peter("make x", model = fake, mode = "auto", envir = new.env()))
+  rec = paste0(".gptr/transcripts/", sub("jsonl$", "Rmd", basename(file)))
+  expect_message(s <- gptr_resume(file, envir = new.env()), class = "gptr_message_notice",
+                 paste0("Objects are not restored. gptr_source(\"", rec, "\") rebuilds them."),
+                 fixed = TRUE)
+  s |> peter("go on")
+  s |> peter("and on")
+  expect_identical(notes(), paste0("R was restarted since this conversation: objects it made may ",
+                                   "be gone. The {r} chunks of ", rec, " made them."))
+  expect_no_message(gptr_resume(s$id), class = "gptr_message_notice")
+  # a second restart says it again; a session that ran no R code has nothing to say
+  suppressMessages(gptr_resume(restart(s), envir = new.env())) |> peter("go on")
+  expect_length(notes(), 2L)
+  plain = restart(peter("hello", model = fake, mode = "auto", envir = new.env()))
+  expect_no_message(gptr_resume(plain, envir = new.env()), class = "gptr_message_notice")
+})

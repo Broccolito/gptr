@@ -11816,3 +11816,18 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   changed with `peter$edit()` holds the edit already, so that call fails when the record runs again.
 - Contract-visible: 04 sections 2.2, 6.4 and 11.4.
 - Tests: test-session-record, test-doc-replay.
+
+## D-456 - Looking back in the record (2026-12-28)
+- Rule: `<environment>` names the session's record (`History:`), the checkpoint names it again, and a
+  session resumed after a restart is told once that its objects may be gone and which chunks made
+  them. The agent searches the file with the tools it has; there is no new tool and no new sentence
+  in the system prompt.
+- The checkpoint gives the path instead of "the History file": a fork reuses the environment block of
+  its source, whose record ends where the fork begins.
+- The model is told with a queued `reminder` (contract 4.3), not a context block: a block with the
+  same text would be dropped at the second restart.
+- `read` and `grep` of a path in `tempdir()` are level 0, as `readLines()` of it was already. At
+  level 1 plan mode refused the record of a session without a workspace, and manual mode asked.
+- The budget of `<environment>` is 250 tokens (100): two temporary paths did not fit.
+- Contract-visible: 04 section 6.5; 03 sections 5.1, 6.8.1, 12.1 and 12.2.
+- Tests: test-session-record, test-tool-namespace.

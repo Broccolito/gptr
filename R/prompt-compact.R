@@ -304,12 +304,14 @@ compact_objects = function(objs, shapes = list(), budget = 800) {
 
 #' The body of the <checkpoint> block (G4 section 3.6)
 #' @noRd
-compact_checkpoint_body = function(summary, st, shapes = list()) {
+compact_checkpoint_body = function(summary, st, shapes = list(), history = NULL) {
   tag = function(name, body) paste0("<", name, ">\n", body, "\n</", name, ">")
   files = paste0("read: ", if (length(st$read)) paste(st$read, collapse = ", ") else "(none)",
                  "\nmodified: ",
                  if (length(st$modified)) paste(st$modified, collapse = ", ") else "(none)")
-  paste0(prompt_text("checkpoint_intro"), "\n\n",
+  paste0(prompt_text("checkpoint_intro"),
+         if (!is.null(history)) paste0(" ", sprintf(prompt_text("checkpoint_history"), history)),
+         "\n\n",
          tag("summary", trimws(summary)), "\n\n",
          tag("user_messages", compact_user_messages(st$user)), "\n\n",
          tag("r_objects", compact_objects(st$objects, shapes)), "\n\n",
@@ -821,7 +823,9 @@ compact_checkpoint = function(session, ctx) {
                                     d$id)$total
     }
     tb = format(round(tok), big.mark = ",", scientific = FALSE)
-    cp = block_context("checkpoint", compact_checkpoint_body(summary, st, compact_shapes(session)),
+    # the record is named here too: a fork reuses the environment block of its source
+    body = compact_checkpoint_body(summary, st, compact_shapes(session), record_of(session))
+    cp = block_context("checkpoint", body,
                        attrs = list(n = as.character(n), turns = paste0("1-", max(1L, turns)),
                                     tokens_before = tb))
     reinject = d$frozen$reinject %||% list()

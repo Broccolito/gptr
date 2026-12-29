@@ -33,7 +33,8 @@ replay in this process made for that block.}
 Without a \verb{.gptr/} workspace, sessions are stored only until R exits.
 
 \code{gptr_resume()} returns a session of this process, or rebuilds one from its file. Resuming
-restores the conversation, not the workspace, and runs no code; supply the objects in \code{envir}.
+restores the conversation, not the workspace, and runs no code: \code{\link[=gptr_source]{gptr_source()}} on the session's
+record in \verb{.gptr/transcripts/} makes its objects again.
 
 \code{gptr_last()} returns the most recently active session of this process, also when its call was
 interrupted before you could assign the result.

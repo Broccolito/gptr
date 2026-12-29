@@ -1478,7 +1478,7 @@ tool_path_risk = function(path, write = FALSE) {
     cls = "outside"
   }
   if (!write) {
-    level = switch(cls, workspace = , instructions = 0L,
+    level = switch(cls, workspace = , temp = , instructions = 0L,
                    protected = , critical = , control = 2L, 1L)
     return(list(level = level, category = "read"))
   }
