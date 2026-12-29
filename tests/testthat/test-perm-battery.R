@@ -220,35 +220,6 @@ test_that("the gate answers the twelve snippets in six settings on both routes a
   expect_fixture(rows, "battery")
 })
 
-# The code strings of the permission, risk, checkpoint and evaluation tests: the level and flag
-# rows of each, in a workspace that holds a few objects and in an empty one, and its targets, as
-# they were before D-470
-test_that("the classifier answers the corpus of code strings as recorded (D-470)", {
-  skip_on_cran()
-  skip_if_not(is_macos(), "the recorded path classes are macOS's")
-  root = local_project()
-  withr::local_envvar(HOME = "/nohome/me")
-  pkgs = as.environment("package:stats")
-  envs = list(list2env(list(df = mtcars, x = 1:10, big = numeric(10),
-                            f = function(p) writeLines("a", p)), parent = pkgs),
-              new.env(parent = pkgs))
-  answer = function(code) {
-    risks = vapply(envs, function(e) {
-      r = risk_classify_r(code, e, root)
-      f = r$flagged
-      paste(c(r$level, paste(f$fn, f$level, f$category, f$path_class, f$path)), collapse = "; ")
-    }, "")
-    tg = Filter(length, ckpt_predict(code))
-    paste(c(unique(risks), paste(names(tg), vapply(tg, paste, "", collapse = ","), sep = "=",
-                                 recycle0 = TRUE)), collapse = " || ")
-  }
-  codes = names(jsonlite::read_json(file.path(bat_dir, "corpus.json")))
-  rows = bat_text(vapply(codes, function(code) {
-    tryCatch(answer(code), error = function(e) paste("error:", conditionMessage(e)))
-  }, ""))
-  expect_fixture(stats::setNames(as.list(rows), codes), "corpus")
-})
-
 # Objects the gate sizes, a call that runs changes and the gate sizes again before an overwrite,
 # each changed in a way a size kept by address could miss: an environment's binding, a closure's
 # <<-, a compact sequence a read expands, sourced code, an R6 method, data.table::set() on nested

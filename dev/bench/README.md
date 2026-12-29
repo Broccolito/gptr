@@ -40,6 +40,8 @@ PERF-8 (T8); PERF-7's scan times and PERF-9's turn and relay times print without
 PERF-10 counts, with `trace()`, the calls of a few functions that a request repeats (registry
 reads, catalog builds, static scans, calendar guards) in four small workloads; its bars are today's
 counts, lowered by each change that deletes repeated work, and its CPU seconds have no bar.
+`Rscript --vanilla dev/bench/perf/corpus.R` prints which of 1,624 recorded answers of the risk
+classifier a change moved (D-470; macOS path classes, on demand, no gate).
 `--only=PERF-4` checks one gate; the size-walk prototypes and their logs are in
 `dev/bench/perf/p32/`.
 
