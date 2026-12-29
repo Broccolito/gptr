@@ -159,15 +159,15 @@ risk_lookup = function(fn, pkg = NA_character_, tab = risk_table("functions")) {
   exact = attr(tab, "exact_rows")
   idx = attr(tab, "exact")[[fn]]
   if (length(idx)) {
-    rows = exact[idx, , drop = FALSE]
-    if (!is.na(pkg)) {
-      hit = rows[rows$package == pkg, , drop = FALSE]
-      if (nrow(hit)) return(as.list(hit[1L, ]))
+    pkgs = exact$package[idx]
+    i = if (!is.na(pkg)) {
+      idx[pkgs == pkg]
+    } else if (any(pkgs %in% risk_base_pkgs)) {
+      idx[pkgs %in% risk_base_pkgs]
     } else {
-      base_hit = rows[rows$package %in% risk_base_pkgs, , drop = FALSE]
-      if (nrow(base_hit)) return(as.list(base_hit[1L, ]))
-      return(as.list(rows[which.max(rows$level), ]))
+      idx[which.max(exact$level[idx])]
     }
+    if (length(i)) return(lapply(exact, `[`, i[1L]))
   }
   globs = attr(tab, "globs")
   if (nrow(globs)) {
@@ -365,10 +365,12 @@ risk_target = function(w, op, root, dirs = root) {
     if (identical(p, "")) next
     pc = if (is.na(p)) "unknown" else risk_path_class(p, root)
     if (identical(op, "delete") && !is.na(p)) pc = risk_wipe_class(p, root) %if_na% pc
-    if (!identical(op, "read") && !is.na(p) && !identical(pc, "control") &&
-        any(vapply(file.path(p, risk_guard_children), risk_path_class, "", root = root) ==
-              "control")) {
-      pc = "control"
+    if (!identical(op, "read") && !is.na(p) && !identical(pc, "control")) {
+      kids = file.path(p, risk_guard_children)
+      # one call for all; when it fails, each child alone, so a control one is still seen
+      kids = tryCatch(suppressWarnings(path_class(kids, root)),
+                      error = function(e) vapply(kids, risk_path_class, "", root = root))
+      if (any(kids == "control")) pc = "control"
     }
     if (identical(pc, "critical") && !identical(op, "delete")) {
       # a directory read or written into has its files' class; join with one "/", as
@@ -2588,6 +2590,7 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
   masked = intersect(c(masked, bound$fun, bound$val, risk_base_helpers[other]), risk_base_helpers)
   fold = function(x, known = NULL) risk_fold(x, known, masked)
   env_names = NULL
+  tab = risk_table("functions")
   protect = gptr_opt("protect_size") %||% 1e8
   computed = as.name("<computed>")
 
@@ -2639,14 +2642,16 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
   literal_fun = function(x) {
     if (is.character(x)) return(TRUE)
     r = if (is.symbol(x) || (is.call(x) && identical(x[[1L]], as.name("::")))) risk_head(x)
-    !is.null(r) && !r$name %in% bound$val && !is.null(risk_lookup(r$name, r$pkg))
+    !is.null(r) && !r$name %in% bound$val && !is.null(risk_lookup(r$name, r$pkg, tab))
   }
 
   # The call do.call(f, list(...)) (or c(...), base R's list() or c()) or rlang::exec(f, ...)
   # makes of a function written out (literal_fun()) that the code does not bind; else NULL
   direct_call = function(e, r) {
     pkg = if (r$name == "exec") "rlang" else "base"
-    if (r$name %in% bound$all || !identical(risk_lookup(r$name, r$pkg)$package, pkg)) return(NULL)
+    if (r$name %in% bound$all || !identical(risk_lookup(r$name, r$pkg, tab)$package, pkg)) {
+      return(NULL)
+    }
     a = risk_args(e, r$name, pkg)
     f = risk_arg(a, if (pkg == "rlang") ".fn" else "what")
     args = if (pkg == "rlang") a[["..."]] else risk_arg(a, "args")
@@ -2682,7 +2687,7 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
       if (name %in% bound$val) {
         return(add(ctx, paste0(label, " (a function the code computes)"), name, 3L, "dynamic"))
       }
-      if (name %in% bound$fun && is.null(risk_lookup(name, pkg))) return(invisible())
+      if (name %in% bound$fun && is.null(risk_lookup(name, pkg, tab))) return(invisible())
       w = risk_fn_where(name, envir)
       if (identical(w$kind, "lazy")) return(add(ctx, label, name, 3L, "dynamic"))
       user_s3(name, ctx)
@@ -2697,7 +2702,7 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
         name = w$name %||% name
       }
     }
-    row = risk_lookup(name, pkg)
+    row = risk_lookup(name, pkg, tab)
     a = risk_args(e, name, row$package %||% (if (is.na(pkg)) "base" else pkg))
     reach(name, pkg, a, ctx, label)
     slots(name, a, e, ctx)
@@ -3028,7 +3033,7 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
       }
       return(invisible())
     }
-    if (!slot && is.null(risk_lookup(r$name, r$pkg))) return(invisible())
+    if (!slot && is.null(risk_lookup(r$name, r$pkg, tab))) return(invisible())
     add_call(r$name, r$pkg, ctx$line)
     values <<- c(values, r$name)
     use_fun(r$name, r$pkg, NULL, ctx)
@@ -3039,7 +3044,7 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
     node = target
     while (is.call(node) && length(node) >= 2L) {
       g = paste0(risk_head(node[[1L]])$name, risk_arrow)
-      row = risk_lookup(g)
+      row = risk_lookup(g, tab = tab)
       if (!is.null(row) && row$level >= 2L) add(ctx, text(target), g, row$level, row$category)
       node = node[[2L]]
     }

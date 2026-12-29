@@ -116,14 +116,14 @@ perf_main_bytes = c(t03_50 = 83809728, vec4e6 = 287920056)
 perf_scan_budget = 0.25
 
 # PERF-10's bars, calls per workload (workload.R); a change that deletes repeated work lowers its
-# own. Three leave a few calls for the readers that depend on the clock; the whole-environment
+# own. Two leave a few calls for the readers that depend on the clock; the whole-environment
 # reads left are the evaluator's state before and after a call and the search for secrets
 perf_count_bars = c(
   "no-tool catalog_build" = 0, "ten r catalog_build" = 0, "ten r registry_rec_state" = 0,
   "no-tool registry_get" = 830, "no-tool with_calendar_preserved" = 18,
   "no-tool Sys.getenv" = 1, "ten r Sys.getenv" = 41, "script Sys.getenv" = 5,
   "continued Sys.getenv" = 0, "ten r risk_scan" = 20, "script risk_scan" = 2,
-  "script risk_table" = 80, "script path_norm" = 460, "script Sys.info" = 320,
+  "script risk_table" = 2, "script path_norm" = 315, "script Sys.info" = 0,
   "continued env_snap_size" = 1, "continued usage_row_canonical" = 3,
   "ten r prompt_decl_json" = 40)
 

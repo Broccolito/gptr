@@ -2167,3 +2167,23 @@ test_that("a write into a directory has its files' class, a delete stays critica
     expect_identical(cls("unlink(tempdir(), recursive = TRUE)", root)[[1L]], 4L)
   })
 })
+
+test_that("a scan reads the risk table once; guard children are classed in one call (D-470)", {
+  root = local_project()
+  n = local_calls("risk_table")
+  risk_classify_r("x = mean(1:3)\nwrite.csv(x, 'a.csv')\nprint(head(x))", new.env(), root)
+  expect_identical(n(), c(risk_table = 1L))
+  sizes = integer()
+  class_of = path_class
+  local_mocked_bindings(path_class = function(path, root) {
+    sizes <<- c(sizes, length(path))
+    class_of(path, root)
+  })
+  expect_identical(risk_target("a.csv", "write", root)$pc, "workspace")
+  expect_identical(sizes, c(1L, length(risk_guard_children)))
+  # when that call fails, a control child is still seen
+  local_mocked_bindings(path_class = function(path, root) {
+    if (length(path) > 1L) stop("too long") else class_of(path, root)
+  })
+  expect_identical(risk_target(".git", "write", root)$pc, "control")
+})

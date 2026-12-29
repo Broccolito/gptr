@@ -11759,4 +11759,8 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   outputs are unchanged. `dev/bench/perf/run.R --only=PERF-10` counts it.
 - The targets of an `r` call (`ckpt_predict()`) are predicted once, before the code runs, as
   `call$targets`; the checkpointers and `env_size_forget()` read them there.
-- Tests: test-agent-dispatch.
+- `risk_scan()` reads the risk table once, and `risk_target()` classes a directory's guard children
+  in one `path_class()` call, or each alone when that call fails. `fixtures/perm/corpus.json` holds
+  the classifier's answers to 1,627 code strings; a change that means to move one records it again
+  with `GPTR_RECORD_BATTERY=true`.
+- Tests: test-agent-dispatch, test-perm-battery, test-perm-classify.

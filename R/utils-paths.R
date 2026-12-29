@@ -108,7 +108,7 @@ is_windows = function() {
 
 #' @noRd
 is_macos = function() {
-  identical(Sys.info()[["sysname"]], "Darwin")
+  startsWith(R.version$os, "darwin")
 }
 
 #' The Rscript binary of the running R, never a PATH lookup (IC-60)
