@@ -239,6 +239,37 @@ test_that("the record holds no registered secret", {
   expect_true(any(grepl("[secret:RECORD_TEST_KEY]", x, fixed = TRUE)))
 })
 
+test_that("code that changes gptr, or that held a secret, is shown but does not run again", {
+  skip_on_cran()
+  local_project()
+  local_vault()
+  local_no_fd0()
+  withr::local_envvar(RECORD_TEST_KEY = NA)
+  key = "synthetic-record-key-0123456789"
+  rs = repl_state(NULL, new.env(parent = globalenv()))
+  rs$model = gptr_fake_provider(list(fake_tool("r", code = "a = 1"), "Done."))
+  bang = function(...) suppressMessages(utils::capture.output(repl_passthrough(rs, paste0(...))))
+  bang("!gptr_setup('groq', key = '", key, "', ack = TRUE, check = FALSE)")
+  bang("!Sys.setenv(RECORD_TEST_KEY = '", key, "')")
+  bang("!gptr_config(compact_at = 0.4, .scope = 'user')")
+  bang("!gptr_permissions(allow = 'r(level<=1)', scope = 'user')")
+  console_send(rs, "make a")
+  saved = auth_store_get("groq")$key$fp
+  gptr_config(compact_at = 0.7, .scope = "user")
+  gptr_permissions(remove = "r(level<=1)", scope = "user")
+  x = record_text(rs$session)
+  expect_identical(grep("^```[{]r", x, value = TRUE)[-1L],
+                   c(rep("```{r, eval=FALSE}", 4L), "```{r}"))
+  expect_identical(as.list(rerun_record(rs$session)), list(a = 1))
+  expect_identical(auth_store_get("groq")$key$fp, saved)
+  expect_identical(Sys.getenv("RECORD_TEST_KEY"), key)
+  expect_identical(settings_read("user")$compact_at, 0.7)
+  expect_length(settings_read("user")$permissions$allow, 0L)
+  # nor does the part of stopped code that completed
+  expect_identical(grep("^```[{]r", record_code("gptr_reload(); repeat {}", NULL, "timeout", 1L),
+                        value = TRUE), "```{r, eval=FALSE}")
+})
+
 test_that("`transcript = \"off\"` keeps no record, and a file outside sessions/ gets none", {
   skip_on_cran()
   local_project()

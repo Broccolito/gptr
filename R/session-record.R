@@ -204,9 +204,13 @@ record_result = function(m, args, live) {
 
 #' R code as a chunk that does what it did: code that failed fails again, and of code that was
 #' stopped the expressions that completed run. Code that was refused or undone is shown only, as is
-#' an inspection (`record = false`), which in plan mode ran in an environment of its own.
+#' an inspection (`record = false`), which in plan mode ran in an environment of its own. So is code
+#' that changes gptr or held a secret: it would put back an old setting, or a marker as the key.
 #' @noRd
 record_code = function(code, output, status, n_done = NULL, live = TRUE) {
+  text = paste(code, collapse = "\n")
+  live = live && !grepl("[secret:", text, fixed = TRUE) && !(grepl("gptr", text, fixed = TRUE) &&
+    "control" %in% ext_service_get("risk.classify")(text)$flagged$category)
   ran = live && isTRUE(n_done > 0L) && status %in% c("timeout", "interrupt")
   output = record_output(code, output)
   c(record_chunk(code, output, if (!live || !status %in% c("ok", "error")) {

@@ -11890,6 +11890,11 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   so a rerun may make an object more than the session had, not one less (120 random sequences of
   turns and rewinds, with and without compaction: the only other differences were in objects that
   `gptr_rewind()` said it had not restored).
+- Code that holds a `[secret:` marker, or that names gptr and has the risk category `control`, is
+  shown with `eval=FALSE`, a person's own `!` line too. A rerun saved the marker of a `gptr_setup()`
+  line as the provider's key, put back old settings and removed permission rules, and one by the
+  agent stopped there, as such calls need a person. The whole chunk is shown: an object that the
+  same code made is missing, and a later chunk that needs it is named as failed.
 - knitr's chunk references are off in the record: a string holding the line `<<unnamed-chunk-2>>`
   made the knit run half of another chunk as code.
 - Limits: Quarto includes a file that the text names in a shortcode, also inside a string of a chunk,
