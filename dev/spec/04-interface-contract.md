@@ -261,6 +261,7 @@ names the intermediate class when there is one. Fields are in addition to `messa
 | `unknown_model` | - | `ref`, `suggestions` | P05 | a model reference cannot be resolved |
 | `invalid_identifier` | `invalid_argument` | `arg`, `class` | P08 | an identifier argument bound to a non-character, non-spec value |
 | `not_recorded` | - | `document`, `prompt` | P15 | `replay` mode and no recorded block |
+| `record_chunk` | - | `path`, `line`, `parent` | P15 | a chunk of a session record failed in `gptr_source()` (D-455) |
 | `stale_block` | `not_recorded` | `document`, `block` | P15 | `replay` mode and the block's prompt or interpolated values changed |
 | `replay_unbound` | `not_recorded` | `block`, `child` | P06 (`gptr_resume(block =)`) | no session is bound to that block in this process (IC-46) |
 | `secret_found` | - | `findings` (df, no values) | P03 (`gptr_scrub(error = TRUE)`) | persisted files contain a registered secret (IC-70) |
@@ -1621,6 +1622,15 @@ asked (`call$ids$model`) uses it instead of the model it names or its session ha
 `skipped`). Conditions: `invalid_argument`, `not_recorded`, `stale_block` (replay mode), plus whatever the sourced
 code signals. Side effects: those of the sourced code; document writes for regenerated blocks. Copy-safety:
 [R1][R2].
+
+`file` may be a session record (§11.4; an `.Rmd` without its head line is `invalid_argument`). Its R chunks run in
+`envir` in the folder its first chunk names, or in the project root, with a `notice`, when that folder is gone; the
+working directory is restored. `eval=FALSE` chunks are passed over, a chunk with `error=` stops where it fails, and
+the first other failure is a `record_chunk` condition. A `notice` names the files that `write` and `edit` made. A
+`peter()` call in its code, also when the record is knitted, gets the session it had started
+(`record_child(parent, prompt, k, home, overlay)`, P06), whose own record runs in its workspace first; a team or
+fan-out, or a call without a stored session, is `not_recorded`. For a record `replay` defaults to `"replay"`; only
+`"live"` asks a model. The record is not changed. Returns `invisible(NULL)` (D-455).
 
 ```r
 f = tempfile(fileext = ".R")
@@ -4134,7 +4144,7 @@ chunk that attaches gptr and sets knitr's `root.dir` to the header's `cwd`. Then
 | user message | heading `## <turn> · <time>` when it opens a turn, then the text as a `> ` quote (context blocks left out) |
 | steer relay | the person's text as a `> ` quote |
 | assistant message | its text |
-| tool result | `r`: a chunk; any other tool: `<tool>: <path>`, with ` (failed)` for an error |
+| tool result | `r`: a chunk; any other tool: `<tool>: <path>`, with ` (failed)` for an error and ` (undone)` for one whose work was undone |
 | `gptr.mcp_r`, `gptr.direct` | a chunk |
 | `compaction` | heading `## Compaction · <time>` and the summary |
 | `gptr.rewind` | `Rewound to turn <k>.` (`Rewound the conversation`, `Rewound the workspace`) |

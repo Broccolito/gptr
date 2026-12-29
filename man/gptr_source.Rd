@@ -2,7 +2,7 @@
 % Please edit documentation in R/doc-replay.R
 \name{gptr_source}
 \alias{gptr_source}
-\title{Source a history document, regenerating stale blocks without running the old code}
+\title{Source a history document, asking again only where it changed}
 \usage{
 gptr_source(
   file,
@@ -13,63 +13,51 @@ gptr_source(
 )
 }
 \arguments{
-\item{file}{Path of an \code{.R} document.}
+\item{file}{Path of an \code{.R} document or of a session record. Render other \code{.Rmd} and \code{.qmd} files
+with their report tools and run \code{.ipynb} files in Jupyter.}
 
-\item{replay}{Replay mode for the calls in the file: \code{"auto"}, \code{"replay"}, \code{"live"} or
-\code{"record"}. A call's own \verb{replay =} argument wins. Left missing, each call resolves its
-mode as \code{peter()} does: the \code{gptr.replay} option, then the \code{GPTR_REPLAY} environment
-variable, then the \code{replay} setting, then \code{"auto"}.}
+\item{replay}{\code{"auto"} replays fresh blocks and asks a model where a block is missing or stale.
+\code{"replay"} never asks a model and stops there. \code{"live"} asks every call again. \code{"record"} works
+like \code{"auto"} and also regenerates undone blocks. A call's own \verb{replay =} argument wins. Left
+out, each call uses the option \code{gptr.replay} (see \link{gptr_options}). A session record asks no
+model unless this is \code{"live"}, which asks its sub-agents again.}
 
 \item{envir}{Environment in which the expressions are evaluated.}
 
 \item{echo}{\code{TRUE} prints each expression before it is evaluated.}
 
-\item{model}{\code{NULL}, or a model name or reference string (\code{"sonnet"},
-\code{"anthropic/claude-sonnet-5-5"}, or one of a provider you registered), not a provider spec
-object: every \code{peter()} or harness call the file asks again (each one under
-\code{replay = "live"}) uses it instead of the model it names or its session has, so a recorded
-analysis can be re-asked with your own model. A \code{gptr_coach()} call and a team or fan-out call
-(\verb{agents =}, \verb{parallel =}) keep the models they name. A block that replays asks no model.}
+\item{model}{\code{NULL}, or the name of a model (\code{"anthropic/claude-sonnet-5-5"}) that every call
+asked again uses instead of its own. A block that replays asks no model, and \code{\link[=gptr_coach]{gptr_coach()}},
+\verb{agents =} and \verb{parallel =} calls keep the models they name.}
 }
 \value{
 Invisibly, the \code{gptr_blocks} listing of the file after the run with an extra column
 \code{action}: \code{replayed}, \code{regenerated}, \code{ran}, \code{skipped}, or \code{NA} for blocks no call touched.
 A stale block whose call ran but could not be rewritten (for example without write consent)
-is \code{ran} and keeps its status.
+is \code{ran} and keeps its status. \code{NULL} for a session record.
 }
 \description{
-Evaluates \code{file} top-level expression by expression in \code{envir}, like \code{\link[=source]{source()}}. An expression
-that names \code{peter()} or \code{gptr_coach()}, or calls a harness bound in \code{envir}, keeps its source
-references, which locate the call; the others run without them, so the functions and calls
-they make hold no part of the document, as at the console. A
-\code{peter()} call whose block is fresh replays without calling a model and the block's code then
-runs as ordinary R. A call whose block is stale (its prompt or the values interpolated into it
-changed), or every call under \code{replay = "live"} (an undone block runs without being rewritten;
-\code{replay = "record"} regenerates it), asks the model again and rewrites its block in place, and
-the old block is skipped, which base \code{source()} cannot do. Only that block is regenerated: a
-later turn of the same session keeps its block, answered in the old turn's context, so re-ask
-it with \code{replay = "live"} on that call when it depends on the turn that changed. Only blank
-lines may separate a call from its blocks (see \code{\link[=gptr_doc]{gptr_doc()}}). A console turn is asked again with
-what the console sent with it, from its block's \verb{#< } lines (the \verb{@file} heads and \code{!} notes;
-see \code{\link[=gptr_doc]{gptr_doc()}}): the request is the same even when the file changed or is gone. It is asked
-with the model and in the mode its statement names, else those its session has from the turns
-before, else the \code{model} and \code{mode} settings of the session that re-asks: a statement names
-them only where they differed from what it gets without them (see \code{\link[=gptr_doc]{gptr_doc()}}). A named model
-must be available there; \code{model} asks a \code{peter()} or harness call with another one. A re-ask
-does not send the \verb{## Steer:} and \verb{## Follow-up:} lines of a turn or the text of an approval
-answered \verb{n <text>}, and the new block does not keep them. Direct R lines a transcript turned
-off are comments and do not run. A block is written only with write consent (see
-\code{\link[=gptr_doc]{gptr_doc()}}); a call that cannot be recorded still runs, and under \code{replay = "record"} a
-notice says that gptr did not record it.
+Runs \code{file} like \code{\link[=source]{source()}}. A \code{peter()} call whose block is fresh replays without a model. A
+call whose block is stale, because its prompt or the values interpolated into it changed, asks
+the model again and rewrites its block. Only that block is regenerated: when a later turn of the
+session depends on it, ask that turn again with \code{replay = "live"}.
 }
 \details{
-Replay executes the recorded R code, including its ordinary side effects. It does not
-freeze package versions, supply external inputs or validate the analysis. This function
-accepts \code{.R} scripts; render \code{.Rmd} and \code{.qmd} with their report tools, and execute
-\code{.ipynb} through its R kernel. Use \code{\link[=gptr_blocks]{gptr_blocks()}} to inspect any supported format.
+Replay runs the recorded R code, with its side effects. Blocks are written only with your
+consent (see \code{\link[=gptr_doc]{gptr_doc()}}).
+
+\code{file} may also be the R Markdown record of a session in \verb{.gptr/transcripts/}. Its chunks run in
+order in the folder the session ran in, which makes the session's objects again without a model.
+Code that failed stops where it did, code that was undone does not run, and a sub-agent gives its
+recorded answer. The first other chunk that fails ends the run and is named. Objects you made
+yourself are not rebuilt, so create them first; files the agent wrote with its file tools are not
+rebuilt either, and are named. Knitting the record runs the same code and makes a report.
 }
 \examples{
 f = tempfile(fileext = ".R")
 writeLines(c("x = 1", "y = x + 1"), f)
 gptr_source(f, replay = "replay", envir = new.env())
+\dontrun{
+gptr_source(".gptr/transcripts/20261229T021122_se22b6b3ec9.Rmd")
+}
 }

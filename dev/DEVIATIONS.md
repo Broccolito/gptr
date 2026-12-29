@@ -11804,3 +11804,15 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Amends: IC-49, IC-52 and cheat-sheet review R10 (`doc.site`).
 - Contract-visible: 04 sections 7.0, 11.1, 11.2, 11.3, 11.5 and 15 (IC-52); 03 sections 6.1 and 6.9.
 - Tests: test-doc-locate, test-doc-replay, test-doc-io, test-doc-blocks.
+
+## D-455 - `gptr_source()` runs a session record (2026-12-28)
+- Rule: contract 6.4. Knitting and `gptr_source()` make the same objects (one test for both). Before,
+  an `.Rmd` was refused.
+- New condition `record_chunk`. The record says ` (undone)` after a `write` or `edit` that was undone,
+  so that it is not named as missing.
+- Sub-agents: the design's record ran a nested `peter()` call again, which asked a model. The stored
+  child session answers now, from a copy of its file: the original may be open in another process.
+- Left out: a team or fan-out in the session's code stops the run (`not_recorded`); a file the code
+  changed with `peter$edit()` holds the edit already, so that call fails when the record runs again.
+- Contract-visible: 04 sections 2.2, 6.4 and 11.4.
+- Tests: test-session-record, test-doc-replay.

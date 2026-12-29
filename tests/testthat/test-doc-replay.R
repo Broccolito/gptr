@@ -2449,8 +2449,10 @@ test_that("gptr_source() validates its arguments and runs plain scripts", {
   expect_error(gptr_source(f, replay = "sometimes"), class = "gptr_error_invalid_argument")
   rmd = file.path(getwd(), "r.Rmd")
   writeLines("x", rmd)
-  # an existing document of another format is told how to run it; a missing .R file is missing
-  expect_error(gptr_source(rmd), "^Not an \\.R file \\(render \\.Rmd and \\.qmd documents\\)",
+  # a document that is no session record is told how to run it; a missing .R file is missing
+  expect_error(gptr_source(rmd), "^Not a session record: .*Render other",
+               class = "gptr_error_invalid_argument")
+  expect_error(gptr_source(sub("Rmd$", "qmd", rmd)), "^Not an \\.R file or a session record",
                class = "gptr_error_invalid_argument")
   expect_error(gptr_source(file.path(getwd(), "missing.R")), "^No such file: ",
                class = "gptr_error_invalid_argument")

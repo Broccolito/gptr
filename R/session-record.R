@@ -12,6 +12,38 @@ record_path = function(file) {
   file.path(dirname(dirname(file)), "transcripts", sub("[.]jsonl$", ".Rmd", basename(file)))
 }
 
+#' The id of the session a text is the record of, or NULL when it is no record
+#' @noRd
+record_id = function(lines) {
+  id = grep("^<!-- gptr session s[0-9a-f]{10}, ", utils::head(lines, 5L), value = TRUE)
+  if (length(id)) substr(id[1L], 19L, 29L)
+}
+
+#' The session a peter() call in the code of record `parent` had started: the k-th of its
+#' sub-agents first asked `prompt`, in order of age and round again after the last. It is rebuilt
+#' from a copy of its file, which may be open in another process, and `run` is the record that makes
+#' its objects; a session of this process is given as it is. NULL when there is none
+#' @noRd
+record_child = function(parent, prompt, k, home, overlay) {
+  begun = function(f) {
+    h = json_decode(readLines(f, n = 1L, encoding = "UTF-8", warn = FALSE))
+    if (!identical(h$gptr$parent, parent)) return(NA)
+    first = Find(function(e) identical(e$message$role, "user"), store_read(f)$entries)
+    if (identical(text_norm(msg_text(first$message)), text_norm(prompt))) h$timestamp else NA
+  }
+  files = list.files(sessions_dir(), "[.]jsonl$", full.names = TRUE)
+  age = vapply(files, function(f) as.character(tryCatch(begun(f), error = function(e) NA)), "")
+  files = files[order(age, na.last = NA, method = "radix")]
+  if (!length(files)) return(NULL)
+  file = files[(k - 1L) %% length(files) + 1L]
+  copy = file.path(tempfile("gptr-record-"), "sessions", basename(file))
+  dir.create(dirname(copy), recursive = TRUE)
+  file.copy(file, copy)
+  s = store_rebuild(copy, if (overlay) overlay_new(home, parent) else home)
+  mine = identical(session_data(s)$file, normalizePath(copy, winslash = "/"))
+  list(session = s, run = if (mine && file.exists(record_path(file))) record_path(file))
+}
+
 #' Write the whole record of an opened store, unless the `transcript` setting is "off"
 #' @noRd
 record_open = function(store) {
@@ -125,7 +157,7 @@ record_result = function(m, args, live) {
   if (!identical(m$tool_name, "r")) {
     path = args$path %||% det$path
     return(record_prose(paste0(m$tool_name, if (rlang::is_string(path)) paste0(": ", path),
-                               if (isTRUE(m$is_error)) " (failed)")))
+                               if (isTRUE(m$is_error)) " (failed)" else if (!live) " (undone)")))
   }
   status = det$status %||% if (isTRUE(m$is_error)) "refused" else "ok"
   record_code(det$code %||% args$code, msg_text(m), status, det$n_done,

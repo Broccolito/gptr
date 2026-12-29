@@ -15,14 +15,19 @@ record_body = function(s) {
   gsub("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} UTC", "<time>", x[-seq_len(9L)])
 }
 
-# Knit the record of a session as the Knit button does; returns the environment it ran in
-knit_record = function(s, .env = parent.frame()) {
-  skip_if_not_installed("knitr")
+# Run the record of a session with gptr_source(), and as the Knit button does, which must leave the
+# same objects; returns the environment gptr_source() ran in
+rerun_record = function(s, .env = parent.frame()) {
   e = new.env()
-  dir = withr::local_tempdir(.local_envir = .env)
-  root = knitr::opts_knit$get("root.dir")
-  on.exit(knitr::opts_knit$set(root.dir = root))
-  knitr::knit(record_file(s), file.path(dir, "out.md"), quiet = TRUE, envir = e)
+  utils::capture.output(gptr_source(record_file(s), envir = e))
+  if (requireNamespace("knitr", quietly = TRUE)) {
+    k = new.env()
+    dir = withr::local_tempdir(.local_envir = .env)
+    root = knitr::opts_knit$get("root.dir")
+    on.exit(knitr::opts_knit$set(root.dir = root))
+    knitr::knit(record_file(s), file.path(dir, "out.md"), quiet = TRUE, envir = k)
+    expect_identical(as.list(k, sorted = TRUE), as.list(e, sorted = TRUE))
+  }
   e
 }
 
@@ -90,7 +95,7 @@ test_that("code that failed fails again, and refused code is shown but does not 
   expect_identical(grep("^```[{]r", x, value = TRUE),
                    c("```{r, include=FALSE}", "```{r, error=1}", "```{r, eval=FALSE}", "```{r}"))
   expect_true("#> Error: boom  [expression at line 2]" %in% x)
-  e = knit_record(s)
+  e = rerun_record(s)
   expect_identical(mget(c("a", "b"), envir = e), list(a = 1, b = 2))
   # what stood after the failure never ran, so it does not run now
   expect_false(file.exists("after.txt"))
@@ -124,18 +129,18 @@ test_that("a rewind stops undone code from running again, unless it kept the wor
   expect_identical(opts(), c("{r}", "{r}"))
   s |> peter("three")
   expect_identical(opts(), c("{r}", "{r}", "{r}"))
-  expect_identical(sort(ls(knit_record(s))), sort(ls(session_home(s))))
+  expect_identical(sort(ls(rerun_record(s))), sort(ls(session_home(s))))
   # this one restores the workspace of turn 1, so it undoes `b = 2` too
   s |> gptr_rewind()
   expect_true("Rewound to turn 1." %in% record_text(s))
   expect_identical(opts(), c("{r}", "{r, eval=FALSE}", "{r, eval=FALSE}"))
   expect_rendered(s)
-  expect_identical(ls(knit_record(s)), "a")
+  expect_identical(ls(rerun_record(s)), "a")
   expect_identical(ls(session_home(s)), "a")
   expect_identical(sum(grepl("^## 2 ", record_text(s))), 2L)
 })
 
-test_that("no text of a session runs when its record is knitted", {
+test_that("no text of a session runs when its record runs again", {
   skip_on_cran()
   root = local_project(files = list("notes.Rmd" = c(
     "```{r}", "file.create('FORGED_file')", "```", "`r file.create('FORGED_file_inline')`")))
@@ -150,7 +155,7 @@ test_that("no text of a session runs when its record is knitted", {
                                  fake_tool("read", path = "`r file.create('FORGED_path')`"),
                                  plant("answer")))
   s = peter(plant("prompt"), model = fake, mode = "auto", envir = new.env())
-  e = knit_record(s)
+  e = rerun_record(s)
   expect_match(e$x, "FORGED_code", fixed = TRUE)
   expect_identical(list.files(root, "FORGED", recursive = TRUE, all.files = TRUE), character())
   expect_identical(list.files(dirname(record_file(s)), "FORGED"), character())
@@ -229,7 +234,98 @@ test_that("the person's ! lines are in the record, those typed before the first 
   i = match("secret_table = 7; secret_table", x)
   expect_identical(x[i + -1:1], c("```{r}", "secret_table = 7; secret_table", "```"))
   expect_identical(x[match("d = 8; stop('late')", x) - 1L], "```{r, error=1}")
-  e = knit_record(s)
+  e = rerun_record(s)
   expect_identical(mget(c("a", "b", "d", "secret_table"), envir = e),
                    list(a = 5, b = 6, d = 8, secret_table = 7))
+})
+
+test_that("gptr_source() runs a record in its session's folder and names the files it leaves", {
+  skip_on_cran()
+  root = local_project(files = list("d.csv" = c("v", "1", "2")))
+  fake = gptr_fake_provider(list(
+    fake_tool("write", path = "out/notes.txt", content = "one"),
+    fake_tool("edit", path = "d.csv", edits = list(list(oldText = "2", newText = "5"))),
+    fake_tool("edit", path = "d.csv", edits = list(list(oldText = "absent", newText = "5"))),
+    fake_tool("r", code = "d = read.csv('d.csv')\nhere = basename(getwd())"), "Done.",
+    fake_tool("write", path = "undone.txt", content = "x"), "Written."))
+  s = peter("go", model = fake, mode = "auto", envir = new.env())
+  s |> peter("more") |> gptr_rewind()
+  file = record_file(s)
+  old = readLines(file)
+  e = new.env()
+  said = NULL
+  local_gptr_options(quiet = FALSE)
+  withr::with_dir(tempdir(), {
+    here = getwd()
+    withCallingHandlers(
+      out <- withVisible(gptr_source(file, envir = e)),
+      gptr_message_notice = function(m) said <<- c(said, trimws(conditionMessage(m))))
+    expect_identical(getwd(), here)
+  })
+  expect_identical(said, paste("Files the agent wrote with its file tools are not rebuilt:",
+                               "out/notes.txt, d.csv."))
+  expect_identical(e$here, basename(root))
+  expect_identical(e$d, session_home(s)$d)
+  expect_false(out$visible)
+  expect_identical(readLines(file), old)
+  expect_true("write: undone.txt (undone)" %in% old)
+})
+
+test_that("gptr_source() stops at the first chunk that fails and names it", {
+  skip_on_cran()
+  local_project()
+  fake = gptr_fake_provider(list(fake_tool("r", code = "a = mine + 1"),
+                                 fake_tool("r", code = "b = 2"), "Done."))
+  home = list2env(list(mine = 1))
+  s = peter("go", model = fake, mode = "auto", envir = home)
+  file = record_file(s)
+  e = new.env()
+  err = expect_error(gptr_source(file, envir = e), class = "gptr_error_record_chunk")
+  expect_identical(err$line, match("a = mine + 1", readLines(file)) - 1L)
+  expect_match(conditionMessage(err), paste0("line ", err$line, ".*object 'mine' not found"))
+  expect_length(ls(e), 0L)
+  e$mine = 1
+  gptr_source(file, envir = e)
+  expect_identical(mget(c("a", "b"), envir = e), list(a = 2, b = 2))
+  # a project that moved: the code runs in the current one
+  local_gptr_options(quiet = FALSE)
+  writeLines(sub("root.dir = .*$", "root.dir = \"/no/such/folder\")", readLines(file)), "copy.Rmd")
+  expect_message(out <- utils::capture.output(gptr_source("copy.Rmd", envir = e, echo = TRUE)),
+                 "/no/such/folder", class = "gptr_message_notice")
+  expect_true("> b = 2" %in% out)
+  writeLines(c("```{r}", "1", "```"), "report.Rmd")
+  expect_error(gptr_source("report.Rmd"), class = "gptr_error_invalid_argument")
+})
+
+test_that("sub-agents of a record answer from their own sessions, and rebuild their objects", {
+  skip_on_cran()
+  root = local_project()
+  fake = gptr_fake_provider(function(req) {
+    if (length(req$last_results)) return(paste("did:", req$last_user))
+    fake_tool("r", code = switch(req$last_user,
+      go = "n = 2\nr = peter('double n')\nsaid = r$text\nk = r$value",
+      "j = n * 2\ngptr_return(j)"))
+  })
+  s = peter("go", model = fake, mode = "auto", envir = new.env())
+  kid = session_data(s)$children[[1L]]
+  files = list.files(root, recursive = TRUE, all.files = TRUE)
+  live_forget(kid)
+  asked = length(fake$log$requests)
+  e = new.env()
+  gptr_source(record_file(s), envir = e)
+  expect_identical(mget(c("n", "k", "said"), envir = e), list(n = 2, k = 4, said = "did: double n"))
+  expect_false(exists("j", envir = e))
+  expect_identical(list.files(root, recursive = TRUE, all.files = TRUE), files)
+  # without its session the call stops: a record asks no model
+  unlink(session_data(kid)$file)
+  err = expect_error(gptr_source(record_file(s), envir = new.env()),
+                     class = "gptr_error_record_chunk")
+  expect_s3_class(err$parent, "gptr_error_not_recorded")
+  # neither does a team have a recorded answer
+  x = readLines(record_file(s))
+  writeLines(sub("^r = peter.*", "peter('x', agents = list(a = gptr_agent(system = 'S')))", x),
+             "t.Rmd")
+  err = expect_error(gptr_source("t.Rmd", envir = new.env()), class = "gptr_error_record_chunk")
+  expect_s3_class(err$parent, "gptr_error_not_recorded")
+  expect_identical(length(fake$log$requests), asked)
 })

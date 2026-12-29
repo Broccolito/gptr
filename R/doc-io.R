@@ -5,12 +5,13 @@
 # backends. Layer L4. Adapted from report 14 section 5.0 (doc_read, doc_write, doc_serialize)
 # and section 4.3 (backends, range arithmetic, locks).
 
-#' Push a gptr_source() frame (document key, blocks to skip, action log); returns its depth
+#' Push a gptr_source() frame (document key, blocks to skip, action log, and the session id of a
+#' session record); returns its depth
 #' @noRd
-doc_source_push = function(path, model = NULL) {
+doc_source_push = function(path, model = NULL, record = NULL) {
   st = doc_state()
   st$sources[[length(st$sources) + 1L]] = list(key = path_key(path), skip = character(),
-                                               log = list(), model = model)
+                                               log = list(), model = model, record = record)
   length(st$sources)
 }
 

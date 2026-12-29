@@ -191,7 +191,8 @@ arch_kernel_sdk = function() {
 # HTTP request (contract 6.2 and 7.5). P03's child environment forwards a session login with P08's
 # provider_credential() and provider_base_url(), which resolve and bind it as a request
 # would (D-315). The console asks P08's folder question, workspace_ask(), before its first prompt
-# (D-451).
+# (D-451). gptr_source() runs a session record: it reads P06's record_id() and gives the peter()
+# calls in its code the sessions of record_child() (D-455).
 arch_contract_edges = function() {
   gptr_child = c("subagent_schedule", "subagent_limit", "worker_registry", "worker_registry_apply",
                  "worker_spec_revive", "worker_key_provider", "perm_rules_effective",
@@ -201,7 +202,7 @@ arch_contract_edges = function() {
                     "mcp", "mcp", "console", "console", "console", "console", "console", "subagent",
                     "subagent", "s1", "s1", "s1", "console", "s1", "subagent", "subagent",
                     rep("gptr", length(gptr_child)), "mcp", "mcp", rep("catalog", 4L), "console",
-                    "auth", "auth", "console"),
+                    "auth", "auth", "console", "doc", "doc"),
     callee = c("code_targets", "session_new", "session_new", "tool_call_hook", "tool_run",
                "tool_execute_frame", "checkpoint_before", "checkpoint_after", "perm_denial_text",
                "perm_refused", "r_call_new", "call_risk", "model_canonical", "pcli_default_model",
@@ -210,7 +211,7 @@ arch_contract_edges = function() {
                "kernel_model_ref", "session_by_id", "model_default", "s1_charge_row",
                gptr_child, "trust_holds", "trust_carry", "egress_check", "egress_safety",
                "replay_guard", "replay_mode", "entries_path", "provider_credential",
-               "provider_base_url", "workspace_ask")
+               "provider_base_url", "workspace_ask", "record_id", "record_child")
   )
 }
 
