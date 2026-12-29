@@ -896,7 +896,9 @@ s1_answers = function(states, q, target, session, started, live = FALSE, images 
                       replay = NULL) {
   n = length(states)
   questions = list(answer = q$wire)
-  salt = s1_cache_salt()
+  ws = workspace_dir()
+  today = with_calendar_preserved(format(Sys.Date()))
+  salt = s1_cache_salt(ws)
   keys = s1_cache_keys(salt, target$endpoint, target$ref, q$wire, states,
                        s1_cache_identity(target$model, images))
   native = s1_ollama_native(target$model) && !identical(target$engine, "emulated:structured")
@@ -914,7 +916,7 @@ s1_answers = function(states, q, target, session, started, live = FALSE, images 
     identity = fz$identity
   } else if (!live) {
     for (i in seq_len(n)) {
-      rec = s1_cache_get(keys[i])
+      rec = s1_cache_get(keys[i], ws)
       a = if (is.null(rec)) NULL else s1_cache_answer(rec, q$wire)
       if (is.null(a)) next
       answers[i] = list(a)
@@ -953,9 +955,9 @@ s1_answers = function(states, q, target, session, started, live = FALSE, images 
       s1_cache_put(keys[i], s1_cache_record(keys[i], checked[["answer"]],
                                             value[["model_version"]] %||% target$model[["id"]],
                                             target$alias, q$wire, states[[i]], salt,
-                                            value[["usage"]]))
+                                            value[["usage"]], today), ws)
       if (native && !is.na(keys[i])) {
-        s1_cache_put(pins[i], s1_ollama_pin(pins[i], keys[i], target$model))
+        s1_cache_put(pins[i], s1_ollama_pin(pins[i], keys[i], target$model), ws)
       }
       invisible(NULL)
     }
