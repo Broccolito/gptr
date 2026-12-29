@@ -1732,8 +1732,8 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
 #'
 #' Reading a registered secret, a `.env` or `.Renviron` file, or gptr's credential store asks even
 #' in `auto`, where the gate can see the read. [gptr_scrub()] finds keys that reached a file before
-#' gptr knew them, and `gptr_scrub(dry_run = FALSE)` removes them. `gptr_scrub(error = TRUE)` fails
-#' when it finds one, for use before a commit.
+#' gptr knew them, and `gptr_scrub(dry_run = FALSE)` removes them. Before a commit, run
+#' `gptr_scrub(error = TRUE)`, which fails when it finds one.
 #'
 #' @section Data at rest:
 #' gptr writes files only to paths you name, `.gptr/` once it exists, `tools::R_user_dir("gptr")`

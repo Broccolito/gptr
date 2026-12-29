@@ -40,10 +40,10 @@
 #' `peter` hides the gateway; call `gptr::peter()` then.
 #'
 #' @section Sessions and results:
-#' A pipe such as `session |> peter("Explain the result.")` adds work to the same session
-#' and kept workspace. Use [gptr_fork()] to branch explicitly. The last turn's answer is
-#' `session$text`; `session$value` is the newest R value selected by [gptr_return()] in any turn,
-#' so a turn that selects none keeps it. Agent-created objects remain in `envir`.
+#' A pipe such as `session |> peter("Explain the result.")` adds a turn to the same session
+#' and workspace. Use [gptr_fork()] to branch. `session$text` is the last turn's answer and
+#' `session$value` the newest R value selected by [gptr_return()] in any turn. Objects the agent
+#' creates remain in `envir`.
 #'
 #' @section Goals and loops in words:
 #' `peter("/goal raise the silhouette width above 0.4")` works in rounds until a judge finds the
