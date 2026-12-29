@@ -59,8 +59,8 @@ interpreter does. Most such code is rated below critical, so \code{auto} runs it
 Workers, coaching runs, MCP servers, shell commands, Shiny artifacts and the \code{claude} and
 \code{codex} tools run as ordinary processes of your account, with your file permissions. The worker
 backend is not an isolation boundary, and on R before 4.4 a crafted worker result file can run
-code in your session. On the \code{codex} route, Codex's own shell does not pass gptr's gate: it can
-read any file you can and, in \code{auto} and \code{yolo}, change files in the project.
+code in your session. Codex's own shell does not pass gptr's gate: it can read any file you can
+and, in \code{auto} and \code{yolo}, change files in the project.
 }
 
 \section{Untrusted content}{

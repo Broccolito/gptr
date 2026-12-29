@@ -82,7 +82,7 @@ Google may need \code{options(gptr.idle_timeout = 300)}.
 once.
 \item \code{gptr.max_attempts} (integer, \code{4}): transport attempts per request.
 \item \code{gptr.wire_log} (logical or path, \code{FALSE}): write a redacted log of every request and
-response inside the workspace or the session temporary directory.
+response in \verb{.gptr/} or the session temporary directory.
 \item \code{gptr.supervise} (logical or \code{NULL}, \code{NULL}): supervise child processes; \code{NULL} means yes
 except under \verb{R CMD check}.
 \item \code{gptr.stdin_timeout} (seconds, \code{60}): time allowed to write pending input to a child.

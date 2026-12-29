@@ -78,7 +78,8 @@ See \code{vignette("script-as-history", package = "gptr")}.}
 
 \item{.opts}{Rare switches such as \code{thinking}, \code{max_turns}, \code{context}, \code{returns}, \code{images},
 \code{preset}, and entries named by a plugin namespace. \code{thinking} applies to this call and to the
-session's later turns; \code{max_turns} caps this call's model requests.}
+session's later turns; \code{max_turns} caps this call's model requests (50 by default, 200 per
+console prompt).}
 
 \item{.run}{\code{FALSE} builds the session with the prompt queued and returns it (see
 \code{\link[=gptr_step]{gptr_step()}}).}
@@ -89,13 +90,12 @@ lines.}
 }
 \value{
 A \code{gptr_session} for agent work (invisibly when its answer was streamed to the
-console), or a typed System 1 vector for classifier models.
+console), or a typed System 1 vector for a decision model.
 }
 \description{
-\code{peter()} is the single entry point. Give it a quoted prompt and, optionally, the objects the
-agent should work on; it returns the agent session, which you can print, query (\verb{$text},
-\verb{$value}, \verb{$usage}) and continue with the pipe. Models, modes, skills, plugins, extensions and
-tools may be written as bare names.
+Give \code{peter()} a quoted prompt and, optionally, the objects the agent should work on; it returns
+the agent session, which you can print, query (\verb{$text}, \verb{$value}, \verb{$usage}) and continue with the
+pipe. Models, modes, skills, plugins, extensions and tools may be written as bare names.
 }
 \details{
 The agent's R code works on the objects already loaded in \code{envir}. The model receives
@@ -117,7 +117,7 @@ A run that does not finish signals a condition holding the session as \verb{$ses
 gptr reads as a grammar for Peter, after Peter Naur and Peter Cathcart Wason. In the spirit of
 Naur's readable language definitions, gptr records sessions as runnable documents; Wason's
 reasoning research with Jonathan Evans inspires its System 1 and System 2 roles. A user object
-named \code{peter} hides the gateway; call \code{gptr::peter()} then.
+named \code{peter} hides the function; call \code{gptr::peter()} then.
 }
 \section{The interactive console}{
 
@@ -154,8 +154,7 @@ creates remain in \code{envir}.
 
 Every session is kept as an R Markdown file in \verb{.gptr/transcripts/}, which the agent searches
 when you ask about earlier work. Knit the file, or run it with \code{\link[=gptr_source]{gptr_source()}}, to make the
-objects again without a model, for example after a restart of R. Objects you made yourself, and
-files the agent wrote with its \code{write} and \code{edit} tools, are not made again.
+objects again without a model.
 }
 
 \section{Goals and loops in words}{

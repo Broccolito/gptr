@@ -39,7 +39,7 @@ credential is kept per its \code{scope} and passed only to that server's process
 
 \item{timeout}{Seconds per request, extended by the server's progress notifications.}
 
-\item{scope}{\code{"user"} (default) or \code{"project"}. Project scope needs a \verb{.gptr/} workspace
+\item{scope}{\code{"user"} (default) or \code{"project"}. Project scope needs a \verb{.gptr/} folder
 (\code{\link[=gptr_init]{gptr_init()}}), and its servers are used only once you trust the project (\code{\link[=gptr_trust]{gptr_trust()}}).}
 }
 \value{

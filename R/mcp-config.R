@@ -795,7 +795,7 @@ mcp_check_kv = function(x, arg) {
 #'   `"direct"` (declared as tools), `"deferred"` (found through `peter$search()`) or
 #'   `"hidden"`.
 #' @param timeout Seconds per request, extended by the server's progress notifications.
-#' @param scope `"user"` (default) or `"project"`. Project scope needs a `.gptr/` workspace
+#' @param scope `"user"` (default) or `"project"`. Project scope needs a `.gptr/` folder
 #'   ([gptr_init()]), and its servers are used only once you trust the project ([gptr_trust()]).
 #' @return `gptr_mcp_add()` returns the server spec invisibly; `gptr_mcp_remove()` returns
 #'   `TRUE` invisibly when a server was removed, else `FALSE`.

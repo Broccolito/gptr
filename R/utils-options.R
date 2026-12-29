@@ -595,7 +595,7 @@ s3_register = function(generic, class, method = NULL) {
 #'   once.
 #' - `gptr.max_attempts` (integer, `4`): transport attempts per request.
 #' - `gptr.wire_log` (logical or path, `FALSE`): write a redacted log of every request and
-#'   response inside the workspace or the session temporary directory.
+#'   response in `.gptr/` or the session temporary directory.
 #' - `gptr.supervise` (logical or `NULL`, `NULL`): supervise child processes; `NULL` means yes
 #'   except under `R CMD check`.
 #' - `gptr.stdin_timeout` (seconds, `60`): time allowed to write pending input to a child.

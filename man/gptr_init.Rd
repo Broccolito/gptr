@@ -2,7 +2,7 @@
 % Please edit documentation in R/gptr-config.R
 \name{gptr_init}
 \alias{gptr_init}
-\title{Create the project workspace \verb{.gptr/}}
+\title{Create the project's \verb{.gptr/} folder}
 \usage{
 gptr_init(path, instructions = TRUE, gitignore = TRUE)
 }

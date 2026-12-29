@@ -30,7 +30,7 @@ replay in this process made for that block.}
 }
 \description{
 \code{gptr_sessions()} lists the sessions stored in the project's \verb{.gptr/sessions/}, newest first.
-Without a \verb{.gptr/} workspace, sessions are stored only until R exits.
+Without a \verb{.gptr/} folder, sessions are stored only until R exits.
 
 \code{gptr_resume()} returns a session of this process, or rebuilds one from its file. Resuming
 restores the conversation, not the workspace, and runs no code: \code{\link[=gptr_source]{gptr_source()}} on the session's
@@ -41,10 +41,8 @@ interrupted before you could assign the result.
 }
 \details{
 Each session is also kept as an R Markdown file, \verb{.gptr/transcripts/<date>_<id>.Rmd}: your
-prompts, the R code that ran with its output, and the answers. Knit it, or run it with
-\code{\link[=gptr_source]{gptr_source()}}, to do the work again without a model. Objects you made yourself are not in it.
-gptr rewrites the file when you resume or rewind the session, so edit a copy.
-\code{gptr_config(transcript = "off")} keeps none.
+prompts, the R code that ran with its output, and the answers. gptr rewrites the file when you
+resume or rewind the session, so edit a copy. \code{gptr_config(transcript = "off")} keeps none.
 }
 \examples{
 session = peter("hi", model = gptr_fake_provider(list("hello")))

@@ -50,11 +50,11 @@ need none. For Ollama this holds while its local-only inference is on (the defau
 
 \section{Other network use}{
 
-Before the first request to a provider that lists its models, and on
+Before the first request to a provider that lists its models, in \code{gptr_setup()} and on
 \code{gptr_models(provider = , refresh = TRUE)}, gptr asks for that list. This sends only your
 credential. The models.dev catalog is downloaded only by \code{gptr_models(refresh = TRUE)}, and
-providers are checked only by \code{gptr_providers(check = TRUE)}. The \code{claude} and \code{codex} routes
-send the conversation through those vendors' tools under their own terms.
+providers are checked only by \code{gptr_providers(check = TRUE)}. With Claude Code and Codex, the
+conversation goes through the vendor's tool, under its own terms.
 }
 
 \seealso{

@@ -4,10 +4,9 @@
 
 #' Run an agent in this R session
 #'
-#' `peter()` is the single entry point. Give it a quoted prompt and, optionally, the objects the
-#' agent should work on; it returns the agent session, which you can print, query (`$text`,
-#' `$value`, `$usage`) and continue with the pipe. Models, modes, skills, plugins, extensions and
-#' tools may be written as bare names.
+#' Give `peter()` a quoted prompt and, optionally, the objects the agent should work on; it returns
+#' the agent session, which you can print, query (`$text`, `$value`, `$usage`) and continue with the
+#' pipe. Models, modes, skills, plugins, extensions and tools may be written as bare names.
 #'
 #' The agent's R code works on the objects already loaded in `envir`. The model receives
 #' size-limited descriptions and tool output, which can include data values (see [gptr_egress]).
@@ -28,7 +27,7 @@
 #' gptr reads as a grammar for Peter, after Peter Naur and Peter Cathcart Wason. In the spirit of
 #' Naur's readable language definitions, gptr records sessions as runnable documents; Wason's
 #' reasoning research with Jonathan Evans inspires its System 1 and System 2 roles. A user object
-#' named `peter` hides the gateway; call `gptr::peter()` then.
+#' named `peter` hides the function; call `gptr::peter()` then.
 #'
 #' @section Sessions and results:
 #' A pipe such as `session |> peter("Explain the result.")` adds a turn to the same session
@@ -38,8 +37,7 @@
 #'
 #' Every session is kept as an R Markdown file in `.gptr/transcripts/`, which the agent searches
 #' when you ask about earlier work. Knit the file, or run it with [gptr_source()], to make the
-#' objects again without a model, for example after a restart of R. Objects you made yourself, and
-#' files the agent wrote with its `write` and `edit` tools, are not made again.
+#' objects again without a model.
 #'
 #' @section Goals and loops in words:
 #' `peter("/goal raise the silhouette width above 0.4")` works in rounds until a judge finds the
@@ -105,14 +103,15 @@
 #' @param replay Document replay mode: `"auto"`, `"replay"`, `"live"` or `"record"`.
 #' @param .opts Rare switches such as `thinking`, `max_turns`, `context`, `returns`, `images`,
 #'   `preset`, and entries named by a plugin namespace. `thinking` applies to this call and to the
-#'   session's later turns; `max_turns` caps this call's model requests.
+#'   session's later turns; `max_turns` caps this call's model requests (50 by default, 200 per
+#'   console prompt).
 #' @param .run `FALSE` builds the session with the prompt queued and returns it (see
 #'   [gptr_step()]).
 #' @param .stdin Drive the console from piped standard input. With
 #'   `.opts = list(frontend = "jsonl")` each input line is a prompt and events are printed as JSON
 #'   lines.
 #' @return A `gptr_session` for agent work (invisibly when its answer was streamed to the
-#'   console), or a typed System 1 vector for classifier models.
+#'   console), or a typed System 1 vector for a decision model.
 #' @examples
 #' fake = gptr_fake_provider(list("The data has 32 rows.", "The data has 11 columns."))
 #' session = peter("How many rows does the data have?", mtcars, model = fake)

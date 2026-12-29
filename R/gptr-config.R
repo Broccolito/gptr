@@ -1603,7 +1603,7 @@ workspace_ask = function() {
   invisible(NULL)
 }
 
-#' Create the project workspace `.gptr/`
+#' Create the project's `.gptr/` folder
 #'
 #' Creates `.gptr/` with `settings.json`, `skills/`, `agents/`, `prompts/`, the project-instructions
 #' file `vignette.Rmd` and `.gitignore`. Existing files are never overwritten. A package source
@@ -1715,8 +1715,8 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
 #' Workers, coaching runs, MCP servers, shell commands, Shiny artifacts and the `claude` and
 #' `codex` tools run as ordinary processes of your account, with your file permissions. The worker
 #' backend is not an isolation boundary, and on R before 4.4 a crafted worker result file can run
-#' code in your session. On the `codex` route, Codex's own shell does not pass gptr's gate: it can
-#' read any file you can and, in `auto` and `yolo`, change files in the project.
+#' code in your session. Codex's own shell does not pass gptr's gate: it can read any file you can
+#' and, in `auto` and `yolo`, change files in the project.
 #'
 #' @section Untrusted content:
 #' Replies, tool results and file contents are treated as data. Until you trust a project with
@@ -1804,11 +1804,11 @@ NULL
 #' need none. For Ollama this holds while its local-only inference is on (the default).
 #'
 #' @section Other network use:
-#' Before the first request to a provider that lists its models, and on
+#' Before the first request to a provider that lists its models, in `gptr_setup()` and on
 #' `gptr_models(provider = , refresh = TRUE)`, gptr asks for that list. This sends only your
 #' credential. The models.dev catalog is downloaded only by `gptr_models(refresh = TRUE)`, and
-#' providers are checked only by `gptr_providers(check = TRUE)`. The `claude` and `codex` routes
-#' send the conversation through those vendors' tools under their own terms.
+#' providers are checked only by `gptr_providers(check = TRUE)`. With Claude Code and Codex, the
+#' conversation goes through the vendor's tool, under its own terms.
 #'
 #' @seealso [gptr_security], [gptr_options], [gptr_providers()], [gptr_config()].
 #' @name gptr_egress

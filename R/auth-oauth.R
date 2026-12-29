@@ -751,7 +751,7 @@ oauth_login_store = function(key, rec, scope) {
 #' on.
 #'
 #' Rgui, Rterm on Windows, R.app, Jupyter and Emacs cannot hide typing. There a provider's key is
-#' read from a file whose path you give, and an MCP login is refused: log in once in RStudio,
+#' read from a file whose path you give, and an MCP sign-in is refused: sign in once in RStudio,
 #' Positron or a terminal, and gptr remembers it.
 #'
 #' A credential works only for the address or server it was stored for. If that changes, sign in
