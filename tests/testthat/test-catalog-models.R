@@ -835,6 +835,19 @@ test_that("gptr_models() searches the catalog and lists prices in force", {
   expect_error(gptr_models(refresh = NA), class = "gptr_error_invalid_argument")
 })
 
+test_that("gptr_models() reads today's date once for all its rows", {
+  local_catalog()
+  want = gptr_models()
+  guard = with_calendar_preserved
+  dates = 0L
+  local_mocked_bindings(with_calendar_preserved = function(expr) {
+    if (identical(substitute(expr), quote(Sys.Date()))) dates <<- dates + 1L
+    guard(expr)
+  })
+  expect_identical(gptr_models(), want)
+  expect_identical(dates, 1L)
+})
+
 test_that("model_default() follows the settings, then the first available key", {
   local_catalog()
   local_mocked_bindings(secret_lookup = function(name) NULL, auth_store_get = function(key) NULL,

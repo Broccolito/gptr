@@ -1844,9 +1844,9 @@ gptr_models = function(query = NULL, provider = NULL, refresh = FALSE) {
   rows = rows[order(!(rows$ref %in% first), rows$provider, rows$ref, method = "radix"), ,
               drop = FALSE]
   entries = ctg$models[rows$ref]
+  when = with_calendar_preserved(Sys.Date())
   today = lapply(entries, function(e) {
-    tryCatch(price_select(e[["prices"]], 0, with_calendar_preserved(Sys.Date())),
-             error = function(err) NULL)
+    tryCatch(price_select(e[["prices"]], 0, when), error = function(err) NULL)
   })
   rate = function(k) {
     vapply(today, function(r) if (is.null(r)) NA_real_ else as.numeric(r[[k]][[1]]), 0,
