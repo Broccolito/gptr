@@ -16,11 +16,9 @@ old_options = options(gptr.quiet = TRUE, cli.unicode = FALSE, cli.num_colors = 1
 
 gptr is a coding agent, like Claude Code or Codex, that lives inside your R session. The agent
 can analyze objects already in memory and create R objects that you can inspect, reuse or
-modify. A dataset around 4 GB can
-stay in R while the model receives size-limited descriptions, previews and tool output that may
-include data values. You can revise one analysis step without exporting and reloading the
-dataset for each turn. The `peter()` function supports interactive chat at the console and
-programmatic calls in scripts, loops and `if` statements.
+modify. A large dataset stays in R. The model receives short descriptions, previews and tool
+output, which can include data values. `peter()` works as a chat at the console and as a call in
+scripts.
 
 The [Execution model](execution-model.html) explains what reaches the provider and what still
 costs memory and time. Choose a model in [Language models](language-models.html); the examples
@@ -63,11 +61,8 @@ session$text
 session$value
 ```
 
-Prompts are always quoted strings. Identifiers such as the mode can be bare names, the way
-`library(gptr)` needs no quotes: `mode = auto` and `mode = "auto"` are the same. The `auto` mode,
-the default, lets ordinary agent actions run without asking, while retaining the critical and
-secret guards; naming it keeps this guide's examples independent of the mode you configured.
-`manual` asks before changes unless a permission rule already allows them.
+`mode = auto` and `mode = "auto"` are the same. `auto`, the default, asks only before critical
+actions and reads of registered secrets. `manual` asks before every change.
 
 `session$text` is the final answer, and `session$value` is the value the tool selected with
 `gptr_return()`.
@@ -78,7 +73,7 @@ ls(work)
 coef(work$fit)
 ```
 
-Reuse that fitted object in the next turn. No data file or repeated fit is needed:
+The next turn reuses `fit`:
 
 ```{r}
 session |> peter("Reuse fit to predict mpg and return the first six predictions.")
@@ -98,8 +93,7 @@ gptr_usage(session, by = "model")
 ## The pipe steers one session
 
 Piping a session into `peter()` adds a turn to the same session: the same history, the same
-model and the same workspace. This continuation does not duplicate the dataset; ordinary R
-code can still allocate copies when it modifies objects or computes new results.
+model and the same workspace.
 
 ```{r}
 fake2 = gptr_fake_provider(list(
@@ -127,9 +121,7 @@ branch |> peter("Answer in one word.")
 c(original = session$turns, branch = branch$turns)
 ```
 
-The overlay separates ordinary bindings, rather than making a full data snapshot. Reference
-objects and arbitrary side effects require their usual care; see
-[Execution model](execution-model.html).
+Changes by reference, such as data.table's `:=`, still reach the original (`?gptr_fork`).
 
 ![The pipe and a fork. Piping a session into peter() adds a turn to the same session;
 gptr_fork() starts a branch whose overlay reads the original workspace and keeps its own
@@ -155,10 +147,8 @@ class(res)[1]
 res$session$status
 ```
 
-`mode = plan` inspects and proposes while preserving the user workspace; level-1 R exploration
-can create intermediate objects in its scratch environment. `mode = edits` allows file edits
-inside the project, and `gptr_permissions()` adds rules such as `"r(level<=1)"` that allow
-low-risk code without a question.
+[Configuration](configuration.html) lists the other modes. `gptr_permissions()` adds rules such as
+`"r(level<=1)"`, which allows low-risk code without a question.
 
 ## At the console
 
@@ -182,9 +172,8 @@ session$text
 ```
 
 `gptr_setup()` asks whether your prompts and session context may go to the provider (`?gptr_egress`
-lists what is sent), then for your API key and a default model. Without a name it lists every
-choice. Claude Code, Codex and Ollama need no key. [Language models](language-models.html) covers
-each provider and use in scripts.
+lists what is sent), then for your API key and a default model.
+[Language models](language-models.html) covers each provider and use in scripts.
 
 Before the first run in a project, gptr asks whether to keep its sessions in a `.gptr/` folder
 there. In a script, create it with `gptr_init("/path/to/project")`. Without it, sessions last until R

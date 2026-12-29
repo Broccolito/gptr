@@ -141,7 +141,7 @@ peter("Is this a randomized trial?", abstracts,
 
 Test a model's probabilities on your data before you rely on them.
 `attr(x, "meta")` records the model and whether its probabilities are calibrated. Answers are
-cached, and a `.gptr/` workspace keeps them between R sessions.
+cached, and a `.gptr/` folder keeps them between R sessions.
 
 ```{r cleanup, include = FALSE}
 options(old_options)
