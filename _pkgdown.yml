@@ -141,28 +141,26 @@ reference:
   - summary.gptr_session
 
 articles:
-- title: "Get started"
+- title: "Start"
   contents:
   - getting-started
-  - why-peter
-- title: "Ask Peter"
-  contents:
   - language-models
-  - system-one
   - interactive-console
   - configuration
-- title: "Build workflows"
+- title: "Work"
   contents:
+  - system-one
   - script-as-history
-  - teams-and-background
   - tailor-and-coach
+  - teams-and-background
   - tools-and-artifacts
-- title: "Extend gptr"
-  contents:
-  - skills-and-plugins
   - mcp
-  - extending-gptr
-- title: "Understand execution"
+- title: "Extend and understand"
   contents:
+  - extending-gptr
   - execution-model
-  - token-efficiency
+
+redirects:
+- ["articles/why-peter.html", "index.html#why-peter"]
+- ["articles/skills-and-plugins.html", "articles/extending-gptr.html"]
+- ["articles/token-efficiency.html", "articles/execution-model.html"]

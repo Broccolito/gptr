@@ -879,6 +879,7 @@ test_that("after gptr_reload() declarative records are rebuilt once and code is 
           "  gptr$register(gptr::gptr_command(\"p17-reload-cmd\", function(args, ctx) \"r\"))",
           "}")
   write_file(file.path(d, "extensions", "r.R"), ext)
+  withr::defer(for (r in registry_candidates("command", "p17-reload-cmd", NULL)) registry_remove(r$id))
   write_file(file.path(d, "skills", "reload-skill", "SKILL.md"),
              c("---", "name: reload-skill", "description: Rebuilt after a reload.", "---", "x"))
   withr::defer(plugin_forget(d))
@@ -982,6 +983,7 @@ test_that("an activated lazy plugin is lazy again when enabled after gptr_reload
   write_file(file.path(d, "plugin.json"),
              '{"name": "relazy-plug", "extension": {"provides": {"command": ["p17-relazy"]}}}')
   write_file(file.path(d, "extensions", "z.R"), command_ext("p17-relazy", "\"z\""))
+  withr::defer(for (r in registry_candidates("command", "p17-relazy", NULL)) registry_remove(r$id))
   withr::defer(plugin_forget(d))
   key = paste("directory", path_norm(d), 3L, "", sep = "|")
   expect_true(plugin_enable(d, 3L))
@@ -1284,6 +1286,7 @@ test_that("a project's extension files load at rank 1 only when it is trusted", 
   local_project(trust = TRUE, files = files)
   plugins_sync()
   reg = gptr_registry("command")
+  withr::defer(for (r in registry_candidates("command", "p17-tp-ext", NULL)) registry_remove(r$id))
   expect_identical(as.list(reg[reg$name == "p17-tp-ext", c("source", "rank")]),
                    list(source = "project", rank = 1L))
 })

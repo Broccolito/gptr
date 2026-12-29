@@ -4,6 +4,7 @@ Anthropic
 Anthropic's
 api
 Backgrounding
+Baranzini
 bidi
 Biorouter
 Biorouter's
@@ -64,6 +65,8 @@ keyring
 KiB
 knitr
 lifecycle
+LLM
+LLMs
 LM
 loopback
 MCP
@@ -112,8 +115,8 @@ restorable
 Resumable
 reticulate
 revalidation
-Rgui
 RGui
+Rgui
 Rscript
 RStudio
 RStudio's
@@ -127,6 +130,8 @@ scrollback
 SDK
 serializable
 SessionStart
+SHA
+sha
 SigV
 srcrefs
 stderr
@@ -142,6 +147,7 @@ tidyllm
 tokenizer
 TTL
 TypeSafe
+UCSF
 UI
 unactivated
 unapplied
@@ -158,6 +164,7 @@ untrusted
 unvisited
 uv
 validator
+Vercel
 vLLM
 Wanjun
 Wason
