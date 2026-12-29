@@ -61,6 +61,13 @@ so its changes are listed here.
   privately with **Report a vulnerability** on the repository's Security tab, not in a public
   issue.
 
+## Permissions
+
+* Extracting an archive or copying files into the project folder no longer asks in `auto`: only
+  deleting the folder itself is critical.
+* Code that uses a column named `q`, such as `subset(df, q < 0.05)`, is no longer refused as a
+  call to `q()`.
+
 ## Releases and guides
 
 * The R package and its MCP bridge share one version number, and a fix updates the current

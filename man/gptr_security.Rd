@@ -31,7 +31,8 @@ changes files and objects without asking, and gptr asks only for level-4 actions
 deleting the project directory or a file outside the project, where a system temporary
 directory such as \verb{/tmp} counts as outside, moving R's working directory out of the project, or
 changing gptr's own configuration) and for reads of registered secrets. The static classifier
-that sets these levels is advisory, not a security boundary (see below). In \code{manual}, actions
+that sets these levels is advisory, not a security boundary (see below). Writing into a folder
+(\code{unzip()}, \code{file.copy()}) has the level of the files written there. In \code{manual}, actions
 that the classifier labels read-only run without asking; every other action it recognizes,
 including a change to a file or an object, asks first with a one-line prompt. \code{edits} also
 allows file edits inside the project and still asks before R code that is not known to be

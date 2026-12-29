@@ -11736,3 +11736,20 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Amends: INFRA-25 (the final text parsed as JSON).
 - Contract-visible: 04's `.opts$returns`.
 - Tests: test-agent-run.
+
+## D-435 - A write into a directory has the class of a file in it (2026-12-28)
+- Rule: in `risk_target()` the class `critical` (the project, home, tempdir(), a drive root) holds
+  only for a delete. A read or a write of such a directory has the class of a file inside it, so
+  `unzip("a.zip")` in the project is level 2, into home or `/` level 3. `untar()` and `unzip()`
+  read as plain writes; only `list = TRUE` without `tar =`, `unzip =` or `extras =` is a read.
+  An unattended denial shows `format(risk)`.
+- Replaces: the special cases of PRs #150, #151, #153 and #155.
+- Accepted loss: `untar(f, tar = "<command>")` is a level-2 write; `chmod -R` on the project runs
+  in `auto`.
+- Tests: test-perm-classify, test-perm-gate, test-agent-dispatch.
+
+## D-436 - A bare q is a column, not a call (2026-12-28)
+- Rule: `eval_guard()` flags `q` and `quit` where they are called, looked up as a function or given
+  another name (`g = q`), not as any other value.
+- Amends: IC-67.
+- Tests: test-eval-guard, test-eval-core.
