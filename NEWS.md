@@ -58,7 +58,7 @@
   `tool_result` hooks now run for its calls, and a harness's `require` rules count them.
 * The `read` tool asks before it reads a `.env` file or gptr's saved keys, as `readLines()` does,
   also for an agent that uses gptr's MCP server. In `auto` it did not.
-* A secret file is recognised in any case: `system("cat server.PEM")` asks as
+* A secret file is recognized in any case: `system("cat server.PEM")` asks as
   `readLines("server.pem")` does.
 
 ## Speed
