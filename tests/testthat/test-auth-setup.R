@@ -870,6 +870,21 @@ test_that("a model whose tool support is unknown is asked about, and the answer 
   expect_named(settings_read("user")$providers, c("vllm", "groq"))
 })
 
+test_that("the choice of a chat model leaves out decision models", {
+  ui = local_setup(list("Skip"), ids = c("clef-flash", "qwen3:1.7b"))
+  shown = NULL
+  pick = ui_scripted_spec(ui)
+  pick$select = function(title, choices, ...) {
+    shown <<- choices
+    1L
+  }
+  withr::local_options(gptr.ui = pick)
+  local_mocked_bindings(gptr_confirm = function(...) TRUE)
+  expect_true(gptr_setup("ollama"))
+  expect_identical(shown, c("qwen3:1.7b", "Skip"))
+  expect_identical(settings_read("user")$model, "ollama/qwen3:1.7b")
+})
+
 test_that("a local Ollama model that is not installed names the command that installs it", {
   local_setup()
   local_ollama_server()

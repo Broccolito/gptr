@@ -405,6 +405,8 @@ setup_choose = function(target, ids, deployment) {
   setting = target$setting
   ref = function(id) paste0(p$id, "/", id)
   kind = if (identical(setting, "model")) "chat" else "System 1"
+  # Ollama lists chat and decision models together
+  ids = Filter(function(id) identical(setup_target(ref(id))$setting, setting), ids)
   now = setting_get(setting)
   best = target$model %||% catalog_get()$defaults[[p$id]][[setting]] %||%
     if (length(p$models)) p$models[[1L]]$id
