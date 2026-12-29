@@ -139,7 +139,8 @@ risk_index_functions = function(tab) {
   globs$fn_re = vapply(globs[["function"]], risk_glob_re, character(1), USE.NAMES = FALSE)
   globs$pkg_re = vapply(globs$package, risk_glob_re, character(1), USE.NAMES = FALSE)
   structure(tab, exact = split(seq_len(nrow(exact)), exact[["function"]]), exact_rows = exact,
-            globs = globs)
+            globs = globs,
+            glob_re = paste(globs$fn_re[globs[["function"]] != "*"], collapse = "|"))
 }
 
 #' Convert a table glob (only `*` is special) to an anchored regular expression
@@ -169,6 +170,8 @@ risk_lookup = function(fn, pkg = NA_character_, tab = risk_table("functions")) {
     }
     if (length(i)) return(lapply(exact, `[`, i[1L]))
   }
+  # without a package only a function glob can match
+  if (is.na(pkg) && !grepl(attr(tab, "glob_re"), fn, perl = TRUE)) return(NULL)
   globs = attr(tab, "globs")
   if (nrow(globs)) {
     cols = setdiff(names(globs), c("fn_re", "pkg_re"))
@@ -197,25 +200,27 @@ risk_lookup = function(fn, pkg = NA_character_, tab = risk_table("functions")) {
 #' path_class() that never fails: NA, a non-string or a path R cannot translate is "unknown"; a
 #' warning never lowers a class (a missing HOME made R_user_dir() warn and deletes level 3, S6)
 #' @noRd
-risk_path_class = function(path, root = project_root()) {
+risk_path_class = function(path, root = project_root(), context = path_class_context(root)) {
   if (!is.character(path) || length(path) != 1L || is.na(path)) return("unknown")
-  tryCatch(suppressWarnings(path_class(path, root)), error = function(e) "unknown")
+  tryCatch(suppressWarnings(path_class(path, root, context)), error = function(e) "unknown")
 }
 
 #' An empty flags data frame
 #' @noRd
 risk_flags_empty = function() {
-  data.frame(call = character(), fn = character(), level = integer(), category = character(),
-             path = character(), path_class = character(), stringsAsFactors = FALSE)
+  chr = character()
+  list2DF(list(call = chr, fn = chr, level = integer(), category = chr, path = chr,
+               path_class = chr))
 }
 
-#' Flag rows (vectorised)
+#' Flag rows (vectorised); data.frame() only recycles, or refuses, unequal lengths
 #' @noRd
 risk_flags_row = function(call, fn, level, category, path = NA_character_,
                           path_class = NA_character_) {
-  data.frame(call = as.character(call), fn = as.character(fn), level = as.integer(level),
-             category = as.character(category), path = as.character(path),
-             path_class = as.character(path_class), stringsAsFactors = FALSE)
+  x = list(call = as.character(call), fn = as.character(fn), level = as.integer(level),
+           category = as.character(category), path = as.character(path),
+           path_class = as.character(path_class))
+  if (all(lengths(x) == 1L)) list2DF(x) else data.frame(x, stringsAsFactors = FALSE)
 }
 
 #' Bind flag data frames, dropping exact duplicates
@@ -341,7 +346,7 @@ risk_glob_match = function(g, names) {
 #' `dirs` (NA: one the shell computes); a directory written or deleted whole is control when
 #' P01 guards one of its children
 #' @noRd
-risk_target = function(w, op, root, dirs = root) {
+risk_target = function(w, op, root, dirs = root, context = path_class_context(root)) {
   w = sub("^file://", "", w)
   w = sub("^\\$(HOME\\b|\\{HOME\\})", "~", w, perl = TRUE)
   if (tolower(w) %in% risk_null_paths) return(list(pc = "console", level = 0L, secret = FALSE))
@@ -363,19 +368,19 @@ risk_target = function(w, op, root, dirs = root) {
   below = function(x) if (startsWith(x, pre)) substring(x, nchar(pre)) else x
   for (p in paths) {
     if (identical(p, "")) next
-    pc = if (is.na(p)) "unknown" else risk_path_class(p, root)
+    pc = if (is.na(p)) "unknown" else risk_path_class(p, root, context)
     if (identical(op, "delete") && !is.na(p)) pc = risk_wipe_class(p, root) %if_na% pc
     if (!identical(op, "read") && !is.na(p) && !identical(pc, "control")) {
       kids = file.path(p, risk_guard_children)
       # one call for all; when it fails, each child alone, so a control one is still seen
-      kids = tryCatch(suppressWarnings(path_class(kids, root)),
-                      error = function(e) vapply(kids, risk_path_class, "", root = root))
+      kids = tryCatch(suppressWarnings(path_class(kids, root, context)),
+                      error = function(e) vapply(kids, risk_path_class, "", root, context))
       if (any(kids == "control")) pc = "control"
     }
     if (identical(pc, "critical") && !identical(op, "delete")) {
       # a directory read or written into has its files' class; join with one "/", as
       # file.path("/", "x") is "//x", a UNC path on Windows
-      pc = risk_path_class(paste0(sub("[/\\\\]+\\z", "", p, perl = TRUE), "/x"), root)
+      pc = risk_path_class(paste0(sub("[/\\\\]+\\z", "", p, perl = TRUE), "/x"), root, context)
     }
     lv = risk_op_level(pc, op)
     sec = identical(op, "read") && !is.na(p) &&
@@ -2450,8 +2455,9 @@ risk_fold = function(x, known = NULL, masked = NULL) {
 #' The class of one literal path read, written or deleted by a call of `category`, a relative
 #' one in each of `dirs`
 #' @noRd
-risk_path_cls = function(p, category, root, dirs = root) {
-  risk_target(p, switch(category, read = "read", file_delete = "delete", "write"), root, dirs)$pc
+risk_path_cls = function(p, category, root, dirs = root, context = path_class_context(root)) {
+  op = switch(category, read = "read", file_delete = "delete", "write")
+  risk_target(p, op, root, dirs, context)$pc
 }
 
 #' The worst of several path classes
@@ -2556,10 +2562,11 @@ risk_bound = function(exprs) {
 
 #' The one parse walk (IC-31): list(flags, targets, sizes, calls, values); `values` names the
 #' functions used as values (in a function slot or an assignment), whose arguments it cannot see;
-#' `masked` names the helpers the code that calls this code binds
+#' `masked` names the helpers the code that calls this code binds; `context` is made when the
+#' first path is classed
 #' @noRd
 risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd = getwd(),
-                     masked = NULL) {
+                     masked = NULL, context = path_class_context(root)) {
   on.exit(assign("envir", NULL), add = TRUE)
   flags = list()
   sizes = numeric()
@@ -2620,7 +2627,8 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
   # A user function's code, read one level deeper (FALSE when too deep), with its calls and files.
   read_user = function(code, label, ctx) {
     if (depth <= 0L) return(FALSE)
-    s = risk_scan(as.expression(list(code)), envir, root, depth - 1L, masked = masked)
+    s = risk_scan(as.expression(list(code)), envir, root, depth - 1L, masked = masked,
+                  context = context)
     add_rows(s$flags, ctx, prefix = label)
     add_call(s$calls$fn, s$calls$package, rep(ctx$line, nrow(s$calls)))
     add_tg("files", s$targets$files)
@@ -2732,12 +2740,12 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
       # a relative path is in the project before any move, then where R is (NA: one the code
       # computes)
       dirs = if (identical(attr(known, "wd"), attr(known, "wd0"))) root else attr(known, "wd")
-      cls = vapply(w, risk_path_cls, character(1), category, root, dirs)
+      cls = vapply(w, risk_path_cls, character(1), category, root, dirs, context)
       pc = if (is.null(v)) "unknown" else if (!length(w)) "console" else risk_cmd_worst(cls)
       lv = risk_path_level(category, level, pc)
       # T1: a read of a secret file is 3
       sec = category == "read" &&
-        any(vapply(w, function(x) risk_target(x, "read", root)$secret, logical(1)))
+        any(vapply(w, function(x) risk_target(x, "read", root, root, context)$secret, NA))
       if (sec) lv = max(lv, 3L)
       if (!is.null(v) && category %in% c("file_write", "file_delete", "network")) {
         add_tg("files", w)

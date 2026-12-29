@@ -2175,17 +2175,33 @@ test_that("a scan reads the risk table once; guard children are classed in one c
   expect_identical(n(), c(risk_table = 1L))
   sizes = integer()
   class_of = path_class
-  local_mocked_bindings(path_class = function(path, root) {
+  local_mocked_bindings(path_class = function(path, root, ...) {
     sizes <<- c(sizes, length(path))
-    class_of(path, root)
+    class_of(path, root, ...)
   })
   expect_identical(risk_target("a.csv", "write", root)$pc, "workspace")
   expect_identical(sizes, c(1L, length(risk_guard_children)))
   # when that call fails, a control child is still seen
-  local_mocked_bindings(path_class = function(path, root) {
-    if (length(path) > 1L) stop("too long") else class_of(path, root)
+  local_mocked_bindings(path_class = function(path, root, ...) {
+    if (length(path) > 1L) stop("too long") else class_of(path, root, ...)
   })
   expect_identical(risk_target(".git", "write", root)$pc, "control")
+})
+
+test_that("a scan makes the context of its path classes once, and only for a path (D-473)", {
+  root = local_project()
+  n = local_calls("path_class_context")
+  env = list2env(list(put = function(x) writeLines(x, "c.txt")), parent = baseenv())
+  risk_classify_r("x = 1:3\nmean(x)", env, root)
+  expect_identical(n(), c(path_class_context = 0L))
+  code = "a = readLines('a.txt')\nwriteLines(a, 'b/')\nput(a)\nunlink('b', recursive = TRUE)"
+  risk_classify_r(code, env, root)
+  expect_identical(n(), c(path_class_context = 1L))
+})
+
+test_that("flag rows keep data.frame()'s refusal of missing cells", {
+  expect_identical(risk_flags_row(c("a", "b"), "f", 1:2, "read")$fn, c("f", "f"))
+  expect_error(risk_flags_row("a", character(), 1L, "read"), "differing number of rows")
 })
 
 test_that("a secret file is one in any case, in R code, a target and shell text (D-472)", {

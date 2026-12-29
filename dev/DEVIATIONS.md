@@ -11788,3 +11788,10 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Contract-visible: shell text or a read target that names a secret file in another case is
   level 3, on Linux too.
 - Tests: test-perm-classify.
+
+## D-473 - The work left after the speed pass (2026-12-29)
+- Rule: as D-470. `risk_scan()` makes the context of its path classes (`path_class_context()`, eight
+  resolved paths) once, when it meets a path, and hands it to `path_class()`.
+- `fingerprint_sample()` hashes the bits of the 64 numbers it samples: an edit in place below the
+  15th digit is now seen. Strings are still compared as text.
+- Tests: test-perm-classify, test-utils-hash.
