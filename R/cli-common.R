@@ -146,8 +146,7 @@ pcli_native = function(cli, path) {
 #' @noRd
 pcli_refuse_shim = function(cli, shim) {
   pcli_record(cli, path = NA_character_, error = "shim refused")
-  gptr_abort(paste0("gptr does not run ", shim, ": cmd.exe re-parses the arguments of a ",
-                    ".cmd or .bat shim, and gptr runs only native executables. ",
+  gptr_abort(paste0("gptr runs only native executables, and ", shim, " is a .cmd or .bat shim. ",
                     pcli_install_hint[[cli]]),
              "cli_missing", cli = cli)
 }
@@ -538,8 +537,7 @@ pcli_coach_preflight = function(cli, refuse) {
     }
     if (v > least) {
       gptr_inform(paste0("Coaching was tested with the ", cli, " CLI ", least, "; yours is ",
-                         version, ". gptr checks every session and stops one that fails a ",
-                         "check."), "notice", .once = paste0("coach_cli:", cli, ":", version))
+                         version, "."), "notice", .once = paste0("coach_cli:", cli, ":", version))
     }
     cli
   }, gptr_error = fail)

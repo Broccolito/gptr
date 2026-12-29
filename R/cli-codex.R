@@ -155,9 +155,8 @@ pcli_codex_route = function(cfg) {
     if (login(v)) held = c(held, k) else out = c(out, "-c", paste0(k, "=", pcli_toml(v)))
   }
   if (length(held)) {
-    gptr_inform(paste0("gptr leaves the ", paste(held, collapse = ", "), " of your Codex model ",
-                       "provider ", id %||% "openai", " off the codex command line, where other ",
-                       "users of this computer could read them; give a key through env_key or ",
+    gptr_inform(paste0("Not passed to codex: the ", paste(held, collapse = ", "), " of your Codex ",
+                       "provider ", id %||% "openai", ". Give a key through env_key or ",
                        "env_http_headers in your Codex config."), "notice",
                 .once = paste0("codex_route:", id))
   }
@@ -246,11 +245,9 @@ pcli_codex_hooks = function(role, dir) {
   win = pcli_is_windows()
   if (win) {
     paths = pcli_cmd_paths(paths) %||%
-      gptr_abort(paste0("gptr cannot coach on Codex here: Codex runs gptr's hook through ",
-                        "PowerShell or cmd.exe, and a path it needs (R, an R library or the ",
-                        "session's temporary folder) holds a space or a sign they read and has ",
-                        "no short (8.3) name. Move it to a path without them, or set TMPDIR to ",
-                        "one."),
+      gptr_abort(paste0("gptr cannot coach on Codex here: a path it needs (R, an R library or the ",
+                        "temporary folder) has a space or special character and no short (8.3) ",
+                        "name. Move it, or set TMPDIR."),
                  "model_refused", reason = "cli_preflight", cli = "codex")
   }
   argv = c(paths[[1L]], "--vanilla", "--default-packages=base", paths[[2L]], role,
@@ -395,8 +392,8 @@ pcli_codex_windows_ready = function(path) {
 pcli_codex_sandbox = function(mode, path) {
   if (!mode %in% c("auto", "yolo")) return("read-only")
   if (pcli_is_windows() && !pcli_codex_windows_ready(path)) {
-    gptr_warn(paste0("Codex's Windows sandbox is not ready, so the codex route runs read-only. ",
-                     "Set the sandbox up with the Codex CLI to let Codex edit files itself."),
+    gptr_warn(paste0("Codex's Windows sandbox is not set up, so codex runs read-only. Set it up ",
+                     "with the Codex CLI."),
               "cli_sandbox", .once = "cli_sandbox_windows")
     return("read-only")
   }
@@ -800,9 +797,9 @@ pcli_codex_warn = function(changed, earlier = FALSE) {
   } else {
     paste0("could not check its control files after ", turn, " (", why, ")")
   }
-  gptr_warn(paste0("gptr ", what, ". Changed project settings, MCP servers, extensions and ",
-                   "agents stay untrusted until you confirm them; review the project's R ",
-                   "startup files and git hooks before you restart R."), "cli_sandbox")
+  gptr_warn(paste0("gptr ", what, ". Changes to what gptr loads stay untrusted until you confirm ",
+                   "them. Check the project's R startup files and git hooks before restarting R."),
+            "cli_sandbox")
   invisible(changed)
 }
 

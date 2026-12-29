@@ -442,8 +442,7 @@ bridge_script_argv = function(path, args, interpreter = NULL) {
   if (length(hits)) return(bridge_interpreter_argv(hits[[ext]] %||% hits[[1L]], path, args))
   prefix = bridge_shebang(path)
   if (!is.null(prefix)) return(c(prefix, path, args))
-  gptr_abort(c("No interpreter is registered for this script's extension and it has no #! line.",
-               "Pass interpreter = (a registered interpreter name or a program)."),
+  gptr_abort("No interpreter is known for this script. Pass interpreter = \"<program>\".",
              "invalid_argument", arg = "interpreter",
              expected = "a registered interpreter name or a program")
 }

@@ -55,9 +55,9 @@ test_that("billing removal is a typed neutral notice with unchanged filtering an
     expect_identical(x$err, character())
     expect_length(x$out, 1L)
     # the child's environment only: R's own keeps them (live pass)
-    expect_match(x$out, paste0("from the environment the ", sub("^cli-", "", profile),
-                               " CLI runs in, not from R's"), fixed = TRUE)
-    expect_match(x$out, "switch it to API billing or to another account", fixed = TRUE)
+    expect_match(x$out, paste0("The ", sub("^cli-", "", profile), " CLI runs without "),
+                 fixed = TRUE)
+    expect_match(x$out, "switch it to API billing or another account", fixed = TRUE)
     expect_false(any(grepl("FAKE-BILLING-VALUE", x$out, fixed = TRUE)))
     expect_false(any(vars %in% names(x$value)))
     expect_identical(x$value[["MY_PLAIN_SETTING"]], "synthetic-safe")
