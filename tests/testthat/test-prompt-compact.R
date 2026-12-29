@@ -687,6 +687,40 @@ test_that("a prompt too long by itself ends the overflow retries of a checkpoint
   expect_lte(length(reqs), 4L)
 })
 
+test_that("peter$compact() compacts before the next request and the run goes on (D-464)", {
+  skip_on_cran()
+  local_project()
+  x = compact_session(list(fake_tool("r", code = "a = 1\npeter$compact('keep a')"),
+                           "## Goal\n- a", fake_tool("r", code = "a = a + 1"), "a is 2"))
+  s = x$s
+  session_run(s, msg_user("count"))
+  expect_length(compactions(s), 1L)
+  expect_identical(compactions(s)[[1L]]$details$reason, "manual")
+  reqs = fake_requests(x$fake)
+  expect_length(reqs, 4L)
+  expect_match(paste(vapply(reqs[[2L]]$messages, msg_text, ""), collapse = "\n"),
+               "Compaction comes before the next model request.", fixed = TRUE)
+  expect_match(reqs[[2L]]$last_user, "Focus: keep a", fixed = TRUE)
+  expect_identical(reqs[[3L]]$last_user, paste0(prompt_text("checkpoint_continue"), "count"))
+  expect_identical(s$text, "a is 2")
+  expect_identical(session_home(s)$a, 2)
+})
+
+test_that("a sub-agent compacts its own conversation; outside a run there is nothing to do", {
+  skip_on_cran()
+  local_project()
+  x = compact_session(list(fake_tool("r", code = "kid = peter('look')"),
+                           fake_tool("r", code = "peter$compact()"), "## Goal\n- kid", "seen",
+                           "done"))
+  s = x$s
+  session_run(s, msg_user("delegate"))
+  expect_identical(s$text, "done")
+  expect_length(compactions(s), 0L)
+  expect_length(compactions(session_home(s)$kid), 1L)
+  expect_match(as.character(peter$compact()), "nothing to compact", fixed = TRUE)
+  expect_error(peter$compact(1), class = "gptr_error_invalid_argument")
+})
+
 # ---- Task 13 adaptations ------------------------------------------------------------------------
 
 test_that("compaction events carry the event envelope of contract 4.5", {

@@ -11787,3 +11787,15 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   compaction's usage stays known.
 - Amends: report 02 sections 2.8 to 2.9 (C-33), IC-74's sum of checkpoint usage; architecture 6.11.
 - Tests: test-prompt-compact, test-agent-run.
+
+## D-464 - The agent compacts with peter$compact(focus) (2026-12-28)
+- Rule: the member sets the session's `compact_asked`; `run_compact_check()` takes it before the
+  next request, with the reason `"manual"` and the focus, whatever the size of the conversation. The
+  run goes on from the checkpoint. On a CLI route a run is one request, so it comes before the next
+  prompt. In a sub-agent it compacts the sub-agent. Without a run it changes nothing and says so.
+- Harmless: risk level 0, allowed in plan mode, never recorded.
+- `compact_checkpoint()` yields a manual request too when a run asked for it (`compact_defer`).
+- The `<r_session>` helpers line names it in one sentence of about 25 tokens.
+- Contract-visible: 04 section 9.4, IC-48; 03 sections 4.2, 6.11, 7.3.
+- Tests: test-prompt-compact, test-cli-claude, test-perm-classify, test-tool-namespace,
+  test-northstar.

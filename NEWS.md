@@ -36,6 +36,8 @@
 * gptr compacts a conversation at 60% of the model's context window or at 200,000 tokens,
   whichever comes first. `gptr_config(compact_at = c(0.6, 200000))` takes shares of the window and
   numbers of tokens; `Inf` is never. The option `gptr.compact_cold_min` is gone.
+* Peter can compact its own conversation with `peter$compact(focus)`, for example after a phase of
+  the work. The run goes on afterwards.
 * Compacting works for a conversation that is longer than the model's context window, for example
   after a change to a smaller model. It wrote no summary before.
 

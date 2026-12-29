@@ -729,6 +729,7 @@ evaluation without binding anything in the user's environment; recorded code kee
 | `script` | `peter$script(path, args = character(), interpreter = NULL, ...)` | `gptr_cmd` |
 | `bg`, `jobs` | `peter$bg(cmd, name = NULL, stdin = FALSE, merge = TRUE)`, `peter$jobs(kill = FALSE)` | `gptr_job` environment (`$read()`, `$wait(timeout, until)`, `$write()`, `$kill()`, `$status()`) |
 | `out` | `peter$out(id, stream = c("stdout", "stderr"), lines = NULL)` | full text of a truncated result (ids appear in truncation notices; session store, then the spill file); `record = FALSE` |
+| `compact` | `peter$compact(focus = NULL)` | asks for a compaction before the running session's next request; the run goes on; `record = FALSE` [D-464] |
 | `py` | `peter$py(code, name = NULL, max_rows = 10L)` | `gptr_py` (`$value` converts to R); reticulate (Suggests) |
 | `sql` | `peter$sql(query, name = NULL, con = NULL, n = 10L)` | data frame (all rows); prints dims + `n` rows; duckdb registration of named frames, else the DBI connection in scope |
 | `knit` | `peter$knit(engine, code)` | output of a knitr engine; the shell engines run through `peter$sh()` [IC-67] |
@@ -982,6 +983,7 @@ reactor holds a running session strongly until it settles.
 | `listeners` | session-scoped hooks (never copied by fork) |
 | `store` | the file path and lock `<file>.lock/pid` only; entries are appended open-append-close, so no R connection outlives a gptr call [IC-59] |
 | `out`, `mcp_token` | the session's `peter$out()` store; the MCP bearer token bound to this session [IC-58, IC-71] |
+| `compact_asked` | the focus of a `peter$compact()` call, until the next request takes it [D-464] |
 | `background`, `ctx` | background handle (experimental); the `ctx` object handed to handlers |
 
 **Accessors** (`$.gptr_session`, `[[`, `.DollarNames`): `text`, `value`, `values`, `usage`, `cost`,
@@ -1967,7 +1969,9 @@ after a threshold compaction the next one waits until the context grew by 20% of
 tool-output budget: the CLI compacts its own conversation; `/compact` still runs, and the next turn
 starts a fresh CLI conversation from its checkpoint [D-203]. A compaction during a foreground run
 prints one dim line with its before and after token counts [D-202]; `/compact` reports the same
-counts (`compacted · 5.7k to 3.2k tokens`, dim as the status line) [D-245].
+counts (`compacted · 5.7k to 3.2k tokens`, dim as the status line) [D-245]. The agent asks for a compaction
+with `peter$compact(focus)`; it runs before the next request of the same run, or before the next prompt on
+a CLI route [D-464].
 
 ### 6.12 Evaluator [12 §3-4]
 
@@ -2569,7 +2573,7 @@ The r tool runs code in the environment peter() was called from. Objects you cre
 - Do not overwrite or rm() existing user objects unless asked; create new names instead. Use tempfile() for scratch files.
 - Compose: combine loops, branches and helpers in one r call, then print a small result. Use = for assignment and |> for pipes.
 - Source with source(path, local = TRUE).
-- Helpers are R functions on the peter object and return R values: peter$grep(pattern, path), peter$find(pattern, path, sort), peter$ls(path), peter$describe(x). peter$search("words") and peter$help(name) find more.
+- Helpers are R functions on the peter object and return R values: peter$grep(pattern, path), peter$find(pattern, path, sort), peter$ls(path), peter$describe(x). peter$search("words") and peter$help(name) find more. peter$compact(focus) replaces the conversation so far by a checkpoint, for example after a phase.
 - Long output is cut to its head and tail; the notice names peter$out(id) for the rest. Use peter$out(), peter$help(), peter$search() and peter$plot() only with record = false.
 - There is no shell tool. Run programs from R: peter$sh(c("git", "status")) (argv, no shell) or peter$sh("cmd | filter"); peter$script(path); peter$bg(cmd) for long jobs. Assign results and print only what you need.
 - Other languages: peter$py(code); peter$sql(query, name = df); peter$knit(engine, code).

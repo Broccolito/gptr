@@ -267,8 +267,8 @@ spec_tokens = function(spec) {
 #' Member and namespace names reserved for built-ins and MCP (IC-37, contract 9.4)
 #' @noRd
 ext_reserved_members = c("read", "write", "edit", "grep", "find", "ls", "help", "search",
-                         "describe", "plot", "out", "sh", "script", "bg", "jobs", "py", "sql",
-                         "knit", "app", "mcp")
+                         "describe", "plot", "out", "compact", "sh", "script", "bg", "jobs",
+                         "py", "sql", "knit", "app", "mcp")
 
 #' Names of un-namespaced, non-hidden tool records with a `fun` (the peter$ members, IC-37)
 #' @noRd

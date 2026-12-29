@@ -798,7 +798,8 @@ fork overlay; never a function frame), `run` (`gptr_run` or `NULL`), `listeners`
 0), `store` (`gptr_store`: the file path and lock only; no open connection, IC-59), `ctx` (`gptr_ctx`), `memo`
 (environment: serialised entry JSON by `<entry id>|<api>|<same model>`), `adapter` (environment: per-provider live
 state, e.g. the claude child), `background` (list or `NULL`), `lock` (chr path), `out` (the session's `peter$out()`
-store, IC-71), `mcp_token` (the MCP bearer token bound to this session, IC-58).
+store, IC-71), `compact_asked` (`list(focus)` once `peter$compact()` asked, until the next request, D-464),
+`mcp_token` (the MCP bearer token bound to this session, IC-58).
 
 **Accessors** (`$.gptr_session`, `[[.gptr_session`; unknown names signal `gptr_error_unknown_member` listing
 the valid names):
@@ -3705,6 +3706,7 @@ the remaining `r` budget when called inside `r`; a print that must cut shows a l
 | `describe` | P10 | `peter$describe(x, budget = 150L)` | `gptr_describe(x, budget)`; `record = FALSE` | 0 |
 | `plot` | P10 | `peter$plot(which = NULL, width = 1000L, height = 700L)` | attaches the current device's plot (or stored plot `which`, IC-67) at that size to the running `r` result (about 900 tokens); `invisible(NULL)`; `record = FALSE` | 0 |
 | `out` | P10 (only owner, IC-36) | `peter$out(id, stream = c("stdout", "stderr"), lines = NULL)` | chr (the stored full text from the session store, the process store or the spill file, or `lines` of it); `record = FALSE` | 0 |
+| `compact` | P10 | `peter$compact(focus = NULL)` | chr (what happens next); asks for a compaction with reason `manual` before the running session's next request (a CLI route: before the next prompt); without a run it changes nothing; `record = FALSE` [D-464] | 0 |
 | `sh` | P22 | `peter$sh(cmd, input = NULL, wd = ".", timeout = 120, env = NULL, merge = FALSE, check = FALSE, max_tokens = NULL)` (`cmd` chr: length > 1 = argv without a shell; length 1 = a command line through `shell_resolve()` when it has shell syntax) | `gptr_cmd` | command classifier (G5 levels), the command read as run in `wd` (a `cd` before it, whose target it reads, and the code a shell or Python runs there; FIX-27 review rounds 3 and 4); computed commands 3 |
 | `script` | P22 | `peter$script(path, args = character(), interpreter = NULL, ...)` | `gptr_cmd` | 3 |
 | `bg` | P22 | `peter$bg(cmd, name = NULL, stdin = FALSE, merge = TRUE)` | `gptr_job` (added to the job table) | 3, or the command classifier's level when higher (D-251); computed commands 3 |
@@ -4915,8 +4917,8 @@ are always context objects (documented). `.opts$images` (req-36): a list of PNG/
   (<expression>)`, and `value=.gptr_value_<block id>` when no other `gptr_return()` left in the code can run after
   it (one in a later top-level expression or inside a function can), so replay recomputes it. Such a call inside
   another expression is kept as written and records no value (IC-46 says so on replay). `record = FALSE` is set
-  for `out`, `plot`, `help`, `search`, `describe`; with a document bound (when `r` has `record`), the `<r_session>`
-  text tells the model to use them only with `record = false` (D-248).
+  for `out`, `plot`, `help`, `search`, `describe`, `compact`; with a document bound (when `r` has `record`), the
+  `<r_session>` text tells the model to use them only with `record = false` (D-248).
 - Plan-mode runs never record code (`record` forced `FALSE`); their block holds one `## Plan: <plans path>`
   comment (`none kept ...` without `.gptr/`, §11.5).
 - An `r` call that stopped part-way (an error, interrupt or timeout) records its first `n_done` top-level

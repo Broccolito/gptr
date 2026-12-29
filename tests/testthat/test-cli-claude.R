@@ -757,6 +757,15 @@ test_that("a rewind stops an unbudgeted claude child that lives across runs", {
   argv = fake_argv(f)
   expect_length(argv, 3L)
   expect_false("--resume" %in% argv[[3]])
+  # a compaction the agent asked for in this turn comes before the next prompt (D-464)
+  live = session_live(s)
+  live$compact_asked = list(focus = "the flag")
+  s |> peter("And again")
+  argv = fake_argv(f)
+  expect_length(argv, 4L)
+  expect_false("--resume" %in% argv[[4]])
+  expect_match(first_user_text(fake_log(f, "stdin"), fake_pids(f)[4L]), "<checkpoint n=\"2\"",
+               fixed = TRUE)
 })
 
 test_that("the claude argv of a peter() call equals architecture 8.3", {

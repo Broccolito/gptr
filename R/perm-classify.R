@@ -3256,7 +3256,9 @@ risk_member_flags = function(member, e, root, known = NULL, masked = NULL) {
                           if (write && pc == "control") "control" else
                             if (write) "file_write" else "read", p %||% NA_character_, pc))
   }
-  if (member %in% c("help", "search", "describe", "plot", "out")) return(row(0L, "read"))
+  if (member %in% c("help", "search", "describe", "plot", "out", "compact")) {
+    return(row(0L, "read"))
+  }
   if (member == "jobs") return(row(if (isFALSE(risk_arg(a, "kill", 1L) %||% FALSE)) 0L else 3L))
   if (startsWith(member, "mcp$") || member %in% c("script", "app")) return(row(3L))
   code = switch(member, sh = , bg = fold(risk_arg(a, "cmd", 1L)),
@@ -3297,7 +3299,7 @@ on_load(ext_service_set("risk.classify", risk_classify, provided_by = "P11",
 
 # peter$ members that plan mode accepts when their own classification is level 0.
 risk_plan_members = c("read", "grep", "find", "ls", "help", "search", "describe", "out", "plot",
-                      "sh", "sql", "jobs")
+                      "compact", "sh", "sql", "jobs")
 
 #' Static targets of R code (the parse walk shared with the checkpointer, IC-31)
 #'

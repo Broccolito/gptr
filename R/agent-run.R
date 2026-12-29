@@ -1479,12 +1479,16 @@ run_condition = function(run, msg, cls, message = NULL, ...) {
 
 # ---------------------------------------------------------------------------- compaction, budgets
 
-#' Threshold compaction at a request boundary (compact.should), or the pending compaction after a
-#' silent overflow; a router session is asked for the compaction model first (IC-69)
+#' Compaction at a request boundary: the agent's own (`peter$compact()`), the pending one after a
+#' silent overflow, or the threshold's (compact.should); a router session is asked for the
+#' compaction model first (IC-69)
 #' @noRd
 run_compact_check = function(run) {
   s = run$shell
-  reason = run$pending_compact
+  live = session_live(s)
+  asked = live$compact_asked
+  live$compact_asked = NULL
+  reason = if (is.null(asked)) run$pending_compact else "manual"
   run$pending_compact = NULL
   if (is.null(reason) && ext_service_has("compact.should")) {
     should_fun = ext_service_get("compact.should")
@@ -1493,12 +1497,12 @@ run_compact_check = function(run) {
   }
   if (is.null(reason) || !ext_service_has("compact.run")) return(invisible(FALSE))
   if (startsWith(session_data(s)$model, "router:")) run_route(run, "compaction")
-  invisible(run_compact(run, reason))
+  invisible(run_compact(run, reason, asked$focus))
 }
 
 #' Compact the run's session (`compact.run`): TRUE when it did; a failure is a diagnostic
 #' @noRd
-run_compact = function(run, reason) {
+run_compact = function(run, reason, focus = NULL) {
   prior = run$compact_defer
   run$compact_defer = TRUE
   on.exit({
@@ -1506,7 +1510,7 @@ run_compact = function(run, reason) {
   }, add = TRUE)
   result = tryCatch(list(ok = TRUE, value = {
     if (is.null(run$compact_pending)) {
-      ext_service_get("compact.run")(run$shell, reason)
+      ext_service_get("compact.run")(run$shell, reason, focus)
     } else {
       run$compact_pending$poll()
     }

@@ -125,7 +125,7 @@ print.gptr_text = function(x, ...) {
 # ---- member closures (contract sections 5.3 and 7.10) --------------------------------------------
 
 ns_builtin_members = c("read", "write", "edit", "grep", "find", "ls", "help", "search", "describe",
-                       "plot", "out")
+                       "plot", "out", "compact")
 ns_reserved = c(ns_builtin_members, "sh", "script", "bg", "jobs", "py", "sql", "knit", "app", "mcp")
 
 # Namespace providers registered by later plans (`mcp`, P18), and names already refused (one
@@ -1235,6 +1235,20 @@ member_out = function(id, stream = c("stdout", "stderr"), lines = NULL) {
   new_gptr_text(out_get(id, stream = stream, lines = lines, session = live))
 }
 
+#' `peter$compact(focus = NULL)`: ask for a compaction before the next request of the running
+#' session (run_compact_check()), or before the next prompt on a CLI route (D-464)
+#' @noRd
+member_compact = function(focus = NULL) {
+  check_string(focus, "focus", null = TRUE)
+  s = ns_current_session()
+  live = if (!is.null(s)) session_live(s)
+  if (is.null(live$run)) {
+    return(new_gptr_text("No agent is running here, so there is nothing to compact."))
+  }
+  live$compact_asked = list(focus = focus)
+  new_gptr_text("Compaction comes before the next model request.")
+}
+
 #' `peter$read(path, offset = NULL, limit = NULL)`: a `gptr_lines` value; an image is attached to
 #' the running `r` result
 #' @noRd
@@ -1650,7 +1664,8 @@ tool_write_guidelines = "Use write only for new files or complete rewrites."
 r_session_helpers_text = paste(
   "- Helpers are R functions on the peter object and return R values: peter$grep(pattern, path),",
   "peter$find(pattern, path, sort), peter$ls(path), peter$describe(x). peter$search(\"words\") and",
-  "peter$help(name) find more."
+  "peter$help(name) find more. peter$compact(focus) replaces the conversation so far by a",
+  "checkpoint, for example after a phase."
 )
 #' The record = false sentence only with a document bound, when `r` has `record` (r_schema())
 #' @noRd
@@ -1715,9 +1730,18 @@ tool_out_schema = tool_obj(
                description = "Line numbers to return")
 )
 
+tool_compact_description = paste(
+  "Replace the conversation so far by a checkpoint, for example after a phase of the work. It",
+  "comes before the next model call, and the run goes on from the checkpoint."
+)
+tool_compact_schema = tool_obj(
+  character(),
+  focus = tool_prop("string", "What the checkpoint should keep above all")
+)
+
 #' The tool specs of builtin:tools: one spec per capability, with a direct and a member form for
-#' read, edit, write, grep, find and ls (IC-37), and the members help, search, describe, plot and
-#' out (`record = FALSE`, IC-48)
+#' read, edit, write, grep, find and ls (IC-37), and the members help, search, describe, plot,
+#' out and compact (`record = FALSE`, IC-48)
 #' @noRd
 tool_builtin_specs = function() {
   ro = list(read_only = TRUE)
@@ -1764,7 +1788,10 @@ tool_builtin_specs = function() {
               risk = tool_risk_none, record = FALSE, annotations = ro),
     gptr_tool("out", tool_out_description, parameters = tool_out_schema,
               execute = member_execute(member_out, "out"), fun = member_out, exposure = "r",
-              risk = tool_risk_none, record = FALSE, annotations = ro)
+              risk = tool_risk_none, record = FALSE, annotations = ro),
+    gptr_tool("compact", tool_compact_description, parameters = tool_compact_schema,
+              execute = member_execute(member_compact, "compact"), fun = member_compact,
+              exposure = "r", risk = tool_risk_none, record = FALSE, annotations = ro)
   )
 }
 

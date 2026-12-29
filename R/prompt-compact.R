@@ -823,8 +823,8 @@ compact_checkpoint = function(session, ctx) {
     gptr_abort("Compaction needs a resolvable model.", "internal", detail = "no target")
   }
   run0 = session_live(session)$run
-  defer = isTRUE(run0$compact_defer) && !identical(inp$reason, "manual")
-  ask = compact_ask(session, target, compact_request_text(inp$focus), run0, defer = defer)
+  ask = compact_ask(session, target, compact_request_text(inp$focus), run0,
+                    defer = isTRUE(run0$compact_defer))
   complete = function(ask) {
     if (compact_run_halted(run0)) return(NULL)
     reply = ask$msg
