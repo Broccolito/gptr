@@ -139,6 +139,10 @@ test_that("rules read every code-argument row; dynamic or mixed code gets no rul
     expect_identical(rule_match(list(allow = sug), path_call("read", path))$allow, sug)
     expect_identical(rule_match(list(allow = sug), path_call("read", "/z.R"))$allow, character())
   }
+  # no rule but r(secret:) pre-approves a guarded read
+  guarded = path_call("read", ".env")
+  guarded$risk$secret_guard = TRUE
+  expect_null(rule_suggest(guarded))
 })
 
 test_that("sh: and category: rules see a program given by its path", {

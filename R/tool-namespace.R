@@ -1503,7 +1503,8 @@ tool_path_risk = function(path, write = FALSE) {
   list(level = level, category = category)
 }
 
-#' Risk of a set of paths: `list(level, categories, paths)`
+#' Risk of a set of paths: `list(level, categories, paths, secret_guard)`; reading a .env file or
+#' gptr's credential store (scan_env_file()) needs a person, as in `r` code
 #' @noRd
 tool_paths_risk = function(paths, write = FALSE) {
   paths = as.character(unlist(paths))
@@ -1513,7 +1514,8 @@ tool_paths_risk = function(paths, write = FALSE) {
   }
   rs = lapply(paths, tool_path_risk, write = write)
   list(level = max(vapply(rs, function(r) as.integer(r$level), 0L)),
-       categories = unique(vapply(rs, function(r) r$category, "")), paths = paths)
+       categories = unique(vapply(rs, function(r) r$category, "")), paths = paths,
+       secret_guard = !write && any(scan_env_file(paths)))
 }
 
 #' @noRd

@@ -165,7 +165,8 @@ rule_suggest = function(call) {
   }
   if (name %in% perm_path_tools) {
     path = rule_call_path(call)
-    if (is.na(path) || risk_path_class(call$input$path) == "control") return(NULL)
+    if (is.na(path) || isTRUE(risk$secret_guard) ||
+          risk_path_class(call$input$path) == "control") return(NULL)
     d = if (grepl("^[~/]", path)) "." else dirname(path)
     return(paste0(name, "(", if (d == ".") path else paste0(d, "/**"), ")"))
   }

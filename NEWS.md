@@ -56,6 +56,8 @@
 * An agent that reaches R through gptr's MCP server (Claude Code, Codex, Biorouter, the CLI routes)
   can no longer send a value it read from a secret file over the network in `auto`. The
   `tool_result` hooks now run for its calls, and a harness's `require` rules count them.
+* The `read` tool asks before it reads a `.env` file or gptr's saved keys, as `readLines()` does,
+  also for an agent that uses gptr's MCP server. In `auto` it did not.
 * A secret file is recognised in any case: `system("cat server.PEM")` asks as
   `readLines("server.pem")` does.
 

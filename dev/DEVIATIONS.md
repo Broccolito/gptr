@@ -12078,9 +12078,13 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Rule: `scan_secret_path_re` ignores case itself, so every reader agrees. Two of four did not:
   `system("cat server.PEM")` and `file.info("server.PEM")` were level 0 and
   `readLines("server.PEM")` level 3; on macOS and Windows all name the file `server.pem`.
+- The path tools (`read`, `grep`, `find`, `ls`) carry the same `secret_guard` as `r` code. The direct
+  `read` tool gave a model, or a client of `gptr_mcp_serve()`, the keys in gptr's `auth.json` and in a
+  `.env` in `auto`, which `readLines()` of them did not. A guarded read suggests no `read(...)` rule,
+  as none pre-approves it.
 - Contract-visible: shell text or a read target that names a secret file in another case is
-  level 3, on Linux too.
-- Tests: test-perm-classify.
+  level 3, on Linux too; 9.4 `read`.
+- Tests: test-perm-classify, test-secrets-e2e, test-perm-rules.
 
 ## D-473 - The work left after the speed pass (2026-12-29)
 - Rule: as D-470. `risk_scan()` makes the context of its path classes (`path_class_context()`, eight
