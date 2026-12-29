@@ -1391,6 +1391,13 @@ gateway_s1_args = function(a) {
 route_refuse_s1_args = function(call) {
   arg = gateway_s1_args(call$args)[1L]
   if (is.na(arg)) return(invisible(TRUE))
+  m = call$ids$model
+  if (is.null(m) && is.null(call$session) && is.null(call$args$parallel) &&
+        !length(call$ids$agents) && is.null(model_default("system1"))) {
+    gptr_abort(paste0("`", arg, "` needs a System 1 model, and none is set up. Run ",
+                      "gptr_setup(\"jev\")."),
+               "invalid_argument", arg = arg, expected = "a decision (classifier) model")
+  }
   if (identical(arg, ".opts$system1_images")) {
     gptr_abort(c(paste0("`.opts$system1_images` holds the images of System 1 decisions; this ",
                         "call starts a conversation, which would not send them."),
@@ -1400,7 +1407,6 @@ route_refuse_s1_args = function(call) {
                expected = "a decision (classifier) model, or .opts$images")
   }
   # a model reference nothing resolves is named as unknown, with its suggestions (D-322)
-  m = call$ids$model
   if (is.character(m) && is.na(gateway_model_type(m))) {
     run_model_resolve(m, if (!is.null(call$session)) session_data(call$session)$id)
   }

@@ -11802,7 +11802,8 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Rule: a `peter()` call with a prompt and `choices`, `levels`, `min_confidence`, `uncertain`, a
   `threshold` other than 0.5 or `.opts$system1_images`, without `model =` and without a session, uses
   `model_default("system1")` when there is one, an `emulate:` setting included. The provider's consent is
-  asked as before. Without a default, on a session or with a chat `model =`, the refusal of D-250 stays.
+  asked as before. Without a default the error names `gptr_setup("jev")`. On a session or with a chat
+  `model =`, `agents =` or `parallel =`, the refusal of D-250 stays.
 - Amends: IC-74, D-250.
 - Contract-visible: 04 section 6.1.1.
 - Tests: test-gptr-gateway.

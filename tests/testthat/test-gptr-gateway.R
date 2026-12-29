@@ -1247,6 +1247,16 @@ test_that("System 1 arguments without a model go to the System 1 default (D-442)
   expect_length(fake_requests(chat), 2L)
 })
 
+test_that("System 1 arguments without a System 1 model name the call that sets one up", {
+  local_gw()
+  local_gptr_options(model = "fake/fake-1", system1 = NULL)
+  local_mocked_bindings(model_default = function(role, ...) if (role == "chat") "fake/fake-1")
+  err = expect_error(peter("Is it?", 1:3, choices = c("yes", "no")),
+                     class = "gptr_error_invalid_argument")
+  expect_identical(conditionMessage(err), paste0("`choices` needs a System 1 model, and none is ",
+                                                 "set up. Run gptr_setup(\"jev\")."))
+})
+
 test_that("System 1 arguments with an unknown model name the unknown model (D-322)", {
   local_gw()
   fake = local_fake_provider(list("ok"))
