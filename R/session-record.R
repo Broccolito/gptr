@@ -55,33 +55,40 @@ record_child = function(parent, prompt, k, home, overlay) {
   list(session = s, run = if (mine && file.exists(record_path(file))) record_path(file))
 }
 
-#' Write the whole record of an opened store, unless the `transcript` setting is "off"
+#' Write the whole record of an opened store, unless the `transcript` setting is "off";
+#' `store$record` is its path once it stands
 #' @noRd
 record_open = function(store) {
-  if (!identical(setting_get("transcript"), "off")) store$record = record_path(store$path)
-  if (is.null(store$record)) return(invisible(NULL))
-  dir.create(dirname(store$record), showWarnings = FALSE)
-  record_try({
+  store$record = NULL
+  file = if (!identical(setting_get("transcript"), "off")) record_path(store$path)
+  if (is.null(file)) return(invisible(NULL))
+  record_try(store, {
+    dir.create(dirname(file), showWarnings = FALSE)
     store$seen = new.env(parent = emptyenv())
-    store_write_lines(store$record, record_lines(store$path, store$seen), append = FALSE)
+    store_write_lines(file, record_lines(store$path, store$seen), append = FALSE)
+    store$record = file
   })
 }
 
-#' Append entries to the record of a store
+#' Append entries to the record of a store. record_open() takes over after a rewind that restored
+#' the workspace, when there is no record yet and when the setting is "off", which ends it
 #' @noRd
 record_append = function(store, entries) {
-  if (is.null(store$record)) return(invisible(NULL))
-  if (any(vapply(entries, record_restores, NA))) return(record_open(store))
-  record_try({
+  if (is.null(store$record) || identical(setting_get("transcript"), "off") ||
+      any(vapply(entries, record_restores, NA))) {
+    return(record_open(store))
+  }
+  record_try(store, {
     lines = unlist(lapply(entries, record_entry, seen = store$seen))
     if (length(lines)) store_write_lines(store$record, lines)
   })
 }
 
-#' A record that cannot be written never stops a session
+#' A record that cannot be written never stops a session; the next entry writes it whole
 #' @noRd
-record_try = function(expr) {
-  tryCatch(expr, error = function(e) {
+record_try = function(store, expr) {
+  tryCatch(suppressWarnings(expr), error = function(e) {
+    store$record = NULL
     registry_diagnostic("session", "record", class(e)[1L], conditionMessage(e))
   })
   invisible(NULL)

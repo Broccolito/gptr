@@ -4142,8 +4142,9 @@ minutes while the session is live; a lock is stale when `pid_alive()` (ps) is `F
 holder whose pid and creation time cannot be checked, when its heartbeat is older than 24 h (D-298).
 
 **The record** (D-452): `transcripts/<same name>.Rmd` beside `sessions/`, mode 0600, is the session file rendered;
-the setting `transcript = "off"` keeps none. The session file wins: the record is written whole when the session
-file is created or opened and after a rewind that restored the workspace, and appended to otherwise. It starts with
+the setting `transcript = "off"` keeps none, from the next entry on. The session file wins: the record is written whole
+when the session file is created or opened, after a rewind that restored the workspace, and with the next entry when a
+write failed or the setting was "off"; it is appended to otherwise. It starts with
 `Reruns what gptr ran. Objects you made yourself are not rebuilt.`, a comment naming the session file, and one hidden
 chunk that attaches gptr, switches knitr's chunk references off (a line `<<label>>`, also in a string, is replaced by
 the code of that chunk) and sets knitr's `root.dir` to the header's `cwd`. Then per entry:

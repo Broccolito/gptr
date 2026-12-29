@@ -223,6 +223,45 @@ test_that("`transcript = \"off\"` keeps no record, and a file outside sessions/ 
   expect_null(record_path(file.path(tempdir(), "x.jsonl")))
 })
 
+test_that("a record that could not be written is written whole with the next entry", {
+  skip_on_cran()
+  local_project()
+  fake = gptr_fake_provider(function(req) {
+    if (length(req$last_results)) return("Done.")
+    fake_tool("r", code = req$last_user)
+  })
+  s = peter("a = 1", model = fake, mode = "auto", envir = new.env())
+  file = record_file(s)
+  # a folder in its place cannot be appended to, on any system and as any user
+  unlink(file)
+  dir.create(file)
+  expect_no_warning(s |> peter("b = a + 1"))
+  expect_null(record_of(s))
+  unlink(file, recursive = TRUE)
+  s |> peter("d = b + 1")
+  expect_rendered(s)
+  expect_identical(as.list(rerun_record(s), sorted = TRUE), list(a = 1, b = 2, d = 3))
+  # a project where none can be written
+  local_project(files = list(".gptr/transcripts" = "a file"))
+  s = peter("a = 1", model = fake, mode = "auto", envir = new.env())
+  expect_null(record_of(s))
+})
+
+test_that("the `transcript` setting counts from the next entry on", {
+  skip_on_cran()
+  local_project()
+  fake = gptr_fake_provider(function(req) "ok")
+  s = peter("one", model = fake, envir = new.env())
+  old = record_text(s)
+  local_gptr_options(transcript = "off")
+  s |> peter("two")
+  expect_identical(record_text(s), old)
+  local_gptr_options(transcript = "file")
+  s |> peter("three")
+  expect_rendered(s)
+  expect_true("> two" %in% record_text(s))
+})
+
 test_that("compactions, steers, sub-agents and served R code are in the record", {
   seen = new.env()
   at = "2026-12-29T02:40:07.123Z"

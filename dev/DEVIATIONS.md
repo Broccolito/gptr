@@ -11770,7 +11770,8 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Rule: `.gptr/transcripts/<stamp>_<id>.Rmd` equals `.gptr/sessions/<stamp>_<id>.jsonl` rendered
   (one test). The store writes it: whole when it creates or opens the session file and after a
   rewind that restored the workspace, appended to otherwise. A write that fails is a registry
-  diagnostic, never an error. Rendering is in contract 11.4.
+  diagnostic, never an error, and the next entry writes the record whole. Rendering is in contract
+  11.4.
 - `{r, error=1}`, not `error=TRUE`: knitr's TRUE goes on to the code after the failure, which never
   ran (checked with knitr 1.52: a file was made).
 - Code that timed out is shown with `eval=FALSE`, and a second chunk holds what completed, so a
@@ -11782,6 +11783,8 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   `gptr_rewind()` said it had not restored).
 - knitr's chunk references are off in the record: a string holding the line `<<unnamed-chunk-2>>`
   made the knit run half of another chunk as code.
+- The `History:` line of a first message is written before the file is, so it names a record that a
+  read-only `.gptr/transcripts/` then refuses. Later texts name none.
 - Cost: 0.2 ms CPU per `r` call, 1% of a call of the fake provider (40 calls, 9 pairs with
   `transcript = "off"`: 142.0 against 140.5 ms on a loaded machine); 14 ms to write the whole record
   of 40 calls again.
