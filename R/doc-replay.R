@@ -1663,7 +1663,8 @@ doc_bind_format = function(full, format) {
 #'
 #' Lists the gptr blocks of a document with their status: `fresh` (the call's prompt matches),
 #' `stale` (the prompt changed, or no call owns the block), `user-edited` (the code in the block was
-#' changed) or `undone` (made inert by a rewind).
+#' changed) or `undone` (made inert by a rewind). Blocks that a killed `Rscript` run had queued are
+#' written to the file first.
 #'
 #' @param file Path of an `.R`, `.Rmd`, `.qmd` or `.ipynb` document.
 #' @return A `gptr_blocks` data frame with columns `id`, `lines`, `prompt`, `status`, `model`,

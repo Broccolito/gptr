@@ -1,5 +1,5 @@
 # tests/testthat/test-risk-forms.R -- forms gptr_risk() reads since review round 5 (FIX-27,
-# FIX-36): each is read, or the limit ?gptr_security names stays as it was
+# FIX-36): each is read, or stays a known limit of the classifier
 
 test_that("a variable a registered provider reads is control (review round 5)", {
   root = local_project()

@@ -1,8 +1,5 @@
 # gptr 1.5.0
 
-A document can now improve itself: with `peter(until =)`, Peter edits the code above the call in
-rounds until a condition holds. `/goal` and `/loop` state the condition or the work in words.
-
 ## Improvement loops
 
 * `peter(until =)` turns the R Markdown, Quarto or Jupyter chunk that holds the call, or the end

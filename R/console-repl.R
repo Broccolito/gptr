@@ -1424,10 +1424,8 @@ on_load(ext_declare_builtin("console", builtin_console))
 #' @section The interactive console:
 #' `peter()` without a prompt opens a console when someone can answer (interactive R or
 #' IRkernel) and signals `gptr_error_noninteractive` otherwise. `peter(.stdin = TRUE)` reads its
-#' input from standard input, and `session |> peter()` opens it on `session`. With no explicit or
-#' configured model, the interactive console first offers Codex CLI, Claude Code CLI or API
-#' configuration instructions. Choosing an available CLI saves its default model at user scope;
-#' cancelling returns to R. Piped input skips this setup.
+#' input from standard input, and `session |> peter()` opens it on `session`. With no model set up,
+#' the first `peter()` opens [gptr_setup()].
 #'
 #' Each input is one of:
 #'

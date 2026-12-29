@@ -618,11 +618,12 @@ ckpt_ext_state = function(s = NULL) {
 #' @order 1
 #' @section Undo limits:
 #' The setting `undo` limits the objects kept for undo. Keeping an object takes no extra memory
-#' until it is edited.
+#' until it is edited, except a `data.table` changed by reference, which is copied first.
 #' - `capture_max` (`1e8` bytes): every object up to this size is kept.
 #' - `memory` (`1e9` bytes): an object the code is predicted to change is kept up to this size. It
 #'   also caps the memory of a session's kept objects.
 #' - `disk` (`2e9` bytes): kept objects over the memory cap go to disk, up to this size per session.
+#'   A non-interactive run without `.gptr/` writes none.
 #' - `turns` (`20`): objects kept for older turns are dropped.
 #'
 #' Change them with `gptr_config(undo = list(memory = 4e9), .scope = "user")`, naming every field

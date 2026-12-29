@@ -296,8 +296,8 @@ sdk_off = function(id) {
 #' value replaces it, and a turn that sets none keeps it. `$values` lists the values by turn, and
 #' `gptr_return(NULL)` clears the result. Outside a run it returns its argument invisibly.
 #'
-#' @param x The value. A document records a top-level call, so replay finds the value again. A call
-#'   inside another expression (a branch, braces, an assignment or a function) is not recorded.
+#' @param x The value. A document records it for replay when `x` is a name or the call is not
+#'   inside another expression (a branch, braces, an assignment or a function).
 #' @return `NULL` invisibly during a run; `x` invisibly outside a run.
 #' @examples
 #' y = gptr_return(1:3)

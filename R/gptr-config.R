@@ -1445,8 +1445,7 @@ settings_model_warn = function(patch, scope) {
 #' `/calls` command of [peter()] showing calls in full) and registered extension selections. Use
 #' [gptr_options] for transport timeouts, output caps, file checkpoint retention and concurrency.
 #' Arguments to [peter()] choose values for one call, within inherited safety restrictions.
-#' `vignette("configuration", package = "gptr")` groups all core settings and options and explains
-#' trust and scope.
+#' `vignette("configuration", package = "gptr")` lists the settings and explains scope and trust.
 #'
 #' @param ... Named settings, e.g. `mode = manual`, `model = sonnet`, `budget = list(cost = 2)`.
 #' @param .scope `NULL` (the project when a `.gptr/` workspace exists, else this session), or
@@ -1685,6 +1684,9 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
 #' | `auto` (default) | everything except critical actions and reads of registered secrets |
 #' | `yolo` | as `auto`, and reads of secrets and changes to gptr's own configuration |
 #'
+#' A call that `plan` reads as harmless can still use the network or start a process:
+#' `gptr_models(provider = "openai", refresh = TRUE)` sends OpenAI your key.
+#'
 #' Critical actions include deleting the project, protected files (`.git`, `.env`, keys) or files
 #' outside the project, `rm(list = ls())`, moving the working directory out of the project, and
 #' changing gptr's own configuration: its settings, rules, hooks, other sessions, or an environment
@@ -1692,8 +1694,9 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
 #' `file.copy()`) has the level of the files written there.
 #'
 #' In every mode, code that would end or pause R (`q()`, `readline()`) is refused, and sending a
-#' registered secret over the network asks. In `auto` and `yolo`, a command that the code computes
-#' for `system()` or a similar function is refused.
+#' registered secret over the network asks, where the gate can see it. In `auto` and `yolo`, a
+#' command that the code computes for `system()` or a similar function is refused unless an `fn:`
+#' rule allows it (see [gptr_permissions()]).
 #'
 #' In `auto` and `yolo` a model can overwrite or delete your objects and project files, and write
 #' files outside the project. Use them where you can restore your work (version control, backups,
@@ -1722,8 +1725,8 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
 #' @section Untrusted content:
 #' Replies, tool results and file contents are treated as data. Until you trust a project with
 #' [gptr_trust()], its settings can only tighten permissions, its extensions, plugins and MCP
-#' servers do not run, and its instruction files (`AGENTS.md`, `CLAUDE.md`, `.gptr/vignette.Rmd`)
-#' are shown to the model as information. gptr asks again when trusted files change.
+#' servers do not run, and its instruction files (listed in [gptr_egress]) are shown to the model
+#' as information. gptr asks again when trusted files change.
 #'
 #' @section Secrets:
 #' Sessions, logs, documents, errors and everything sent to a model show a marker such as
@@ -1760,8 +1763,7 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
 #' [gptr_mcp_serve()] listens on `127.0.0.1` only, with a random token, and every call passes the
 #' gate. Any program that learns the token can use the server until you stop it with
 #' `gptr_mcp_serve(stop = TRUE)`. With `advertise = TRUE` the token is in a file that programs
-#' running as you can read. Shiny artifacts listen on the loopback interface with a token in their
-#' address (on Windows only when 'openssl' is installed).
+#' running as you can read.
 #'
 #' @seealso [gptr_permissions()], [gptr_trust()], [gptr_scrub()], [gptr_risk()], [gptr_options].
 #' @name gptr_security
@@ -1780,8 +1782,8 @@ NULL
 #' - Automatic context: the names, classes and sizes of the objects in the evaluation environment;
 #'   the objects you changed and the top-level R expressions you ran since the previous prompt
 #'   (with the output of `!code` lines in the [peter()] console); the R version, platform and
-#'   available packages; and the project instruction files (`AGENTS.md`, `CLAUDE.md`,
-#'   `.gptr/vignette.Rmd`).
+#'   available packages; and the project instruction files (`AGENTS.override.md`, `AGENTS.md`,
+#'   `CLAUDE.md`, `CLAUDE.local.md`, `.gptr/vignette.Rmd`).
 #' - Tool results: the printed output of the model's R code, the parts of files it read and images
 #'   of its plots. Results of read-only calls are sent without asking in every mode, and in
 #'   `auto`, the default, so are most others.
@@ -1797,7 +1799,7 @@ NULL
 #' @section Limiting automatic context:
 #' `.opts = list(context = "names")` sends the names of your objects, one header per attached
 #' object and the R expressions you ran. `.opts = list(context = "none")` leaves these out. Prompts,
-#' tool results and project instructions are still sent.
+#' tool results, the R version and platform, and project instructions are still sent.
 #'
 #' @section Acknowledgment:
 #' The first time you use a provider, gptr shows what is sent and records your acknowledgment in
@@ -1807,10 +1809,11 @@ NULL
 #' none. For Ollama this holds while its local-only inference is on (the default).
 #'
 #' @section Other network use:
-#' gptr also asks a provider for its model list, with your credential and no prompt. The models.dev
-#' catalog is downloaded only by `gptr_models(refresh = TRUE)`, and providers are checked only by
-#' `gptr_providers(check = TRUE)`. The `claude` and `codex` routes send the conversation through
-#' those vendors' tools under their own terms.
+#' Before the first request to a provider that lists its models, and on
+#' `gptr_models(provider = , refresh = TRUE)`, gptr asks for that list. This sends only your
+#' credential. The models.dev catalog is downloaded only by `gptr_models(refresh = TRUE)`, and
+#' providers are checked only by `gptr_providers(check = TRUE)`. The `claude` and `codex` routes
+#' send the conversation through those vendors' tools under their own terms.
 #'
 #' @seealso [gptr_security], [gptr_options], [gptr_providers()], [gptr_config()].
 #' @name gptr_egress

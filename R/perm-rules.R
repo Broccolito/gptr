@@ -322,6 +322,9 @@ perm_control_guard = function(what) {
 #' Functions known to be read-only, such as `readLines()`, are not flagged, so no `fn:` rule matches
 #' them.
 #'
+#' A rule such as `r(fn:system)` also lets `system()` run a command the code computes, which `auto`
+#' and `yolo` otherwise refuse and no `sh:` rule checks.
+#'
 #' @section Scopes:
 #' `"session"` lasts for this R process. `"project"` is your own file for this project, kept in your
 #' user directory. `"user"` applies to all your projects. The listing also shows the rules in the

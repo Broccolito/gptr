@@ -810,8 +810,9 @@ mcp_handle_new = function(st, tok, stop) {
 #' R code runs in `envir`, where its objects persist. `inspect` runs only code that gptr rates as
 #' read-only (see [gptr_risk()]). A call that needs your approval is refused.
 #'
-#' `$config` holds the snippet for each client: `codex`, `claude_code`, `claude_desktop` and
-#' `cursor`. Printing hides the token; `as.character(h$config$claude_code)` gives the text to paste.
+#' With `h = gptr_mcp_serve()`, `h$config` holds the snippet for each client: `codex`,
+#' `claude_code`, `claude_desktop` and `cursor`. Printing hides the token;
+#' `as.character(h$config$claude_code)` gives the text to paste.
 #' `h$config$codex` holds the options (`$args`) and the environment (`$env`) to start Codex with.
 #'
 #' Serve from an interactive R console and leave R at its prompt. Under Rscript or knitr, and

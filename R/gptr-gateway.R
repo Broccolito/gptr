@@ -25,14 +25,6 @@
 #' (`gptr_error_noninteractive` when the `ask` tool has no one to answer),
 #' `gptr_error_budget_<kind>` for `budget` and `gptr_error_max_turns` for `max_turns`.
 #'
-#' A new interactive console without an explicit or configured model first offers CLI selection
-#' or manual API/Ollama instructions. Selecting an available CLI saves `<route>/default`, the
-#' model that CLI starts with, at user scope; cancellation (choose Cancel or press Enter) or manual
-#' setup returns without starting a session.
-#' Existing sessions, explicit or configured models and `.stdin = TRUE` skip setup. CLI-reported
-#' login is not proof of online access or subscription billing. See
-#' `vignette("interactive-console", package = "gptr")`.
-#'
 #' gptr reads as a grammar for Peter, after Peter Naur and Peter Cathcart Wason. In the spirit of
 #' Naur's readable language definitions, gptr records sessions as runnable documents; Wason's
 #' reasoning research with Jonathan Evans inspires its System 1 and System 2 roles. See
@@ -112,7 +104,9 @@
 #'   session's later turns; `max_turns` caps this call's model requests.
 #' @param .run `FALSE` builds the session with the prompt queued and returns it (see
 #'   [gptr_step()]).
-#' @param .stdin Drive the console from piped standard input.
+#' @param .stdin Drive the console from piped standard input. With
+#'   `.opts = list(frontend = "jsonl")` each input line is a prompt and events are printed as JSON
+#'   lines.
 #' @return A `gptr_session` for agent work (invisibly when its answer was streamed to the
 #'   console), or a typed System 1 vector for classifier models.
 #' @examples

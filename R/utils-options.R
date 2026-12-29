@@ -706,6 +706,6 @@ s3_register = function(generic, class, method = NULL) {
 #'   live tests) need no setting by you.
 #'
 #' @seealso [gptr_config()] for settings stored in files, [gptr_security] and [gptr_egress];
-#'   `vignette("configuration", package = "gptr")` for scope, precedence and grouped examples.
+#'   `vignette("configuration", package = "gptr")` for the settings and their scopes.
 #' @name gptr_options
 NULL
