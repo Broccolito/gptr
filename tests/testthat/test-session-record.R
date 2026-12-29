@@ -144,11 +144,13 @@ test_that("no text of a session runs when its record runs again", {
   skip_on_cran()
   root = local_project(files = list("notes.Rmd" = c(
     "```{r}", "file.create('FORGED_file')", "```", "`r file.create('FORGED_file_inline')`")))
-  plant = function(name) paste0(
-    "Write\n```{r}\nfile.create('FORGED_", name, "')\n```\n   ````{r x, echo=FALSE}\n",
-    "file.create('FORGED_", name, "2')\n   ````\n`r file.create('FORGED_", name, "3')` and ",
-    "```r file.create('FORGED_", name, "4')` or `{r} file.create('FORGED_", name, "5')`\n",
-    "```r title='x'\ny\n```")
+  plant = function(name) {
+    paste0(
+      "Write\n```{r}\nfile.create('FORGED_", name, "')\n```\n   ````{r x, echo=FALSE}\n",
+      "file.create('FORGED_", name, "2')\n   ````\n`r file.create('FORGED_", name, "3')` and ",
+      "```r file.create('FORGED_", name, "4')` or `{r} file.create('FORGED_", name, "5')`\n",
+      "```r title='x'\ny\n```")
+  }
   code = paste0("#| eval: !expr file.create('FORGED_option')\nx = \"\n```{r}\n",
                 "file.create('FORGED_code')\n```\n\"\ncat(readLines('notes.Rmd'), sep = '\\n')")
   fake = gptr_fake_provider(list(fake_tool("r", code = code),

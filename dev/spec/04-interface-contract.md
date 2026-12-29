@@ -3721,7 +3721,7 @@ the remaining `r` budget when called inside `r`; a print that must cut shows a l
 
 | Member | Owner | Signature | Returns | Risk (level) |
 |---|---|---|---|---|
-| `read` | P10 | `peter$read(path, offset = NULL, limit = NULL)` | `gptr_lines` | 0 in project, 1 outside, 2 protected |
+| `read` | P10 | `peter$read(path, offset = NULL, limit = NULL)` | `gptr_lines` | 0 in project or `tempdir()`, 1 outside, 2 protected |
 | `write` | P10 | `peter$write(path, content)` | path, invisibly | 2 in project, 3 outside/protected |
 | `edit` | P10 | `peter$edit(path, edits, replace_all = FALSE)` (`edits` = list of `list(oldText =, newText =)` or a chr(1) patch envelope) | `gptr_patch` | as `write` |
 | `grep` | P10 | `peter$grep(pattern, path = ".", glob = NULL, ignore_case = FALSE, fixed = FALSE, context = 0L, limit = 100L, output = c("content", "files", "count"), sort = c("path", "count", "mtime"))` (`sort` applies to `files` and `count`) | `gptr_matches` (`output = "files"`: `gptr_files`; `"count"`: df `file`, `n`) | 0 (1 outside the project) |

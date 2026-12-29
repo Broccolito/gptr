@@ -2336,6 +2336,7 @@ infra27_norm_value = function(x) {
     return(lapply(x, infra27_norm_value))
   }
   if (is.character(x)) {
+    x = gsub("\\b[0-9]{8}T[0-9]{6}_s[0-9a-f]{10}\\b", "<record>", x, perl = TRUE)
     x = gsub("\\bs[0-9a-f]{10}\\b", "<session>", x, perl = TRUE)
     x = gsub("\\bu[0-9a-f]{8}\\b", "<run>", x, perl = TRUE)
     x = gsub("\\bq[0-9a-f]{12}\\b", "<request>", x, perl = TRUE)
