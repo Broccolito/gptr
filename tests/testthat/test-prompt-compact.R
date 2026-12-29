@@ -617,6 +617,76 @@ test_that("INFRA-26: a second overflow after the retry surfaces as an error", {
   expect_length(fake_requests(x$fake), 3L)
 })
 
+# `n` tool rounds of about 2,000 estimated tokens each after the prompt "big task"
+long_path = function(s, n) {
+  msg_entry(s, msg_user("big task"))
+  for (i in seq_len(n)) {
+    id = paste0("c", i)
+    msg_entry(s, fake_assistant(list(block_tool_call(id, "r", list(code = "f()"))), "tool_use"))
+    msg_entry(s, msg_tool_result(id, "r", strrep("word ", 900)))
+  }
+}
+
+# The checkpoint requests a fake received keep the first message and split no call from its result
+expect_trimmed = function(req, n) {
+  msgs = req$messages
+  expect_lt(length(msgs), n)
+  expect_match(msg_text(msgs[[1L]]), "big task", fixed = TRUE)
+  expect_identical(msgs[[2L]]$role, "assistant")
+  expect_match(msg_text(msgs[[length(msgs)]]), "<compaction_request>", fixed = TRUE)
+}
+
+test_that("a checkpoint request fits the window of the model it goes to (D-463)", {
+  skip_on_cran()
+  x = compact_session(list("## Goal\n- g"))
+  s = x$s
+  long_path(s, 30L)
+  rec = model_resolve("fake/fake-1")
+  rec$context = 40000
+  local_mocked_bindings(compact_target = function(s, reason = NULL) rec)
+  compact_run(s, "threshold")
+  expect_identical(compactions(s)[[1L]]$summary, "## Goal\n- g")
+  reqs = fake_requests(x$fake)
+  expect_length(reqs, 1L)
+  expect_trimmed(reqs[[1L]], 62L)
+  sent = sum(session_data(s)$ledger$tokens)
+  expect_lt(sent, 40000 - 2048)
+  expect_gt(sent, 40000 - 2048 - 5000)
+})
+
+test_that("a checkpoint request the provider finds too long is asked again over half (D-463)", {
+  skip_on_cran()
+  size = function(request) sum(nchar(vapply(request$messages, msg_text, "")))
+  x = compact_session(function(request) {
+    if (size(request) > 40000) list(overflow = TRUE) else "## Goal\n- g"
+  })
+  s = x$s
+  long_path(s, 30L)
+  compact_run(s, "overflow")
+  expect_identical(compactions(s)[[1L]]$summary, "## Goal\n- g")
+  reqs = fake_requests(x$fake)
+  expect_length(reqs, 3L)
+  expect_trimmed(reqs[[3L]], 62L)
+  expect_true(all(diff(vapply(reqs, size, 0)) < 0))
+  # the rejected requests cost nothing, so the compaction's usage stays known
+  u = session_data(s)$usage
+  expect_equal(u$input[1:2], c(0, 0))
+  expect_equal(compactions(s)[[1L]]$usage$input, u$input[[3L]])
+  expect_false(is.na(u$input[[3L]]))
+})
+
+test_that("a prompt too long by itself ends the overflow retries of a checkpoint (D-463)", {
+  skip_on_cran()
+  x = compact_session(list(list(overflow = TRUE)))
+  s = x$s
+  long_path(s, 3L)
+  compact_run(s, "overflow")
+  expect_identical(compactions(s)[[1L]]$summary, prompt_text("checkpoint_no_summary"))
+  reqs = fake_requests(x$fake)
+  expect_length(reqs[[length(reqs)]]$messages, 2L)
+  expect_lte(length(reqs), 4L)
+})
+
 # ---- Task 13 adaptations ------------------------------------------------------------------------
 
 test_that("compaction events carry the event envelope of contract 4.5", {

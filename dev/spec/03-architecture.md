@@ -1949,10 +1949,11 @@ on `session_tree` (rewind) [G4 §4.3.5, G7].
 **Compaction** (`compactor` spec, replaceable) [G4 section 4.4, G2]:
 `threshold = min(0.6 * window, 200000, window - max(16384, mo + 2 * r_cap))`, the first two from the
 setting `compact_at = c(0.6, 200000)` [D-462], with `mo = min(max_output, window / 2)`, the output
-reserve also sent as `max_tokens` [D-250]. Checks run between tool rounds, before a new prompt and after an overflow error (one
-compact-and-retry, INFRA-26). The checkpoint request is sent in-conversation (a cache read;
-`max_tokens =
-2048`; a tool-calling reply is rejected) with G4's verbatim `<compaction_request>` prompt; the
+reserve also sent as `max_tokens` [D-250]. Checks run between tool rounds, before a new prompt and
+after an overflow error (one compact-and-retry for each request of a run, INFRA-26, D-463). The
+checkpoint request is sent in-conversation (a cache read; `max_tokens = 2048`; a tool-calling reply is rejected), without the
+oldest messages after the first where the model's window needs it, and over half as much when the
+provider still finds it too long [D-463], with G4's verbatim `<compaction_request>` prompt; the
 compaction entry holds the reused project and environment blocks, a `<checkpoint>` (model summary
 plus harness-extracted state: user messages including steering, objects with class, shape and
 creating code, decisions, files, active skills, the plan), the mode and a fresh workspace block;

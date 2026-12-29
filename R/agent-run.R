@@ -49,7 +49,6 @@ run_new = function(s, opts, outer) {
   run$counted_turn = FALSE
   run$attempt = 0L
   run$empty_length_retries = 0L
-  run$overflow_used = FALSE
   run$transfers = character()
   run$timers = character()
   run$fifo = character()
@@ -1197,6 +1196,7 @@ run_begin_request = function(run, messages) {
   run_append_messages(run, c(ops, messages))
   run$requested = TRUE
   run$boundary_compacted = FALSE
+  run$overflow_used = FALSE
   run_request(run)
 }
 
@@ -1335,7 +1335,7 @@ run_response = function(run, msg) {
   d = session_data(s)
   run_flush_deltas(run)
   if (!run_usage_reported(msg[["usage"]])) {
-    msg$usage = if (run_unbilled(run, msg)) {
+    msg$usage = if (run_unbilled(msg, run$last_error)) {
       usage_new(input = 0, output = 0)
     } else {
       usage_new(input = run$tokens_est %||% 0, output = est_tokens(msg_text(msg), "prose"),
@@ -1385,15 +1385,16 @@ run_usage_reported = function(usage) {
 #' Did no provider bill a failed reply? It has no content, and its request was rejected (an HTTP
 #' status of 400 or more) or never received (a network error or connect timeout) (D-251)
 #' @noRd
-run_unbilled = function(run, msg) {
+run_unbilled = function(msg, err) {
   if (!identical(msg[["stop_reason"]], "error") || length(msg[["content"]])) return(FALSE)
-  st = err_status(run$last_error)
+  st = err_status(err)
   if (!is.na(st)) return(st >= 400L)
-  err_class(run$last_error) %in% c("network", "timeout_connect")
+  err_class(err) %in% c("network", "timeout_connect")
 }
 
-#' Recovery of a failed request: one compact-and-retry on overflow, at most two agent-level
-#' retries of transient errors, else the error ends the run (report 02 sections 2.8-2.9, C-33)
+#' Recovery of a failed request: one compact-and-retry on overflow for each request of the run
+#' (D-463), at most two agent-level retries of transient errors, else the error ends the run
+#' (report 02 sections 2.8-2.9, C-33)
 #' @noRd
 run_response_error = function(run, msg) {
   err = run$last_error %||% list()

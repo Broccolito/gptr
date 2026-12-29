@@ -11774,3 +11774,16 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - A JSON array that mixes whole and other numbers is read as a numeric vector.
 - Amends: D-067, D-250, D-298, IC-71; contract 3.1, 7.0, 7.7, 11.2; architecture 6.11.
 - Tests: test-prompt-compact, test-prompt-sections, test-gptr-config, test-console-render.
+
+## D-463 - A checkpoint request that fits, one recovery per request (2026-12-28)
+- Rule: `compact_trim()` drops the oldest messages after the first from the checkpoint request until
+  its calibrated estimate is below the target's window less the 2,048 tokens of the answer; no tool
+  result is left without its call. A request the provider still rejects as too long is asked again
+  over half the tokens just sent, until only the first message is left. A CLI model's request is
+  never cut. The harness state (objects, files, the user's messages) still covers everything.
+- A run recovers from an overflow once per request (`run_begin_request()`), not once per run; a
+  second overflow of the same request still ends it (INFRA-26, R26).
+- A rejected checkpoint request counts as zero tokens (`run_unbilled(msg, err)`), so the
+  compaction's usage stays known.
+- Amends: report 02 sections 2.8 to 2.9 (C-33), IC-74's sum of checkpoint usage; architecture 6.11.
+- Tests: test-prompt-compact, test-agent-run.

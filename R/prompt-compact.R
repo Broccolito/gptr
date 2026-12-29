@@ -510,11 +510,32 @@ compact_then = function(value, fn, failed = NULL) {
   pending
 }
 
+#' Drop the oldest messages of a checkpoint request until about `limit` estimated tokens are left
+#' The first message (the prompt or the last checkpoint) and the request itself stay, and no tool
+#' result is left without its call (D-463).
+#' @noRd
+compact_trim = function(req, limit, target, sid) {
+  msgs = req$context$messages
+  n = length(msgs)
+  if (n < 3L || !isTRUE(req$tokens_est > limit)) return(req)
+  each = prompt_request_estimate(req$context, target$api, sid)$messages
+  last = 2:(n - 1L)
+  left = req$tokens_est - cumsum(vapply(each[last], sum, 0))
+  whole = !vapply(msgs[last + 1L], function(m) identical(m$role, "tool_result"), NA)
+  drop = 2:last[c(which(left <= limit & whole), length(last))[1L]]
+  req$context$messages = msgs[-drop]
+  for (x in each[drop]) req$components = req$components - x
+  req$tokens_est = sum(req$components)
+  req
+}
+
 #' Send one checkpoint request in-conversation (a cache read); its reply or NULL
 #' Guarded, then the model's stored view is put back; the run's safety record goes along (IC-74);
-#' active runs yield a retained checkpoint; a manual request pumps no tool (IC-57).
+#' active runs yield a retained checkpoint; a manual request pumps no tool (IC-57). `state` holds
+#' the token limit of the request and gets what was sent and the provider's error.
 #' @noRd
-compact_ask_once = function(s, target, text, run = session_live(s)$run, defer = FALSE) {
+compact_ask_once = function(s, target, text, run = session_live(s)$run, defer = FALSE,
+                            state = new.env()) {
   live = session_live(s)
   pr = provider_effective(registry_get("provider", target$provider, session = prompt_sid(s))) %||%
     provider_get(target$provider)
@@ -537,6 +558,10 @@ compact_ask_once = function(s, target, text, run = session_live(s)$run, defer = 
     invisible(NULL)
   }
   tryCatch(prefix_guard(s, target, req$view), finally = restore())
+  req = compact_trim(req, state$limit, target, prompt_sid(s))
+  state$sent = req$tokens_est
+  state$left = length(req$context$messages)
+  state$error = NULL
   context = req$context
   context$params$max_tokens = 2048L
   context$params$returns = NULL
@@ -624,9 +649,14 @@ compact_ask_once = function(s, target, text, run = session_live(s)$run, defer = 
   id = tryCatch(provider_stream(target, context, opts, emit = function(ev) {
                                   if (identical(ev$type, "start")) mark_started()
                                   if (is.list(ev$usage)) box$usage = ev$usage
+                                  if (identical(ev$type, "error")) state$error = ev$error
                                   invisible(NULL)
                                 },
                                 done = function(msg) {
+                                  if (!run_usage_reported(msg$usage) &&
+                                      run_unbilled(msg, state$error)) {
+                                    msg$usage = usage_new(input = 0, output = 0)
+                                  }
                                   box$msg = msg
                                   box$done = TRUE
                                   invisible(NULL)
@@ -656,26 +686,39 @@ compact_ask_once = function(s, target, text, run = session_live(s)$run, defer = 
 
 #' The checkpoint reply, `list(msg, usage)`: a tool call, a length stop or no text is asked
 #' again once, an error reply or a halted run is not; `usage` sums every reply received
+#' The request fits the model's window, and one that is still too long is asked again over half as
+#' much, down to the first message (D-463); a CLI holds its own conversation, so nothing is cut.
 #' @noRd
 compact_ask = function(s, target, text, run = session_live(s)$run, defer = FALSE) {
+  cli = identical(target[["type"]], "cli")
   state = new.env(parent = emptyenv())
   state$usages = list()
-  state$attempt = 0L
+  state$again = FALSE
+  if (!cli) {
+    m = session_data(s)$estimator$m %||% 1
+    state$limit = (overflow_window(target[["context"]]) - 2048) / m
+  }
+  result = function(msg = NULL) list(msg = msg, usage = compact_usage_sum(state$usages))
   attempt = function() {
-    state$attempt = state$attempt + 1L
-    msg = compact_ask_once(s, target, text, run, defer = defer)
+    msg = compact_ask_once(s, target, text, run, defer = defer, state = state)
     compact_then(msg, function(msg) {
       # `[<-` with list(): unreported metering stays unknown rather than becoming zero.
       if (!is.null(msg)) state$usages[length(state$usages) + 1L] = list(msg$usage)
-      if (is.null(msg) || isTRUE(msg$stop_reason %in% c("error", "aborted", "refusal")) ||
-          compact_run_halted(run)) {
-        return(list(msg = NULL, usage = compact_usage_sum(state$usages)))
-      }
+      if (is.null(msg) || compact_run_halted(run)) return(result())
+      failed = isTRUE(msg$stop_reason %in% c("error", "aborted", "refusal"))
       calls = any(vapply(msg$content, function(b) identical(b$type, "tool_call"), NA))
-      usable = !calls && !identical(msg$stop_reason, "length") && nzchar(trimws(msg_text(msg)))
-      if (usable) return(list(msg = msg, usage = compact_usage_sum(state$usages)))
-      if (state$attempt < 2L) return(attempt())
-      list(msg = NULL, usage = compact_usage_sum(state$usages))
+      if (!failed && !calls && !identical(msg$stop_reason, "length") &&
+          nzchar(trimws(msg_text(msg)))) {
+        return(result(msg))
+      }
+      if (!cli && state$left > 2L && isTRUE(state$sent > 0) &&
+          is_context_overflow(msg, target[["context"]], state$error)) {
+        state$limit = state$sent / 2
+        return(attempt())
+      }
+      if (failed || state$again) return(result())
+      state$again = TRUE
+      attempt()
     })
   }
   attempt()

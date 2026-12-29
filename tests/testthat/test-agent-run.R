@@ -1826,6 +1826,26 @@ test_that(oracle_title(recovery_recs, "R26"), {
   expect_match(conditionMessage(cnd), "still too large after one compaction", fixed = TRUE)
 })
 
+test_that("each request of a run may recover from one overflow (D-463)", {
+  skip_on_cran()
+  local_permissive()
+  n = new.env()
+  n$calls = 0L
+  local_service("compact.run", function(s, reason, focus = NULL) {
+    n$calls = n$calls + 1L
+    invisible(s)
+  })
+  local_tool("look", function(input, ctx) "seen")
+  fake = local_fake_provider(list(list(overflow = TRUE), fake_tool("look"),
+                                  list(overflow = TRUE), "done"))
+  s = test_session()
+  run_text(s, "hello")
+  expect_identical(n$calls, 2L)
+  expect_length(fake_requests(fake), 4L)
+  expect_identical(s$status, "idle")
+  expect_identical(s$text, "done")
+})
+
 test_that("without a compactor the first overflow is terminal", {
   skip_on_cran()
   local_without_services(c("compact.should", "compact.run"))
