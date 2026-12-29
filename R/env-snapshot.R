@@ -168,8 +168,8 @@ env_snap_rows = function(box, sizes) {
     bytes[i] = b
     about[i] = isTRUE(attr(b, "about"))
   }
-  data.frame(name = nms, kind = kind, address = address, class = cls, bytes = bytes,
-             about = about, shape = shape, fp = fp, stringsAsFactors = FALSE)
+  list2DF(list(name = nms, kind = kind, address = address, class = cls, bytes = bytes,
+               about = about, shape = shape, fp = fp))
 }
 
 #' Copy-safe snapshot of an environment, forcing no promise and calling no active binding (R4)

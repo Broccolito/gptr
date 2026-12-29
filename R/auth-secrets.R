@@ -732,8 +732,8 @@ secret_scan = function(code, tainted = character()) {
     add(if (length(sources) || handed) "secret_to_network" else "tainted_to_network", "network")
   }
   if (!length(found)) {
-    findings = data.frame(rule = character(), name = character(), level = integer(),
-                          guard = logical(), stringsAsFactors = FALSE)
+    findings = list2DF(list(rule = character(), name = character(), level = integer(),
+                            guard = logical()))
   } else {
     m = do.call(rbind, found)
     findings = data.frame(rule = m[, 1], name = m[, 2], stringsAsFactors = FALSE)

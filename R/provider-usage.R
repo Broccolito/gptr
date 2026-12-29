@@ -278,13 +278,13 @@ usage_time = function(x) {
 #' A zero-row usage table with the contract section 4.3 columns and types
 #' @noRd
 usage_empty = function() {
-  data.frame(request_id = character(), session = character(), agent = character(),
-             parent_id = character(), provider = character(), model = character(),
-             route = character(), input = numeric(), output = numeric(),
-             cache_read = numeric(), cache_write_5m = numeric(), cache_write_1h = numeric(),
-             reasoning = numeric(), images = numeric(), cost = numeric(), tier = character(),
-             stop_reason = character(), started = .POSIXct(numeric()), seconds = numeric(),
-             estimated = logical(), multiplier = numeric(), stringsAsFactors = FALSE)
+  chr = character()
+  num = numeric()
+  list2DF(list(request_id = chr, session = chr, agent = chr, parent_id = chr, provider = chr,
+               model = chr, route = chr, input = num, output = num, cache_read = num,
+               cache_write_5m = num, cache_write_1h = num, reasoning = num, images = num,
+               cost = num, tier = chr, stop_reason = chr, started = .POSIXct(num), seconds = num,
+               estimated = logical(), multiplier = num))
 }
 
 #' Validate usage rows (contract section 4.3) and return their columns in contract order

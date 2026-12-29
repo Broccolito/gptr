@@ -106,8 +106,7 @@ images_scan = function(messages) {
     }
   }
   if (!length(rows)) {
-    return(data.frame(msg = integer(), block = integer(), id = character(), bytes = numeric(),
-                      stringsAsFactors = FALSE))
+    return(list2DF(list(msg = integer(), block = integer(), id = character(), bytes = numeric())))
   }
   do.call(rbind, rows)
 }
