@@ -645,23 +645,15 @@ trust_resolve = function(root) {
 
 #' Record or read whether a project is trusted
 #'
-#' Trust decides whether gptr applies or runs what a project directory contains: project
-#' settings beyond tightening, `.gptr/extensions/` and project plugins, project MCP servers
-#' (`.gptr/mcp.json` and the `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`,
-#' `.vscode/mcp.json` and `.pi/mcp.json` of other harnesses), `SYSTEM.md` and
-#' `APPEND_SYSTEM.md`, project `.env` discovery, provider base-URL overrides, project skills
-#' (`.gptr/skills/`, `.agents/skills/`, `.claude/skills/` and relative `skills.paths` entries),
-#' prompt templates (`.gptr/prompts/`), the tool and model fields of project agent files, and
-#' the authority of project instructions. The decision is kept in
-#' `tools::R_user_dir("gptr", "config")/trust.json` with a fingerprint of the trust-gated files;
-#' when they change, the project counts as untrusted again until you confirm. Called from model
-#' code during a run, recording a decision is refused.
+#' Trust decides whether gptr applies what a project directory contains: its settings, extensions,
+#' plugins, MCP servers, skills, prompts, agent files, instruction files and `.env` file. Some of
+#' these run code. The decision is stored in your user directory, and when one of the files it
+#' covers changes, the project counts as untrusted until you confirm again.
 #'
 #' @param path A directory inside the project; its project root is used.
 #' @param trust `NULL` to read the decision, `TRUE` or `FALSE` to record one.
-#' @return With `trust = NULL`, the recorded decision: `TRUE`, `FALSE` or `NA` (undecided, also
-#'   when a trust-gated file changed since the project was trusted). Otherwise the previous
-#'   recorded decision, invisibly.
+#' @return With `trust = NULL`, the recorded decision: `TRUE`, `FALSE` or `NA` (undecided, or the
+#'   files changed since). Otherwise the previous recorded decision, invisibly.
 #' @examples
 #' d = tempfile("proj")
 #' dir.create(d)
@@ -1612,15 +1604,12 @@ init_rbuildignore = function(dir) {
 
 #' Create the project workspace `.gptr/`
 #'
-#' Creates `.gptr/` with `settings.json`, `skills/`, `agents/`, `prompts/`, and (by default) the
-#' project-instructions file `vignette.Rmd` and `.gitignore`. Existing files are never
-#' overwritten, so calling it again is safe. There is no default path: without `path` gptr asks
-#' whether to create `.gptr/` in the project when you can answer, and signals an error otherwise.
-#' Creating the workspace is consent to write there; it is not trust: gptr then asks separately
-#' whether to trust the project, unless it is trusted already (see [gptr_trust()]). In a package
-#' source it offers the `^\.gptr$` line for `.Rbuildignore` and never writes it silently.
+#' Creates `.gptr/` with `settings.json`, `skills/`, `agents/`, `prompts/`, the project-instructions
+#' file `vignette.Rmd` and `.gitignore`. Existing files are never overwritten. gptr then asks
+#' whether to trust the project (see [gptr_trust()]).
 #'
-#' @param path The project directory (it must exist).
+#' @param path The project directory (it must exist). Without it, gptr asks whether to use the
+#'   current project, and signals an error when nobody can answer.
 #' @param instructions Write `vignette.Rmd` from the template when it is absent.
 #' @param gitignore Write `.gptr/.gitignore` from the template when it is absent.
 #' @return The absolute path of `.gptr/`, invisibly (`NULL` when you declined).

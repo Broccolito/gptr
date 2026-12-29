@@ -1990,48 +1990,26 @@ risk_unknown_funs = c("load", "list2env", "attach", "eval", "evalq", "local", "w
 
 #' Classify the risk of R code without running it
 #'
-#' `gptr_risk()` is the advisory static classifier behind gptr's permission prompts. It reads
-#' `code` without evaluating it and labels each effect it can see with a level from 0 (known
-#' read-only) to 4 (critical) and a category (`read`, `object_write`, `file_write`,
-#' `file_delete`, `network`, `process`, `install`, `dynamic`, `session`, `secret`,
-#' `interactive`, `critical`, `control`, plus `unlisted` for functions the risk tables do not
-#' list). Level 0 is only what the tables know to be read-only; code whose function is computed
-#' at run time is level 3. It cannot see S4 methods, compiled code, package load hooks
-#' or the files `source()` reads: it decides when gptr asks you, it is not a security boundary.
+#' `gptr_risk()` reads `code` without running it and gives each effect it can see a category and a
+#' level, from 0 (read-only) to 4 (critical). gptr uses it to decide when to ask you. It cannot see
+#' S4 methods, compiled code, package load hooks or the files `source()` reads, so it is not a
+#' security boundary.
 #'
-#' Paths are classified relative to `root` (`workspace`, `temp`, `outside`, `protected`,
-#' `control`, `instructions`, `critical`, `url`, `wildcard`, `unknown`). Calls of
-#' `peter$sh()`, `system()`, `system2()` (its `env` as the start of the command line),
-#' `processx::run()` (also as `callr::run()`) and `sys::exec_wait()`, `sys::exec_internal()` and
-#' `sys::exec_background()` with literal commands are classified with the command table
-#' (`inst/extdata/risk-commands.csv`), `peter$sql()` by its statements and `peter$py()` by a token
-#' scan. A command the code computes, or a `shell.exec()` file it computes, is a `dynamic` row at
-#' level 3. A path, command or variable name built with `c()`, `list()`, `paste0()`,
-#' `file.path()` or another helper of base R counts as one the code computes when the code binds
-#' that helper's bare name with `=`, `<-` or `<<-`, as a function's argument or as a `for`
-#' variable, or when the helper found from `envir` (the global environment when `NULL`) is not
-#' base R's; a helper the code binds otherwise (with `assign()`, `delayedAssign()`,
-#' `makeActiveBinding()`, `list2env()` or `attach()`, in a list given to `with()` or `within()`,
-#' or into an environment, `e$paste0 = f` or `.GlobalEnv[["paste0"]] = f`) is read as base R's.
-#' Plugins and users extend both tables with `risk_rule` records.
+#' The categories are `read`, `object_write`, `file_write`, `file_delete`, `network`, `process`,
+#' `install`, `dynamic`, `session`, `secret`, `interactive`, `critical`, `control` and `unlisted` (a
+#' function the risk tables do not list). Shell commands, SQL and Python in calls such as
+#' `peter$sh()`, `system()`, `peter$sql()` and `peter$py()` are read when they are written out. A
+#' command the code computes is `dynamic`, level 3. Add rules of your own with a `risk_rule` spec
+#' ([gptr_spec()]).
 #'
 #' @param code R code: a character vector, a call or an expression.
-#' @param envir `NULL` or the environment the code would run in. When given, assignments to
-#'   existing bindings (of `envir` itself for a plain assignment evaluated in `envir`; none for
-#'   one in the code of `local()` without `envir`, which binds in its own environment; for
-#'   `<<-`, `assign()`, replacement calls and an assignment inside `local(envir =)`, `with()` or
-#'   `within()` also of its enclosing environments up to the global environment) are
-#'   reported as overwrites with their size (the workspace's size rule in a leaf: each part
-#'   once, without code or shared environments; promises and active bindings are never forced)
-#'   and user-defined functions called by the code are classified through their bodies.
-#' @param root The project root used for path classes; `NULL` means the current project root.
-#' @return A `gptr_risk` object: a list with `level` (integer 0-4), `label`, `categories`,
-#'   `flagged` (a data frame with columns `call`, `fn`, `level`, `category`, `path`,
-#'   `path_class`), `paths`, `secret`, `secret_guard`, `assigned`, `dynamic`, and the additive
-#'   fields `sizes` (bytes of overwritten objects, by name), `secrets` (guarded secret names),
-#'   `kind`, `parse_error`, `calls` (every function the code calls, including through the
-#'   functions it reads in `envir`) and `targets` (`files`: the files the code writes, deletes
-#'   or downloads to, as permission rules see paths).
+#' @param envir `NULL` or the environment the code would run in. When given, overwrites of existing
+#'   objects are reported with their size, and your own functions are read through their bodies.
+#' @param root The project root; `NULL` means the current one.
+#' @return A `gptr_risk` object: a list with `level`, `label`, `categories`, `flagged` (a data frame
+#'   with `call`, `fn`, `level`, `category`, `path` and `path_class`), `paths`, `secret`,
+#'   `secret_guard`, `assigned`, `dynamic`, `sizes` (bytes of overwritten objects), `secrets` (names
+#'   of the secrets read), `kind`, `parse_error`, `calls` and `targets`.
 #' @examples
 #' gptr_risk("unlink('data', recursive = TRUE)")$level
 #' gptr_risk("summary(mtcars)")
