@@ -83,8 +83,7 @@ gptr_setup = function(provider = NULL, key = NULL, url = NULL, ack = FALSE, chec
     }
     rows = setup_status()
     if (!person) return(invisible(TRUE))
-    pick = oauth_ui()$select("Set up a provider",
-                             c(paste0(rows$label, ifelse(rows$ready, " (ready)", "")), "Cancel"),
+    pick = oauth_ui()$select("Set up a provider", c(rows$label, "Cancel"),
                              default = nrow(rows) + 1L)
     if (!isTRUE(pick <= nrow(rows))) return(invisible(structure(FALSE, status = "cancelled")))
     target = setup_target(rows$id[[pick]])
@@ -112,21 +111,29 @@ setup_vars = function(p) {
   as.character(auth)
 }
 
-#' Shows what is set up; returns the providers, the ready ones first
+#' Shows what is set up; returns the providers, the ones that are there first. A command-line tool is
+#' only installed until setup_check() saw it signed in: asking it here would start a process.
 #' @noRd
 setup_status = function() {
   models = list(model_default("chat"), model_default("system1"))
   used = sub("/.*$", "", sub("^emulate:", "", unlist(models)))
   ps = lapply(setdiff(registry_names("provider"), provider_internal()), provider_get)
   ps = Filter(function(p) !isTRUE(p$offline) && !isFALSE(p$enabled), ps)
-  rows = data.frame(id = vapply(ps, `[[`, "", "id"), label = vapply(ps, `[[`, "", "label"),
-                    ready = vapply(ps, function(p) {
-                      p$id %in% used || model_cli_available(p$id) ||
-                        model_key_present(p$id, setup_vars(p))
-                    }, NA))
-  rows = rows[order(!rows$ready, tolower(rows$label), method = "radix"), ]
-  ready = rows$label[rows$ready]
-  gptr_inform(paste0("Set up: ", if (length(ready)) paste(ready, collapse = ", ") else "none"),
+  state = vapply(ps, function(p) {
+    cli = model_cli_available(p$id)
+    if (cli && !isTRUE(pcli_cache[[paste0("signed_in:", p$id)]])) {
+      " (installed)"
+    } else if (cli || p$id %in% used || model_key_present(p$id, setup_vars(p))) {
+      " (ready)"
+    } else {
+      ""
+    }
+  }, "")
+  rows = data.frame(id = vapply(ps, `[[`, "", "id"), label = vapply(ps, `[[`, "", "label"), state)
+  rows = rows[order(!nzchar(rows$state), tolower(rows$label), method = "radix"), ]
+  rows$label = paste0(rows$label, rows$state)
+  there = sub(" (ready)", "", rows$label[nzchar(rows$state)], fixed = TRUE)
+  gptr_inform(paste0("Set up: ", if (length(there)) paste(there, collapse = ", ") else "none"),
               "setup")
   gptr_inform(paste0("Chat model: ", models[[1L]] %||% "none"), "setup")
   gptr_inform(paste0("System 1 model: ", models[[2L]] %||% "none"), "setup")
@@ -339,6 +346,7 @@ setup_check = function(p, model = NULL) {
     cli = sub("-cli$", "", p$id)
     pcli_find(cli)
     signed = pcli_login_status(cli)
+    pcli_cache[[paste0("signed_in:", p$id)]] = identical(signed, "signed in")
     if (!identical(signed, "signed in")) {
       return(list(error = if (identical(signed, "unknown")) "sign-in status unknown" else signed))
     }

@@ -919,6 +919,8 @@ test_that("a command-line tool is set up when signed in; else its command is nam
 test_that("without arguments it shows what is set up and offers the providers, ready ones first", {
   ui = local_setup()
   withr::local_options(gptr.quiet = FALSE)
+  pcli_cache_clear()
+  withr::defer(pcli_cache_clear())
   local_mocked_bindings(model_cli_available = function(id) id == "codex")
   withr::local_envvar(OPENAI_API_KEY = "ambient-canary-123456")
   shown = NULL
@@ -931,12 +933,21 @@ test_that("without arguments it shows what is set up and offers the providers, r
   out = utils::capture.output({
     res = gptr_setup()
   })
-  expect_identical(out, c("Set up: Codex, OpenAI", "Chat model: openai/gpt-6.2-sol",
+  expect_identical(out, c("Set up: Codex (installed), OpenAI", "Chat model: openai/gpt-6.2-sol",
                           "System 1 model: none"))
   expect_identical(attr(res, "status"), "cancelled")
-  expect_identical(shown[1:3], c("Codex (ready)", "OpenAI (ready)", "Amazon Bedrock"))
+  expect_identical(shown[1:3], c("Codex (installed)", "OpenAI (ready)", "Amazon Bedrock"))
   expect_identical(shown[length(shown)], "Cancel")
   expect_false(any(grepl("worker", shown, fixed = TRUE)))
+  # as the default model it is still only installed, until its sign-in check has passed
+  withr::local_envvar(OPENAI_API_KEY = NA)
+  gptr_setup()
+  expect_identical(shown[[1L]], "Codex (installed)")
+  local_mocked_bindings(pcli_find = function(cli) cli,
+                        pcli_login_status = function(cli) "signed in")
+  gptr_setup("codex")
+  gptr_setup()
+  expect_identical(shown[[1L]], "Codex (ready)")
   withr::local_options(gptr.interactive = FALSE)
   expect_true(gptr_setup())
 })
