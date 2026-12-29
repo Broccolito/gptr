@@ -465,6 +465,7 @@ test_that("the agent finds in the record what a checkpoint left out, and a new s
     }
     fake = gptr_fake_provider(function(req) {
       if (length(req$last_results)) return(msg_text(req$last_results[[1L]]))
+      if (grepl("^move", req$last_user)) return(fake_tool("r", code = "setwd(tempdir())"))
       if (grepl("^<compaction_request>", req$last_user)) return("The data were read.")
       if (!grepl("^recall", req$last_user)) return("The batch effect was 0.731.")
       expect_no_match(paste(rapply(req$messages, as.character, how = "unlist"), collapse = " "),
@@ -477,7 +478,10 @@ test_that("the agent finds in the record what a checkpoint left out, and a new s
     })
     s = peter("how large is the effect?", model = fake, mode = "auto", envir = new.env())
     compact_run(s, "manual")
-    s |> peter("recall it", mode = "plan")
+    withr::with_dir(getwd(), {
+      s |> peter("move to another folder")
+      s |> peter("recall it", mode = "plan")
+    })
     expect_match(s$text, "0.731", fixed = TRUE)
     new = peter("recall it from the folder", model = fake, mode = "plan", envir = new.env())
     expect_match(new$text, "0.731", fixed = TRUE)
@@ -510,7 +514,7 @@ test_that("a session resumed in a new R process says once that its objects may b
     grep("^R was restarted", vapply(ops, prompt_operator_text, ""), value = TRUE)
   }
   file = restart(peter("make x", model = fake, mode = "auto", envir = new.env()))
-  rec = paste0(".gptr/transcripts/", sub("jsonl$", "Rmd", basename(file)))
+  rec = path_norm(file.path(".gptr/transcripts", sub("jsonl$", "Rmd", basename(file))))
   expect_message(s <- gptr_resume(file, envir = new.env()), class = "gptr_message_notice",
                  paste0("Objects are not restored. gptr_source(\"", rec, "\") rebuilds them."),
                  fixed = TRUE)

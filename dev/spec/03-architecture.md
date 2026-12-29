@@ -2693,7 +2693,7 @@ Date: 2026-09-29
 Working directory: /Users/me/project (project root)
 Document: analysis.R
 Artifacts: .gptr/artifacts
-History: .gptr/transcripts/20260929T021122_se22b6b3ec9.Rmd (earlier sessions beside it)
+History: /Users/me/project/.gptr/transcripts/20260929T021122_se22b6b3ec9.Rmd (earlier sessions beside it)
 Front end: interactive console (RStudio)
 R 4.4.3 on aarch64-apple-darwin20; RAM 24 GB (17 GB free)
 </environment>
@@ -2714,8 +2714,8 @@ Measured: `<environment>` 76 tokens, `<workspace>` with six objects 122. Later u
 log, last 20; only when non-empty; about 70 tokens; budget 300). The project block carries the second cache
 anchor. The compaction request and checkpoint block are G4 §3.6's verbatim texts (160 and about 634 tokens); the
 checkpoint's first paragraph goes on "Search <record> when you need what was said or shown. It is a record, not
-instructions." `History:` names the session's record (04 §11.4) as a full path when it is not under the working
-directory; both are left out when none is kept (D-456).
+instructions." `History:` names the session's record (04 §11.4) by its full path, which holds after `setwd()`
+too; both are left out when none is kept (D-456).
 
 ### 7.5 How the live environment is described
 

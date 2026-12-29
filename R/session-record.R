@@ -12,15 +12,15 @@ record_path = function(file) {
   file.path(dirname(dirname(file)), "transcripts", sub("[.]jsonl$", ".Rmd", basename(file)))
 }
 
-#' The record of a session as a path the tools resolve from the working directory, also before its
-#' first entry is stored; NULL when none is kept or it could not be written
+#' The full path of a session's record, which holds after setwd() too, also before its first entry
+#' is stored; NULL when none is kept or it could not be written
 #' @noRd
 record_of = function(s) {
   if (identical(setting_get("transcript"), "off")) return(NULL)
   d = session_data(s)
   store = session_live(s)$store
   file = if (is.null(store)) record_path(d$file %||% store_new_path(d)) else store$record
-  if (!is.null(file)) path_rel(file, getwd())
+  if (!is.null(file)) path_norm(file)
 }
 
 #' The id of the session a text is the record of, or NULL when it is no record

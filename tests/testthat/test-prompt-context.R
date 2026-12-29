@@ -180,7 +180,8 @@ test_that("the environment block states date, directory, front end and R", {
   expect_match(lines[3], "^Working directory: .* \\(project root\\)$")
   expect_true("Front end: interactive console (RStudio)" %in% lines)
   expect_match(lines[n - 1], paste0("^R ", R.version$major, "\\.", R.version$minor, " on "))
-  expect_lte(prompt_est(env), 100)
+  # 250 is the block's budget: the temporary project's path is long and in it twice
+  expect_lte(prompt_est(env), 250)
 })
 
 test_that("the Artifacts line says a workspace without .gptr/ is temporary", {

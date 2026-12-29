@@ -180,7 +180,7 @@ test_that("a call in no document says once that a bound notebook takes no consol
   local_doc_binding(nb, "ipynb")
   call = doc_bare_call(quote(peter("count rows")), "count rows")
   expect_message(expect_false(doc_route_match(call)),
-                 "not recorded into a notebook [(]console.ipynb[)].*\\.R, \\.Rmd or \\.qmd",
+                 "do not go into a notebook [(]console.ipynb[)].*\\.R, \\.Rmd or \\.qmd",
                  class = "gptr_message_notice")
   expect_no_message(doc_route_match(call))
   expect_false(file.exists(nb))

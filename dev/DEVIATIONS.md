@@ -11930,9 +11930,9 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Tests: test-session-record, test-doc-replay.
 
 ## D-456 - Looking back in the record (2026-12-28)
-- Rule: `<environment>` names the session's record (`History:`), the checkpoint names it again, and a
-  session resumed after a restart is told once that its objects may be gone and which chunks made
-  them. The agent searches the file with the tools it has; there is no new tool and no new sentence
+- Rule: `<environment>` names the session's record by its full path (`History:`), which holds after
+  `setwd()`; the checkpoint names it again, and a session resumed after a restart is told once that
+  its objects may be gone and which chunks made them. The agent searches the file with the tools it has; there is no new tool and no new sentence
   in the system prompt.
 - The checkpoint gives the path instead of "the History file": a fork reuses the environment block of
   its source, whose record ends where the fork begins.
