@@ -1105,7 +1105,8 @@ doc_coach_service = function(call) {
   site$name = doc_coach_target(site, call)
   if (is.null(site$name) || is.null(start)) {
     gptr_inform(paste0("Not recorded: write the coaching call in ", doc_rel(site$path),
-                       " as `<name> = gptr_coach(...)`, with a name for any `harness`."), "notice",
+                       " as `<name> = gptr_coach(...)`, with `harness` omitted or a variable ",
+                       "name."), "notice",
                 .once = paste0("doc_coach_shape:", path_key(site$path)))
     return(out("none"))
   }

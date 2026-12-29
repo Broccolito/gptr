@@ -978,7 +978,12 @@ format.gptr_mcp_snippet = function(x, ...) {
 #' @export
 #' @noRd
 print.gptr_mcp_snippet = function(x, ...) {
-  msg_verbatim(c(format(x), "(token hidden; as.character() shows it)"))
+  note = if (is.list(x)) {
+    "(token hidden; $args: the codex options, $env: its environment)"
+  } else {
+    "(token hidden; as.character() shows it)"
+  }
+  msg_verbatim(c(format(x), note))
   invisible(x)
 }
 

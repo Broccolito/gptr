@@ -126,7 +126,7 @@ test_that("billing notices preserve protocol stdout reservation and genuine warn
   expect_s3_class(x$cnd, "gptr_message_billing_env")
   expect_identical(x$out, character())
   expect_length(x$err, 1L)
-  expect_match(x$err, "Removed OPENAI_API_KEY", fixed = TRUE)
+  expect_match(x$err, "CLI runs without OPENAI_API_KEY", fixed = TRUE)
   withr::local_options(warn = 2L)
   expect_error(gptr_warn("synthetic genuine warning", "synthetic"),
     "synthetic genuine warning", fixed = TRUE)

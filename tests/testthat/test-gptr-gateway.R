@@ -645,7 +645,7 @@ test_that("a continuation evaluates in the kept home and fails fast on a hidden 
   expect_identical(s$turns, 2L)
 })
 
-test_that("a continuation of a session that kept no workspace says where it evaluates", {
+test_that("a continuation of a session that kept no workspace says so", {
   local_gw()
   local_gptr_options(quiet = FALSE, verbose = 0L)
   fake = local_fake_provider(list("ok"))
@@ -653,7 +653,7 @@ test_that("a continuation of a session that kept no workspace says where it eval
   s = f()
   expect_null(s$envir)
   cnd = expect_message(s |> peter("Report z."), class = "gptr_message_home_not_kept")
-  expect_match(conditionMessage(cnd), "frame of f()", fixed = TRUE)
+  expect_match(conditionMessage(cnd), "keeps no workspace", fixed = TRUE)
   g = function() {
     s2 = peter("a", model = fake, mode = "auto")
     expect_no_message(s2 |> peter("b"), class = "gptr_message_home_not_kept")

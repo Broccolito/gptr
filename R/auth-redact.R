@@ -777,7 +777,9 @@ scrub_rewrite = function(found) {
   if (length(skipped)) {
     gptr_inform(c(paste0("gptr_scrub() skipped ", length(skipped),
                          " file(s) (binary, changed or locked):"),
-                  paste0("  ", skipped), "Run it again once nothing writes to them."), "notice")
+                  paste0("  ", skipped),
+                  "Close writers, remove stale locks (<file>.lock, .gptr/locks) and run it again."),
+                "notice")
   }
   invisible(NULL)
 }

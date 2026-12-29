@@ -207,7 +207,8 @@ console_reader = function(stdin = FALSE, echo = stdin) {
       if (n >= readline_limit()) {
         rd$flag = TRUE
         gptr_warn(paste0("That line hit the console limit (", readline_limit(), " bytes) and was ",
-                         "not sent. Use @file or a \"\"\" block."),
+                         "not sent", if (getRversion() < "4.5.0") ", nor was the line after it",
+                         ". Use @file or a \"\"\" block."),
                   "readline_limit")
       }
       x
