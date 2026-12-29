@@ -1128,17 +1128,9 @@ agent(...))` form (D-322).
    contract edge of the layering test (12.2). The `classifier` route, which matches first, refuses `agents`,
    then `parallel`, as `gptr_error_invalid_argument` naming it: a decision model answers in one call.
 
-   The console's first-use setup runs before its banner or chat input only for a new interactive
-   console without an explicit or effective configured model. It offers the expected Codex and
-   Claude CLI adapters, manual API/Ollama instructions and Cancel, which Enter chooses (cheat-sheet
-   review, IC-77). A usable CLI with reported sign-in, or
-   unknown login explicitly selected by the user, saves `codex/default` or `claude-cli/default`
-   through `gptr_config(model = ..., .scope = "user")` and continues. Cancellation, manual setup,
-   unavailable/signed-out CLI or a same-name non-CLI provider returns `NULL` without saving.
-   Existing sessions, explicit/configured models, `.stdin = TRUE` and noninteractive workflows
-   skip setup; prompt-bearing calls retain normal model resolution. Setup preserves unrelated
-   settings, does not grant an egress acknowledgment and never performs inference. Login status
-   is a local CLI report, not proof of subscription billing or online credential validity.
+   A new interactive console without a chat model (`model_default("chat")` is `NULL`) runs `gptr_setup()` before
+   its banner and returns `NULL` when that leaves none (D-441). A session, a model, `.stdin = TRUE` and
+   noninteractive workflows skip it; prompt-bearing calls retain normal model resolution.
 6. **Run**: `.run = FALSE` -> the session with the rendered input queued; `background = TRUE` -> registered with
    the background pump (P21) and returned running; otherwise run to settlement on the reactor under the
    interrupt policy (`console-interrupt.R` when loaded, else abort-only), then return.
@@ -1419,8 +1411,6 @@ version and capability probes for CLIs; never a paid request). With both `check 
 `login` column: `signed in`, `not signed in`, or `unknown`; non-CLI providers report `not applicable`.
 Unsupported commands, missing tools and failed checks report `unknown`. Raw account/key output is never
 returned or displayed. A signed-in report does not guarantee online credential validity or quota.
-The first-use console accepts the CLI shortcuts only when their registered APIs are `cli-codex` and
-`cli-claude`, respectively; same-name non-CLI overrides cannot be saved as CLI defaults.
 Conditions: `invalid_argument`. Emits nothing.
 
 ```r

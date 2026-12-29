@@ -11789,3 +11789,11 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   callback `provider_target` is gone.
 - Contract-visible: 04 `gptr_provider()`, section 9 provider row, `gptr_login()`.
 - Tests: test-provider-registry, test-auth-setup, test-auth-oauth.
+
+## D-441 - The first peter() starts, or offers every provider (2026-12-28)
+- Rule: a new interactive console opens without a question when `model_default("chat")` finds a model,
+  an installed Claude Code or Codex included, and its banner names that model. Otherwise it runs
+  `gptr_setup()` and returns to R when that leaves no model. The menu of two CLIs, its login probes and
+  the printed manual setup are gone. Enter still cancels the choice.
+- Contract-visible: 03 section 6.17, 04 sections 6.1.1 and 7.5.
+- Tests: test-console-setup.

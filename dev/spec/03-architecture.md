@@ -2170,13 +2170,9 @@ than HTML/JS for the same app (20 apps, 5 levels) and a full rewrite costs 3.9x 
 
 ### 6.17 Console and front ends [18]
 
-- **First-use setup**: before the banner/input of a new interactive console, when neither an
-  explicit nor an effective configured model exists, offer Codex CLI, Claude Code CLI and manual
-  API/Ollama instructions. A usable CLI with reported sign-in, or an explicitly accepted unknown
-  state, persists its default model at user scope before continuing. Cancel, manual instructions,
-  missing CLI, reported signed-out state or a same-name non-CLI override returns to R without
-  changing settings. Existing sessions, explicit/configured models, stdin and noninteractive
-  workflows skip this step. Setup does not acknowledge context sharing or issue a model request.
+- **First-use setup** [D-441]: a new interactive console opens at once when `model_default("chat")` finds a
+  model: a saved one, a provider with a key, or an installed CLI. Otherwise `gptr_setup()` offers the
+  providers before the banner, and the console returns to R when that leaves no model.
 - **REPL** (`frontend` "console"): `readline()` when interactive, one persistent `file("stdin")` under
   `.stdin = TRUE`; input grammar: natural language, `/command`, `!expr` (evaluated in `envir`, added to the
   next prompt's context within 300 tokens [IC-73]) and `!!expr` (not added), fenced ```` ```r ```` blocks, `"""` multi-line prompts,

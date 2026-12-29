@@ -72,7 +72,8 @@ gptr_setup = function(provider = NULL, key = NULL, url = NULL, ack = FALSE, chec
     rows = setup_status()
     if (!person) return(invisible(TRUE))
     pick = oauth_ui()$select("Set up a provider",
-                             c(paste0(rows$label, ifelse(rows$ready, " (ready)", "")), "Cancel"))
+                             c(paste0(rows$label, ifelse(rows$ready, " (ready)", "")), "Cancel"),
+                             default = nrow(rows) + 1L)
     if (!isTRUE(pick <= nrow(rows))) return(invisible(structure(FALSE, status = "cancelled")))
     provider = rows$id[[pick]]
   }
