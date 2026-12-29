@@ -925,9 +925,9 @@ settings_layered = function(key, path = character()) {
   u = settings_lookup(settings_file_read(settings_path("user")), key)
   if (u$found) st = settings_apply(st, key, u$value, "user", human = TRUE)
   if (identical(spec$scope, "user")) return(done(st))
-  ws = workspace_dir()
-  if (!is.null(ws)) {
-    root = project_root()
+  root = project_root()
+  ws = file.path(root, ".gptr")
+  if (dir.exists(ws)) {
     p = settings_lookup(settings_file_read(file.path(ws, "settings.json")), key)
     perms = identical(key, "permissions")
     trusted = (p$found || perms) && isTRUE(trust_get(root))

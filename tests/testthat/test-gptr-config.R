@@ -60,6 +60,19 @@ test_that("a settings file is parsed once per change, a same-size rewrite includ
   expect_identical(settings_read("user")$mode, "plan")
 })
 
+test_that("a setting's project file is found from one look-up of the project root", {
+  local_gw()
+  settings_write("project", list(budget = 3))
+  root = project_root
+  n = 0L
+  local_mocked_bindings(project_root = function(...) {
+    n <<- n + 1L
+    root(...)
+  })
+  expect_identical(settings_get("context"), settings_layered("context")$value)
+  expect_identical(n, 2L)
+})
+
 test_that("the project scope needs a workspace", {
   local_gw(workspace = FALSE)
   expect_error(settings_write("project", list(mode = "plan")), class = "gptr_error_workspace")
