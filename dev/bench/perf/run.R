@@ -7,8 +7,9 @@
 # 20,000 SSE deltas in under 1 s of CPU) and PERF-2 (a peter() call over a fake 50 KB streamed
 # reply in under 3 s) run on the loaded source tree; a miss means report 21's procedure (Rcpp only
 # on its RCPP JUSTIFIED verdict, with a pure-R reference; conventions 9).
-# PERF-3 to PERF-9 (plan P32) install the tree byte compiled into a temporary library and run each
-# gate in three child processes (workload.R) that load that build; a row is the children's median.
+# PERF-3 to PERF-9 (plan P32) and PERF-10 (counts of the work a request repeats) install the tree
+# byte compiled into a temporary library and run each gate in three child processes (workload.R)
+# that load that build; a row is the children's median.
 # Counts are hard bars; a time is barred as a ratio to a baseline of the same run, or at twice the
 # installed-build value in P32's progress log (at least 0.01 s); with --full a time that depends on
 # the table count prints only.
@@ -114,6 +115,17 @@ perf_main_bytes = c(t03_50 = 83809728, vec4e6 = 287920056)
 # gptr.checkpoint_scan_budget's default, seconds
 perf_scan_budget = 0.25
 
+# PERF-10's bars, calls per workload (workload.R); a change that deletes repeated work lowers its
+# own. Three leave a few calls for the readers that depend on the clock
+perf_count_bars = c(
+  "no-tool catalog_build" = 1, "ten r catalog_build" = 12, "ten r registry_rec_state" = 6424,
+  "no-tool registry_get" = 1150, "no-tool with_calendar_preserved" = 30,
+  "no-tool Sys.getenv" = 91, "ten r Sys.getenv" = 281, "script Sys.getenv" = 110,
+  "continued Sys.getenv" = 30, "ten r risk_scan" = 30, "script risk_scan" = 4,
+  "script risk_table" = 80, "script path_norm" = 460, "script Sys.info" = 320,
+  "continued env_snap_size" = 1, "continued usage_row_canonical" = 3,
+  "ten r prompt_decl_json" = 40)
+
 # The rows of one P32 gate from the children's medians `m` (plan P32, "Performance gates")
 perf_p32_rows = function(gate, m, n) {
   row = function(...) perf_row(gate, ...)
@@ -209,7 +221,10 @@ perf_p32_rows = function(gate, m, n) {
       row("ms per turn, 0 messages", m[["turn_ms_0"]], 113),
       row("ms per turn, 300 messages", m[["turn_ms_300"]], 166),
       row("ms per turn, 1,000 objects", m[["turn_ms_objects"]], 162),
-      row("s from relay spawn to initialize answered", m[["relay_s"]], 0.33)))
+      row("s from relay spawn to initialize answered", m[["relay_s"]], 0.33)),
+    "PERF-10" = do.call(rbind, c(
+      lapply(names(perf_count_bars), function(key) row(key, m[[key]], perf_count_bars[[key]])),
+      lapply(names(pick(" cpu s$")), function(key) row(key, m[[key]])))))
 }
 
 # TRUE when a value meets its bar, NA without a bar; a missing value misses it
@@ -221,14 +236,14 @@ perf_pass = function(value, bar, op) {
 if (sys.nframe() == 0L) quit(save = "no", status = bench_run(function() {
   a = bench_args()
   n = if (a$full) 1231L else 300L
-  gates = if (is.null(a$only)) paste0("PERF-", 1:9) else a$only
+  gates = if (is.null(a$only)) paste0("PERF-", 1:10) else a$only
   rows = NULL
   if (any(c("PERF-1", "PERF-2") %in% gates)) {
     bench_load_gptr(".")
     rows = perf_run()
     rows = rows[rows$gate %in% gates, ]
   }
-  p32 = intersect(gates, paste0("PERF-", 3:9))
+  p32 = intersect(gates, paste0("PERF-", 3:10))
   if (length(p32)) {
     bench_isolate()
     lib = bench_install_gptr(".")

@@ -677,9 +677,64 @@ perf_gate_turn = function(k, n, full, self) {
     enc_0 = r0$delta[["json"]], enc_300 = r300$delta[["json"]], relay_s = perf_relay_start())
 }
 
+# PERF-10: calls of the functions one request repeats, traced in four workloads of a new project
+# marked by .git: a no-tool call in a new session, ten trivial `r` calls, one 11-line script that
+# writes a file, and a no-tool turn after 40 `r` calls
+perf_code_script = paste(c("library(stats)", "df = mtcars[mtcars$cyl > 4, ]",
+  "fit = lm(mpg ~ wt + hp, data = df)", "sm = summary(fit)", "print(sm$coefficients)",
+  "res = data.frame(term = rownames(sm$coefficients), est = sm$coefficients[, 1])",
+  "res$lo = res$est - 1.96 * sm$coefficients[, 2]",
+  "res$hi = res$est + 1.96 * sm$coefficients[, 2]",
+  "for (i in seq_len(nrow(res))) cat(res$term[i], round(res$est[i], 2), \"\\n\")",
+  "write.csv(res, \"coef.csv\", row.names = FALSE)", "head(res)"), collapse = "\n")
+
+perf_gate_counts = function(k, n, full, self) {
+  Sys.unsetenv("GPTR_PROJECT_ROOT")
+  options(gptr.project_root = NULL)
+  dir.create(".git")
+  hits = character()
+  # what to count of each function's calls
+  counted = c(
+    sapply(c("catalog_build", "registry_rec_state", "registry_get", "with_calendar_preserved",
+             "risk_scan", "risk_table", "path_norm", "usage_row_canonical", "Sys.info"),
+           function(f) TRUE),
+    Sys.getenv = quote(missing(x)), env_snap_size = quote(inherits(x, "gptr_session")),
+    prompt_decl_json = quote(any(vapply(sys.calls(), function(call) {
+      identical(call[[1L]], quote(run_tools))
+    }, NA))))
+  hit = function(f) hits <<- c(hits, f)
+  for (f in names(counted)) {
+    suppressMessages(trace(f, bquote(if (.(counted[[f]])) .(hit)(.(f))), print = FALSE,
+                           where = if (startsWith(f, "Sys.")) baseenv() else asNamespace("gptr")))
+  }
+  home = new.env(parent = globalenv())
+  ask = function(...) suppressMessages(gptr::peter(..., envir = home, mode = "auto"))
+  model = function(code = NULL, n = 1L) {
+    calls = lapply(seq_len(if (length(code)) n else 0L), function(i) {
+      list(tool = "r", input = list(code = code))
+    })
+    gptr::gptr_fake_provider(c(calls, "Done."))
+  }
+  out = numeric()
+  measure = function(key, expr) {
+    hits <<- character()
+    cpu = sum(system.time(expr)[c("user.self", "sys.self")])
+    out[paste(key, names(counted))] <<- table(factor(hits, levels = names(counted)))
+    out[[paste(key, "cpu s")]] <<- cpu
+  }
+  ask("Warm up.", model = model("x = 0"))
+  measure("no-tool", ask("Begin.", model = model()))
+  measure("ten r", ask("Begin.", model = model("x = 1", 10L)))
+  measure("script", ask("Begin.", model = model(perf_code_script)))
+  s = ask("Begin.", model = model("x = 1", 40L))
+  measure("continued", suppressMessages(gptr::peter(s, "Again.", model = model())))
+  out
+}
+
 perf_gates = list("PERF-3" = perf_gate_small, "PERF-4" = perf_gate_warm, "PERF-5" = perf_gate_cold,
                   "PERF-6" = perf_gate_version, "PERF-7" = perf_gate_project,
-                  "PERF-8" = perf_gate_bindings, "PERF-9" = perf_gate_turn)
+                  "PERF-8" = perf_gate_bindings, "PERF-9" = perf_gate_turn,
+                  "PERF-10" = perf_gate_counts)
 
 # One child of run.R: a private home and project, the installed build, the counters, the gate
 perf_child = function(gate, lib, n, full) {

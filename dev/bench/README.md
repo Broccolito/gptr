@@ -13,7 +13,7 @@ step stops for the maintainer; nothing is installed).
 | Live calibration (IC-73), at release (P25); paid requests | `GPTR_LIVE_TESTS=true dev/bench/tokens/live.R` after `run.R` | requests +2 and input 20% of the golden transcript (o200k x provider prior), in `live-<date>.csv` |
 | Polyglot tasks (G5); a task whose program or R package is missing is skipped | `dev/bench/polyglot/run.R [--check] [--update]` | B and C totals within 10% (at least 6 tasks in common) |
 | Cache economics (G4), before layout or TTL changes | `dev/bench/cache-sim/run.R [--check] [--update]` | simulated session cost +2% |
-| Performance (report 21, plan P32), on demand | `dev/bench/perf/run.R [--check] [--full] [--only=PERF-n,...]` | PERF-1 grep, read, SSE and diff within their bars (200 ms typical, 1 s large); PERF-2 a `peter()` call over a fake 50 KB streamed reply under 3 s; PERF-3 to PERF-9 P32's hot-path gates |
+| Performance (report 21, plan P32), on demand | `dev/bench/perf/run.R [--check] [--full] [--only=PERF-n,...]` | PERF-1 grep, read, SSE and diff within their bars (200 ms typical, 1 s large); PERF-2 a `peter()` call over a fake 50 KB streamed reply under 3 s; PERF-3 to PERF-9 P32's hot-path gates; PERF-10 counts of the work a request repeats |
 | INFRA-24 (architecture 6.18), CI bench job | `dev/bench/perf/infra-time.R` | the 29 INFRA acceptance files pass with `NOT_CRAN=false`; their INFRA-nn tests take under 60 s (D-178) |
 | Development tests | `Rscript --vanilla -e 'testthat::test_dir("dev/bench/tests")'` | green |
 
@@ -37,6 +37,9 @@ most 1.3 times the 0-entry time; PERF-8 no walk of an unchanged binding, one set
 call; PERF-9 no message encoded again, turn(300) / turn(0) at most 1.3 (D-364 for the details).
 Times are barred at about twice a task's median in PERF-3 (T5), PERF-6 (T3, 300 tables only) and
 PERF-8 (T8); PERF-7's scan times and PERF-9's turn and relay times print without a bar.
+PERF-10 counts, with `trace()`, the calls of a few functions that a request repeats (registry
+reads, catalog builds, static scans, calendar guards) in four small workloads; its bars are today's
+counts, lowered by each change that deletes repeated work, and its CPU seconds have no bar.
 `--only=PERF-4` checks one gate; the size-walk prototypes and their logs are in
 `dev/bench/perf/p32/`.
 
