@@ -642,17 +642,13 @@ sessions_dir = function() file.path(workspace_root(create = FALSE), "sessions")
 
 #' Stored and live sessions
 #'
-#' `gptr_sessions()` lists the sessions of the workspace store (`.gptr/sessions/`, or
-#' `tempdir()/gptr/sessions/` without a workspace), newest first. It reads only the header and
-#' the last lines of each file.
+#' `gptr_sessions()` lists the sessions stored in the project's `.gptr/sessions/`, newest first.
+#' Without a `.gptr/` workspace, sessions are stored only until R exits.
 #'
-#' @param project `TRUE`: the stored sessions; `FALSE`: also the live sessions of this process
-#'   that are not in that store.
-#' @return `gptr_sessions()` returns a `gptr_sessions` data frame: `id`, `file`, `created`,
-#'   `updated`, `turns`, `model`, `status`, `title` (the first prompt, 60 characters), `live`.
-#'   `gptr_resume()` returns a `gptr_session`: the live object when one exists in this process,
-#'   otherwise one rebuilt from its session file. `gptr_last()` returns the most recently active
-#'   session of this process, or `NULL` when no session was created in this process.
+#' @param project `FALSE` also lists the live sessions of this process that are not stored there.
+#' @return `gptr_sessions()` returns a data frame with `id`, `file`, `created`, `updated`, `turns`,
+#'   `model`, `status`, `title` and `live`. `gptr_resume()` and `gptr_last()` return a
+#'   `gptr_session`; `gptr_last()` returns `NULL` when this process has none.
 #' @order 1
 #' @examples
 #' session = peter("hi", model = gptr_fake_provider(list("hello")))
@@ -797,23 +793,13 @@ file_chunk_lines = function(path, from_end, n) {
 # ---------------------------------------------------------------------------- resume (gptr_resume)
 
 #' @description
-#' `gptr_resume()` returns the live object when one exists in this process; otherwise it rebuilds
-#' the session from its JSONL file (leaf = the last entry; the mode it last ran with, or the `mode`
-#' setting for a file that records none; status `idle` when the tail is a final answer or, for a
-#' team or fan-out, an idle settlement, else `interrupted`) with home `envir`. A rebuilt fork
-#' always gets a fresh overlay of `envir`. A detached copy (from `saveRDS()`, a knitr cache or
-#' callr) is attached under the split-brain rules. `block =` returns the session that a document
-#' replay bound to that block. Resuming restores conversation state, not a complete analysis
-#' workspace, and does not rerun the R tool code. Make required objects available in `envir`; use
-#' document replay when the intention is to execute the recorded analysis again.
-#' From model code during a run, `gptr_resume()` needs an allowing permission decision (a person's,
-#' in every mode but `yolo`; see [gptr_security]); otherwise it signals
-#' `gptr_error_permission`.
+#' `gptr_resume()` returns a session of this process, or rebuilds one from its file. Resuming
+#' restores the conversation, not the workspace, and runs no code; supply the objects in `envir`.
 #' @param x `NULL` (the most recently updated stored session), a session id, a file path, or a
-#'   detached `gptr_session`.
-#' @param envir The home of a rebuilt session.
-#' @param block,child A document block id (and a team member name): the session replay bound to
-#'   that block in this process, or `gptr_error_replay_unbound`; never a fallback to `envir`.
+#'   `gptr_session` read back with `readRDS()`.
+#' @param envir The workspace of a rebuilt session.
+#' @param block,child A document block id, and a team member's name, to get the session that a
+#'   replay in this process made for that block.
 #' @rdname gptr_sessions
 #' @order 2
 #' @export

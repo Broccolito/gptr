@@ -116,9 +116,8 @@ last_set = function(s) {
 }
 
 #' @description
-#' `gptr_last()` returns the most recently active session of this R process. It is held strongly
-#' (it survives `gc()`), so a session whose call was interrupted before its result was assigned
-#' is not lost.
+#' `gptr_last()` returns the most recently active session of this process, also when its call was
+#' interrupted before you could assign the result.
 #' @rdname gptr_sessions
 #' @order 3
 #' @export

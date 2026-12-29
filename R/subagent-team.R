@@ -177,28 +177,17 @@ parallel_start = function(m, nm, backend, team, cur, caller) {
 
 #' Run several agent calls concurrently
 #'
-#' Each argument is a [peter()] call; it is evaluated with deferral on, so it builds its session
-#' without running it, and all members then run together on one reactor, at most `max_active` at
-#' a time. The result is a team session: `team$text` joins the members' answers under
-#' `### <name> (<model>)` headings (a failed member's says `(ended with status error)`),
-#' `team$value` is the named list of their values, and `team$<name>` (or `team[[i]]`) is a
-#' member's session. Piping the team into [peter()] continues it: then `team$text` (and
-#' printing) is the team's own answer, `team$value` its own value once a turn designates one,
-#' and each member's answer stays at `team$<name>$text`.
+#' Runs several [peter()] calls at the same time and returns them as one team session. `team$text`
+#' joins the answers under `### <name> (<model>)` headings, `team$value` is the named list of their
+#' values, and `team$<name>` is one member's session. Pipe the team into [peter()] to continue with
+#' all the answers.
 #'
-#' Members evaluate R code in the environment their `envir =` names, with their own
-#' random-number stream, and share one budget, as one `peter()` call does. A member without
-#' `envir =` runs in the caller's environment, which it shares with the other members, so members
-#' that assign the same name overwrite each other: give each its own `envir = new.env()`. A
-#' member's `tools =`, `budget =` and the run options in its `.opts` (such as `max_turns`) are not
-#' applied.
+#' Give each member its own `envir = new.env()`. Without it, members run in your environment and
+#' overwrite each other's objects. A member's `tools`, `budget` and the run options in its `.opts`
+#' are not applied.
 #'
-#' Use `peter(..., agents = list(...))` for named roles on one task, or `parallel =` for one
-#' task per input element. Those routes start new foreground children, cannot be deferred as
-#' members here, and make a recorded team; the members of `gptr_parallel()` are nested calls that
-#' record nothing, so a history document (see [gptr_doc()]) that holds one cannot replay or
-#' export it. A team report is model-generated output; inspect child statuses and workspace
-#' results before continuing the team with a synthesis prompt.
+#' A document does not record `gptr_parallel()`, so it cannot replay or export it. The `agents =`
+#' and `parallel =` arguments of [peter()] are recorded.
 #'
 #' @param ... Named [peter()] calls (or sessions created with `.run = FALSE`).
 #' @param .list A named list of sessions created with `.run = FALSE`.

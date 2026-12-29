@@ -109,20 +109,12 @@ sdk_sessions = function(x, arg = "x") {
 
 #' Advance a session
 #'
-#' Starts the queued input of an idle session (built with `.run = FALSE`, or given a follow-up
-#' with [gptr_steer()]) and pumps it until `turns` model turns have ended or the run settles. A
-#' running session is advanced the same way; a waiting background session is left as it is
-#' ([gptr_wait()] continues it, see [gptr-background]).
+#' Starts the queued input of an idle session, such as one built with `peter(..., .run = FALSE)`,
+#' and runs it until `turns` model turns have ended or it finishes.
 #'
-#' `.run = FALSE` builds a session without making its model request; [gptr_step()] or
-#' [gptr_wait()] starts it. Supply an explicit workspace with `envir =` when results must
-#' remain available outside the function that creates the session.
-#'
-#' A session left running after its turns is not paused: its run continues, tool calls
-#' included, during any later blocking gptr call at top level, such as another `peter()` call,
-#' [gptr_source()], or [gptr_wait()] or [gptr_step()] on another session. In mode `"auto"` such a
-#' call can thus run the session's R code and write its files. Call [gptr_wait()] on the session
-#' to finish its run first, or [gptr_cancel()] to stop it.
+#' A session left running after its turns is not paused. Its run continues, tool calls included,
+#' during any later blocking gptr call, such as another [peter()] call. Call [gptr_wait()] to finish
+#' it first, or [gptr_cancel()] to stop it.
 #'
 #' @param s A session.
 #' @param turns The number of turns to advance (`Inf` for all).
@@ -154,22 +146,13 @@ gptr_step = function(s, turns = 1L) {
 
 #' Wait for sessions to settle
 #'
-#' Starts idle sessions that have queued input, then pumps until no session is running or
-#' waiting, or `timeout` seconds have passed. Every session's checks (egress, replay, its model's
-#' provider and key) pass before any is started, so a refusal starts none. On timeout the sessions
-#' keep their `running` status and no condition is raised. A background session waiting for
-#' approval continues only here, and you are asked as usual (see [gptr-background]).
-#'
-#' `timeout` limits reactor polling; it does not interrupt R code. Request preparation
-#' and synchronous callbacks finish their current step before the deadline is checked
-#' again, so a call can return after the specified time.
-#'
-#' A timeout is not cancellation. Inspect `$status` and use [gptr_cancel()] if you want to
-#' abort active work. In Rscript and rendered reports, a blocking call such as this is how
-#' experimental background sessions progress when there is no idle console.
+#' Starts idle sessions that have queued input, then waits until no session is running or waiting,
+#' or `timeout` seconds have passed. A timeout does not cancel; use [gptr_cancel()]. A background
+#' session waiting for approval continues here and asks you (see [gptr-background]).
 #'
 #' @param x A session or a list of sessions (a team or fan-out session counts as one).
-#' @param timeout Seconds to wait.
+#' @param timeout Seconds to wait. R code that is running finishes first, so the call can return
+#'   later.
 #' @return `x`, invisibly. For a single session, a terminal status signals its condition.
 #' @examples
 #' fake = gptr_fake_provider(list("a"))
@@ -217,15 +200,9 @@ gptr_wait = function(x, timeout = Inf) {
 
 #' Steer a session
 #'
-#' The one enqueue function behind the pipe into a running session, the pause menu and
-#' `ctx$send()`. A steer reaches the model after the current tool results, as "The user sent this
-#' message while you were working: ..."; a follow-up when the agent would otherwise stop. On an
-#' idle session the item is taken when the next run starts. The queue lives in the R process;
-#' items still queued when it ends are not saved. In a script replayed from its document, a steer
-#' the replayed block already recorded is not sent again.
-#' From model code during a run, `gptr_steer()` needs an allowing permission decision (a person's,
-#' in every mode but `yolo`; see [gptr_security]); otherwise it signals
-#' `gptr_error_permission`.
+#' Sends a message to a session while it works. A steer reaches the model after the current tool
+#' results, a follow-up when the agent would otherwise stop. An idle session takes the message when
+#' its next run starts. Messages still queued when R exits are lost.
 #'
 #' @param s A session.
 #' @param text The message (secrets are redacted before it is queued).
@@ -249,12 +226,8 @@ gptr_steer = function(s, text, as = c("steer", "follow_up")) {
 
 #' Cancel running sessions
 #'
-#' Aborts the run of a session (or of each session in a list): transfers are canceled, child
-#' processes stopped, the partial turn recorded as aborted, queued items moved to `dropped`, and
-#' the status set to `aborted`. Idle sessions are left alone.
-#' From model code during a run, `gptr_cancel()` needs an allowing permission decision (a person's,
-#' in every mode but `yolo`; see [gptr_security]); otherwise it signals
-#' `gptr_error_permission`.
+#' Aborts the run of a session, or of each session in a list: transfers and child processes are
+#' stopped, queued messages dropped and the status set to `aborted`. Idle sessions are left alone.
 #'
 #' @param x A session or a list of sessions.
 #' @return `x`, invisibly.
@@ -278,12 +251,9 @@ gptr_cancel = function(x) {
 
 #' Listen to a session's events
 #'
-#' Registers a session-scoped hook (rank 0) for one cataloged event (such as `message_end`,
-#' `tool_call`, `turn_end`) or a plugin channel containing `:`. The handler is
-#' `function(event, ctx)` and returns what the event allows. Forks never copy listeners.
-#' From model code during a run, `gptr_on()` needs an allowing permission decision (a person's,
-#' in every mode but `yolo`; see [gptr_security]); otherwise it signals
-#' `gptr_error_permission`.
+#' Calls `handler` for one event of a session (such as `message_end`, `tool_call` or `turn_end`) or
+#' for a plugin channel containing `:`. The handler returns what the event allows (see
+#' [gptr_hook()]). Forks never copy listeners.
 #'
 #' @param s A session.
 #' @param event An event name; Claude and Codex hook names are refused with the gptr name.
@@ -322,20 +292,12 @@ sdk_off = function(id) {
 
 #' Designate the result of an agent run
 #'
-#' Called by R code the agent runs (or by you inside a tool) to designate the run's result, which
-#' the session then returns as `$value`: the newest value designated in any turn, so a turn that
-#' designates nothing keeps it (`$values` lists them by turn; `gptr_return(NULL)` clears it).
-#' Objects bound in the session's workspace are kept by name when large (no copy), copied when
-#' small; other values are boxed. Outside a run it returns its argument invisibly and designates
-#' nothing; the first such call in an R session prints a one-line notice (silent in replay mode,
-#' `replay = "replay"` or `GPTR_REPLAY=replay`, with `options(gptr.quiet = TRUE)` or
-#' `suppressMessages()`).
+#' Called by R code the agent runs, to set the result that the session returns as `$value`. A later
+#' value replaces it, and a turn that sets none keeps it. `$values` lists the values by turn, and
+#' `gptr_return(NULL)` clears the result. Outside a run it returns its argument invisibly.
 #'
-#' @param x The value. A history document records a bare name by name, and any other argument of a
-#'   top-level call (also piped or over several lines) as an assignment to a hidden name in the
-#'   block, which replay reads. Inside another expression (a branch, braces, an assignment or a
-#'   function) such a value is not recorded, nor an earlier one it may replace, and replaying its
-#'   block in a later R session says so once.
+#' @param x The value. A document records a top-level call, so replay finds the value again. A call
+#'   inside another expression (a branch, braces, an assignment or a function) is not recorded.
 #' @return `NULL` invisibly during a run; `x` invisibly outside a run.
 #' @examples
 #' y = gptr_return(1:3)

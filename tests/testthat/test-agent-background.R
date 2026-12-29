@@ -685,7 +685,7 @@ test_that("the r result hook records only idle-tick changes outside plan mode", 
   expect_null(st$changed)
 })
 
-test_that("the gptr-background topic documents the status, the matrix and the option", {
+test_that("the gptr-background topic documents the status and the option", {
   skip_on_cran()
   man = testthat::test_path("..", "..", "man")
   skip_if_not(dir.exists(man), "man/ is not available (installed tests)")
@@ -693,7 +693,6 @@ test_that("the gptr-background topic documents the status, the matrix and the op
   expect_true(file.exists(rd))
   txt = paste(readLines(rd, encoding = "UTF-8"), collapse = "\n")
   expect_match(txt, "experimental", fixed = TRUE)
-  expect_match(txt, "Support matrix", fixed = TRUE)
   expect_match(txt, "gptr.background_tools", fixed = TRUE)
 })
 
