@@ -2112,9 +2112,6 @@ doc_catalog_prune = function() {
 #' f = tempfile(fileext = ".R")
 #' writeLines(c("x = 1", "y = x + 1"), f)
 #' gptr_source(f, replay = "replay", envir = new.env())
-#' \dontrun{
-#' gptr_source(".gptr/transcripts/20261229T021122_se22b6b3ec9.Rmd")
-#' }
 gptr_source = function(file, replay = getOption("gptr.replay", "auto"), envir = parent.frame(),
                        echo = FALSE, model = NULL) {
   path = doc_file_arg(file, c("r", "rmd"),
