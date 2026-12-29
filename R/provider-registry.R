@@ -494,12 +494,6 @@ credential_from_store = function(rec, name, origin, register, endpoint) {
   NULL
 }
 
-#' L0 login resolves the same configured endpoint that requests use
-#' @noRd
-provider_login_target = function(id) provider_base_url(registry_get("provider", id))
-
-on_load(oauth_hooks_set(provider_target = provider_login_target))
-
 #' What credential_register() would yield, without registering or binding (the listing's view)
 #' NULL when the vault holds `name` bound to another origin; else a `gptr_credential_peek`
 #' record (name and P03 fingerprint), never the value.
@@ -527,7 +521,8 @@ credential_register = function(value, name, source, origin) {
 }
 
 #' The credential handle of a provider (contract section 7.5; architecture section 8)
-#' Order: `auth` function > vault > credential store > environment (registered, origin-bound);
+#' Order: `auth` function > this session's gptr_setup() or gptr_login() > vault > credential store >
+#' environment (registered, origin-bound);
 #' never a value. `register = FALSE` (the listing) peeks without registering or binding.
 #' @noRd
 provider_credential = function(provider, register = TRUE) {
@@ -536,13 +531,11 @@ provider_credential = function(provider, register = TRUE) {
   auth = provider[["auth"]]
   if (is.null(auth) || isTRUE(provider[["offline"]])) return(NULL)
   origin = provider_origin(provider_base_url(provider))
+  label = provider[["label"]] %||% id
   if (is.null(origin)) {
-    env = as.character((provider[["compat"]] %||% list())[["base_url_env"]])
-    gptr_abort(paste0("Provider ", id, " has no valid base URL: set ",
-                      if (length(env)) paste0(paste(env, collapse = " or "),
-                                              " (for example with gptr_env()) or "),
-                      "providers$", id, "$base_url with gptr_config()."),
-               "no_key", provider = id, variables = env)
+    gptr_abort(paste0(label, " has no address yet. Run gptr_setup(\"", id, "\")."),
+               "no_key", provider = id,
+               variables = as.character((provider[["compat"]] %||% list())[["base_url_env"]]))
   }
   if (is.function(auth)) {
     optional = attr(auth, "gptr_optional_auth", exact = TRUE)
@@ -573,16 +566,21 @@ provider_credential = function(provider, register = TRUE) {
       if (startsWith(value, "sk-ant-oat")) refused[[v]] = substr(hash_sha256(value), 1L, 6L)
     }
   }
+  stored = function(rec) {
+    h = credential_from_store(rec, vars[[1]], origin, register,
+                              endpoint = provider_base_url(provider))
+    if (inherits(h, "gptr_credential_peek")) return(h)
+    if (credential_usable(h, origin)) credential_bind(h, origin)
+  }
+  h = stored(secrets_state()$auth[[id]])                 # what a person set up in this session
+  if (!is.null(h)) return(h)
   for (v in vars) {
     h = secret_lookup(v)
     if (v %in% names(refused) && identical(h[["fp"]], refused[[v]])) next
     if (credential_usable(h, origin)) return(credential_bind(h, origin))
   }
-  rec = tryCatch(auth_store_get(id), gptr_error = function(e) NULL)
-  h = credential_from_store(rec, vars[[1]], origin, register,
-                            endpoint = provider_base_url(provider))
-  if (inherits(h, "gptr_credential_peek")) return(h)
-  if (credential_usable(h, origin)) return(credential_bind(h, origin))
+  h = stored(tryCatch(auth_store_get(id), gptr_error = function(e) NULL))
+  if (!is.null(h)) return(h)
   for (v in vars) {
     if (v %in% names(refused)) next
     value = Sys.getenv(v, unset = "")
@@ -598,12 +596,10 @@ provider_credential = function(provider, register = TRUE) {
   if (length(refused)) {
     gptr_abort(paste0(names(refused)[[1]], " holds a Claude subscription OAuth token ",
                       "(sk-ant-oat...), which the API provider refuses; use an API key, or ",
-                      "model = \"claude_code\" for the subscription CLI."),
+                      "gptr_setup(\"claude-cli\")."),
                "no_key", provider = id, variables = vars)
   }
-  gptr_abort(paste0("No credential found for provider ", id, ". Set ",
-                    paste(vars, collapse = " or "),
-                    " (for example with gptr_env()) or store one with gptr_login()."),
+  gptr_abort(paste0("No key for ", label, ". Run gptr_setup(\"", id, "\")."),
              "no_key", provider = id, variables = vars)
 }
 

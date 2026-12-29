@@ -356,6 +356,14 @@ settings_merge_top = function(cur, patch) {
   cur
 }
 
+#' Merges `patch` into the user settings file, inside its objects too, so what others hold stays
+#' @noRd
+settings_user_merge = function(patch) {
+  path = settings_path("user", create = TRUE)
+  settings_file_update(path, function(cur) utils::modifyList(cur, patch))
+  invisible(path)
+}
+
 # ------------------------------------------------------------------ settings I/O (contract 7.8)
 
 #' The named list stored in one scope: `session` (this R process, `the$settings_session`),
@@ -1168,7 +1176,8 @@ egress_state = function(p, safety = egress_safety()) {
     out$why = if (is.null(ep)) {
       "It names no HTTP endpoint that shows it runs on this machine."
     } else if (!isTRUE(ep[["loopback"]])) {
-      "Its endpoint is not a loopback address, so requests leave this machine."
+      paste0("Its endpoint ", out$origin, " is not a loopback address, so requests leave this ",
+             "machine.")
     } else if (egress_ollama(p) && !egress_local_only(safety)) {
       paste0("Ollama's local-only inference is turned off, so a request through this server ",
              "may reach a cloud model.")
@@ -1194,49 +1203,25 @@ egress_can_ask = function(safety = egress_safety()) {
 }
 
 #' The question shown before the first automatic context or System 1 input goes to a provider
-#' (gptr_confirm() adds how to answer); it names the effective endpoint when there is one, and the
-#' model `asker` of a sub-agent that model code starts. `context = "listing"`, a model listing, says
-#' that no prompt is sent and that the answer also covers prompts.
+#' (gptr_confirm() adds how to answer): what will go, to its label and effective endpoint. It names
+#' the model `asker` of a sub-agent that model code starts. `context` is "none" (no workspace
+#' listing), "listing" (a model listing, which sends no prompt) or "system1" (a System 1 provider).
 #' @noRd
-egress_question = function(id, origin = NULL, asker = NULL, context = NULL) {
-  to = if (is.null(origin)) id else paste0(id, " (", origin, ")")
-  lead = if (identical(context, "listing")) {
-    paste0("Listing models asks ", to, " for its model list; no prompt is sent. Allowing it ",
-           "also lets gptr send your prompts to ", id)
-  } else if (is.null(asker)) {
-    paste0("gptr sends your prompts to ", to)
-  } else {
-    paste0("The agent's code starts a sub-agent on ", asker, ", which sends its prompt to ", to)
-  }
-  if (identical(context, "none")) {
-    return(paste0(lead, ' with context = "none": prompts, tool results, a description of the ',
-                  "R environment and project instructions still go to this provider. ",
-                  "The workspace ",
-                  "listing, workspace changes and attached-object descriptions are omitted. Other ",
-                  "context settings can include these, and System 1 questions send their inputs. ",
-                  "Allow this for ", id, " from now on?"))
-  }
-  paste0(lead, " together with automatic context: the workspace listing (object names, classes ",
-         "and sizes), the objects you added, changed or removed and the R expressions you ran ",
-         "since the previous prompt (with the output of !code lines in peter()'s console), a ",
-         "description of the R environment, project instructions and descriptions of the objects ",
-         "you attach, and the inputs of System 1 questions (each vector element or data frame ",
-         "row). Allow this for ", id, " from now on?")
+egress_question = function(label, origin = NULL, asker = NULL, context = "auto") {
+  paste0(if (!is.null(asker)) paste0("The agent's code starts a sub-agent on ", asker, ". "),
+         if (context == "listing") "Listing models sends no prompt, but a yes also covers these. ",
+         switch(context, system1 = "The questions and inputs of System 1 calls",
+                none = paste0("Prompts, tool results, project instructions and R environment ",
+                              "facts, without the workspace listing (context = \"none\"),"),
+                "Prompts and session context (object names, code you ran, project instructions)"),
+         " will go to ", label, if (!is.null(origin)) paste0(" (", origin, ")"),
+         ". Allow this from now on?")
 }
 
-#' Records `egress.<id> = "ack"` in the user settings file by one read-modify-write under its
-#' short lock (IC-71); returns the file path, invisibly
+#' Records `egress.<id> = "ack"` in the user settings file (IC-71); returns its path, invisibly
 #' @noRd
 egress_record = function(id) {
-  path = settings_path("user", create = TRUE)
-  settings_file_update(path, function(cur) {
-    acks = cur[["egress"]]
-    if (!settings_is_object(acks)) acks = list()
-    acks[[id]] = "ack"
-    cur[["egress"]] = acks
-    cur
-  })
-  invisible(path)
+  settings_user_merge(list(egress = stats::setNames(list("ack"), id)))
 }
 
 #' `invisible(TRUE)` when automatic context may go to `provider_id` (acknowledged, offline or a
@@ -1259,27 +1244,21 @@ egress_check = function(provider_id, provider = provider_get(provider_id),
   if (isTRUE(st$exempt)) return(invisible(TRUE))
   acks = settings_get("egress")
   if (is.list(acks) && identical(acks[[pid]], "ack")) return(invisible(TRUE))
-  # gptr_config() merges top-level keys only, so the hint keeps the acknowledgements already given
-  how = paste0("gptr_config(egress = utils::modifyList(gptr_config()$egress, list(`", pid,
-               "` = \"ack\")), .scope = \"user\")")
+  label = provider[["label"]] %||% pid
+  how = paste0("gptr_setup(\"", pid, "\", ack = TRUE)")
   if (is.null(run_current())) asker = NULL
-  asked = egress_can_ask(safety)
-  if (asked && isTRUE(gptr_confirm(egress_question(pid, st$origin, asker, context)))) {
-    path = egress_record(pid)
-    gptr_inform(paste0("Recorded that automatic context may go to ", pid, " (", path, ")."),
-                "egress_ack")
-    return(invisible(TRUE))
-  }
-  where = if (is.null(st$origin)) "" else paste0(" at ", st$origin)
-  if (asked) {
-    gptr_abort(c(paste0("Not sent: sending session context to ", pid, where, " was declined."),
+  if (identical(provider[["type"]], "classifier")) context = "system1"
+  if (egress_can_ask(safety)) {
+    if (isTRUE(gptr_confirm(egress_question(label, st$origin, asker, context %||% "auto")))) {
+      egress_record(pid)
+      return(invisible(TRUE))
+    }
+    gptr_abort(c(paste0("Not sent: sending session context to ", label, " was declined."),
                  "Answer y when asked again to allow it, or choose another model."),
                "egress", provider = pid, how_to_ack = how, declined = TRUE)
   }
-  gptr_abort(c(paste0("gptr has not been told that it may send session context to ", pid, where,
-                      "."),
-               st$why,
-               paste0("Acknowledge it once with ", how, ".")),
+  first = if (is.null(provider_get(pid))) "Register it with gptr_register(), then run " else "Run "
+  gptr_abort(c(paste0(label, " may not receive session context yet. ", first, how, "."), st$why),
              "egress", provider = pid, how_to_ack = how)
 }
 
@@ -2018,11 +1997,10 @@ NULL
 #'
 #' @section Acknowledgment:
 #' The first time you use a provider (or a command-line route such as `claude_code` or `codex`)
-#' in an interactive session, gptr shows what is sent and records your
+#' in an interactive session, gptr asks and records your
 #' acknowledgment in your user settings. A non-interactive run with a provider that was never
 #' acknowledged stops with a `gptr_error_egress` condition. Record the acknowledgment once with
-#' `gptr_config(egress = list(anthropic = "ack"), .scope = "user")` (this replaces the stored
-#' list, so name every provider you use). Acknowledgment is required even with
+#' `gptr_setup("anthropic", ack = TRUE)`. Acknowledgment is required even with
 #' `.opts = list(context = "none")`: prompts, tool results, R-session information and project
 #' instructions can still leave the machine. Offline
 #' providers such as [gptr_fake_provider()] and local providers on a loopback address need no

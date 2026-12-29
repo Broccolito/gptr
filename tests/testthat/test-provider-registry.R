@@ -199,7 +199,7 @@ test_that("a keyed provider without any credential signals gptr_error_no_key", {
   err = expect_error(provider_credential(provider_get("groq")), class = "gptr_error_no_key")
   expect_equal(err$provider, "groq")
   expect_equal(err$variables, "GROQ_API_KEY")
-  expect_match(conditionMessage(err), "GROQ_API_KEY", fixed = TRUE)
+  expect_identical(conditionMessage(err), "No key for Groq. Run gptr_setup(\"groq\").")
 })
 
 test_that("credential-store and auth-function handles are bound to the provider origin", {
@@ -251,7 +251,7 @@ test_that("the anthropic provider refuses a Claude subscription OAuth token (sk-
   expect_equal(err$provider, "anthropic")
   expect_equal(err$variables, "ANTHROPIC_API_KEY")
   expect_match(conditionMessage(err), "subscription OAuth token (sk-ant-oat...)", fixed = TRUE)
-  expect_match(conditionMessage(err), "model = \"claude_code\"", fixed = TRUE)
+  expect_match(conditionMessage(err), "gptr_setup(\"claude-cli\")", fixed = TRUE)
   expect_false(grepl("p05test", conditionMessage(err), fixed = TRUE))
   expect_false(exists("ANTHROPIC_API_KEY", envir = vault, inherits = FALSE))
   # ambient discovery registered the same token: its vault handle is refused too
@@ -291,24 +291,23 @@ test_that("missing or malformed configured origins fail before credential lookup
   expect_identical(calls, 0L)
 })
 
-test_that("a provider without a valid base URL names the variable that sets it", {
+test_that("a missing address or key names the provider and the call that sets it (D-437)", {
   local_mocked_bindings(auth_store_get = function(key) NULL)
   withr::local_envvar(AZURE_OPENAI_ENDPOINT = "", AZURE_OPENAI_API_KEY = "")
   for (endpoint in c("", "not a url")) {
     withr::local_envvar(AZURE_OPENAI_ENDPOINT = endpoint)
     err = expect_error(provider_credential(provider_get("azure")), class = "gptr_error_no_key")
-    expect_identical(conditionMessage(err), paste0(
-      "Provider azure has no valid base URL: set AZURE_OPENAI_ENDPOINT (for example with ",
-      "gptr_env()) or providers$azure$base_url with gptr_config()."))
+    expect_identical(conditionMessage(err),
+                     "Azure OpenAI has no address yet. Run gptr_setup(\"azure\").")
     expect_identical(err$variables, "AZURE_OPENAI_ENDPOINT")
   }
   withr::local_envvar(AZURE_OPENAI_ENDPOINT = "https://res.openai.azure.com")
-  expect_error(provider_credential(provider_get("azure")), "Set AZURE_OPENAI_API_KEY",
-               class = "gptr_error_no_key")
+  err = expect_error(provider_credential(provider_get("azure")), class = "gptr_error_no_key")
+  expect_identical(conditionMessage(err), "No key for Azure OpenAI. Run gptr_setup(\"azure\").")
+  expect_identical(err$variables, "AZURE_OPENAI_API_KEY")
   err = expect_error(provider_credential(gptr_provider("bare", "openai-completions", auth = "K")),
                      class = "gptr_error_no_key")
-  expect_identical(conditionMessage(err), paste0(
-    "Provider bare has no valid base URL: set providers$bare$base_url with gptr_config()."))
+  expect_identical(conditionMessage(err), "bare has no address yet. Run gptr_setup(\"bare\").")
   expect_identical(err$variables, character())
 })
 

@@ -449,16 +449,15 @@ oauth_forget_access = function(key) {
 #' Load-time callbacks of the layers above (architecture 2.2: L0 talks upward only through
 #' callbacks), like P10's namespace providers: `target(name, slot = NULL, resolve_only = FALSE)`
 #' resolves MCP login metadata: name, binding and HTTP url/oauth or stdio resource/description,
-#' with lifecycle callbacks. `provider_target(id)` resolves the configured provider endpoint.
+#' with lifecycle callbacks.
 #' Credential entry stays in the host UI; no credential values or run state live here.
 #' @noRd
 oauth_hooks = new.env(parent = emptyenv())
 
-#' Register the callbacks (mcp-namespace.R does at load)
+#' Register the callback (mcp-namespace.R does at load)
 #' @noRd
-oauth_hooks_set = function(target = NULL, provider_target = NULL) {
-  if (!is.null(target)) assign("target", target, envir = oauth_hooks)
-  if (!is.null(provider_target)) assign("provider_target", provider_target, envir = oauth_hooks)
+oauth_hooks_set = function(target) {
+  assign("target", target, envir = oauth_hooks)
   invisible(NULL)
 }
 
@@ -624,13 +623,18 @@ oauth_key_exchange = function(id, flow, client) {
   list(type = "api_key", key = oauth_post(flow$token, body, "key", id)$key)
 }
 
+#' Can the UI read without echo?
+#' @noRd
+oauth_hidden = function(ui) {
+  is.function(ui$has_secret_input) &&
+    isTRUE(tryCatch(ui$has_secret_input(), error = function(e) FALSE))
+}
+
 #' The UI, when it can read without echo; else a classed refusal before anything is read
 #' @noRd
 oauth_need_hidden = function() {
   ui = oauth_ui()
-  hidden = is.function(ui$has_secret_input) &&
-    isTRUE(tryCatch(ui$has_secret_input(), error = function(e) FALSE))
-  if (!hidden) {
+  if (!oauth_hidden(ui)) {
     gptr_abort(paste0("This UI cannot provide hidden credential input; nothing was read. Load ",
                       "the key from a private file with gptr_env(path), or log in once in ",
                       "RStudio or terminal R on Unix with scope = \"user\" or \"keyring\"."),
@@ -639,29 +643,31 @@ oauth_need_hidden = function() {
   ui
 }
 
-#' Masked entry of a key, token or client id through the UI (P11: rstudioapi::askForPassword()
-#' or a no-echo read)
+#' One answer read through the UI (P11: rstudioapi::askForPassword() or a no-echo read) without
+#' its blanks: "" for a blank or /skip, NA for /cancel, a dismissal or an interrupt. The questions'
+#' commands, in any case, are never stored as a credential.
+#' @noRd
+oauth_read = function(ui, what, secret = TRUE) {
+  v = tryCatch(ui$input(what, secret = secret), error = function(e) {
+    gptr_abort("Credential input failed; no credential was stored.", "not_available",
+               member = "credential input", provided_by = "UI backend")
+  }, interrupt = function(e) NA_character_)
+  if (!rlang::is_string(v)) return(NA_character_)
+  v = trimws(v)
+  switch(tolower(v), `/skip` = "", `/cancel` = NA_character_, v)
+}
+
+#' Masked entry of a token or client id
 #' @noRd
 oauth_ask = function(what, optional = FALSE) {
-  ui = oauth_need_hidden()
-  v = tryCatch(ui$input(what, secret = TRUE), error = function(e) {
-    gptr_abort("Hidden credential input failed; no credential was stored.", "not_available",
-               member = "hidden credential input", provided_by = "UI backend")
-  },
-                interrupt = function(e) NA_character_)
-  # the questions' commands, in any case and between blanks, are never stored as a credential
-  if (rlang::is_string(v) && !is.na(v)) {
-    v = switch(tolower(trimws(v)), `/skip` = "", `/cancel` = NA, v)
-  }
-  if (optional && (!rlang::is_string(v) || !nzchar(trimws(v)))) {
-    return(if (rlang::is_string(v) && !is.na(v)) "" else NA_character_)
-  }
-  if (!rlang::is_string(v) || !nzchar(trimws(v))) {
+  v = oauth_read(oauth_need_hidden(), what)
+  if (is.na(v) || !nzchar(v)) {
+    if (optional) return(v)
     gptr_abort("Nothing was entered.", "invalid_argument", arg = "input",
                expected = "a non-empty value")
   }
   secret_register(v, "login-input", source = "hidden input", active = FALSE)    # redaction only
-  trimws(v)
+  v
 }
 
 #' The one place a login stores credential `key` under `scope`
@@ -689,10 +695,10 @@ oauth_login_prompt = function(what, destination, key, scope, entry = TRUE) {
 
 #' A safe, distinguishable result for an unfinished login, said to the person and the model
 #' @noRd
-oauth_login_incomplete = function(value, key) {
+oauth_login_incomplete = function(value, key, label = key) {
   status = if (is.na(value)) "cancelled" else "skipped"
   gptr_inform(paste0(if (is.na(value)) "Cancelled" else "Skipped",
-                     ": no credential was stored for ", key, "."), "login", key = key,
+                     ": no credential was stored for ", label, "."), "login", key = key,
               status = status)
   invisible(structure(FALSE, status = status))
 }
@@ -711,7 +717,6 @@ oauth_login_review = function(destination, key, scope) {
 #' remembered login keeps an existing keyring item for the record's own secret field
 #' @noRd
 oauth_login_store = function(key, rec, scope) {
-  where = oauth_login_storage(key, scope)
   ref = if (identical(scope, "keyring")) {
     list(service = "gptr", username = key)                 # gptr_login() checked the backend
   } else if (identical(scope, "user")) {
@@ -722,8 +727,13 @@ oauth_login_store = function(key, rec, scope) {
                        field = if (identical(rec$type, "oauth")) "refresh" else "key")
   }
   auth_store_set(key, rec, scope = if (identical(scope, "session")) "session" else "user")
-  gptr_inform(paste0("Stored the credential for ", key, " in ", where, "."), "login", key = key,
-              status = "stored")
+  gptr_inform(if (is.list(ref)) {
+    "Stored in the system keyring."
+  } else if (identical(scope, "session")) {
+    "Stored for this R session only."
+  } else {
+    "Stored on this computer."
+  }, "login", key = key, status = "stored")
   invisible(TRUE)
 }
 
@@ -731,21 +741,22 @@ oauth_login_store = function(key, rec, scope) {
 
 #' Sign in to a model provider or an MCP server
 #'
-#' Stores a credential for a model provider (for example `"openrouter"`) or for an MCP server
-#' (`"mcp:<server>"`). With `method = "auto"`, providers and MCP servers that support OAuth
+#' Stores a credential for an MCP server (`"mcp:<server>"`) or for a model provider (for example
+#' `"openrouter"`). For a provider, [gptr_setup()] asks the same questions, checks the key and also
+#' sets your default model. With `method = "auto"`, providers and MCP servers that support OAuth
 #' get the authorization-code flow with PKCE (S256): a page on 127.0.0.1 receives the redirect
 #' when 'httpuv' and 'later' are installed; otherwise you paste the address your browser ends
 #' on. A login inside a tool also uses hidden paste entry because loopback callbacks cannot run
-#' recursively. Key entry requires a UI with hidden input; it never falls back to visible typing.
-#' Hidden entry works in RStudio and Positron (through 'rstudioapi') and in terminal R on Unix;
-#' where the UI has none (Windows Rgui or Rterm, R.app, Jupyter, Emacs ESS), load keys with
-#' [gptr_env()] instead, or log in once elsewhere with a remembering `scope`.
-#' The host prompt shows the destination and storage before entry. For key entry, leave it blank
+#' recursively. Hidden entry works in RStudio and Positron (through 'rstudioapi') and in terminal
+#' R on Unix. Where the UI has none (Windows Rgui or Rterm, R.app, Jupyter, Emacs ESS), a provider's
+#' key is read from a file whose path you give, and an MCP login is refused: log in once elsewhere
+#' with a remembering `scope`.
+#' An MCP prompt shows the destination and storage before entry. For key entry, leave it blank
 #' (in a terminal, Ctrl-D counts as blank) or type `/skip` to skip; type `/cancel`, dismiss or
-#' interrupt (Ctrl-C) it to cancel. The initial OAuth review offers Skip and Cancel.
+#' interrupt (Ctrl-C) it to cancel. An MCP server's OAuth login first offers Skip and Cancel.
 #' Secret answers are not returned to the model.
 #' `scope = "session"` keeps credentials in this R process until logout or exit; it does not
-#' export an environment variable or create a credential file. For assisted setup, use this scope.
+#' export an environment variable or create a credential file.
 #' The default `scope = "user"` remembers credentials in `auth.json` (mode 0600 on Unix; on
 #' Windows, protected by your user profile's access control list), or its existing keyring
 #' reference. `scope = "keyring"` explicitly uses the native OS credential backend through the
@@ -792,37 +803,16 @@ gptr_login = function(provider, method = c("auto", "oauth", "key"),
   if (startsWith(provider, "mcp:")) {
     return(invisible(oauth_login_mcp(substring(provider, 5L), method, scope, slot)))
   }
-  flow = oauth_builtin_flows()[[provider]]
-  if (is.null(flow) && is.null(registry_get("provider", provider))) {
-    gptr_abort(paste0("Unknown provider: ", provider, "."), "invalid_argument", arg = "provider",
-               expected = "a provider id from gptr_providers(), or \"mcp:<server>\"")
-  }
   if (!is.null(slot)) arg_abort(slot, "slot", "NULL for a model provider")
-  target_fun = get0("provider_target", envir = oauth_hooks, inherits = FALSE)
-  destination = if (is.function(target_fun)) target_fun(provider)
-  if (!rlang::is_string(destination) || is.na(url_origin(destination))) {
-    gptr_abort("Configure a valid provider endpoint before signing in.", "invalid_argument",
-               arg = "provider", expected = "a provider with a configured endpoint")
-  }
-  if (identical(method, "oauth") && is.null(flow)) {
-    gptr_abort(paste0("Provider ", provider, " has no sign-in flow in gptr; use method = \"key\"."),
+  p = setup_target(provider)$p
+  if (!length(setup_vars(p))) setup_abort("provider", paste(p$label, "needs no key."))
+  if (identical(method, "oauth") && is.null(oauth_builtin_flows()[[p$id]])) {
+    gptr_abort(paste0(p$label, " has no sign-in flow in gptr; use method = \"key\"."),
                "invalid_argument", arg = "method",
                expected = "\"key\" or \"auto\" for this provider")
   }
-  rec = if (!is.null(flow) && !identical(method, "key")) {
-    review = oauth_login_review(url_for_log(destination), provider, scope)
-    if (!isTRUE(review)) return(invisible(review))
-    oauth_flow(provider, client = list(key = provider))
-  } else {
-    value = oauth_ask(oauth_login_prompt(paste("API key for", provider),
-                                          url_for_log(destination), provider, scope),
-                      optional = TRUE)
-    if (is.na(value) || !nzchar(value)) return(oauth_login_incomplete(value, provider))
-    list(type = "api_key", key = value)
-  }
-  rec$resource = url_for_log(destination)
-  rec$endpoint_hash = hash_sha256(destination)
-  oauth_login_store(provider, rec, scope)
+  done = setup_provider(p, scope = scope, check = FALSE, method = method)
+  invisible(if (done) TRUE else done)
 }
 
 #' The MCP branch of gptr_login(): RFC 9728 discovery and OAuth, or a bearer token entered by

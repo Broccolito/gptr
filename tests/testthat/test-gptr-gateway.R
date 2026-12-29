@@ -1395,7 +1395,7 @@ test_that("router.call judges egress under the frozen record of the run it serve
   withr::defer(off())
   refused = function() {
     msgs = vapply(registry_env()$diag$rows, function(r) r$message, "")
-    sum(grepl("to_ollama failed: gptr has not been told", msgs, fixed = TRUE))
+    sum(grepl("to_ollama failed: Ollama may not receive", msgs, fixed = TRUE))
   }
   # the human relaxed local-only before the run, so the run froze ollama_local_only = FALSE; the
   # session layer is tightened again while it runs, before the router's choice is checked

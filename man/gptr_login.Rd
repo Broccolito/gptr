@@ -38,21 +38,22 @@ credential and forgets the access token held in memory, and returns \code{TRUE} 
 it removed something, else \code{FALSE}.
 }
 \description{
-Stores a credential for a model provider (for example \code{"openrouter"}) or for an MCP server
-(\code{"mcp:<server>"}). With \code{method = "auto"}, providers and MCP servers that support OAuth
+Stores a credential for an MCP server (\code{"mcp:<server>"}) or for a model provider (for example
+\code{"openrouter"}). For a provider, \code{\link[=gptr_setup]{gptr_setup()}} asks the same questions, checks the key and also
+sets your default model. With \code{method = "auto"}, providers and MCP servers that support OAuth
 get the authorization-code flow with PKCE (S256): a page on 127.0.0.1 receives the redirect
 when 'httpuv' and 'later' are installed; otherwise you paste the address your browser ends
 on. A login inside a tool also uses hidden paste entry because loopback callbacks cannot run
-recursively. Key entry requires a UI with hidden input; it never falls back to visible typing.
-Hidden entry works in RStudio and Positron (through 'rstudioapi') and in terminal R on Unix;
-where the UI has none (Windows Rgui or Rterm, R.app, Jupyter, Emacs ESS), load keys with
-\code{\link[=gptr_env]{gptr_env()}} instead, or log in once elsewhere with a remembering \code{scope}.
-The host prompt shows the destination and storage before entry. For key entry, leave it blank
+recursively. Hidden entry works in RStudio and Positron (through 'rstudioapi') and in terminal
+R on Unix. Where the UI has none (Windows Rgui or Rterm, R.app, Jupyter, Emacs ESS), a provider's
+key is read from a file whose path you give, and an MCP login is refused: log in once elsewhere
+with a remembering \code{scope}.
+An MCP prompt shows the destination and storage before entry. For key entry, leave it blank
 (in a terminal, Ctrl-D counts as blank) or type \verb{/skip} to skip; type \verb{/cancel}, dismiss or
-interrupt (Ctrl-C) it to cancel. The initial OAuth review offers Skip and Cancel.
+interrupt (Ctrl-C) it to cancel. An MCP server's OAuth login first offers Skip and Cancel.
 Secret answers are not returned to the model.
 \code{scope = "session"} keeps credentials in this R process until logout or exit; it does not
-export an environment variable or create a credential file. For assisted setup, use this scope.
+export an environment variable or create a credential file.
 The default \code{scope = "user"} remembers credentials in \code{auth.json} (mode 0600 on Unix; on
 Windows, protected by your user profile's access control list), or its existing keyring
 reference. \code{scope = "keyring"} explicitly uses the native OS credential backend through the

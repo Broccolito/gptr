@@ -18,12 +18,12 @@ user_log_is_name = function(x, name) {
     identical(as.character(x), name)
 }
 
-#' Is a call head peter() or gptr_coach() (bare, `gptr::` or `gptr:::`), or a name bound to a
-#' harness in the global environment, where the user's top-level calls are evaluated (08 section
-#' 3.6)?
+#' Is a call head peter(), gptr_coach() or gptr_setup(), which can hold a key (bare, `gptr::` or
+#' `gptr:::`), or a name bound to a harness in the global environment, where the user's top-level
+#' calls are evaluated (08 section 3.6)?
 #' @noRd
 user_log_gptr_head = function(head) {
-  for (name in c("peter", "gptr_coach")) {
+  for (name in c("peter", "gptr_coach", "gptr_setup")) {
     if (user_log_is_name(head, name)) return(TRUE)
     if (is.call(head) && length(head) == 3L &&
         (identical(head[[1L]], as.name("::")) || identical(head[[1L]], as.name(":::"))) &&

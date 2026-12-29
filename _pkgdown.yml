@@ -54,6 +54,7 @@ reference:
   - gptr_coach
 - title: "Setup and status"
   contents:
+  - gptr_setup
   - gptr_init
   - gptr_config
   - gptr_env
