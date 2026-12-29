@@ -1,7 +1,7 @@
 # test-gptr-capture.R -- dot facts, call sites, prompt selection, identifier resolution,
 # interpolation and the gptr_call record (plan P08).
 
-test_that("dot_facts() reads class, shape, size and small text only [leaf]", {
+test_that("dot_facts() reads class, shape and small text only [leaf]", {
   skip_on_cran()
   f = dot_facts(mtcars)
   expect_identical(f$class, "data.frame")
@@ -13,9 +13,6 @@ test_that("dot_facts() reads class, shape, size and small text only [leaf]", {
   expect_identical(g$text, "hello")
   expect_false(dot_facts(NA_character_)$is_chr1)
   expect_null(dot_facts(strrep("a", 70000))$text)
-  expect_identical(f$bytes, env_snap_size(mtcars))
-  plt = structure(1L, class = c("pkg::plot", "S7_object"), S7_class = function() NULL)
-  expect_identical(dot_facts(plt)$bytes, env_snap_size(plt))
 })
 
 test_that("dot_sites() marks call-site symbols and leaves forwarded dots to ...elt() (IC-41)", {
@@ -1124,12 +1121,15 @@ test_that("a continued session is not sized as a dot; the workspace view sizes i
     size(x, ...)
   })
   e = new.env()
-  turn = function(...) {
+  turn = function(..., .ask = peter) {
     steps = c(rep(list(list(tool = "r", input = list(code = "x = 1"))), 3L), "Done.")
-    peter(..., model = gptr_fake_provider(steps), envir = e, mode = "auto")
+    .ask(..., model = gptr_fake_provider(steps), envir = e, mode = "auto")
   }
   s = turn("Begin.")
   turn(s, "Again.")
+  # nor by a harness that writes out the dots a wrapper forwards (harness_expand())
+  h = gptr_tailor(peter, extensions = function(gptr) NULL)
+  turn(s, "Again.", extensions = function(gptr) NULL, .ask = h)
   expect_identical(walks, 0L)
   # in the workspace itself, each turn's view holds the history up to that turn
   e$s = s

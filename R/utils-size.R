@@ -131,7 +131,7 @@ env_size_forget = function(call, envir) {
   invisible()
 }
 
-#' Forget the stored size of the object at address `key`; returns NULL
+#' Forget the stored size of the object at address `key`
 #' @noRd
 env_size_drop = function(key) {
   for (g in list(the$size_cur, the$size_old)) {

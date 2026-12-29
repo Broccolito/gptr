@@ -1088,8 +1088,8 @@ agent(...))` form (D-322).
 #### 6.1.1 Dispatch
 
 1. **Capture** [R3]: `exprs = as.list(substitute(list(...)))[-1L]`, `nms = ...names()`; dot facts
-   (`is_session`, `is_literal`, `is_chr1`, `class`, `length`, `dim`, `bytes`, small-character `text` copy) are
-   computed by leaves: for a dot whose expression is a plain symbol, `dot_facts()` of a leaf
+   (`is_session`, `is_literal`, `is_chr1`, `class`, `length`, `dim`, small-character `text` copy, and `bytes` of a
+   context dot only) are computed by leaves: for a dot whose expression is a plain symbol, `dot_facts()` of a leaf
    `get0(name, envir = parent.frame())` and the dot's promise is never forced; calls and forwarded `...`/`..n`
    dots go through `dot_facts(...elt(i))` in a `while` loop (IC-41); evaluating a call among the dots (the inner
    `peter()` of a pipe) runs it exactly once; values of calls are held only in the call record's `values`
@@ -2842,7 +2842,7 @@ Functions (P08):
 | `route_pass()` | the sentinel a route's `run()` returns to continue routing | P13, P14, P15, P19 |
 | `gateway_defer(expr_fun)` | evaluates `expr_fun()` with deferral on: every `peter()` call made meanwhile behaves as `.run = FALSE` and returns its unstarted session | P19 (`gptr_parallel()` forces its `...` promises inside it) |
 | `gateway_run(call, s = NULL)` | the default System 2 runner used by the `continue`/`new` routes and by other routes: creates the session when `s` is `NULL` (`session_new()` with the resolved model, mode and home; a router model is stored as `router:<name>`, IC-69; without `model =` inside a run, the running session's model; inside a run the model is resolved as the running session sees it and that session's own spec of it is registered for the child, D-210), chooses the evaluation environment by the IC-40 precedence and checks that context symbols are visible there, applies model/mode changes and `session_add_tools()` for `tools =`/`plugins =`/`extensions =` on a continuation, tightens the mode to the running one when `run_current()` is non-NULL (IC-53), runs `egress_check()`, calls `replay_guard()`, builds the input (first message or turn blocks, the prompt, `skills =` preloads, the pending plan once), then `session_run()`/`run_start()`/queue per `.run` and `background`; writes nothing to documents itself | P13 (escalation), P14, P15, P19 |
-| `dot_facts(x)` [leaf] | `list(class, is_session, is_chr1, length, dim, bytes, text)` (`bytes` by `env_snapshot()`'s size rule, D-247; `text` = a `paste0()` copy of character values up to 64 KiB, else `NULL`) | P08 |
+| `dot_facts(x)` [leaf] | `list(class, is_session, is_chr1, length, dim, text)` (a context dot's `bytes`, by `env_snapshot()`'s size rule, D-247, are added once it is chosen, D-470; `text` = a `paste0()` copy of character values up to 64 KiB, else `NULL`) | P08 |
 | `resolve_identifier(expr, arg, envir)` (service `identifier.resolve`) | §6.1.3; returns chr or a spec | P08, P17 (`agents` mask); P02 stores raw expressions and never calls it (IC-34) |
 | `identifier_known(name, arg)` | `lgl(1)`: catalog aliases, registered provider/model/router ids, modes, presets, skill/plugin/extension/agent names (by `arg`) | P08 |
 | `interpolate_prompt(template, envir)` [leaf per value] | §6.1.4 | P08 |

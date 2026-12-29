@@ -150,17 +150,16 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
   values = new.env(parent = emptyenv())
   i = 1L
   while (i <= n) {
-    first = i == 1L && !nzchar(nms[1L])
     if (!is.na(sites[i])) {
-      facts[[i]] = dot_facts(dot_get(sites[i], caller), first)
+      facts[[i]] = dot_facts(dot_get(sites[i], caller))
       kinds[i] = "symbol"
       addrs[i] = binding_address(sites[i], caller)
     } else if (dot_is_literal(exprs[[i]])) {
-      facts[[i]] = dot_facts(exprs[[i]], first)
+      facts[[i]] = dot_facts(exprs[[i]])
       kinds[i] = "literal"
       assign(paste0(".v", i), exprs[[i]], envir = values)
     } else {
-      facts[[i]] = dot_facts(...elt(i), first)
+      facts[[i]] = dot_facts(...elt(i))
       kinds[i] = "value"
       assign(paste0(".v", i), ...elt(i), envir = values)
     }
@@ -168,6 +167,10 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
   }
   p_arg = check_string(prompt, "prompt", null = TRUE)
   sel = select_prompt(nms, facts, kinds, !is.null(p_arg))
+  for (j in sel$context) {
+    facts[[j]]$bytes = env_size_of(if (is.na(sites[j])) ...elt(j) else dot_get(sites[j], caller),
+                                   NULL, fresh = TRUE)
+  }
   warn_partial_names(nms, facts, sel$context)
   args = gateway_args(parallel, choices, levels, threshold, min_confidence, uncertain, background,
                       budget, replay, .opts, .run, .stdin, substitute(until))
@@ -180,6 +183,8 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
     } else {
       get(paste0(".v", sel$target), envir = values, inherits = FALSE)
     }
+    # this call adds to its history, so a view of the workspace sizes it anew
+    env_size_drop(obj_address_leaf(target))
   }
   prompt_text = p_arg
   if (is.null(prompt_text) && !is.na(sel$prompt)) prompt_text = facts[[sel$prompt]]$text
