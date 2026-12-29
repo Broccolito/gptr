@@ -11,23 +11,20 @@ Authors@R: c(
   )
 Description: Runs large language model (LLM) coding agents in an existing 'R'
     session, where generated code can inspect and modify objects already in
-    memory under configurable permission checks. The peter() function supports
-    interactive chat and programmatic calls.
-    Conversational models use tools and return session objects; typed
-    decision models return logical, character or numeric vectors with
-    associated model probabilities. Supports the 'Anthropic'
+    memory under configurable permission checks. In the console or a script,
+    peter() returns a session object from a conversational model, or a logical,
+    character or numeric vector with model probabilities from a typed decision
+    model. Supports the 'Anthropic'
     <https://platform.claude.com/docs/en/api/overview>, 'OpenAI'
     <https://developers.openai.com/api/reference/overview> and 'Google Gemini'
     <https://aistudio.google.com/docs> APIs, 'OpenAI'-compatible endpoints,
-    local 'Ollama' <https://ollama.com> models, and the 'Claude Code' and
-    'Codex' command line tools. Decision models include 'Jev', hosted by
-    'TypeSafe AI' <https://docs.typesafe.ai/introduction>, and the local 'Clef'.
-    Top-level agent calls and their executed code can be recorded in 'R'
-    scripts, 'R Markdown' and 'Quarto' documents, or 'Jupyter' notebooks.
-    Recorded 'R' scripts can be replayed without model calls when the required
-    inputs and packages are available. Agents can use the tools of Model Context
-    Protocol servers, and a served session can be worked in from 'Claude Code',
-    'Codex' and other Model Context Protocol clients.
+    local 'Ollama' <https://ollama.com> models, the 'Claude Code' and 'Codex'
+    command line tools, and the decision models 'Jev' from 'TypeSafe AI'
+    <https://docs.typesafe.ai/introduction> and 'Clef'. Agent calls and their
+    code can be recorded in 'R' scripts, 'R Markdown' and 'Quarto' documents or
+    'Jupyter' notebooks, and recorded 'R' scripts replay without model calls.
+    Agents can use Model Context Protocol servers, and a session can be served
+    to other agents.
 License: Apache License (== 2.0)
 URL: https://broccolito.github.io/gptr/,
     https://github.com/Broccolito/gptr

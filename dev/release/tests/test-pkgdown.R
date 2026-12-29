@@ -10,6 +10,10 @@ test_that("pkgdown_yaml() lists every page once, secondary group members never",
   expect_true(all(c("peter", "gptr_login", "gptr_sessions", "gptr_export",
                     "gptr_security") %in% listed))
   expect_setequal(unlist(lapply(parsed$articles, `[[`, "contents")), rel_vignettes())
+  # a removed page redirects to a page of the site
+  expect_true(all(lengths(parsed$redirects) == 2L))
+  to = sub("#.*", "", vapply(parsed$redirects, `[[`, "", 2L))
+  expect_true(all(to %in% c("index.html", sprintf("articles/%s.html", rel_vignettes()))))
   expect_identical(parsed$navbar$components$cheatsheet,
                    list(text = "Cheatsheet", href = "cheatsheet.html"))
   # the Authors page links the three authors to their emails and carries no other text

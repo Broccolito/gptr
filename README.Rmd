@@ -7,10 +7,9 @@ output: github_document
 # gptr <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Broccolito/gptr/main/man/figures/logo-dark.png"/><img src="https://raw.githubusercontent.com/Broccolito/gptr/main/man/figures/logo.png" align="right" width="120" height="139" alt="gptr logo"/></picture>
 
 gptr is a coding agent, like Claude Code or Codex, that lives inside your R session. It works
-with the model you choose (Claude, OpenAI, Gemini, a private OpenAI-compatible endpoint, a local
-Ollama model, or a Claude Code or Codex login) and the MCP servers you add, under its own
-permission and privacy settings. The agent analyzes objects already in memory and creates R
-objects that you can inspect, reuse or modify.
+with the model you choose and the MCP servers you add, under its own permission and privacy
+settings. The agent analyzes objects already in memory and creates R objects that you can inspect,
+reuse or modify.
 
 - **Work with live R objects.** Continue an analysis across prompts using the same data and
   intermediate results.
@@ -23,26 +22,16 @@ objects that you can inspect, reuse or modify.
 
 ## Installation
 
-gptr is on CRAN. It requires R 4.2 or later and has no compiled code.
+gptr needs R 4.2 or later. Install it from CRAN:
 
 ```{r, eval = FALSE}
 install.packages("gptr")
 ```
 
-GitHub releases can reach you before CRAN does. Install the 1.5.0 release, or the development
-version, which gets fixes and features first:
+Or install the development version from GitHub:
 
 ```{r, eval = FALSE}
-if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak")
-pak::pak("Broccolito/gptr@v1.5.0") # the 1.5.0 release
-pak::pak("Broccolito/gptr")        # the development version
-```
-
-This README describes gptr 1.5.0; `packageVersion("gptr")` shows yours. After installation,
-load the package:
-
-```{r, eval = FALSE}
-library(gptr)
+pak::pak("Broccolito/gptr")
 ```
 
 ## Connect a model
@@ -98,45 +87,23 @@ Use the provider you selected; offline scripted models and local loopback routes
 
 ## Run an analysis
 
-With a model configured, ask for a task and continue the same agent session:
-
 ```{r, eval = FALSE}
+library(gptr)
 session = peter("Fit mpg on wt in mtcars and store the model as fit.", mtcars)
 session |> peter("Store the residuals of fit as res. Which cars have the largest?")
 session$text
 coef(fit)
 ```
 
-The pipe adds a turn to the same conversation and reuses `fit`. The returned objects have
-different roles:
+The pipe continues the same conversation, and `fit` stays in your workspace.
 
-| Object | What it contains |
-|---|---|
-| `session` | The agent conversation, status and usage, as a `gptr_session` |
-| `session$text` | The latest text answer |
-| `fit` | The fitted R model, available in your workspace |
-
-`session$value` holds the most recent R result selected with `gptr_return()`; a turn that
-selects no result leaves that value unchanged.
-
-At the console, agent code runs in your R workspace. R computes on the full objects, while
-the model receives size-limited descriptions, previews and tool output that may include
-data values. R's usual memory allocation and copy-on-modify rules apply. See
-[Execution model](https://broccolito.github.io/gptr/articles/execution-model.html) and
-[Data sent to providers](https://broccolito.github.io/gptr/reference/gptr_egress.html).
-
-In the default `auto` mode, agent code runs without asking, except critical actions (such as
-deleting files outside the project or changing gptr's own configuration) and reads of registered
-secrets, which ask for approval. `manual` asks before every change and `yolo` asks even less;
-choose one with `gptr_config(mode = "manual", .scope = "user")` or `/mode` in the console. The
-check is advisory and provides no sandbox; see
+By default, agent code runs without asking, except for critical actions, such as deleting files
+outside the project, and reads of registered secrets. `mode = "manual"` asks before every change.
+These checks are advisory and provide no sandbox, so read
 [Security considerations](https://broccolito.github.io/gptr/reference/gptr_security.html)
-or `?gptr_security` in R.
+(`?gptr_security`).
 
 ## Record and replay an analysis
-
-Choose a recording file before starting the calls you want to keep. This example records a
-new analysis using R's built-in `mtcars` data:
 
 ```{r, eval = FALSE}
 gptr_doc("analysis.R")
@@ -145,34 +112,21 @@ session |> peter("Summarize the residuals in fit.")
 gptr_doc(FALSE)
 ```
 
-gptr writes eligible top-level calls and their executed R code into `analysis.R`, with
-model and execution metadata. These are local files you can review and version with your
-analysis. In a new R session, replay the recorded code:
+gptr writes your prompts and the R code the agent ran into `analysis.R`. Rerun that code in a new
+R session:
 
 ```{r, eval = FALSE}
 library(gptr)
 gptr_source("analysis.R", replay = "replay")
 ```
 
-Replay makes no model calls. It executes the recorded R code, including its side effects,
-and requires that code's input data, files and packages.
-
-To ask the model again, use `gptr_source("analysis.R", replay = "live")`; `model =` picks your
-own model. The new run can produce different code or results. `gptr_export()` can turn an
-eligible recorded `.R` file into an ordinary R script.
-
-Recording also supports R Markdown, Quarto and Jupyter. See
-[Record, replay and export](https://broccolito.github.io/gptr/articles/script-as-history.html)
-for document setup, recording limits and export requirements.
+Replay makes no model calls. It needs the same input data, files and packages. See
+[Record, replay and export](https://broccolito.github.io/gptr/articles/script-as-history.html).
 
 ## Return typed decisions
 
-A decision model returns one answer per input: a logical value, a label selected with
-`choices`, or a numeric score defined by `levels`. The selected model type determines
-whether `peter()` returns a decision vector or an agent session.
-
-This example uses hosted Jev and requires `TYPESAFE_API_KEY`, which `gptr_env()` can load
-from your key file:
+A decision model returns one answer per input. This example uses hosted Jev, which needs
+`TYPESAFE_API_KEY`:
 
 ```{r, eval = FALSE}
 abstracts = c("We randomized 200 adults to drug or placebo.",
@@ -182,22 +136,16 @@ is_rct
 gptr_prob(is_rct)
 ```
 
-`is_rct` is a logical vector. Here, `gptr_prob()` returns the model's probability of `TRUE`
-for each abstract. It does not establish the probability that a classification is correct.
-
-Local Clef and Clef Flash provide typed decisions through Ollama 0.35.1 or later.
-gptr calls typed decision models **System 1** and conversational agents **System 2**.
-See [Typed decisions](https://broccolito.github.io/gptr/articles/system-one.html) for
-scores, uncertainty, calibration and a complete offline example.
+`is_rct` is a logical vector, and `gptr_prob()` returns the model's probability of `TRUE`. Compare
+it with labeled examples before you read it as accuracy. gptr calls decision models **System 1** and
+conversational agents **System 2**. See
+[Typed decisions](https://broccolito.github.io/gptr/articles/system-one.html).
 
 ## A peter of your own
 
-`gptr_tailor()` builds a harness, a function you call exactly like `peter()`, with fixed
-arguments, your own hard rules and coaching (a note, skills, a review). `gptr_coach()` improves
-the coaching by running your task in separate R processes and keeps a change only when the new
-run passes gptr's checks and your `check`. Rules and coaching never loosen permission checks.
-A `gptr_coach()` call runs your task several times (4 runs and 3 coach sessions by default)
-and takes minutes.
+`gptr_tailor()` makes your own version of `peter()`, with fixed settings and rules. `gptr_coach()`
+improves its instructions by running your task several times, and keeps a change only when the new
+run passes your `check` and gptr's own.
 
 ```{r, eval = FALSE}
 auto_peter = gptr_tailor(peter, mode = "auto")
@@ -207,26 +155,23 @@ slope_peter = gptr_coach(
   check = function(r) is.numeric(r$objects$b)
 )
 slope_peter("Regress mpg on hp in mtcars; store the slope as b.", mtcars)
-saveRDS(slope_peter, "slope_peter.rds")
-# load and check it in a later session
-slope_peter = gptr_tailor(readRDS("slope_peter.rds"))
 ```
 
-The result is a harness too, so `gptr_coach(..., harness = slope_peter)` coaches it again on
-your next task: recursive self-improvement, limited to the coaching. See
-[Harnesses and coaching](https://broccolito.github.io/gptr/articles/tailor-and-coach.html)
-for what coaching may change and how gptr decides what to keep.
+Coaching makes 4 runs and 3 coach sessions by default, which takes minutes. Rules and coaching never
+loosen permission checks. See
+[Harnesses and coaching](https://broccolito.github.io/gptr/articles/tailor-and-coach.html).
 
 ## Work from Claude Code, Codex or Biorouter
 
-Serve your session, and Claude Code, Codex or Biorouter work in it through gptr, on the same objects:
+Serve your session, and another agent works on the same objects:
 
 ```{r, eval = FALSE}
 gptr_mcp_serve(advertise = TRUE, mode = "auto")
 ```
 
-Then install gptr's plugin in Claude Code or Codex, or the gptr extension in Biorouter, from its
-marketplace or from [`gptr.brxt`](https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt):
+Install the gptr plugin once in the agent you use. It needs [uv](https://docs.astral.sh/uv/). For
+Biorouter, use its marketplace or first download
+[`gptr.brxt`](https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt):
 
 ```bash
 claude plugin marketplace add Broccolito/gptr && claude plugin install gptr@gptr
@@ -234,68 +179,34 @@ codex plugin marketplace add Broccolito/gptr && codex plugin add gptr@gptr
 biorouter extension install gptr.brxt
 ```
 
-The agent finds the session by itself, looks before it changes anything, and works in place.
-Every call passes your permission settings, and gptr records the calls that run on the session;
-bind a document with `gptr_doc()` first and `gptr_export()` turns the agent's work into a
-script. With `mode = "manual"` the agent can only read. See
-[MCP](https://broccolito.github.io/gptr/articles/mcp.html) for the details.
-
-The gptr R package and its MCP bridge share one version number, such as 1.5.0, and a fix
-updates the current release under that number. Each release is one
-[GitHub release](https://github.com/Broccolito/gptr/releases), such as `v1.5.0`, with the R
-source archive, the bridge's `gptr.brxt` and `SHA256SUMS`. Compatibility is based on the
-negotiated MCP protocol and the tools the running R session advertises: the bridge stops an
-operation and explains what is missing if the session cannot negotiate a supported protocol or
-offer the required tool. The R session enforces its configured permissions on every call.
+Every call passes your permission settings. With `mode = "manual"` the agent can only read. See
+[MCP](https://broccolito.github.io/gptr/articles/mcp.html).
 
 ## Learn more
 
-Start with [Getting started](https://broccolito.github.io/gptr/articles/getting-started.html);
-its examples run offline with a scripted `gptr_fake_provider()`.
-With a CRAN install, open it in R with `vignette("getting-started", package = "gptr")`.
-
-- [Harnesses and coaching](https://broccolito.github.io/gptr/articles/tailor-and-coach.html):
-  your own peter, improved by running your task.
-- [Interactive console](https://broccolito.github.io/gptr/articles/interactive-console.html):
-  chat, commands and instructions sent while an agent works.
-- [Configuration](https://broccolito.github.io/gptr/articles/configuration.html):
-  defaults, scopes and permissions.
-- [MCP](https://broccolito.github.io/gptr/articles/mcp.html): MCP servers as R functions, and
-  your session served to Claude Code, Codex and Biorouter.
-- [Function reference](https://broccolito.github.io/gptr/reference/index.html) and
-  [cheat sheet](https://broccolito.github.io/gptr/cheatsheet.html).
+- [Getting started](https://broccolito.github.io/gptr/articles/getting-started.html), or
+  `vignette("getting-started", package = "gptr")`. Its examples run offline with a scripted
+  `gptr_fake_provider()`.
+- [Interactive console](https://broccolito.github.io/gptr/articles/interactive-console.html)
+- [Configuration](https://broccolito.github.io/gptr/articles/configuration.html)
+- [Extending gptr](https://broccolito.github.io/gptr/articles/extending-gptr.html)
+- [Function reference](https://broccolito.github.io/gptr/reference/index.html)
+- [Cheat sheet](https://broccolito.github.io/gptr/cheatsheet.html)
+- [What changed](https://github.com/Broccolito/gptr/blob/main/NEWS.md)
 
 ## Why Peter?
 
 gptr reads as a grammar for Peter: g for grammar, as in ggplot2's grammar of graphics, and ptr
-for Peter, your agent in R. The name honors two Peters. Peter Naur edited the ALGOL 60 report,
-which defined the language's syntax in a readable grammar notation now called Backus-Naur Form;
-in that spirit, gptr records sessions as runnable documents. Peter Cathcart Wason studied human
-reasoning, and his dual-process account with Jonathan Evans inspires gptr's System 1 and
-System 2, names for software roles that imply nothing about human cognition. See
-[Why Peter?](https://broccolito.github.io/gptr/articles/why-peter.html) for the history and sources.
+for Peter, your agent in R. The name honors two Peters. Peter Naur edited the
+[ALGOL 60 report](https://doi.org/10.1145/366193.366201), whose readable notation is now called
+Backus-Naur Form, and in that spirit gptr records sessions as runnable documents. Peter Cathcart
+Wason studied human reasoning, and his
+[dual-process account](https://doi.org/10.1016/0010-0277(74)90017-1) with Jonathan Evans inspires
+gptr's System 1 and System 2.
 
-## Upgrading from gptr 0.7.0
-
-gptr 1.0.0 is a rewrite. `get_response()` and `dataframe_to_text()` were removed: use
-`peter("your prompt")$text` and pass a data frame to `peter()` as context.
-See [NEWS.md](https://github.com/Broccolito/gptr/blob/main/NEWS.md).
-
-## Installation troubleshooting
-
-If pak reports `Subprocess is busy or cannot start`, or loading gptr reports a missing or
-corrupt `gptr.rdb`, restart R and reinstall before loading the package. The development
-version also installs with `remotes::install_github("Broccolito/gptr")`.
-
-## License and acknowledgments
+## License
 
 gptr is licensed under the Apache License 2.0. Third-party notices are in
-[inst/COPYRIGHTS](https://github.com/Broccolito/gptr/blob/main/inst/COPYRIGHTS).
-
-gptr was inspired by Mario Zechner's 'pi' coding agent. The tool descriptions, edit guidelines
-and prompt-template grammar are derived from 'pi', the model catalog from models.dev and the
-secret patterns from gitleaks, and the System 1 emulation prompt follows TypeSafe AI's
-system-one-adapter-python. All four are MIT-licensed. Ideas came from 'ellmer', 'tidyllm',
-'btw' and 'mcptools', none of which gptr depends on. Anthropic, OpenAI, Google, TypeSafe AI,
-Ollama and the vendors of the command-line tools are third-party services; gptr is not
-affiliated with or endorsed by them.
+[inst/COPYRIGHTS](https://github.com/Broccolito/gptr/blob/main/inst/COPYRIGHTS). gptr is not
+affiliated with or endorsed by Anthropic, OpenAI, Google, TypeSafe AI, Ollama or the vendors of the
+command-line tools.

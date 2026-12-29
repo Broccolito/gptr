@@ -93,14 +93,17 @@ rel_topics = function() {
 
 rel_article_groups = function() {
   list(
-    "Get started" = c("getting-started", "why-peter"),
-    "Ask Peter" = c("language-models", "system-one", "interactive-console", "configuration"),
-    "Build workflows" = c("script-as-history", "teams-and-background", "tailor-and-coach",
-                          "tools-and-artifacts"),
-    "Extend gptr" = c("skills-and-plugins", "mcp", "extending-gptr"),
-    "Understand execution" = c("execution-model", "token-efficiency")
+    "Start" = c("getting-started", "language-models", "interactive-console", "configuration"),
+    "Work" = c("system-one", "script-as-history", "tailor-and-coach", "teams-and-background",
+               "tools-and-artifacts", "mcp"),
+    "Extend and understand" = c("extending-gptr", "execution-model")
   )
 }
+
+# Removed pages and the pages that took their content.
+rel_redirects = c("articles/why-peter.html" = "index.html#why-peter",
+                  "articles/skills-and-plugins.html" = "articles/extending-gptr.html",
+                  "articles/token-efficiency.html" = "articles/execution-model.html")
 
 rel_vignettes = function() unlist(rel_article_groups(), use.names = FALSE)
 
@@ -807,7 +810,8 @@ pkgdown_yaml = function(extra = character(), root = ".") {
     "      text: Cheatsheet", "      href: cheatsheet.html",
     "", "authors:", authors, "", "reference:",
     unlist(Map(section, names(ref), ref), use.names = FALSE), "", "articles:",
-    unlist(Map(section, names(articles), articles), use.names = FALSE))
+    unlist(Map(section, names(articles), articles), use.names = FALSE), "", "redirects:",
+    sprintf('- ["%s", "%s"]', names(rel_redirects), rel_redirects))
 }
 
 # Public Rd pages that are neither an export's page nor a help topic (the methods).

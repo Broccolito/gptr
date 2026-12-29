@@ -1302,7 +1302,7 @@ plugin_candidates = function(installed = FALSE) {
 #'   (`package`, `directory`, `claude-plugin`), `enabled`, `state` (`lazy`, `active`,
 #'   `disabled`, `failed`), `provides`, `tokens` and `path`.
 #' @seealso [gptr_check], [gptr_reload], [gptr_registry];
-#'   `vignette("skills-and-plugins", package = "gptr")` for resource files and plugin manifests.
+#'   `vignette("extending-gptr", package = "gptr")` for resource files and plugin manifests.
 #' @examples
 #' gptr_plugins(installed = TRUE)
 #' @export
