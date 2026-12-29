@@ -1583,87 +1583,26 @@ doc_console_held = function(s) {
 
 #' Bind this R process to a history document
 #'
-#' `gptr_doc(path)` binds a history document to this R process and is your explicit consent that
-#' gptr writes agent blocks into it. Calls written in that document (run with `source()`,
-#' [gptr_source()], `Rscript`, knitr or Jupyter) get their blocks below them. Calls in no
-#' document (the console, `Rscript -e`, standard input) are appended to it, except to a notebook,
-#' as `s_<id> = peter("prompt", <context names>)` (later turns of that session as
-#' `s_<id> |> peter(...)`). The statement ends with `model = "<provider/model>"` or
-#' `mode = "<mode>"` when its turn ran with a model or mode the statement would not get without
-#' them, as after `/model`, `/mode`, the plan menu or in a console started as `peter(mode = plan)`:
-#' for `=`, one other than the `model` and `mode` settings (the model is left out when the call
-#' started the session without naming one); for `|>`, one other than the session's previous turn
-#' in the transcript. A model is written as its full reference (`model = opus` is recorded as
-#' `"anthropic/..."`). A model given as a provider object is not recorded on a session's first
-#' statement. Your variable name and the other arguments are not recorded. A call in
-#' another document is recorded only into that document, with its own consent; a run that cannot
-#' ask for it records nothing and says so once per document.
-#' Nothing is written until a block is recorded. `gptr_doc(FALSE)` removes the binding and
-#' `gptr_doc()` shows it. `sync = TRUE` writes the blocks that were recorded while the document
-#' could not be written, and says how many: a Jupyter notebook that was open (run it from another
-#' R session after closing the notebook), or the deferred writes of an `Rscript` run that was
-#' killed. Such blocks wait in the `.gptr/` of the document's project, else in
-#' `tools::R_user_dir("gptr", "cache")`, so any R process of the same user can apply them.
+#' `gptr_doc(path)` is your consent that gptr writes into that document the R code the agent ran and
+#' its printed output. A call written in the document gets this block below it. A call at the
+#' console is appended to the document, unless it is a notebook. `gptr_doc(FALSE)` removes the
+#' binding and `gptr_doc()` shows it.
 #'
-#' Eligible top-level calls and pipe chains own document blocks; calls nested inside loops or
-#' functions do not. In R Markdown, Quarto and notebooks a call's blocks are a chunk or cell after
-#' its calling one, so when the document runs again, code after the call in that chunk or cell runs
-#' before them: use what the agent made from a later chunk or cell (gptr says so once when a calling
-#' chunk or cell does). Only blank lines may separate a call's statement from its blocks: after a
-#' comment or code line between them the blocks belong to no call, so the call is asked again and
-#' gets a new block while the old block's code still runs. A block records the R code the agent ran:
-#' of a call that stopped part-way,
-#' the expressions that ran, and code that changed your objects even where the model passed
-#' `record = false`, which leaves out only inspection. Binding supplies recording consent even
-#' when automatic recording is off, but `.opts = list(record = FALSE)` suppresses recording for
-#' that call. Binding does not reconstruct earlier unrecorded turns. A narrative summary or
-#' model-generated script draft needs review and execution checks before it can serve as a
-#' reproducible workflow.
-#'
-#' In a console transcript (an `.R` file) a turn's block opens with `#< ` comment lines holding what
-#' the console sent with the prompt: the head of each `@file` (at most 40 lines, redacted) and the
-#' notes of earlier `!` lines. Only that run, under the turn's `s_<hex>` statement, is sent again,
-#' and none from a transcript whose gptr markers are malformed; a line of recorded code that would
-#' continue the run gets one more `#` (`##< `). In every format a whole comment line of recorded
-#' code that reads as a `## Steer:` or `## Follow-up:` line or as a block marker gets one more `#`
-#' too, so code the model wrote is never sent as your context or your steer and never ends its
-#' block. The block's header names the objects the turn created (`created=`), as the header of
-#' each direct R line does (`# direct R (no model) created=p`), and a comment line of `!` code that
-#' reads as a console line, such as `# /tmp is scratch`, or as a block marker gets one more `#`. A
-#' block whose code holds a marker line inside a string is not written, and gptr says so. After
-#' each `/undo`, `/redo`, `/retry` and `!` line the transcript is read again from the top: a direct
-#' R line that uses an object last created above it by an undone turn or by a line that is off is
-#' turned off (`#~ ` before each line, `# direct R (no model; uses undone fit)`) and back on when
-#' that turn returns, so `source()` does not stop there; a whole `fit = <value>` makes `fit` and
-#' uses only what `<value>` names. The console names the lines it turned off. Your own objects
-#' stay in your session: an undo removes what the turn created and restores what it changed. So a
-#' later turn that uses an object of a line that is off still stops `source()`, as turn blocks are
-#' never turned off, and a direct R line that read an object the turn changed, such as
-#' `n = nrow(dat)` after the turn cut `dat`, stays on and replays with the restored value. Names
-#' are found with [all.names()]: a column or formula term with the same name can turn a line off,
-#' and a name reached through a string, as in `get("fit")`, is not seen.
+#' Only top-level calls and pipe chains get a block; calls inside loops or functions do not. Only
+#' blank lines may separate a call from its block, otherwise the call is asked again. In R
+#' Markdown, Quarto and notebooks the block is the chunk or cell after the calling one, so use what
+#' the agent made from a later chunk or cell. `.opts = list(record = FALSE)` keeps one call out of
+#' the document. See `vignette("script-as-history", package = "gptr")`.
 #'
 #' @param path `NULL` to return the current binding, `FALSE` to remove it, or the path of an
 #'   `.R`, `.Rmd`, `.qmd` or `.ipynb` document.
 #' @param format `NULL` (from the file extension) or the format of that extension: `"r"`,
 #'   `"rmd"`, `"qmd"` or `"ipynb"`; `"transcript"` records console turns into an `.R` file as
 #'   one steered session.
-#' @param sync `TRUE` applies the pending blocks of the document now and reports how many it
-#'   wrote.
+#' @param sync `TRUE` writes the blocks that were held back because the document could not be
+#'   written, such as a notebook that was open, and reports how many.
 #' @return With `path = NULL`, the binding `list(path, format)` or `NULL`, visibly. Otherwise the
 #'   previous binding, invisibly.
-#' @section Options:
-#' Options of history documents (`?gptr_options` collects every option):
-#' `gptr.record` (settings, `"ask"`): `"auto"` records into documents without asking, `"off"`
-#' prevents automatic recording; an explicit binding supplies consent. Also the settings key
-#' `record`, which a project can only tighten. A call's `.opts = list(record = FALSE)` opts out
-#' even when bound; `.opts = list(record = TRUE)` retains the usual consent checks.
-#' `gptr.replay` (settings, `"auto"`): the replay mode `"auto"`, `"replay"`, `"live"` or
-#' `"record"` (also the `GPTR_REPLAY` environment variable); a call's `replay =` argument wins.
-#' `gptr.doc_output_lines` (`12`): `#>` output lines recorded per execution.
-#' `gptr.doc_source_frames` (`TRUE`): `FALSE` stops gptr from reading `source()` frames to find
-#' calls in scripts sourced without srcrefs.
-#' `gptr.spill_days` (`7`): `gptr_cache("prune")` removes temporary files older than this.
 #' @export
 #' @examples
 #' f = tempfile(fileext = ".R")
@@ -2056,50 +1995,27 @@ doc_catalog_prune = function() {
 
 # ---- gptr_source() (contract 6.4; report 14 section 4.4.2) -------------------------------------
 
-#' Source a history document, regenerating stale blocks without running the old code
+#' Source a history document, asking again only where it changed
 #'
-#' Evaluates `file` top-level expression by expression in `envir`, like [source()]. An expression
-#' that names `peter()` or `gptr_coach()`, or calls a harness bound in `envir`, keeps its source
-#' references, which locate the call; the others run without them, so the functions and calls
-#' they make hold no part of the document, as at the console. A
-#' `peter()` call whose block is fresh replays without calling a model and the block's code then
-#' runs as ordinary R. A call whose block is stale (its prompt or the values interpolated into it
-#' changed), or every call under `replay = "live"` (an undone block runs without being rewritten;
-#' `replay = "record"` regenerates it), asks the model again and rewrites its block in place, and
-#' the old block is skipped, which base `source()` cannot do. Only that block is regenerated: a
-#' later turn of the same session keeps its block, answered in the old turn's context, so re-ask
-#' it with `replay = "live"` on that call when it depends on the turn that changed. Only blank
-#' lines may separate a call from its blocks (see [gptr_doc()]). A console turn is asked again with
-#' what the console sent with it, from its block's `#< ` lines (the `@file` heads and `!` notes;
-#' see [gptr_doc()]): the request is the same even when the file changed or is gone. It is asked
-#' with the model and in the mode its statement names, else those its session has from the turns
-#' before, else the `model` and `mode` settings of the session that re-asks: a statement names
-#' them only where they differed from what it gets without them (see [gptr_doc()]). A named model
-#' must be available there; `model` asks a `peter()` or harness call with another one. A re-ask
-#' does not send the `## Steer:` and `## Follow-up:` lines of a turn or the text of an approval
-#' answered `n <text>`, and the new block does not keep them. Direct R lines a transcript turned
-#' off are comments and do not run. A block is written only with write consent (see
-#' [gptr_doc()]); a call that cannot be recorded still runs, and under `replay = "record"` a
-#' notice says that gptr did not record it.
+#' Runs `file` like [source()]. A `peter()` call whose block is fresh replays without a model. A
+#' call whose block is stale, because its prompt or the values interpolated into it changed, asks
+#' the model again and rewrites its block. Only that block is regenerated: when a later turn of the
+#' session depends on it, ask that turn again with `replay = "live"`.
 #'
-#' Replay executes the recorded R code, including its ordinary side effects. It does not
-#' freeze package versions, supply external inputs or validate the analysis. This function
-#' accepts `.R` scripts; render `.Rmd` and `.qmd` with their report tools, and execute
-#' `.ipynb` through its R kernel. Use [gptr_blocks()] to inspect any supported format.
+#' Replay runs the recorded R code, with its side effects. Blocks are written only with your
+#' consent (see [gptr_doc()]).
 #'
-#' @param file Path of an `.R` document.
-#' @param replay Replay mode for the calls in the file: `"auto"`, `"replay"`, `"live"` or
-#'   `"record"`. A call's own `replay =` argument wins. Left missing, each call resolves its
-#'   mode as `peter()` does: the `gptr.replay` option, then the `GPTR_REPLAY` environment
-#'   variable, then the `replay` setting, then `"auto"`.
+#' @param file Path of an `.R` document. Render `.Rmd` and `.qmd` files with their report tools and
+#'   run `.ipynb` files in Jupyter.
+#' @param replay `"auto"` replays fresh blocks and asks a model where a block is missing or stale.
+#'   `"replay"` never asks a model and stops there. `"live"` asks every call again. `"record"` works
+#'   like `"auto"` and also regenerates undone blocks. A call's own `replay =` argument wins. Left
+#'   out, each call uses the option `gptr.replay` (see [gptr_options]).
 #' @param envir Environment in which the expressions are evaluated.
 #' @param echo `TRUE` prints each expression before it is evaluated.
-#' @param model `NULL`, or a model name or reference string (`"sonnet"`,
-#'   `"anthropic/claude-sonnet-5-5"`, or one of a provider you registered), not a provider spec
-#'   object: every `peter()` or harness call the file asks again (each one under
-#'   `replay = "live"`) uses it instead of the model it names or its session has, so a recorded
-#'   analysis can be re-asked with your own model. A `gptr_coach()` call and a team or fan-out call
-#'   (`agents =`, `parallel =`) keep the models they name. A block that replays asks no model.
+#' @param model `NULL`, or the name of a model (`"anthropic/claude-sonnet-5-5"`) that every call
+#'   asked again uses instead of its own. A block that replays asks no model, and [gptr_coach()],
+#'   `agents =` and `parallel =` calls keep the models they name.
 #' @return Invisibly, the `gptr_blocks` listing of the file after the run with an extra column
 #'   `action`: `replayed`, `regenerated`, `ran`, `skipped`, or `NA` for blocks no call touched.
 #'   A stale block whose call ran but could not be rewritten (for example without write consent)
