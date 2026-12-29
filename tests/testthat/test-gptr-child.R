@@ -230,7 +230,7 @@ test_that("an object that cannot cross processes is refused before anything star
   withr::defer(close(con))
   job = list(id = "a", role = "run", prompt = "p", objects = list(con = con),
              model = "fake/fake-1")
-  expect_error(coach_run_jobs(list(job)), "`con` cannot be sent",
+  expect_error(coach_run_jobs(list(job)), "cannot be sent to another process",
                class = "gptr_error_invalid_argument")
   expect_false(any(gptr_jobs()$kind == "worker"))
 })

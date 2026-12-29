@@ -62,7 +62,7 @@ test_that("gptr_tailor() returns a harness built on peter (08 3.1)", {
                class = "gptr_error_invalid_argument")
   expect_error(gptr_tailor(peter, mode = "auto", mode = "edits"), "once",
                class = "gptr_error_invalid_argument")
-  expect_error(gptr_tailor(peter, plugins = "-builtin:x"), "plugins",
+  expect_error(gptr_tailor(peter, plugins = "-builtin:x"), "plugin filters",
                class = "gptr_error_invalid_argument")
   expect_error(gptr_tailor(peter, mode = fast), class = "gptr_error_invalid_argument")
 })

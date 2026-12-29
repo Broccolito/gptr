@@ -214,14 +214,16 @@ test_that("a stopping MCP listener refuses new serving tokens and HTTP dispatch"
   calls$loads = 0L
   calls$sessions = 0L
   calls$routes = 0L
+  check = mcp_stopping_check
+  environment(check) = list2env(list(the = x$state$the), parent = environment(mcp_stopping_check))
   start = mcp_serve_start
-  environment(start) = list2env(list(the = x$state$the,
+  environment(start) = list2env(list(the = x$state$the, mcp_stopping_check = check,
     oauth_need = function(...) {
       calls$loads = calls$loads + 1L
       stop("No initialization may run while stop is pending")
     }), parent = environment(mcp_serve_start))
   token = mcp_serve_token
-  environment(token) = list2env(list(the = x$state$the,
+  environment(token) = list2env(list(the = x$state$the, mcp_stopping_check = check,
     session_data = function(session) {
       calls$sessions = calls$sessions + 1L
       list(id = "synthetic-first")
@@ -235,7 +237,7 @@ test_that("a stopping MCP listener refuses new serving tokens and HTTP dispatch"
   expect_error(token(new.env(parent = emptyenv())), class = "gptr_error_not_available")
   expect_identical(handle(x$state$server, list())$status, 503L)
   open = mcp_serve_open
-  environment(open) = list2env(list(the = x$state$the,
+  environment(open) = list2env(list(the = x$state$the, mcp_stopping_check = check,
     ext_control_guard = function(...) invisible(NULL),
     mcp_serve_start = function(...) {
       calls$loads = calls$loads + 1L

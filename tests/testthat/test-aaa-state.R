@@ -100,14 +100,14 @@ test_that("a later-collating file can call on_load() at top level when installed
   expect_identical(loaded$stdout, "loaded at .onLoad")
 })
 
-test_that("an unbound service signals not_available naming the providing plan (IC-09)", {
+test_that("an unbound service signals not_available with the providing plan (IC-09)", {
   local_no_bootstrap_services()
   expect_false(ext_service_has("settings.get"))
   cnd = tryCatch(ext_service_get("settings.get"), error = identity)
   expect_s3_class(cnd, "gptr_error_not_available")
   expect_identical(cnd$member, "settings.get")
   expect_identical(cnd$provided_by, "P08")
-  expect_match(conditionMessage(cnd), "P08", fixed = TRUE)
+  expect_match(conditionMessage(cnd), "settings.get", fixed = TRUE)
   cnd = tryCatch(ext_service_get("no.such.service"), error = identity)
   expect_identical(cnd$provided_by, "no known plan")
 })

@@ -101,7 +101,8 @@ store_heartbeat = function(store) {
 #' The path of a new session file under the workspace root
 #' @noRd
 store_new_path = function(d) {
-  stamp = format(.POSIXct(d$created, tz = "UTC"), "%Y%m%dT%H%M%S", tz = "UTC")
+  stamp = with_calendar_preserved(format(.POSIXct(d$created, tz = "UTC"), "%Y%m%dT%H%M%S",
+                                         tz = "UTC"))
   ws_path("sessions", paste0(stamp, "_", d$id, ".jsonl"))
 }
 
