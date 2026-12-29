@@ -56,7 +56,7 @@ test_that("every command of architecture 6.17 that P14 owns is a command spec", 
   nms = vapply(console_commands(), function(x) x$name, "")
   expect_true(all(c("help", "exit", "model", "mode", "plan", "tools", "env", "compact", "cost",
                     "context", "status", "clear", "resume", "fork", "doc", "skills", "skill",
-                    "mcp", "retry", "permissions", "calls") %in% nms))
+                    "mcp", "retry", "permissions", "calls", "setup") %in% nms))
   expect_true(all(vapply(console_commands(), function(x) inherits(x, "gptr_command"), NA)))
 })
 
@@ -311,6 +311,25 @@ test_that("/model and /mode before the first prompt set the first prompt's argum
   withr::defer(rm(list = intersect("message:mode_yolo", ls(the$once)), envir = the$once))
   expect_message(run_command(rs, "/mode yolo"), "not a sandbox", class = "gptr_message_notice")
   expect_identical(rs$mode, "yolo")
+})
+
+test_that("/setup runs gptr_setup(); the console goes on with a chat model it saved (D-437)", {
+  local_user_dirs()
+  local_console_commands()
+  withr::local_envvar(ANTHROPIC_API_KEY = "ambient-canary-123456")
+  gptr_config(egress = list(anthropic = "ack"), .scope = "user")
+  local_mocked_bindings(setup_check = function(...) NULL)
+  withr::local_options(gptr.quiet = FALSE)
+  rs = repl_state(NULL, new.env())
+  expect_true(any(grepl("Set up: Anthropic", run_command(rs, "/setup")$out, fixed = TRUE)))
+  expect_null(rs$model)
+  expect_identical(run_command(rs, "/setup anthropic/claude-haiku-5-5")$out,
+                   c("Default chat model: anthropic/claude-haiku-5-5",
+                     "Model: anthropic/claude-haiku-5-5 (used from the first prompt)"))
+  expect_identical(rs$model, "anthropic/claude-haiku-5-5")
+  expect_length(run_command(rs, "/setup emulate:anthropic/claude-sonnet-5-5")$out, 1L)
+  expect_identical(rs$model, "anthropic/claude-haiku-5-5")
+  expect_match(run_command(rs, "/setup opnai")$err[[1L]], "Unknown provider or model: opnai")
 })
 
 test_that("/model checks a reference before the first prompt; provider names resolve", {

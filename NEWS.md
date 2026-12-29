@@ -11,6 +11,12 @@
 * A final answer for `.opts = list(returns = <schema>)` that comes inside a code fence is read as
   JSON instead of being rejected.
 
+## Setting up providers
+
+* `gptr_setup("openai")`, or `/setup` in the console, sets up any provider in one call, for chat
+  and System 1 models alike: it asks for your consent, the address where one is needed and the
+  key (hidden, or the path of a file that holds it), checks the key and offers a default model.
+
 ## Serving R to local agents
 
 * A served session names the gptr version that runs. After an update without restarting R it

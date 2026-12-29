@@ -436,9 +436,8 @@ gateway_model_ref = function(model, thinking = NULL, session = NULL) {
   if (is.null(model)) model = setting_get("model")
   if (is.null(model)) model = model_default("chat")
   if (is.null(model)) {
-    gptr_abort(c("No model is configured and no provider key was found.",
-                 "Load a key with gptr_env(), set gptr_config(model = ...), or pass model =."),
-               "no_key", provider = NA_character_, variables = character())
+    gptr_abort("No model is set up. Run gptr_setup().", "no_key",
+               provider = NA_character_, variables = character())
   }
   if (!is.character(model) || length(model) != 1L || is.na(model) || !nzchar(model)) {
     gptr_abort("`model` must name one model.", "invalid_argument", arg = "model",

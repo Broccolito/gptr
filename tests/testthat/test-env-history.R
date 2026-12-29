@@ -285,6 +285,7 @@ test_that("gptr_coach() and calls of a harness bound in the global environment a
   })
   user_log_push(str2lang("x = gptr_coach('p')"))
   user_log_push(str2lang("gptr::gptr_coach('p')"))
+  user_log_push(str2lang("ok = gptr_setup('openai', key = 'k')"))
   user_log_push(str2lang("survey_peter('p')"))
   user_log_push(str2lang("other_peter('p')"))
   expect_equal(user_expr_log(), "other_peter(\"p\")")

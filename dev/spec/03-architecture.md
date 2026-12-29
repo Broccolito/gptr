@@ -442,6 +442,7 @@ declares, if any.
 | `mcp-namespace.R` | L4 | `peter$mcp$<server>$<tool>()`, budgeted signature catalog, lazy connect | mcp | P18 |
 | `mcp-server.R` | L4 | MCP dispatcher over the session's tools; claude `sdk` transport; loopback HTTP; `gptr_mcp_serve()` | - | P18 |
 | `auth-oauth.R` | L0 | PKCE S256, loopback or paste callback, locked refresh; `gptr_login()`, `gptr_logout()` | - | P18 |
+| `auth-setup.R` | L6 | `gptr_setup()`: consent, address, key, check and default model of one provider (D-437) | - | P08 |
 | `subagent-backends.R` | L4 | backends `inline`, `worker` (Rscript/processx), `cli`; limits; `auto` rule | subagents | P19 |
 | `subagent-team.R` | L4 | teams (`agents =`), fan-out (`parallel =`, through the internal `gptr_map()`), `gptr_parallel()` | - | P19 |
 | `subagent-worker.R` | L4 | `worker_main()` run inside fixed Rscript/processx children (JSONL events out, answers in) | - | P19 |
@@ -922,7 +923,7 @@ gptr_backend(name, start, poll = NULL, cancel, capabilities = list())
 | Group | Count | Names |
 |---|---|---|
 | Gateway | 1 | `peter` |
-| Setup and status | 10 | `gptr_init`, `gptr_config`, `gptr_env`, `gptr_trust`, `gptr_login`, `gptr_logout`, `gptr_providers`, `gptr_models`, `gptr_permissions`, `gptr_scrub` |
+| Setup and status | 11 | `gptr_setup`, `gptr_init`, `gptr_config`, `gptr_env`, `gptr_trust`, `gptr_login`, `gptr_logout`, `gptr_providers`, `gptr_models`, `gptr_permissions`, `gptr_scrub` |
 | Discovery and MCP | 7 | `gptr_skills`, `gptr_agents`, `gptr_plugins`, `gptr_mcp`, `gptr_mcp_add`, `gptr_mcp_remove`, `gptr_mcp_serve` |
 | Documents and artifacts | 6 | `gptr_doc`, `gptr_source`, `gptr_blocks`, `gptr_cache`, `gptr_artifacts`, `gptr_export` |
 | Session SDK | 14 | `gptr_step`, `gptr_wait`, `gptr_steer`, `gptr_cancel`, `gptr_fork`, `gptr_on`, `gptr_parallel`, `gptr_sessions`, `gptr_resume`, `gptr_last`, `gptr_jobs`, `gptr_usage`, `gptr_rewind`, `gptr_checkpoints` |
@@ -2341,7 +2342,7 @@ than HTML/JS for the same app (20 apps, 5 levels) and a full rewrite costs 3.9x 
   last request left before compaction starts (`done · claude-sonnet-5-5 · 2 requests · 156.7k tokens · $0.2125
   · sub-agents $0.8500 · 82% context left`, none on a CLI route); a term whose value is unknown, and a cost not
   above 0, is left out [IC-77, D-245].
-- **Slash commands** (`command` specs): `/help`, `/exit`, `/model`, `/mode`, `/plan`, `/tools`, `/env`,
+- **Slash commands** (`command` specs): `/help`, `/exit`, `/model`, `/setup`, `/mode`, `/plan`, `/tools`, `/env`,
   `/compact [focus]`, `/cost` (by agent, one total), `/context` (token ledger and the context left, as the
   status line says it [D-245]; on a CLI route instead the CLI's reported turn input, D-206; after `/compact` it names
   the compaction request and the next request's estimate as a ledger row, from which it measures the context
@@ -2739,7 +2740,7 @@ anchor. The compaction request and checkpoint block are G4 §3.6's verbatim text
 
 Providers are data records bound to one of a closed set of wire adapters (INFRA-17); an OpenAI-compatible host
 is added by data alone; plugins may add adapters through `gptr_adapter()`. Credentials resolve per request in
-this order: an explicit argument (registered as a handle) > the vault (`gptr_env()`, ambient environment
+this order: an explicit argument (registered as a handle) > a key set up in this session (D-438) > the vault (`gptr_env()`, ambient environment
 variables) > the credential store (`gptr_login()`) > keyring references; every handle is origin-bound (§6.5).
 The first use of each provider requires the egress acknowledgement (§6.10).
 

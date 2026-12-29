@@ -188,13 +188,13 @@ child_env_provider_key = function(provider) {
   }
   vars = as.character(spec[["auth"]])
   key = character()
-  for (nm in vars) if (!length(key) && !is.null(secret_lookup(nm))) key = one(nm)
-  if (!length(key) && identical(auth_store_scope(provider), "session")) {
+  if (identical(auth_store_scope(provider), "session")) {
     h = tryCatch(provider_credential(spec), gptr_error_no_key = function(e) NULL)
     if (inherits(h, "gptr_secret")) {
       key = stats::setNames(secret_value(h, provider_base_url(spec)), vars[[1L]])
     }
   }
+  for (nm in vars) if (!length(key) && !is.null(secret_lookup(nm))) key = one(nm)
   for (nm in vars) if (!length(key)) key = one(nm)
   if (!length(key)) return(character())
   c(key, unlist(lapply(pair, one)))

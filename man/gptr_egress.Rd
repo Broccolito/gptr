@@ -60,11 +60,10 @@ inspect a proposed workflow before allowing changes to your workspace.
 \section{Acknowledgment}{
 
 The first time you use a provider (or a command-line route such as \code{claude_code} or \code{codex})
-in an interactive session, gptr shows what is sent and records your
+in an interactive session, gptr asks and records your
 acknowledgment in your user settings. A non-interactive run with a provider that was never
 acknowledged stops with a \code{gptr_error_egress} condition. Record the acknowledgment once with
-\code{gptr_config(egress = list(anthropic = "ack"), .scope = "user")} (this replaces the stored
-list, so name every provider you use). Acknowledgment is required even with
+\code{gptr_setup("anthropic", ack = TRUE)}. Acknowledgment is required even with
 \code{.opts = list(context = "none")}: prompts, tool results, R-session information and project
 instructions can still leave the machine. Offline
 providers such as \code{\link[=gptr_fake_provider]{gptr_fake_provider()}} and local providers on a loopback address need no

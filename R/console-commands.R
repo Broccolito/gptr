@@ -14,6 +14,8 @@ console_commands = function() {
     gptr_command("quit", cmd_exit, "Leave the console (same as /exit)"),
     gptr_command("q", cmd_exit, "Leave the console (same as /exit)"),
     gptr_command("model", cmd_model, "Show or switch the model: /model [provider/model or alias]"),
+    gptr_command("setup", cmd_setup,
+                 "Set up a provider or a default model: /setup [provider or model]"),
     gptr_command("mode", cmd_mode,
                  "Show or switch the permission mode: /mode [plan|manual|edits|auto|yolo]"),
     gptr_command("plan", cmd_plan, "Plan mode: read-only, then a plan"),
@@ -309,6 +311,14 @@ cmd_model = function(args, ctx) {
   if (is.null(registry_get("router", args))) kernel_model_ref(args)
   rs$model = args
   paste0("Model: ", cmd_model_label(args), " (used from the first prompt)")
+}
+
+#' `/setup [provider or model]`: gptr_setup(); the session goes on with a chat model it saved
+#' @noRd
+cmd_setup = function(args, ctx) {
+  done = gptr::gptr_setup(if (nzchar(args)) args)
+  model = attr(done, "model")
+  if (!is.null(model)) cmd_model(model, ctx)
 }
 
 #' `/mode [mode]`: on a session from the next turn; before the first prompt for that prompt

@@ -63,10 +63,11 @@ gptr_fake_provider = function(script, name = "fake", type = c("chat", "classifie
   the$fakes[[name]] = rlang::new_weakref(key = log)
   structure(
     list(
-      kind = "provider", name = name, id = name, api = api, type = type, base_url = NULL,
-      auth = NULL, local = TRUE, models = list(fake_model_record(name, type, api, log)),
-      compat = list(), headers = list(), aliases = character(), offline = TRUE,
-      script = script, log = log, api_version = "1.0"
+      kind = "provider", name = name, id = name, label = name, api = api, type = type,
+      base_url = NULL, auth = NULL, local = TRUE,
+      models = list(fake_model_record(name, type, api, log)), compat = list(),
+      headers = list(), aliases = character(), offline = TRUE, script = script, log = log,
+      api_version = "1.0"
     ),
     class = c("gptr_provider", "gptr_spec")
   )

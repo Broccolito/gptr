@@ -131,6 +131,7 @@ test_that("a session login reaches workers as its provider's key, bound to the e
   withr::defer(off())
   key = paste0("session-child-canary-", strrep("s", 20))
   local_scripted_ui(list(key, key))
+  local_mocked_bindings(gptr_confirm = function(...) TRUE)
   gptr_login("session-child", method = "key")
   # a remembered login stays in auth.json, which the worker reads itself
   expect_false("SESSION_CHILD_KEY" %in% names(child_env("worker", provider = "session-child")))

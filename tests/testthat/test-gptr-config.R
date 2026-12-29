@@ -1021,15 +1021,21 @@ test_that("a first non-interactive use without an acknowledgement is gptr_error_
   local_gw()
   cnd = expect_error(egress_check("corp"), class = "gptr_error_egress")
   expect_identical(cnd$provider, "corp")
-  expect_identical(cnd$how_to_ack,
-                   paste0("gptr_config(egress = utils::modifyList(gptr_config()$egress, ",
-                          "list(`corp` = \"ack\")), .scope = \"user\")"))
-  expect_length(parse(text = cnd$how_to_ack), 1L)
+  expect_identical(cnd$how_to_ack, "gptr_setup(\"corp\", ack = TRUE)")
+  expect_identical(conditionMessage(cnd), paste0(
+    "corp may not receive session context yet. Register it with gptr_register(), then run ",
+    cnd$how_to_ack, "."))
+  expect_identical(conditionMessage(expect_error(egress_check("openai"))), paste0(
+    "OpenAI may not receive session context yet. Run gptr_setup(\"openai\", ack = TRUE)."))
 })
 
 test_that("following the egress hint keeps the acknowledgements already given", {
   skip_on_cran()
   local_gw()
+  off = gptr_register(gptr_provider("corp", api = "openai-completions",
+                                    base_url = "https://llm.corp.example/v1"))
+  withr::defer(off())
+  local_mocked_bindings(setup_check = function(...) NULL)
   cnd = expect_error(egress_check("corp"), class = "gptr_error_egress")
   settings_write("user", list(egress = list(anthropic = "ack")))
   eval(parse(text = cnd$how_to_ack))
@@ -1081,23 +1087,19 @@ test_that("the egress question asked inside a run names the sub-agent and its mo
     expect_error(expr, class = "gptr_error_egress")
     box$q
   }
-  q = asked(egress_check("corp", asker = "corp/corp-1"))
-  expect_match(q, "^gptr sends your prompts to corp together with automatic context: ")
-  # <workspace_changes> carries the user's own expressions, a `!code` note its printed output
-  # and a System 1 request its inputs, so the question names them
-  expect_match(q, "the R expressions you ran since the previous prompt (with the output of !code",
-               fixed = TRUE)
-  expect_match(q, "the inputs of System 1 questions", fixed = TRUE)
+  # <workspace_changes> carries the user's own expressions, so the question names them
+  q = paste0("Prompts and session context (object names, code you ran, project instructions) ",
+             "will go to corp. Allow this from now on?")
+  expect_identical(asked(egress_check("corp", asker = "corp/corp-1")), q)
   run = fake_run()
   run$opts = list(safety = list(can_prompt = TRUE))
   local_mocked_bindings(run_current = function() run)
-  lead = paste0("^The agent's code starts a sub-agent on corp/corp-1, which sends its prompt to ",
-                "corp together with automatic context: ")
-  expect_match(asked(egress_check("corp", asker = "corp/corp-1")), lead)
+  lead = paste("The agent's code starts a sub-agent on corp/corp-1.", q)
+  expect_identical(asked(egress_check("corp", asker = "corp/corp-1")), lead)
   # the nested peter() and the team or fan-out child guards name the session's model
   s = session_new("corp/corp-1", "manual", home = new.env())
-  expect_match(asked(gateway_guards(list(), s, egress_safety())), lead)
-  expect_match(asked(subagent_guards(s)), lead)
+  expect_identical(asked(gateway_guards(list(), s, egress_safety())), lead)
+  expect_identical(asked(subagent_guards(s)), lead)
 })
 
 test_that("egress_check() follows a local provider's effective endpoint (IC-74)", {
@@ -1197,7 +1199,7 @@ test_that("acknowledgements are keyed by the provider's own id; the hint is plai
   withr::defer(off())
   cnd = expect_error(egress_check("corporate"), class = "gptr_error_egress")
   expect_identical(cnd$provider, "corp")
-  expect_match(cnd$how_to_ack, "list(`corp` = \"ack\")", fixed = TRUE)
+  expect_identical(cnd$how_to_ack, "gptr_setup(\"corp\", ack = TRUE)")
   settings_write("user", list(egress = list(corp = "ack")))
   expect_invisible(egress_check("corporate"))
   bad = expect_error(egress_check("x`)); stop(1); (`"), class = "gptr_error_invalid_argument")
@@ -1205,7 +1207,7 @@ test_that("acknowledgements are keyed by the provider's own id; the hint is plai
   expect_error(egress_check(NA_character_), class = "gptr_error_invalid_argument")
 })
 
-test_that("the egress question names the endpoint and the context; a yes is announced", {
+test_that("the egress question names the provider, its endpoint and what goes there", {
   skip_on_cran()
   local_gw()
   local_gptr_options(interactive = TRUE, quiet = FALSE)
@@ -1216,12 +1218,15 @@ test_that("the egress question names the endpoint and the context; a yes is anno
     FALSE
   })
   expect_error(egress_check("ollama"), class = "gptr_error_egress")
-  expect_match(seen$question, "https://ollama.example", fixed = TRUE)
-  expect_match(seen$question, "workspace listing", fixed = TRUE)
+  expect_match(seen$question, "will go to Ollama (https://ollama.example).", fixed = TRUE)
+  expect_error(egress_check("openai", context = "listing"), class = "gptr_error_egress")
+  expect_match(seen$question, "Listing models sends no prompt, but a yes also covers these. ",
+               fixed = TRUE)
+  expect_error(egress_check("openai", context = "none"), class = "gptr_error_egress")
+  expect_match(seen$question, "without the workspace listing (context = \"none\")", fixed = TRUE)
+  expect_error(egress_check("typesafe"), class = "gptr_error_egress")
+  expect_match(seen$question, "^The questions and inputs of System 1 calls will go to TypeSafe")
   expect_null(settings_read("user")$egress)
-  local_mocked_bindings(gptr_confirm = function(question, default = FALSE) TRUE)
-  expect_message(egress_check("ollama"), class = "gptr_message_egress_ack")
-  expect_identical(settings_read("user")$egress$ollama, "ack")
 })
 
 test_that("recording an acknowledgement keeps the others and the file's other keys (IC-71)", {

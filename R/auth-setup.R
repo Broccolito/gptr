@@ -1,0 +1,390 @@
+# gptr_setup() (D-437): consent, address, key, check and default model of one provider in one call.
+# setup_provider() does the work for gptr_setup() and for the provider branch of gptr_login();
+# each of them keeps its own ext_control_guard().
+
+#' Set up a model provider
+#'
+#' Asks for what the provider needs and stores it: your consent that prompts and session context may
+#' go there, its address where it has one of your own (Azure OpenAI, Amazon Bedrock, an
+#' OpenAI-compatible server), its API key, and the model to use by default. It works for chat models
+#' and System 1 models, and for Claude Code and Codex, which use their own sign-in. In the console
+#' of [peter()], type `/setup`.
+#'
+#' Without arguments it shows what is set up and lets you choose a provider. At the prompt for a
+#' key, type the key, which is hidden, or the path of a file that holds it: a file with the key
+#' alone, or a `.env` file. Where a front end cannot hide typing, only a path is accepted. The new
+#' key is used at once, before one from the environment.
+#'
+#' A script gives the answers as arguments. A key written in code stays in the script and in R's
+#' history, so give the path of a file or `Sys.getenv("NAME")` instead. When a model's code calls
+#' `gptr_setup()`, it may name only the provider or model; you approve the call and answer the
+#' questions yourself.
+#'
+#' @param provider A provider such as `"openai"` ([gptr_providers()] lists them), or a model such
+#'   as `"openai/gpt-6.2-sol"`, `"jev"` or `"emulate:anthropic/claude-haiku-5-5"`, which becomes the
+#'   default chat or System 1 model. `NULL` shows the status and a choice of providers.
+#' @param key The API key, or the path of a file that holds it.
+#' @param url The provider's address: an Azure OpenAI endpoint, an AWS region, or the base URL of
+#'   a server or proxy.
+#' @param ack `TRUE` allows prompts and session context to go to this provider from now on, without
+#'   the question.
+#' @param check Ask the provider for its models, which shows whether it accepts the key? A refused
+#'   key is not stored.
+#' @param scope Where the key is kept: `"user"`, on this computer; `"session"`, in this R session
+#'   only; or `"keyring"`, in the system's credential store through the 'keyring' package.
+#' @return Invisibly `TRUE`, with the attribute `model` when a default chat model was saved; or
+#'   `FALSE`, with the attribute `status`, `"skipped"` or `"cancelled"`.
+#' @seealso [gptr_login()] for MCP servers, [gptr_logout()] to remove a key, [gptr_config()].
+#' @examples
+#' gptr_setup()                # what is set up
+#' if (interactive()) {
+#'   gptr_setup("openai")
+#'   gptr_setup("azure/my-deployment", key = "~/keys/azure.txt",
+#'              url = "https://lab.openai.azure.com", ack = TRUE)
+#' }
+#' @export
+gptr_setup = function(provider = NULL, key = NULL, url = NULL, ack = FALSE, check = TRUE,
+                      scope = c("user", "session", "keyring")) {
+  by_model = length(registry_env()$executing) > 0L
+  if (by_model &&
+        !(missing(key) && missing(url) && missing(ack) && missing(check) && missing(scope))) {
+    gptr_abort("Model code may give gptr_setup() only `provider`; the person answers the rest.",
+               "permission", action = "gptr_setup", tool = "r", risk = 4L,
+               how_to_allow = "call gptr_setup() with the provider alone", session = NULL)
+  }
+  if (rlang::is_string(key)) setup_hide(key)
+  check_string(provider, "provider", null = TRUE)
+  check_string(key, "key", null = TRUE, empty = TRUE)
+  check_string(url, "url", null = TRUE)
+  check_flag(ack, "ack")
+  check_flag(check, "check")
+  scope = check_choice(scope, c("user", "session", "keyring"), "scope")
+  ext_control_guard("gptr_setup")
+  person = setup_person()
+  if (by_model && !person) {
+    gptr_abort("gptr_setup() needs a person to answer; run it in an interactive R session.",
+               "noninteractive", what = "gptr_setup()", questions = NULL)
+  }
+  if (is.null(provider)) {
+    if (!is.null(key) || !is.null(url)) {
+      arg_abort(provider, "provider", "the provider that the key or address is for")
+    }
+    rows = setup_status()
+    if (!person) return(invisible(TRUE))
+    pick = oauth_ui()$select("Set up a provider",
+                             c(paste0(rows$label, ifelse(rows$ready, " (ready)", "")), "Cancel"))
+    if (!isTRUE(pick <= nrow(rows))) return(invisible(structure(FALSE, status = "cancelled")))
+    provider = rows$id[[pick]]
+  }
+  target = setup_target(provider)
+  done = setup_provider(target$p, key, url, ack, check, scope, target$model)
+  if (!done) return(invisible(done))
+  invisible(setup_model(target, attr(done, "ids")))
+}
+
+#' Can a person answer setup's questions now?
+#' @noRd
+setup_person = function() egress_can_ask() && isTRUE(oauth_ui()$has_ui())
+
+#' Refuse the value of `arg`
+#' @noRd
+setup_abort = function(arg, message) {
+  gptr_abort(message, "invalid_argument", arg = arg, expected = "a value this provider takes")
+}
+
+#' The variables that hold a provider's key (none: it takes no key)
+#' @noRd
+setup_vars = function(p) {
+  auth = p[["auth"]]
+  if (is.function(auth)) auth = attr(auth, "gptr_optional_auth", exact = TRUE)
+  as.character(auth)
+}
+
+#' Shows what is set up; returns the providers, the ready ones first
+#' @noRd
+setup_status = function() {
+  models = list(model_default("chat"), model_default("system1"))
+  used = sub("/.*$", "", sub("^emulate:", "", unlist(models)))
+  ps = lapply(setdiff(registry_names("provider"), provider_internal()), provider_get)
+  ps = Filter(function(p) !isTRUE(p$offline) && !isFALSE(p$enabled), ps)
+  rows = data.frame(id = vapply(ps, `[[`, "", "id"), label = vapply(ps, `[[`, "", "label"),
+                    ready = vapply(ps, function(p) {
+                      p$id %in% used || model_cli_available(p$id) ||
+                        model_key_present(p$id, setup_vars(p))
+                    }, NA))
+  rows = rows[order(!rows$ready, tolower(rows$label), method = "radix"), ]
+  ready = rows$label[rows$ready]
+  gptr_inform(paste0("Set up: ", if (length(ready)) paste(ready, collapse = ", ") else "none"),
+              "setup")
+  gptr_inform(paste0("Chat model: ", models[[1L]] %||% "none"), "setup")
+  gptr_inform(paste0("System 1 model: ", models[[2L]] %||% "none"), "setup")
+  rows
+}
+
+#' What `x` names: the provider record `p`, and for a model its id, the reference to save and the
+#' setting that holds it
+#' @noRd
+setup_target = function(x) {
+  prefix = if (startsWith(x, "emulate:")) "emulate:" else ""
+  setting = function(type) if (nzchar(prefix) || type == "classifier") "system1" else "model"
+  p = if (!nzchar(prefix)) provider_get(x)
+  if (!is.null(p)) return(list(p = p, setting = setting(p$type)))
+  hit = model_lookup(substring(x, nchar(prefix) + 1L), catalog_get())
+  p = if (!is.null(hit$entry)) provider_get(hit$entry$provider)
+  if (is.null(p)) {
+    gptr_abort(paste0("Unknown provider or model: ", x, ". gptr_setup() lists the providers."),
+               "invalid_argument", arg = "provider", expected = "a provider or a model")
+  }
+  list(p = p, setting = setting(hit$entry$type %||% p$type), model = hit$entry$id,
+       ref = paste0(prefix, p$id, "/", hit$entry$id, if (!is.null(hit$thinking)) ":",
+                    hit$thinking))
+}
+
+#' Consent, address, key and check of provider `p`: TRUE with the listed model `ids`, or FALSE with
+#' a `status`. With a `model` named, only what is missing is asked for.
+#' @noRd
+setup_provider = function(p, key = NULL, url = NULL, ack = FALSE, check = TRUE, scope = "user",
+                          model = NULL, method = "auto") {
+  id = p$id
+  person = setup_person()
+  vars = setup_vars(p)
+  optional = is.function(p$auth)
+  unfinished = function(value) oauth_login_incomplete(value, id, p$label)
+  if (!is.null(key) && !length(vars)) setup_abort("key", paste(p$label, "needs no key."))
+  if (identical(scope, "keyring")) auth_need_os_keyring()
+  if (!is.null(url)) setup_url(p, url)
+  consent = function() {
+    if (ack && !isTRUE(egress_state(p)$exempt)) egress_record(id)
+    tryCatch(egress_check(id, p), gptr_error_egress = function(e) {
+      if (isTRUE(e$declined)) FALSE else stop(e)
+    })
+  }
+  if (!consent()) return(unfinished(NA_character_))
+
+  base = provider_base_url(p)
+  ask = person && is.null(model)
+  address = p$compat$base_url_label
+  if (is.null(url) && person && (ask && !is.null(address) || is.null(base) && provider_http(p))) {
+    answer = trimws(oauth_ui()$input(address %||% paste(p$label, "address"),
+                                     default = base %||% ""))
+    if (is.na(answer) || !nzchar(answer) && is.null(base)) return(unfinished(answer))
+    if (nzchar(answer) && !identical(answer, base)) {
+      setup_url(p, answer)
+      if (!consent()) return(unfinished(NA_character_))
+    }
+  }
+
+  has_key = length(vars) > 0L &&
+    !is.null(tryCatch(provider_credential(p, register = FALSE), gptr_error = function(e) NULL))
+  rec = if (!is.null(key)) {
+    list(type = "api_key", key = setup_key(p, key))
+  } else if (length(vars) && person && (ask || !has_key && !optional)) {
+    setup_ask_key(p, method, if (has_key) "blank keeps the current one" else
+      if (optional) "blank if it has none")
+  }
+  if (!is.list(rec) && !is.null(rec)) {
+    if (is.na(rec) || !has_key && !optional) return(unfinished(rec))
+    rec = NULL
+  }
+  if (!person) setup_need(p, model, !has_key && !optional && length(vars) && is.null(rec))
+  if (!is.null(rec)) {
+    dest = provider_base_url(p)
+    rec$resource = url_for_log(dest)
+    rec$endpoint_hash = hash_sha256(dest)
+    st = secrets_state()
+    old = st$auth[[id]]
+    stored = FALSE
+    on.exit(if (!stored) st$auth[[id]] = old, add = TRUE)
+    auth_store_set(id, rec, "session")
+  }
+  found = if (check) setup_check(p, model)
+  if (isTRUE(found$error %in% c("HTTP 401", "HTTP 403")) && length(vars)) {
+    gptr_abort(paste0(p$label, if (has_key || !is.null(rec)) " refused the" else " needs a",
+                      " key (", found$error, ").",
+                      if (!is.null(rec)) " The key was not saved."),
+               "provider", provider = id, status = as.integer(sub("HTTP ", "", found$error)))
+  }
+  if (identical(found$error, "not signed in")) {
+    gptr_inform(paste0(p$label, " is not signed in. Run `",
+                       if (identical(id, "codex")) "codex login" else "claude auth login",
+                       "` in a terminal, then gptr_setup(\"", id, "\") again."), "setup")
+    return(invisible(structure(FALSE, status = "skipped")))
+  }
+  if (!is.null(rec)) {
+    oauth_login_store(id, rec, scope)
+    stored = TRUE
+    # a key that gptr_env() loaded comes before the store, so this session keeps the new one
+    used = provider_credential(p)$fp
+    if (!identical(used, substr(hash_sha256(rec$key), 1L, 6L))) auth_store_set(id, rec, "session")
+  }
+  if (!is.null(found)) {
+    gptr_inform(if (is.null(found$error)) "Ready." else
+      paste0("Not checked (", found$error, ")."), "setup")
+  }
+  invisible(structure(TRUE, ids = found$ids))
+}
+
+#' Without a person, what is still missing is an error that names it
+#' @noRd
+setup_need = function(p, model, need_key) {
+  need = c(url = if (is.null(provider_base_url(p)) && provider_http(p)) {
+    p$compat$base_url_label %||% paste(p$label, "address")
+  }, key = if (need_key) paste(p$label, "API key"))
+  if (!length(need)) return(invisible(NULL))
+  id = paste0(p$id, if (isTRUE(p$compat$deployment_model)) paste0("/", model %||% "<deployment>"))
+  gptr_abort(paste0("gptr_setup(\"", id, "\") needs ", paste(need, collapse = " and "), ": pass ",
+                    paste0(names(need), " =", collapse = " and "),
+                    ", or run it in an interactive session."),
+             "noninteractive", what = "gptr_setup()", questions = NULL)
+}
+
+#' Save the address of provider `p`, filled into its template
+#' @noRd
+setup_url = function(p, url) {
+  if (!provider_http(p)) setup_abort("url", paste(p$label, "takes no address."))
+  full = sub("/+$", "", provider_url_fill(sub("/+$", "", trimws(url)), p$compat))
+  if (is.na(url_origin(full))) {
+    setup_abort("url", paste0("Not a valid ", p$compat$base_url_label %||% "address", "."))
+  }
+  if (!identical(full, provider_base_url(p))) {
+    settings_user_merge(list(providers = stats::setNames(list(list(base_url = full)), p$id)))
+  }
+}
+
+# an answer or argument with this start is a path, never a key
+setup_path = "^(~|/|\\.{1,2}/|[A-Za-z]:[/\\\\])"
+
+#' Register a key given or typed for redaction, before anything can print it; a file's path is none
+#' @noRd
+setup_hide = function(x) {
+  if (nzchar(trimws(x)) && !utils::file_test("-f", x) && !grepl(setup_path, x)) {
+    secret_register(trimws(x), "login-input", source = "hidden input", active = FALSE)
+  }
+}
+
+#' The API key that `x` is, or that the file `x` holds: the value of one of the provider's variables
+#' in a .env file, or the one line of a file without assignments. No error shows a value.
+#' @noRd
+setup_key = function(p, x) {
+  what = paste(p$label, "API key")
+  x = trimws(x)
+  if (utils::file_test("-f", x)) {
+    rows = dotenv_parse(x)
+    mine = alias_resolve(rows$name) %in% alias_resolve(setup_vars(p)) & nzchar(rows$value)
+    keys = unique(rows$value[mine])
+    if (!length(keys)) {
+      keys = trimws(strsplit(read_utf8(x)$text, "[\r\n]+")[[1L]])
+      keys = keys[nzchar(keys)]
+      # the padding of a long base64 key is no assignment
+      if (any(grepl("^(export[ \t]+)?[A-Za-z_][A-Za-z0-9_.-]{0,63}[ \t]*=", keys))) keys = NULL
+    }
+    for (k in keys) secret_register(k, "login-input", source = "hidden input", active = FALSE)
+    if (length(keys) != 1L) setup_abort("key", paste0(x, " does not hold one ", what, "."))
+    x = keys
+  } else if (grepl(setup_path, x)) {
+    setup_abort("key", paste0("No file ", x, "."))
+  }
+  setup_hide(x)
+  if (!nzchar(x)) setup_abort("key", paste0("The ", what, " is empty."))
+  if (grepl("[^\x21-\x7e]", x)) {
+    setup_abort("key", paste0("The ", what, " has blanks or non-ASCII characters."))
+  }
+  x
+}
+
+#' Ask the person for the key of provider `p`: a credential record, "" for a blank, NA when
+#' cancelled. `blank` says what a blank answer does, when it is allowed.
+#' @noRd
+setup_ask_key = function(p, method = "auto", blank = NULL) {
+  ui = oauth_ui()
+  if (!is.null(oauth_builtin_flows()[[p$id]]) && !identical(method, "key")) {
+    ways = c("Sign in with the browser", if (identical(method, "auto")) "Enter an API key",
+             "Cancel")
+    way = ways[ui$select(paste("Set up", p$label), ways)]
+    if (way %in% c("Cancel", NA)) return(NA_character_)
+    if (way == ways[[1L]]) return(oauth_flow(p$id, client = list(key = p$id)))
+  }
+  hidden = oauth_hidden(ui)
+  what = paste(p$label, "API key")
+  hint = c(if (hidden) "or the path of a file that holds it", blank)
+  x = oauth_read(ui, paste0(if (!hidden) "Path of a file that holds the ", what,
+                            if (length(hint)) paste0(" (", paste(hint, collapse = "; "), ")")),
+                 secret = hidden)
+  if (is.na(x) || !nzchar(x)) return(x)
+  if (!hidden && !utils::file_test("-f", x)) {
+    secret_register(x, "login-input", source = "visible input", active = FALSE)
+    setup_abort("key", paste0("That is not a file. This front end cannot hide typing, so give ",
+                              "the path of a file that holds the ", what, "."))
+  }
+  list(type = "api_key", key = setup_key(p, x))
+}
+
+#' Ask provider `p` for its models: `ids` when that shows it is ready, else why not in `error`; NULL
+#' when it has no listing
+#' @noRd
+setup_check = function(p, model = NULL) {
+  if (p$id %in% c("claude-cli", "codex")) {
+    cli = sub("-cli$", "", p$id)
+    pcli_find(cli)
+    signed = pcli_login_status(cli)
+    if (!identical(signed, "signed in")) {
+      return(list(error = if (identical(signed, "unknown")) "sign-in status unknown" else signed))
+    }
+  }
+  if (!catalog_listable(p)) return(NULL)
+  if (catalog_ollama_provider(p) && !is.null(model)) {
+    catalog_ollama_discover(p, only = model)
+    return(list(ids = model))
+  }
+  catalog_inventory(p, refresh = TRUE)
+  got = the$catalog$inventory[[p$id]]
+  if (is.null(got)) return(list(error = "listing unavailable"))
+  if (!is.null(got$error)) return(list(error = got$error))
+  list(ids = got$ids, error = if (identical(p$id, "openrouter")) "its model list needs no key")
+}
+
+#' Save the model of `target`, or one the person chooses, as the default; TRUE, with the saved chat
+#' model
+#' @noRd
+setup_model = function(target, ids) {
+  p = target$p
+  deployment = isTRUE(p$compat$deployment_model)
+  if (deployment) ids = NULL                      # a listing names models, not deployments
+  if (is.null(target$model)) {
+    model = if (setup_person()) setup_choose(p, target$setting, ids, deployment)
+    if (is.null(model)) return(TRUE)
+    target = setup_target(paste0(p$id, "/", model))
+  }
+  if (length(ids) && !target$model %in% ids) {
+    gptr_abort(paste0(p$label, " does not list ", target$model, ". gptr_models(provider = \"", p$id,
+                      "\") shows its models."), "unknown_model", ref = target$ref,
+               suggestions = character())
+  }
+  settings_user_merge(stats::setNames(list(target$ref), target$setting))
+  chat = identical(target$setting, "model")
+  gptr_inform(paste0("Default ", if (chat) "chat" else "System 1", " model: ", target$ref), "setup")
+  if (chat) structure(TRUE, model = target$ref) else TRUE
+}
+
+#' The id of the default model that the person chooses, or NULL: the reviewed one, else one of the
+#' listed `ids` when they fit a menu, else a typed name
+#' @noRd
+setup_choose = function(p, setting, ids, deployment) {
+  kind = if (identical(setting, "model")) "chat" else "System 1"
+  now = setting_get(setting)
+  best = catalog_get()$defaults[[p$id]][[setting]] %||% if (length(p$models)) p$models[[1L]]$id
+  if (!is.null(best) && (!length(ids) || best %in% ids)) {
+    ref = paste0(p$id, "/", best)
+    if (identical(now, ref)) return(NULL)
+    ok = gptr_confirm(paste0("Use ", ref, " as your default ", kind, " model?"), is.null(now))
+    return(if (ok) best)
+  }
+  if (length(ids) && length(ids) <= 20L) {
+    pick = oauth_ui()$select(paste("Default", kind, "model"), c(ids, "Skip"))
+    return(if (isTRUE(pick <= length(ids))) ids[[pick]])
+  }
+  name = oauth_ui()$input(paste(if (deployment) "Deployment name" else "Model name",
+                                "(blank skips)"))
+  name = sub(paste0("^", p$id, "/"), "", trimws(name))
+  if (!is.na(name) && nzchar(name)) name
+}

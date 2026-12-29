@@ -11,61 +11,77 @@ on_load(ext_declare_builtin("providers", builtin_providers))
 #' @noRd
 provider_table = function() {
   list(
-    list(id = "anthropic", api = "anthropic-messages", base_url = "https://api.anthropic.com",
+    list(id = "anthropic", label = "Anthropic",
+         api = "anthropic-messages", base_url = "https://api.anthropic.com",
          auth = "ANTHROPIC_API_KEY"),
-    list(id = "openai", api = "openai-responses", base_url = "https://api.openai.com/v1",
+    list(id = "openai", label = "OpenAI",
+         api = "openai-responses", base_url = "https://api.openai.com/v1",
          auth = "OPENAI_API_KEY", compat = list(explicit_cache_mode = TRUE)),
-    list(id = "google", api = "google-generative-ai",
+    list(id = "google", label = "Google Gemini", api = "google-generative-ai",
          base_url = "https://generativelanguage.googleapis.com/v1beta",
          auth = c("GEMINI_API_KEY", "GOOGLE_API_KEY")),
-    list(id = "openrouter", api = "openai-completions", base_url = "https://openrouter.ai/api/v1",
+    list(id = "openrouter", label = "OpenRouter",
+         api = "openai-completions", base_url = "https://openrouter.ai/api/v1",
          auth = "OPENROUTER_API_KEY",
          compat = list(thinking_format = "openrouter", supports_developer_role = FALSE,
                        max_tokens_field = "max_tokens", session_affinity = "openrouter"),
          headers = list(`HTTP-Referer` = "https://cran.r-project.org/package=gptr",
                         `X-OpenRouter-Title` = "gptr")),
-    list(id = "groq", api = "openai-completions", base_url = "https://api.groq.com/openai/v1",
+    list(id = "groq", label = "Groq",
+         api = "openai-completions", base_url = "https://api.groq.com/openai/v1",
          auth = "GROQ_API_KEY", compat = list(requires_tool_result_name = FALSE)),
-    list(id = "deepseek", api = "openai-completions", base_url = "https://api.deepseek.com",
+    list(id = "deepseek", label = "DeepSeek",
+         api = "openai-completions", base_url = "https://api.deepseek.com",
          auth = "DEEPSEEK_API_KEY",
          compat = list(thinking_format = "deepseek", max_tokens_field = "max_tokens",
                        requires_reasoning_content = TRUE, supports_store = FALSE,
                        supports_developer_role = FALSE)),
-    list(id = "mistral", api = "openai-completions", base_url = "https://api.mistral.ai/v1",
+    list(id = "mistral", label = "Mistral",
+         api = "openai-completions", base_url = "https://api.mistral.ai/v1",
          auth = "MISTRAL_API_KEY",
          compat = list(tool_id = "alnum9", thinking_in_content = TRUE, supports_store = FALSE,
                        supports_developer_role = FALSE, max_tokens_field = "max_tokens")),
-    list(id = "together", api = "openai-completions", base_url = "https://api.together.ai/v1",
+    list(id = "together", label = "Together AI",
+         api = "openai-completions", base_url = "https://api.together.ai/v1",
          auth = "TOGETHER_API_KEY",
          compat = list(thinking_format = "together", max_tokens_field = "max_tokens",
                        supports_store = FALSE, supports_developer_role = FALSE,
                        think_tags = TRUE)),
-    list(id = "xai", api = "openai-completions", base_url = "https://api.x.ai/v1",
+    list(id = "xai", label = "xAI", api = "openai-completions", base_url = "https://api.x.ai/v1",
          auth = "XAI_API_KEY",
          compat = list(supports_store = FALSE, supports_developer_role = FALSE)),
-    list(id = "cerebras", api = "openai-completions", base_url = "https://api.cerebras.ai/v1",
+    list(id = "cerebras", label = "Cerebras",
+         api = "openai-completions", base_url = "https://api.cerebras.ai/v1",
          auth = "CEREBRAS_API_KEY",
          compat = list(supports_store = FALSE, supports_developer_role = FALSE,
                        image_mode = "base64")),
-    list(id = "fireworks", api = "openai-completions",
+    list(id = "fireworks", label = "Fireworks AI", api = "openai-completions",
          base_url = "https://api.fireworks.ai/inference/v1", auth = "FIREWORKS_API_KEY",
          compat = list(supports_store = FALSE, supports_developer_role = FALSE)),
-    list(id = "ollama", api = "openai-completions", base_url = "http://127.0.0.1:11434/v1",
+    list(id = "ollama", label = "Ollama",
+         api = "openai-completions", base_url = "http://127.0.0.1:11434/v1",
          auth = NULL, local = TRUE, discover = provider_ollama_discoverer("ollama"),
          compat = list(supports_tool_choice = FALSE)),
-    list(id = "lmstudio", api = "openai-completions", base_url = "http://localhost:1234/v1",
+    list(id = "lmstudio", label = "LM Studio",
+         api = "openai-completions", base_url = "http://localhost:1234/v1",
          auth = NULL, local = TRUE),
-    list(id = "llamacpp", api = "openai-completions", base_url = "http://127.0.0.1:8080/v1",
+    list(id = "llamacpp", label = "llama.cpp",
+         api = "openai-completions", base_url = "http://127.0.0.1:8080/v1",
          auth = NULL, local = TRUE),
-    list(id = "vllm", api = "openai-completions", base_url = "http://localhost:8000/v1",
-         auth = provider_optional_auth("vllm", "VLLM_API_KEY"), local = TRUE),
-    list(id = "azure", api = "openai-completions", base_url = NULL, auth = "AZURE_OPENAI_API_KEY",
+    list(id = "vllm", label = "OpenAI-compatible server (vLLM)",
+         api = "openai-completions", base_url = "http://localhost:8000/v1",
+         auth = provider_optional_auth("vllm", "VLLM_API_KEY"), local = TRUE,
+         compat = list(base_url_label = "Server address")),
+    list(id = "azure", label = "Azure OpenAI",
+         api = "openai-completions", base_url = NULL, auth = "AZURE_OPENAI_API_KEY",
          compat = list(auth_header = "api-key", deployment_model = TRUE,
+                       base_url_label = "Azure OpenAI endpoint",
                        base_url_env = "AZURE_OPENAI_ENDPOINT",
                        base_url_template = "{value}/openai/v1")),
-    list(id = "bedrock", api = "openai-completions", base_url = NULL,
+    list(id = "bedrock", label = "Amazon Bedrock", api = "openai-completions", base_url = NULL,
          auth = "AWS_BEARER_TOKEN_BEDROCK",
          compat = list(
+           base_url_label = "AWS region",
            base_url_env = c("AWS_REGION", "AWS_DEFAULT_REGION"), base_url_default = "us-east-1",
            base_url_template = "https://bedrock-runtime.{value}.amazonaws.com/openai/v1"
          ))
@@ -388,6 +404,17 @@ adapter_get = function(api) {
   a
 }
 
+#' The base URL that an endpoint or a region `value` gives in the template of a record's compat; a
+#' complete address stays as it is
+#' @noRd
+provider_url_fill = function(value, comp) {
+  tmpl = comp[["base_url_template"]]
+  if (is.null(tmpl)) return(value)
+  suffix = sub("^\\{value\\}", "", tmpl)
+  whole = if (identical(suffix, tmpl)) grepl("^https?://", value) else endsWith(value, suffix)
+  if (whole) value else gsub("{value}", value, tmpl, fixed = TRUE)
+}
+
 #' The configured base URL of a provider (settings > record > environment template)
 #' @noRd
 provider_base_url = function(provider) {
@@ -402,15 +429,7 @@ provider_base_url = function(provider) {
       vals = Sys.getenv(vars, unset = "")
       vals = vals[nzchar(vals)]
       val = sub("/+$", "", if (length(vals)) vals[[1]] else comp[["base_url_default"]] %||% "")
-      tmpl = comp[["base_url_template"]]
-      if (nzchar(val)) {
-        suffix = if (is.null(tmpl)) "" else sub("^\\{value\\}", "", tmpl)
-        url = if (is.null(tmpl) || (nzchar(suffix) && endsWith(val, suffix))) {
-          val
-        } else {
-          gsub("{value}", val, tmpl, fixed = TRUE)
-        }
-      }
+      if (nzchar(val)) url = provider_url_fill(val, comp)
     }
   }
   if (is.null(url) || !nzchar(url)) NULL else sub("/+$", "", url)
@@ -475,12 +494,6 @@ credential_from_store = function(rec, name, origin, register, endpoint) {
   NULL
 }
 
-#' L0 login resolves the same configured endpoint that requests use
-#' @noRd
-provider_login_target = function(id) provider_base_url(registry_get("provider", id))
-
-on_load(oauth_hooks_set(provider_target = provider_login_target))
-
 #' What credential_register() would yield, without registering or binding (the listing's view)
 #' NULL when the vault holds `name` bound to another origin; else a `gptr_credential_peek`
 #' record (name and P03 fingerprint), never the value.
@@ -508,7 +521,8 @@ credential_register = function(value, name, source, origin) {
 }
 
 #' The credential handle of a provider (contract section 7.5; architecture section 8)
-#' Order: `auth` function > vault > credential store > environment (registered, origin-bound);
+#' Order: `auth` function > this session's gptr_setup() or gptr_login() > vault > credential store >
+#' environment (registered, origin-bound);
 #' never a value. `register = FALSE` (the listing) peeks without registering or binding.
 #' @noRd
 provider_credential = function(provider, register = TRUE) {
@@ -517,13 +531,11 @@ provider_credential = function(provider, register = TRUE) {
   auth = provider[["auth"]]
   if (is.null(auth) || isTRUE(provider[["offline"]])) return(NULL)
   origin = provider_origin(provider_base_url(provider))
+  label = provider[["label"]] %||% id
   if (is.null(origin)) {
-    env = as.character((provider[["compat"]] %||% list())[["base_url_env"]])
-    gptr_abort(paste0("Provider ", id, " has no valid base URL: set ",
-                      if (length(env)) paste0(paste(env, collapse = " or "),
-                                              " (for example with gptr_env()) or "),
-                      "providers$", id, "$base_url with gptr_config()."),
-               "no_key", provider = id, variables = env)
+    gptr_abort(paste0(label, " has no address yet. Run gptr_setup(\"", id, "\")."),
+               "no_key", provider = id,
+               variables = as.character((provider[["compat"]] %||% list())[["base_url_env"]]))
   }
   if (is.function(auth)) {
     optional = attr(auth, "gptr_optional_auth", exact = TRUE)
@@ -554,16 +566,21 @@ provider_credential = function(provider, register = TRUE) {
       if (startsWith(value, "sk-ant-oat")) refused[[v]] = substr(hash_sha256(value), 1L, 6L)
     }
   }
+  stored = function(rec) {
+    h = credential_from_store(rec, vars[[1]], origin, register,
+                              endpoint = provider_base_url(provider))
+    if (inherits(h, "gptr_credential_peek")) return(h)
+    if (credential_usable(h, origin)) credential_bind(h, origin)
+  }
+  h = stored(secrets_state()$auth[[id]])                 # what a person set up in this session
+  if (!is.null(h)) return(h)
   for (v in vars) {
     h = secret_lookup(v)
     if (v %in% names(refused) && identical(h[["fp"]], refused[[v]])) next
     if (credential_usable(h, origin)) return(credential_bind(h, origin))
   }
-  rec = tryCatch(auth_store_get(id), gptr_error = function(e) NULL)
-  h = credential_from_store(rec, vars[[1]], origin, register,
-                            endpoint = provider_base_url(provider))
-  if (inherits(h, "gptr_credential_peek")) return(h)
-  if (credential_usable(h, origin)) return(credential_bind(h, origin))
+  h = stored(tryCatch(auth_store_get(id), gptr_error = function(e) NULL))
+  if (!is.null(h)) return(h)
   for (v in vars) {
     if (v %in% names(refused)) next
     value = Sys.getenv(v, unset = "")
@@ -579,12 +596,10 @@ provider_credential = function(provider, register = TRUE) {
   if (length(refused)) {
     gptr_abort(paste0(names(refused)[[1]], " holds a Claude subscription OAuth token ",
                       "(sk-ant-oat...), which the API provider refuses; use an API key, or ",
-                      "model = \"claude_code\" for the subscription CLI."),
+                      "gptr_setup(\"claude-cli\")."),
                "no_key", provider = id, variables = vars)
   }
-  gptr_abort(paste0("No credential found for provider ", id, ". Set ",
-                    paste(vars, collapse = " or "),
-                    " (for example with gptr_env()) or store one with gptr_login()."),
+  gptr_abort(paste0("No key for ", label, ". Run gptr_setup(\"", id, "\")."),
              "no_key", provider = id, variables = vars)
 }
 

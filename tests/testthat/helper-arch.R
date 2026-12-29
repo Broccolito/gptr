@@ -125,6 +125,7 @@ arch_layer_table = function() {
     "mcp-namespace.R", "L4", "P18",
     "mcp-server.R", "L4", "P18",
     "auth-oauth.R", "L0", "P18",
+    "auth-setup.R", "L6", "P08",
     "subagent-backends.R", "L4", "P19",
     "subagent-team.R", "L4", "P19",
     "subagent-worker.R", "L4", "P19",

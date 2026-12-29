@@ -1074,7 +1074,7 @@ test_that("a plugin model switch requires the destination provider's consent", {
   s = peter("allowed", model = initial, envir = new.env(), .opts = list(context = "none"))
   expect_identical(s$text, "allowed")
   expect_length(questions, 1L)
-  expect_match(questions, "^gptr sends your prompts to remote")
+  expect_match(questions, "will go to remote. Allow this", fixed = TRUE)
   expect_match(questions, 'context = "none"', fixed = TRUE)
   expect_identical(settings_read("user")$egress$remote, "ack")
   expect_length(fake_requests(remote), 1L)

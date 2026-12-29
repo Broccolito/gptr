@@ -886,7 +886,10 @@ test_that("a terminal: gptr_login() reads a key without showing it (cheat-sheet 
     "auth = readLines(file.path(tools::R_user_dir('gptr', 'config'), 'auth.json'))",
     "cat('STORED', any(grepl(paste0('sk-', 'pty', 'hidden'), auth, fixed = TRUE)), '\\n')"
   ), term = "xterm")
-  expect_true(pty$wait("API key for openai", timeout = 120))
+  expect_true(pty$wait("will go to OpenAI", timeout = 120))
+  expect_true(endsWith(pty$pending(), pty_asked()))
+  pty$send("y\r")
+  expect_true(pty$wait("OpenAI API key"))
   expect_true(endsWith(pty$pending(), pty_asked()))
   pty$send("sk-ptyhidden\r")
   expect_true(pty$wait("STORED TRUE"))
