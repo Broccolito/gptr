@@ -178,12 +178,15 @@ child_env_provider_key = function(provider) {
   vapply(handles, secret_value, "", origin = base)
 }
 
-#' In a worker, make each key that child_env() forwarded the session key of its provider
+#' In a worker, make each key that child_env() forwarded the session key of its provider, and
+#' remove its variable, which another provider may read
 #' @noRd
 child_env_keys = function() {
-  for (x in strsplit(strsplit(Sys.getenv("GPTR_WORKER_KEYS"), ",")[[1L]], "=")) {
+  keys = strsplit(strsplit(Sys.getenv("GPTR_WORKER_KEYS"), ",")[[1L]], "=")
+  for (x in keys) {
     auth_store_set(x[[1L]], list(type = "api_key", key = Sys.getenv(x[[2L]])), "session")
   }
+  Sys.unsetenv(vapply(keys, `[[`, "", 2L))
 }
 
 #' The complete environment of a child process for one profile (processx form, no NA)

@@ -137,7 +137,7 @@ test_that("a worker uses the key its parent uses; a saved one does not travel", 
   # the key of the parent, the one its worker gets, and the one the worker then uses
   keys = function(id = "worker-order") {
     parent = used(id)
-    env = child_env("worker", provider = id)
+    env = child_env("worker", provider = worker_key_provider(paste0(id, "/m")))
     sent = env[intersect(c("WORKER_KEY", "WORKER_ALT", "VLLM_API_KEY"), names(env))]
     names = c("WORKER_KEY", "WORKER_ALT", "VLLM_API_KEY", "GPTR_WORKER_KEYS")
     withr::local_envvar(stats::setNames(env[names], names))
@@ -170,6 +170,9 @@ test_that("a worker uses the key its parent uses; a saved one does not travel", 
     # a saved key for another address, and a store that cannot be read
     save("worker-order", "moved-canary-123456", resource = "https://moved.test/v1")
     expect_identical(keys(), forwarded("env-canary-123456"))
+    withr::with_envvar(c(VLLM_API_KEY = "env-canary-123456"), {
+      expect_identical(keys("vllm"), forwarded("env-canary-123456"))
+    })
     save("vllm", "saved-canary-123456")
     save("vllm", "session-canary-123456", "session")
     expect_identical(keys("vllm"), forwarded("session-canary-123456"))
@@ -194,10 +197,18 @@ test_that("a forwarded key is the session key of its own provider only", {
   }
   expect_identical(key("openrouter"), "saved-canary-123456")
   expect_identical(key("openrouter-jev"), "env-canary-123456")
+  # the variable goes, so no other provider that reads it uses the key
+  expect_identical(Sys.getenv("OPENROUTER_API_KEY"), "")
   auth_store_remove("openrouter-jev")
   auth_store_set("openrouter-jev", list(type = "api_key", key = "judge-canary-123456"))
   env = child_env("worker", provider = c("openrouter", "openrouter-jev"))
   expect_false(any(c("OPENROUTER_API_KEY", "GPTR_WORKER_KEYS") %in% names(env)))
+  # two providers that read one variable
+  withr::local_envvar(OPENROUTER_API_KEY = "env-canary-123456", GPTR_WORKER_KEYS = paste0(
+    "openrouter=OPENROUTER_API_KEY,", "openrouter-jev=OPENROUTER_API_KEY"))
+  child_env_keys()
+  expect_identical(key("openrouter"), "env-canary-123456")
+  expect_identical(key("openrouter-jev"), "env-canary-123456")
 })
 
 test_that("designated provider keys reject case-insensitive ambiguity without exposing values", {

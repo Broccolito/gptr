@@ -216,9 +216,9 @@ for Azure deployments that are not named after their model.
 Changing one from model code asks first, except in \code{yolo}.
 \item \verb{_R_CHECK_PACKAGE_NAME_}: set by \verb{R CMD check}; model calls without a \code{replay} argument then
 run in replay mode and never contact a model server.
-\item \code{GPTR_WORKER} and \code{GPTR_SUBAGENT_DEPTH} (set by gptr in its child processes), \code{GPTR_MCP_TOKEN}
-(the token in the Codex snippet of \code{\link[=gptr_mcp_serve]{gptr_mcp_serve()}}) and \code{GPTR_LIVE_TESTS} (the package's
-live tests) need no setting by you.
+\item \code{GPTR_WORKER}, \code{GPTR_WORKER_KEYS} and \code{GPTR_SUBAGENT_DEPTH} (set by gptr in its child
+processes), \code{GPTR_MCP_TOKEN} (the token in the Codex snippet of \code{\link[=gptr_mcp_serve]{gptr_mcp_serve()}}) and
+\code{GPTR_LIVE_TESTS} (the package's live tests) need no setting by you.
 }
 }
 

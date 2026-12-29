@@ -430,13 +430,11 @@ worker_spec_save = function(w, home, path) {
 }
 
 #' The provider whose key a worker gets in its environment: one registered for the process that
-#' calls a remote model (local and offline providers need none)
+#' takes a key
 #' @noRd
 worker_key_provider = function(ref) {
   pid = sub("[/:].*$", "", ref)
-  pr = registry_get("provider", pid)
-  if (is.null(pr) || isTRUE(pr$local) || isTRUE(pr$offline)) return(NULL)
-  pid
+  if (!is.null(registry_get("provider", pid)[["auth"]])) pid
 }
 
 #' `start()` of the `worker` backend: a proxy child session whose overlay receives the exports.

@@ -11778,15 +11778,18 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Rule (the maintainer's decision): `provider_credential()` takes the `auth` function, a key set up for
   this R session, the saved key (`auth.json` or its keyring reference), the vault (`gptr_env()`, a trusted
   project's `.env`), then the environment. A saved key for another address, or a store that cannot be
-  read, leaves the last two. A key that the check answers with 401 or 403 is not stored, and the one
-  before it stays.
+  read, leaves the last two. While a saved or session key is used, one in the environment is redacted
+  too. A key that the check answers with 401 or 403 is not stored, and the one before it stays.
 - Workers and coaching children use the key of their parent: `child_env_provider_key()` asks
   `provider_credential()`, sends nothing for a saved key, which the child reads itself, and any other in
   the environment. `GPTR_WORKER_KEYS` names the provider and variable of each key sent, and
-  `child_env_keys()` makes it the child's session key, before its own `auth.json` and `.env`. A key bound
-  to another origin is no longer an error there but is not sent, as in the parent.
+  `child_env_keys()` makes it the child's session key, before its own `auth.json` and `.env`, and removes
+  the variable, which another provider may read. This holds for local providers that take a key (vLLM)
+  too. A key bound to another origin is no longer an error there but is not sent, as in the parent.
+- `gptr_logout()` takes the names that `gptr_setup()` takes, so `gptr_logout("jev")` removes the key of
+  `typesafe`.
 - Replaces: vault > credential store > environment. Amends: D-315; 03 sections 6.13 and 8; 04 sections
-  3.2, 7.5 and 11.11.
+  3.2, 6.2, 7.5 and 11.11.
 - Tests: test-auth-setup, test-auth-childenv, test-subagent-worker, test-gptr-child, test-provider-bedrock.
 
 ## D-439 - Short consent and errors that name the call (2026-12-28)

@@ -167,7 +167,8 @@ dotenv_bad_key_value = function(variable, value) {
 #'
 #' `gptr_env()` loads the file for this R session, by default as environment variables. It never
 #' prints, logs or returns a value, and what gptr sends to a model has markers in place of the keys.
-#' A key saved with [gptr_setup()] comes first; [gptr_logout()] removes it.
+#' A key saved with [gptr_setup()] is used instead of one in this file; [gptr_logout()] removes the
+#' saved key.
 #'
 #' Each line is `NAME=value`, with or without quotes or `export`. Most providers use their own name,
 #' as in `OPENAI_API_KEY` or `GROQ_API_KEY`. The others are `GEMINI_API_KEY`; `TYPESAFE_API_KEY` or

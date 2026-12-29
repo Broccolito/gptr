@@ -422,7 +422,7 @@ its roxygen `?gptr_options` section (P25 assembles the page).
 | `GPTR_REPLAY` | P08 `replay_mode()` | replay mode below the option (`replay`, `auto`, `live`, `record`) |
 | `GPTR_LIVE_TESTS` | tests | `"true"` enables `test-live-*.R` |
 | `GPTR_SUBAGENT_DEPTH`, `GPTR_WORKER` | P19 | set in worker children; `GPTR_WORKER = "1"` marks a worker process |
-| `GPTR_WORKER_KEYS` | P03 `child_env_keys()` | set by `child_env(provider =)` in worker and coaching children: `<provider id>=<variable>`, comma-separated, for each forwarded key, which the child takes as its session key (D-438) |
+| `GPTR_WORKER_KEYS` | P03 `child_env_keys()` | set by `child_env(provider =)` in worker and coaching children: `<provider id>=<variable>`, comma-separated, for each forwarded key, which the child takes as its session key; it then removes the variable (D-438) |
 | `GPTR_MCP_TOKEN` | P18 | the variable `gptr_mcp_serve()`'s Codex snippet reads its bearer token from; gptr sets it in no process (IC-79) |
 | `GPTR_SHELL_CMD` | P22 (Windows cmd route) | set in the outer cmd child to the quoted line its inner cmd runs; reserved: a caller may not set it (D-229) |
 | Provider keys | P05 (vault discovery, P03) | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `DEEPSEEK_API_KEY`, `MISTRAL_API_KEY`, `TOGETHER_API_KEY`, `XAI_API_KEY`, `CEREBRAS_API_KEY`, `FIREWORKS_API_KEY`, `VLLM_API_KEY`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT` (not secret), `AWS_BEARER_TOKEN_BEDROCK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` (`bedrock-converse` records, IC-80), `TYPESAFE_API_KEY` (aliases `jev-key`, `JEV_KEY`, `JEV_API_KEY`, `TYPESAFE_KEY` through `gptr_env()`) |
@@ -1403,7 +1403,8 @@ gives `status = "cancelled"`; neither command is ever stored as a credential. Ea
 `gptr_message_login` notice (`key`, `status` = `"stored"`, `"skipped"` or `"cancelled"`) naming the
 store used, so a person and a model calling it from the `r` tool see what happened.
 No credential value is returned to model/tool results, UI logs, transcript or history.
-`gptr_logout()` removes stored and in-memory credentials and returns `invisible(<lgl: something removed>)`.
+`gptr_logout()` removes stored and in-memory credentials, of a provider or model name as `gptr_setup()` resolves it
+(D-438), and returns `invisible(<lgl: something removed>)`.
 Conditions: `noninteractive`, `not_available` (hidden input or OS keyring unavailable),
 `invalid_argument`, `missing_package`, `provider` (token endpoint failure).
 Emits `secret_registered`.

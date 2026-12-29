@@ -38,7 +38,8 @@ For people who already keep their keys in a \code{.env} file. To set up a provid
 \details{
 \code{gptr_env()} loads the file for this R session, by default as environment variables. It never
 prints, logs or returns a value, and what gptr sends to a model has markers in place of the keys.
-A key saved with \code{\link[=gptr_setup]{gptr_setup()}} comes first; \code{\link[=gptr_logout]{gptr_logout()}} removes it.
+A key saved with \code{\link[=gptr_setup]{gptr_setup()}} is used instead of one in this file; \code{\link[=gptr_logout]{gptr_logout()}} removes the
+saved key.
 
 Each line is \code{NAME=value}, with or without quotes or \code{export}. Most providers use their own name,
 as in \code{OPENAI_API_KEY} or \code{GROQ_API_KEY}. The others are \code{GEMINI_API_KEY}; \code{TYPESAFE_API_KEY} or

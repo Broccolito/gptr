@@ -875,6 +875,7 @@ test_that("a saved key comes before gptr_env(), a trusted project's .env and the
   expect_true(gptr_setup("openai", key = new, ack = TRUE))
   expect_identical(ui$key, new)
   expect_identical(setup_key_value("openai"), new)
+  expect_identical(secret_lookup("OPENAI_API_KEY")$fp, fingerprint("file-canary-123456"))
   expect_null(secrets_state()$auth$openai)
   vault_reset()                                          # the next R session
   secret_discover_env()
@@ -882,6 +883,27 @@ test_that("a saved key comes before gptr_env(), a trusted project's .env and the
   expect_identical(shown(), paste0("auth:openai #", fingerprint(new)))
   expect_true(gptr_logout("openai"))
   expect_identical(setup_key_value("openai"), "project-canary-123456")
+})
+
+test_that("the environment's key stays redacted while a saved one is used", {
+  local_setup()
+  withr::local_envvar(OPENAI_API_KEY = "env-canary-123456")
+  auth_store_set("openai", list(type = "api_key", key = "saved-canary-123456"))
+  expect_identical(setup_key_value("openai"), "saved-canary-123456")
+  expect_identical(redact("env-canary-123456"), "[secret:OPENAI_API_KEY]")
+  expect_true(gptr_logout("openai"))
+  expect_identical(setup_key_value("openai"), "env-canary-123456")
+})
+
+test_that("gptr_logout() takes the names that gptr_setup() takes", {
+  local_setup()
+  expect_true(gptr_setup("jev", key = "saved-canary-123456", ack = TRUE))
+  expect_named(auth_store_read(), "typesafe")
+  expect_true(gptr_logout("jev"))
+  expect_length(auth_store_read(), 0L)
+  # the key of a provider that is no longer registered
+  auth_store_set("gone", list(type = "api_key", key = "gone-canary-123456"))
+  expect_true(gptr_logout("gone"))
 })
 
 test_that("a session key comes before a saved one, which comes back after the session", {

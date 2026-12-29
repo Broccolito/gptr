@@ -569,7 +569,16 @@ provider_credential = function(provider, register = TRUE) {
   h = credential_from_store(tryCatch(auth_store_get(id), gptr_error = function(e) NULL), vars[[1]],
                             origin, register, endpoint = provider_base_url(provider))
   if (inherits(h, "gptr_credential_peek")) return(h)
-  if (credential_usable(h, origin)) return(credential_bind(h, origin))
+  if (credential_usable(h, origin)) {
+    # a key in the environment is not used, but is redacted
+    for (v in if (register) vars) {
+      value = Sys.getenv(v)
+      if (nzchar(value) && !lits_present(value, secrets_state())) {
+        secret_register(value, v, source = "env", active = FALSE)
+      }
+    }
+    return(credential_bind(h, origin))
+  }
   for (v in vars) {
     h = secret_lookup(v)
     if (v %in% names(refused) && identical(h[["fp"]], refused[[v]])) next
