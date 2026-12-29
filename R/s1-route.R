@@ -1026,8 +1026,8 @@ s1_call = function(call) {
   given = c(agents = length(call$ids$agents) > 0L, parallel = !is.null(call$args$parallel))
   if (any(given)) {
     arg = names(given)[given][1L]
-    gptr_abort(paste0("`", arg, " =` starts sub-agents, which a decision model does not use. Drop ",
-                      "it."),
+    gptr_abort(paste0("`", arg, " =` starts sub-agents, which a System 1 model does not use. ",
+                      "Drop it."),
                "invalid_argument", arg = arg, expected = "no agents = or parallel =")
   }
   target = s1_ready(s1_target(call$ids$model), replay = call$args$replay)

@@ -242,7 +242,7 @@ s1_emu_ready = function(model, safety = NULL) {
   if (!is.list(model)) arg_abort(model, "model", "a model record from model_resolve()")
   if (identical(model[["type"]], "classifier")) {
     ref = model[["ref"]] %||% paste0(model[["provider"]], "/", model[["id"]])
-    gptr_abort(paste0(ref, " is a decision-only (System 1) model. Choose a chat model."),
+    gptr_abort(paste0(ref, " is a System 1 model. Choose a chat model."),
                "not_available", member = ref, provided_by = "a conversational model")
   }
   pid = model[["provider"]]

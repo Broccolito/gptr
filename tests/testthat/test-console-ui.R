@@ -859,7 +859,7 @@ test_that("secret reads refuse consoles without hidden input before reading", {
   rl = local_readline(rep("ordinary-answer", 4L))
   refused = function(cls) {
     local_live_console(cls)
-    expect_error(ui_console_read("Key: ", secret = TRUE), "hidden",
+    expect_error(ui_console_read("Key: ", secret = TRUE), "cannot hide typing",
                  class = "gptr_error_not_available")
     expect_identical(rl$i, 0L)
   }

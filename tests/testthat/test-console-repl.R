@@ -1192,7 +1192,7 @@ test_that("the stdin UI refuses secret input without hidden capability before re
     "FAKE-TOKEN-123"
   }, "console_stdin")
   out = utils::capture.output({
-    expect_error(ui$input("Token", secret = TRUE), "hidden",
+    expect_error(ui$input("Token", secret = TRUE), "cannot hide typing",
                  class = "gptr_error_not_available")
   })
   expect_false(ui$has_secret_input())

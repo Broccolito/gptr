@@ -73,7 +73,7 @@ test_that("login says what it stored, skipped or cancelled, never the value", {
   expect_true(keys[[1L]])
   expect_identical(vapply(c(keys[2L], oauth), attr, "", "status"), rep("cancelled", 3L))
   expect_identical(said, c("Stored for this R session only.",
-                           rep("Cancelled: no credential was stored for OpenRouter.", 3L)))
+                           rep("Cancelled: no key was saved for OpenRouter.", 3L)))
 })
 
 test_that("/skip and /cancel at the hidden prompt skip and cancel instead of storing a key", {
@@ -106,7 +106,7 @@ test_that("an OAuth paste fallback without hidden input refuses before the brows
   local_mocked_bindings(oauth_loopback_ok = function() FALSE,
                         oauth_open_browser = function(url) stop("must not open a browser"))
   expect_error(gptr_login("openrouter", method = "oauth", scope = "session"),
-               "hidden", class = "gptr_error_not_available")
+               "cannot hide typing", class = "gptr_error_not_available")
   expect_identical(st$log$method, "select")
 })
 

@@ -393,8 +393,7 @@ test_that("/model on a CLI route lists the models its CLI reports and names the 
   run_command(rs, "/model claude-cli")
   out = run_command(rs, "/model")$out
   expect_identical(out[[1L]], "Model: claude-cli (vendor-large-3)")
-  expect_identical(out[[2L]],
-                   "The claude-cli route lists (any other id: /model claude-cli/<id>):")
+  expect_identical(out[[2L]], "Models of claude-cli (any other id: /model claude-cli/<id>):")
   expect_true(any(grepl("^  claude-cli/vendor-mid-3 +Mid 3$", out)))
   expect_true(any(grepl("^  claude-cli/default +default [(]vendor-large-3[)]$", out)))
   # the CLI is asked once in this R session, and not for another route

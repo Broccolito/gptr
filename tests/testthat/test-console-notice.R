@@ -54,7 +54,7 @@ test_that("a CLI notice clears the live row and goes above it, which keeps its c
   expect_true(startsWith(bytes, "\r\033[K"))
   out = term_rows(bytes)
   expect_identical(out[[1L]], "")
-  expect_match(out[[2L]], "^  The claude-cli route is experimental:")
+  expect_match(out[[2L]], "^  gptr runs your own Claude Code")
   # the notice's rows, then the row redrawn below them
   expect_identical(out[[length(out)]], "# thinking 0s - ctrl-c stop")
   notice = out[-c(1L, length(out))]

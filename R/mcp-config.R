@@ -720,7 +720,7 @@ mcp_config_path = function(scope) {
   }
   ws = workspace_dir()
   if (is.null(ws)) {
-    gptr_abort("The project scope needs a .gptr/ workspace; run gptr_init() first.", "workspace",
+    gptr_abort("The project scope needs a .gptr/ folder; run gptr_init() first.", "workspace",
                path = project_root())
   }
   file.path(ws, "mcp.json")

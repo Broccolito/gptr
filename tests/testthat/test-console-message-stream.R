@@ -292,7 +292,7 @@ test_that("JSONL reserves stdout for events even when a real CLI notice is signa
   expect_length(out, 1L)
   expect_identical(json_decode(out)$type, "agent_end")
   expect_length(err, 1L)
-  expect_true(startsWith(err, "The codex route uses your own Codex CLI"))
+  expect_true(startsWith(err, "gptr runs your own Codex"))
   expect_s3_class(seen$cnd, "gptr_message_notice")
   expect_identical(utils::capture.output(gptr_inform("ordinary again", "notice")),
                    "ordinary again")

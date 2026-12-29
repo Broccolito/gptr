@@ -726,7 +726,7 @@ wire_log_path = function(session) {
   if (!is.character(opt) || length(opt) != 1L || is.na(opt) || !nzchar(opt)) return(NULL)
   path = if (grepl("[.]jsonl$", opt)) opt else file.path(opt, file)
   if (!safe(path) || !safe(dirname(path))) {
-    gptr_inform("gptr.wire_log must be inside the workspace root or tempdir(); using the default.",
+    gptr_inform("gptr.wire_log must be inside .gptr/ or tempdir(); using the default.",
                 "notice", .once = "wire_log_path")
     return(default())
   }

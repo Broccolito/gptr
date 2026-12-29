@@ -38,9 +38,9 @@ settings_core = function() {
   }
   list(
     rec("version", 1L, "int", "Settings file format version."),
-    rec("model", NULL, "ident", "Default model reference (null: the first available route)."),
+    rec("model", NULL, "ident", "Default chat model (null: the first one found)."),
     rec("small_model", NULL, "ident", "Small model (null: the small sibling of model)."),
-    rec("system1", NULL, "ident", "System 1 model (null: typesafe/jev-latest when a key exists)."),
+    rec("system1", NULL, "ident", "System 1 model (null: the first one found)."),
     rec("mode", "auto", "choice", "Permission mode.", choices = session_modes,
         tighten = session_modes),
     rec("preset", "standard", "chr", "Tool and prompt preset."),
@@ -99,7 +99,7 @@ settings_core = function() {
     rec("evaluator", "r", "chr", "R evaluator."),
     rec("providers", json_obj(), "providers",
         "Provider overrides: base_url, models, headers, enabled, local_only."),
-    rec("egress", json_obj(), "object", "Providers acknowledged for automatic context.",
+    rec("egress", json_obj(), "object", "Providers that may receive prompts and session context.",
         scope = "user"))
 }
 
@@ -219,7 +219,7 @@ settings_path = function(scope, create = FALSE) {
     project = {
       ws = workspace_dir()
       if (is.null(ws)) {
-        gptr_abort(c("No gptr workspace (.gptr/) exists in this project.",
+        gptr_abort(c("This project has no .gptr/ folder.",
                      "Create one with gptr_init(path)."), "workspace", path = project_root())
       }
       file.path(ws, "settings.json")

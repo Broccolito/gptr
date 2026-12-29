@@ -296,7 +296,7 @@ gateway_dispatch = function(call) {
                member = "route:console", provided_by = "builtin:console")
   }
   if (identical(gateway_model_type(call$ids$model), "classifier")) {
-    gptr_abort(paste0(gateway_model_label(call$ids$model), " is a decision-only (System 1) model. ",
+    gptr_abort(paste0(gateway_model_label(call$ids$model), " is a System 1 model. ",
                       "Choose a chat model, or enable builtin:system1."),
                "not_available", member = "route:classifier", provided_by = "builtin:system1")
   }
@@ -1317,7 +1317,7 @@ route_refuse_s1_args = function(call) {
   label = gateway_model_label(call$ids$model)
   who = if (is.na(label)) "this call uses" else paste(label, "is")
   gptr_abort(paste0("`", arg, "` is a System 1 argument, but ", who, " a chat model. Use a ",
-                    "decision model (model = \"jev\"), or drop it."),
+                    "System 1 model (model = \"jev\"), or drop it."),
              "invalid_argument", arg = arg, expected = "a decision (classifier) model")
 }
 

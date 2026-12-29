@@ -886,7 +886,7 @@ test_that("an unusable router answer falls back to the default chat model (IC-69
   expect_identical(refs, c("other/other-1", rep("fake/fake-1", 3L), "other/other-1"))
   diag = utils::tail(gptr_registry(diagnostics = TRUE), 4L)
   expect_identical(diag$class, c(rep("router_fallback", 3L), "router_state"))
-  expect_match(diag$message[[1L]], "decision-only", fixed = TRUE)
+  expect_match(diag$message[[1L]], "System 1 model", fixed = TRUE)
   expect_match(diag$message[[2L]], "nowhere/absent", fixed = TRUE)
   ents = session_data(s)$entries
   types = vapply(ents, function(e) e$custom_type %||% e$type, "")

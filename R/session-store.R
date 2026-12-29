@@ -867,7 +867,7 @@ resume_note = function(s) {
 #' @noRd
 resume_path = function(x) {
   hint = if (is.null(workspace_dir())) {
-    "Without a .gptr/ workspace, sessions last until R exits; gptr_init(\".\") keeps them."
+    "Without a .gptr/ folder, sessions last until R exits; gptr_init(\".\") keeps them."
   }
   if (is.null(x)) {
     dir = sessions_dir()

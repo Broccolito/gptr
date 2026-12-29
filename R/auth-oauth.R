@@ -635,9 +635,8 @@ oauth_hidden = function(ui) {
 oauth_need_hidden = function() {
   ui = oauth_ui()
   if (!oauth_hidden(ui)) {
-    gptr_abort(paste0("This UI cannot provide hidden credential input; nothing was read. Load ",
-                      "the key from a private file with gptr_env(path), or log in once in ",
-                      "RStudio or terminal R on Unix with scope = \"user\" or \"keyring\"."),
+    gptr_abort(paste0("This front end cannot hide typing; nothing was read. Sign in from RStudio, ",
+                      "Positron or R in a Unix terminal."),
                "not_available", member = "hidden credential input", provided_by = "UI backend")
   }
   ui
@@ -699,7 +698,7 @@ oauth_login_prompt = function(what, destination, key, scope, entry = TRUE) {
 oauth_login_incomplete = function(value, key, label = key) {
   status = if (is.na(value)) "cancelled" else "skipped"
   gptr_inform(paste0(if (is.na(value)) "Cancelled" else "Skipped",
-                     if (!is.null(label)) paste0(": no credential was stored for ", label), "."),
+                     if (!is.null(label)) paste0(": no key was saved for ", label), "."),
               "login", key = key, status = status)
   invisible(structure(FALSE, status = status))
 }
