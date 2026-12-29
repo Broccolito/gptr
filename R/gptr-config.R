@@ -297,9 +297,8 @@ settings_decode = function(path, strict = FALSE) {
   }
   if (is.null(bad)) return(value)
   if (isTRUE(strict)) {
-    gptr_abort(c(paste0("The settings file ", path, " is not a JSON object, so gptr will not ",
-                        "rewrite it."),
-                 "Fix the file or remove it, then try again."), "workspace", path = path)
+    gptr_abort(paste0("The settings file ", path, " is not a JSON object. Fix or remove it."),
+               "workspace", path = path)
   }
   registry_diagnostic("builtin:gateway", "settings", "parse_error", bad)
   list()
@@ -412,9 +411,8 @@ trust_read = function(x = settings_file_read(trust_file()), strict = FALSE) {
   if (settings_is_object(p)) return(x)
   if (strict && !is.null(p)) {
     path = trust_file()
-    gptr_abort(c(paste0("The trust store ", path, " has no `projects` object, so gptr will not ",
-                        "rewrite it."),
-                 "Fix the file or remove it, then try again."), "workspace", path = path)
+    gptr_abort(paste0("The trust store ", path, " has no `projects` object. Fix or remove it."),
+               "workspace", path = path)
   }
   x$projects = list()
   x
@@ -633,9 +631,7 @@ trust_resolve = function(root) {
     trust_store(root, decision, fp)
   } else {
     why = if (is.null(since)) "" else paste0(" (changed since you trusted it: ", since, ")")
-    gptr_inform(paste0("Project resources in ", root, " were not loaded because the project is ",
-                       "not trusted", why, ". Use gptr_trust(\".\", trust = TRUE) to trust it."),
-                "notice",
+    gptr_inform(untrusted_text(paste("Project resources in", root), why), "notice",
                 .once = paste0("trust:", key, ":", fp$fp))
     decision = FALSE
   }
@@ -1109,9 +1105,7 @@ replay_provider_id = function(model) {
 
 #' In replay `mode` (a call's `replay =` overrides the process mode, contract 3.1), refuses a
 #' request to a provider whose record is not `offline = TRUE` (a local server is not); never
-#' contacts a provider (07 sections 2.1 and 4). Outside a `.gptr/` workspace the answer caches
-#' live in this process only, so the refusal says so and how to keep them, as
-#' doc_replay_no_answer() does
+#' contacts a provider (07 sections 2.1 and 4)
 #' @noRd
 replay_guard = function(model, what = "model call", mode = replay_mode()) {
   check_string(what, "what")
@@ -1119,13 +1113,8 @@ replay_guard = function(model, what = "model call", mode = replay_mode()) {
   pid = replay_provider_id(model)
   rec = if (inherits(model, "gptr_provider")) model else provider_get(pid)
   if (isTRUE(rec[["offline"]])) return(invisible(TRUE))
-  gptr_abort(c(paste0("Replay mode: gptr may not make a ", what, " to ", pid,
-                      " because nothing is recorded for it."),
-               if (is.null(workspace_dir())) {
-                 paste0("Outside a .gptr/ workspace, recorded answers last only for the R ",
-                        "session that made them; gptr_init(\".\") keeps them for later sessions.")
-               },
-               "Unset GPTR_REPLAY or pass replay = \"auto\" to call the model."),
+  gptr_abort(paste0("Replay mode: nothing is recorded for this ", what, " to ", pid, ". Unset ",
+                    "GPTR_REPLAY or pass replay = \"auto\" to call the model."),
              "not_recorded", document = NA_character_, prompt = NA_character_)
 }
 
@@ -1310,8 +1299,8 @@ settings_ident = function(expr, key, envir) {
 settings_config_key = function(key, scope) {
   top = strsplit(key, ".", fixed = TRUE)[[1L]][1L]
   if (!identical(top, key) && settings_protected(top)) {
-    gptr_abort(paste0("`", key, "` is part of the protected setting `", top, "`, which is set ",
-                      "as a whole object: gptr_config(", top, " = list(...), .scope = \"user\")."),
+    gptr_abort(paste0("`", key, "` is part of `", top, "`, which is set whole: gptr_config(", top,
+                      " = list(...), .scope = \"user\")."),
                "invalid_argument", arg = key, expected = paste0("the whole `", top, "` object"))
   }
   spec = settings_spec(key)
@@ -1638,8 +1627,7 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
   if (missing(path)) {
     root = project_root()
     if (!gptr_can_prompt()) {
-      gptr_abort(c("gptr_init() needs `path` when nobody can answer a question.",
-                   "gptr only writes to directories that you name: gptr_init(\"<project dir>\")."),
+      gptr_abort("gptr_init() needs `path` here: gptr_init(\"<project dir>\").",
                  "noninteractive", what = "gptr_init", questions = character())
     }
     if (!isTRUE(gptr_confirm(paste0("Create .gptr/ in ", root, "?")))) {

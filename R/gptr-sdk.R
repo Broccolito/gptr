@@ -47,9 +47,9 @@ sdk_launch = function(s, chk, envir = NULL) {
     opts = list()
     # no peter() statement started this turn, so it has no document site to record into
     if (!is.null(the$doc_binding$path) && !identical(replay_mode(), "replay")) {
-      gptr_inform(paste0("This turn starts from queued input, so it is not recorded in the bound ",
-                         "document. Continue the session with `session |> peter(\"...\")` to ",
-                         "record it."), "notice", .once = "sdk_turn_unrecorded")
+      gptr_inform(paste("Not recorded: this turn starts from queued input. Continue with",
+                        "session |> peter(\"...\") to record."), "notice",
+                  .once = "sdk_turn_unrecorded")
     }
     if (is.null(session_home(s)) && is.environment(envir)) {
       call = call_new(envir = unmask_env(envir), args = list(run = TRUE))

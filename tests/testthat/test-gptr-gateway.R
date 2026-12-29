@@ -451,7 +451,7 @@ test_that("an Ollama model its server reports decision-only is refused as one fi
   expect_identical(gateway_model_type("ollama/tev1:0.8b"), "chat")
   cnd = expect_error(peter("Hello", model = "ollama/tev1:0.8b"),
                      class = "gptr_error_not_available")
-  expect_match(conditionMessage(cnd), "decision-only (classifier) model", fixed = TRUE)
+  expect_match(conditionMessage(cnd), "decision-only (System 1) model", fixed = TRUE)
 })
 
 # ---- Task 9: gateway_run(), terminal conditions, builtin:gateway, router.call ---------------
@@ -1199,9 +1199,9 @@ test_that("System 1 arguments are refused on a conversational route (D-250)", {
   for (arg in names(ask)) {
     cnd = expect_error(ask[[arg]](new.env()), class = "gptr_error_invalid_argument")
     expect_identical(cnd$arg, arg)
-    expect_match(conditionMessage(cnd), paste0("`", arg, "` shapes a System 1 decision"),
+    expect_match(conditionMessage(cnd), paste0("`", arg, "` is a System 1 argument"),
                  fixed = TRUE)
-    expect_match(conditionMessage(cnd), "model = \"jev\" runs it through a chat model",
+    expect_match(conditionMessage(cnd), "Use a decision model (model = \"jev\")",
                  fixed = TRUE)
   }
   expect_length(fake_requests(fake), 0L)
@@ -1636,7 +1636,7 @@ test_that("a call's filters notice comes with its first accepted call, not a ref
   withr::defer(rm(list = intersect(key, names(the$once)), envir = the$once))
   fake = local_fake_provider(list("one", "two"))
   s = peter("hello", model = fake, envir = new.env())
-  notice = "The filters -builtin:memory apply to every later"
+  notice = "Filters -builtin:memory stay for this R session"
   refused = function(why, ...) {
     expect_no_message(expect_error(peter(s, ..., plugins = "-builtin:memory"), why),
                       message = notice)
@@ -1812,9 +1812,7 @@ test_that("a named dot that names an agent() option warns and stays context (D-3
   fake = local_fake_provider(as.list(paste("reply", 1:4)))
   cnd = expect_warning(peter("Count rows of d", backend = "cli", model = fake),
                        class = "gptr_warning_partial_name")
-  expect_match(conditionMessage(cnd), paste0("`backend =` is attached as a context object: it is ",
-                                             "an agent() option, not a peter() argument."),
-               fixed = TRUE)
+  expect_match(conditionMessage(cnd), "`backend =` is an agent() option", fixed = TRUE)
   expect_match(conditionMessage(cnd), "agents = list(<name> = agent(backend = ...))", fixed = TRUE)
   expect_warning(peter("x", objects = "d", model = fake), "`objects =`", fixed = TRUE,
                  class = "gptr_warning_partial_name")

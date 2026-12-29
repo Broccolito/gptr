@@ -3,6 +3,6 @@
     Code
       print(peter)
     Output
-      <peter gateway> peter("prompt", objects..., model =, mode =) runs an agent in this session
-      members: peter$<tab> (read, edit, write, grep, find, ls, ... when the tools are loaded)
+      <peter> peter("prompt", ...) runs an agent in this session; peter() opens the console
+      members: peter$<tab>
 

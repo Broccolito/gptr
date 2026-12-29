@@ -286,8 +286,8 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
     }
   }
   if (isTRUE(sel$two)) {
-    gptr_warn(c("peter() got two unnamed strings: the first is the prompt, the second is context.",
-                "Name the prompt (prompt = \"...\") to make this explicit."), "two_prompts")
+    gptr_warn(paste("The second unnamed string was attached as context. Write prompt = \"...\" to",
+                    "be explicit."), "two_prompts")
   }
   # each identifier is resolved where it was written, which a wrapper's `...` passes on
   e = substitute(model)
@@ -321,9 +321,8 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
   # an explicit `mode =` changes a continued session; an inherited one only tightens (IC-53)
   args$mode_given = !is.null(id_mode)
   if (is.null(prompt_text) && !isTRUE(args$stdin) && !gptr_can_prompt()) {
-    gptr_abort(c("peter() without a prompt starts the interactive console and needs a human.",
-                 paste("In scripts pass a prompt, peter(\"...\"); to drive the console from piped",
-                       "input use peter(.stdin = TRUE).")),
+    gptr_abort(paste("peter() without a prompt opens the console, which needs a person. Pass a",
+                     "prompt, or pipe input to peter(.stdin = TRUE)."),
                "noninteractive", what = "console", questions = character())
   }
   labels = dot_labels(exprs, nms)
@@ -375,10 +374,8 @@ gateway_dispatch = function(call) {
                member = "route:console", provided_by = "builtin:console")
   }
   if (identical(gateway_model_type(call$ids$model), "classifier")) {
-    gptr_abort(c(paste0("Model ", gateway_model_label(call$ids$model), " is a decision-only ",
-                        "(System 1) model: peter() sends it to the classifier route, which is not ",
-                        "loaded."),
-                 "Enable builtin:system1, or choose a conversational model for agent work."),
+    gptr_abort(paste0(gateway_model_label(call$ids$model), " is a decision-only (System 1) model. ",
+                      "Choose a chat model, or enable builtin:system1."),
                "not_available", member = "route:classifier", provided_by = "builtin:system1")
   }
   gptr_abort("No gateway route handled this call.", "internal", detail = "no route matched")
@@ -459,10 +456,8 @@ gateway_readonly = function(field) {
 
 #' @export
 print.gptr_gateway = function(x, ...) {
-  cat(paste("<peter gateway> peter(\"prompt\", objects..., model =, mode =) runs an agent in",
-            "this session"),
-      "members: peter$<tab> (read, edit, write, grep, find, ls, ... when the tools are loaded)",
-      sep = "\n")
+  cat("<peter> peter(\"prompt\", ...) runs an agent in this session; peter() opens the console",
+      "members: peter$<tab>", sep = "\n")
   invisible(x)
 }
 
@@ -538,9 +533,8 @@ gateway_model_ref = function(model, thinking = NULL, session = NULL) {
     name = sub("^router:", "", model)
     if (nzchar(name) && !is.null(registry_get("router", name, session = session))) return(model)
     routers = registry_names("router", session = session)
-    gptr_abort(c(paste0("No router named `", name, "` is registered, so `model = \"", model,
-                        "\"` names no model."),
-                 "Register it with gptr_register(gptr_router(...)) or pass the router spec."),
+    gptr_abort(paste0("No router named `", name, "` is registered. Register it with ",
+                      "gptr_register(gptr_router(...))."),
                "unknown_model", ref = model,
                suggestions = if (length(routers)) paste0("router:", routers) else character())
   }
@@ -661,9 +655,9 @@ gateway_filters_apply = function(call) {
   settings_write("session", list(filters = cur))
   registry_filters_set(cur, scope = "session")
   function() {
-    gptr_inform(paste0("The filters ", paste(filters, collapse = ", "), " apply to every later ",
-                       "peter() call of this R session; remove them with ",
-                       "gptr_config(filters = NULL, .scope = \"session\")."), "notice",
+    gptr_inform(paste0("Filters ", paste(filters, collapse = ", "), " stay for this R session. ",
+                       "Remove them with gptr_config(filters = NULL, .scope = \"session\")."),
+                "notice",
                 .once = paste0("call_filters:", paste(cur, collapse = ",")))
   }
 }
@@ -796,10 +790,8 @@ gateway_continue_envir = function(call, s) {
   d = session_data(s)
   here = home_label(call$envir)
   if (startsWith(d$home_label %||% "", "frame of ") && !identical(here, d$home_label)) {
-    gptr_inform(c(paste0("Session ", d$id, " started in the ", d$home_label, ", which it does not ",
-                         "keep, so this turn evaluates in its caller's environment (", here,
-                         ") and cannot see the objects earlier turns created."),
-                  "Start a session with envir = new.env() to keep a workspace for later turns."),
+    gptr_inform(paste0("Session ", d$id, " keeps no workspace, so this turn cannot see objects ",
+                       "from earlier turns. Start it with envir = new.env() to keep one."),
                 "home_not_kept", .once = paste0("home_not_kept:", d$id))
   }
   invisible(call)
@@ -891,10 +883,8 @@ gateway_check_visible = function(call) {
     it = items[[i]]
     if (!identical(it$kind, "symbol")) next
     if (identical(binding_address(it$name, env), it$address)) next
-    gptr_abort(c(paste0("`", it$name, "` is not visible from the environment this session ",
-                        "evaluates in."),
-                 paste0("Pass envir = the environment that holds `", it$name, "`, or pass it as ",
-                        "a named value: peter(..., ", it$name, " = force(", it$name, ")).")),
+    gptr_abort(paste0("`", it$name, "` is not visible to this session. Pass envir =, or pass its ",
+                      "value: peter(..., ", it$name, " = force(", it$name, "))."),
                "invalid_argument", arg = it$name,
                expected = "an object visible from the session's environment")
   }
@@ -990,9 +980,8 @@ gateway_prompt_secrets = function(prompt) {
     ok = isTRUE(gptr_confirm(paste0("The prompt contains a secret-looking value. Send it with the ",
                                     "value replaced by a [secret:...] marker?"), default = TRUE))
     if (!ok) {
-      gptr_abort(c("Not sent: the prompt contains a secret-looking value.",
-                   paste0("Load keys with gptr_env() and refer to them by name; model code ",
-                          "reads them with Sys.getenv(\"NAME\").")),
+      gptr_abort(paste("Not sent: the prompt contains a secret-looking value. Load keys with",
+                       "gptr_env() and refer to them by name."),
                  "invalid_argument", arg = "prompt",
                  expected = "a prompt without secret values", declined = TRUE)
     }
@@ -1315,10 +1304,8 @@ gateway_signal = function(s, run = NULL) {
                error_type = m$raw_stop_reason %||% NA_character_, session = s)
   }
   if (identical(st, "blocked")) {
-    gptr_abort(c(paste0("The run stopped because an action needs approval and nobody can answer: ",
-                        reason),
-                 paste("Allow it with mode = auto, a rule such as",
-                       "gptr_permissions(allow = \"r(level<=1)\"), or run interactively.")),
+    gptr_abort(c(paste0("Stopped: an action needs approval and nobody can answer: ", reason),
+                 "Use mode = auto or a gptr_permissions() rule."),
                "permission", action = reason, tool = NA_character_, risk = NA_integer_,
                how_to_allow = paste("mode = auto, gptr_permissions(allow = ...),",
                                     "or an interactive session"),
@@ -1380,10 +1367,8 @@ route_needs_subagents = function(call) {
 route_refuse_s1_args = function(call) {
   a = call$args
   if (length(a$opts$system1_images)) {
-    gptr_abort(c(paste0("`.opts$system1_images` holds the images of System 1 decisions; this ",
-                        "call starts a conversation, which would not send them."),
-                 paste0("Use a decision model (a classifier) for them, or attach images to a ",
-                        "conversation with .opts = list(images = ...).")),
+    gptr_abort(paste("`.opts$system1_images` is for System 1 decisions. For a conversation use",
+                     ".opts = list(images = ...)."),
                "invalid_argument", arg = ".opts$system1_images",
                expected = "a decision (classifier) model, or .opts$images")
   }
@@ -1398,12 +1383,9 @@ route_refuse_s1_args = function(call) {
   }
   arg = names(given)[given][1L]
   label = gateway_model_label(call$ids$model)
-  who = if (is.na(label)) "this call" else paste("model", label)
-  gptr_abort(c(paste0("`", arg, "` shapes a System 1 decision; ", who, " is conversational, so ",
-                      "peter() would start a conversation and ignore it."),
-               paste0("Use a decision model (model = \"jev\" or \"ollama/clef-flash\"; after ",
-                      "gptr_config(system1 = \"emulate:<ref>\"), model = \"jev\" runs it ",
-                      "through a chat model), or drop the argument.")),
+  who = if (is.na(label)) "this call uses" else paste(label, "is")
+  gptr_abort(paste0("`", arg, "` is a System 1 argument, but ", who, " a chat model. Use a ",
+                    "decision model (model = \"jev\"), or drop it."),
              "invalid_argument", arg = arg, expected = "a decision (classifier) model")
 }
 

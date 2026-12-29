@@ -61,14 +61,9 @@ context_mode = function(opts) opts$context %||% setting_get("context", default =
 #' @noRd
 mode_notice = function(mode) {
   if (!identical(mode, "yolo")) return(invisible(NULL))
-  gptr_inform(paste0("Mode yolo: actions run without approval, including package installs, ",
-                     "writes anywhere and gptr's own configuration functions. A person is still ",
-                     "asked before deleting files outside the project or protected files (.git, ",
-                     ".env, keys), the project or home directory, moving the working directory ",
-                     "out of the project, rm(list = ls()), options(gptr.*) and sending a secret ",
-                     "over the network. system(), system2(), shell() and shell.exec() calls with ",
-                     "a command the code computes are refused; the model is pointed to ",
-                     "peter$sh(). The classifier reads code; it is not a sandbox."), "notice",
+  gptr_inform(paste0("Mode yolo: actions run without approval. gptr still asks before deleting ",
+                     "protected files or files outside the project and before sending a secret. ",
+                     "It is not a sandbox (?gptr_security)."), "notice",
               .once = "mode_yolo")
 }
 
@@ -418,11 +413,8 @@ jupyter_stdin = function(read = readline) {
   allow = tryCatch(get0("current_request", environment(read), inherits = FALSE)$content$allow_stdin,
                    error = function(e) NULL)
   if (!isFALSE(allow)) return(TRUE)
-  gptr_inform(paste0("gptr asks no questions in this kernel: its Jupyter client takes no input ",
-                     "(nbconvert, papermill and Quarto run notebooks so). Each question takes ",
-                     "its unattended answer: a document is recorded into only with consent ",
-                     "given beforehand (gptr_doc()), an untrusted project's resources are not ",
-                     "loaded and actions that need approval are refused."), "notice",
+  gptr_inform(paste0("This notebook client takes no input, so gptr asks nothing: actions that ",
+                     "need approval are refused."), "notice",
               .once = "jupyter_no_stdin")
   FALSE
 }

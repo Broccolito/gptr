@@ -275,15 +275,14 @@ subagent_signal = function(s, cnd) {
 #' @noRd
 subagent_route_checks = function(call) {
   if (isTRUE(call$args$background) || !isTRUE(call$args$run)) {
-    gptr_abort(c("agents = and parallel = run in the foreground and cannot be deferred",
-                 "(background = TRUE, .run = FALSE or a gptr_parallel() member); pass plain",
-                 "peter() calls to gptr_parallel() instead."),
+    gptr_abort(paste("agents = and parallel = cannot be deferred. Pass plain peter() calls to",
+                     "gptr_parallel()."),
                "invalid_argument", arg = if (isTRUE(call$args$background)) "background" else ".run",
                expected = "a foreground call")
   }
   if (!is.null(call$session)) {
-    gptr_abort(c("agents = and parallel = start new sub-agents and cannot continue a session.",
-                 "Pipe the team into peter() without agents = to continue it."),
+    gptr_abort(paste("agents = and parallel = cannot continue a session. Pipe the team into",
+                     "peter() without them."),
                "invalid_argument", arg = "agents", expected = "no piped session")
   }
   route_refuse_s1_args(call)

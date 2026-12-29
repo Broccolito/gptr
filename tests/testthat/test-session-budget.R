@@ -336,8 +336,7 @@ test_that("a call's own cost limit says once that an unknown cost counts nothing
   seen = unpriced_notices(budget_near(run))
   expect_length(seen, 1L)
   expect_identical(conditionMessage(seen[[1L]]), paste0(
-    "The cost budget of this call ($1.0000) is not enforced: fake/fake-1 has no prices, so its ",
-    "cost is unknown; tokens and turns limits still apply.\n"))
+    "The cost budget of this call ($1.0000) is not enforced: fake/fake-1 has no prices.\n"))
   expect_identical(seen[[1L]]$budget, 1)
   usage_add(s, usage_fixture(sid, "q-unpriced-2", cost = NA_real_))
   expect_length(unpriced_notices(budget_near(run)), 0L)
