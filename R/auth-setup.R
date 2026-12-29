@@ -384,6 +384,11 @@ setup_model = function(target, ids) {
   if (chat) setup_tools(target)
   settings_user_merge(stats::setNames(list(target$ref), target$setting))
   gptr_inform(paste0("Default ", if (chat) "chat" else "System 1", " model: ", target$ref), "setup")
+  now = settings_layered(target$setting)
+  if (!identical(now$value, target$ref)) {
+    gptr_inform(paste0("This session's default is still ", now$value, ": the ", now$source,
+                       " setting `", target$setting, "` comes first."), "setup")
+  }
   if (chat) structure(TRUE, model = target$ref) else TRUE
 }
 

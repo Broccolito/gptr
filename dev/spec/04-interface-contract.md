@@ -1345,13 +1345,14 @@ and only proposes the model (D-444). `NULL` prints the providers that are set up
 (Claude Code and Codex as `(installed)` until a check found them signed in), then offers a choice, as a name that
 resolves to nothing does when a person is present. A chat model saved as the default whose tool support neither the
 catalog nor the server states is asked about, without a person `TRUE`, and declared in `providers.<id>.models` (D-446).
-`key`: the key, or the path of a file with one key of that provider, as a `.env` value or alone; a UI without hidden
-input takes only a path. `url` fills the provider's address template and is saved as `providers.<id>.base_url`. A key
-the check answers with 401 or 403 is not stored; a new key comes before every other one in this session (D-438). The CLI
-providers use their own sign-in. From model code only `provider` may be given (`gptr_error_permission`), the call is a
-`control` action, and a person must be present. Returns `invisible(TRUE)`, with the attribute `model` when a chat model
-was saved, or `invisible(FALSE)` with `status` `"skipped"` or `"cancelled"`. `/setup [provider or model]` calls it at
-`peter>`, and the open session goes on with the chat model saved.
+When a project, option or session setting comes before the default saved, one line names it and its model. `key`: the
+key, or the path of a file with one key of that provider, as a `.env` value or alone; a UI without hidden input takes
+only a path. `url` fills the provider's address template and is saved as `providers.<id>.base_url`. A key the check
+answers with 401 or 403 is not stored; a new key comes before every other one in this session (D-438). The CLI providers
+use their own sign-in. From model code only `provider` may be given (`gptr_error_permission`), the call is a `control`
+action, and a person must be present. Returns `invisible(TRUE)`, with the attribute `model` when a chat model was saved,
+or `invisible(FALSE)` with `status` `"skipped"` or `"cancelled"`. `/setup [provider or model]` calls it at `peter>`, and
+the open session goes on with the chat model saved.
 Conditions: `invalid_argument`, `noninteractive`, `egress`, `permission`, `provider` (key refused), `unknown_model`,
 `not_available`, `cli_missing`, `missing_package`. Emits `secret_registered`.
 

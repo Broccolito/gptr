@@ -870,6 +870,25 @@ test_that("a model whose tool support is unknown is asked about, and the answer 
   expect_named(settings_read("user")$providers, c("vllm", "groq"))
 })
 
+test_that("a setting that comes before the saved default is named", {
+  local_setup()
+  withr::local_options(gptr.quiet = FALSE)
+  gptr_config(model = "openai/gpt-6-sol", .scope = "session")
+  said = function() {
+    utils::capture.output(gptr_setup("anthropic/claude-haiku-5-5", key = "wins-canary-123456",
+                                     ack = TRUE))
+  }
+  saved = "Default chat model: anthropic/claude-haiku-5-5"
+  expect_identical(utils::tail(said(), 2L),
+                   c(saved, paste("This session's default is still openai/gpt-6-sol: the session",
+                                  "setting `model` comes first.")))
+  expect_identical(settings_read("user")$model, "anthropic/claude-haiku-5-5")
+  gptr_config(model = NULL, .scope = "session")
+  expect_identical(utils::tail(said(), 1L), saved)
+  withr::local_options(gptr.model = "openai/gpt-6-sol")
+  expect_match(utils::tail(said(), 1L), "the option setting `model` comes first", fixed = TRUE)
+})
+
 test_that("the choice of a chat model leaves out decision models", {
   ui = local_setup(list("Skip"), ids = c("clef-flash", "qwen3:1.7b"))
   shown = NULL
