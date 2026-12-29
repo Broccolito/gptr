@@ -1416,8 +1416,8 @@ settings_model_warn = function(patch, scope) {
 #' similar values are R options, listed in [gptr_options].
 #'
 #' @param ... Named settings, e.g. `mode = manual`, `budget = list(cost = 2)`.
-#' @param .scope `NULL` (the project when it has a `.gptr/` folder, else this R session), or
-#'   `"session"`, `"project"` or `"user"`.
+#' @param .scope `NULL` (the project when it has a `.gptr/` folder and you trust it, else this R
+#'   session), or `"session"`, `"project"` or `"user"`.
 #' @return Without arguments, a `gptr_config` list. Otherwise the previous values in that scope,
 #'   invisibly (a named list; `NULL` where the setting was unset).
 #' @examples
@@ -1428,7 +1428,7 @@ settings_model_warn = function(patch, scope) {
 #' @export
 gptr_config = function(..., .scope = NULL) {
   scope = if (is.null(.scope)) {
-    if (is.null(workspace_dir())) "session" else "project"
+    if (!is.null(workspace_dir()) && trust_get(project_root())) "project" else "session"
   } else {
     gateway_choice(.scope, c("session", "project", "user"), ".scope")
   }

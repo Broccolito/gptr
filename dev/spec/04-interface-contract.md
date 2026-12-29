@@ -1259,8 +1259,8 @@ list.files(file.path(d, ".gptr"), all.files = TRUE)
 gptr_config(..., .scope = NULL)
 ```
 
-`.scope`: `NULL` = `"project"` when a workspace exists (`workspace_dir()` non-NULL), else `"session"` (NS-9's
-"project defaults", IC-71); or one of `"session"`, `"project"`, `"user"`. With no `...`: returns the effective
+`.scope`: `NULL` = `"project"` when a workspace exists (`workspace_dir()` non-NULL) and the project is trusted, else
+`"session"` (NS-9's "project defaults", IC-71, D-451); or one of `"session"`, `"project"`, `"user"`. With no `...`: returns the effective
 settings as a `gptr_config` (§5.11), each key annotated with the layer it came
 from (§11.2). With named arguments: sets keys in the scope and returns the previous values invisibly (a named
 list). Keys are the registered `setting` specs (core keys of §11.2 plus plugin settings); an unknown key is
@@ -5712,7 +5712,7 @@ calls and suggests `GPTR_REPLAY=replay`.
 |---|---|---|
 | out store | per session (`live$out`, cap `gptr.out_keep`); `out_put(..., session = NULL)`, `out_get(id, ..., session = NULL)` look in the session, then the process store, then the spill file; ids `o` + 6 hex (RNG-free) | req-27 |
 | artifact line | `print.gptr_artifact` shows `(running in background)` for status `running`; P14's renderer prints `artifact  <id>  ->  <url>   (running in background)` on `artifact_start` (NS-8) | req-22 |
-| `gptr_config()` | `.scope = NULL`: `"project"` when a workspace exists, else `"session"` (NS-9) | req-23 |
+| `gptr_config()` | `.scope = NULL`: `"project"` when a workspace exists and is trusted, else `"session"` (NS-9, D-451) | req-23 |
 | System 1 in `while()` | the `I()` hint claim is dropped (a function cannot see that it is a condition, verified); `s1_batch` is removed; a once-per-session message `s1_split` names `I(x)` when a data frame is split into several states | req-24 |
 | agent names | names equal to a session accessor (`text`, `value`, `values`, `usage`, `cost`, `history`, `messages`, `model`, `mode`, `status`, `reason`, `id`, `kind`, `file`, `turns`, `envir`, `children`, `ext`, `plan`, `last_rewind`, `editor_text`) are rejected; children stay reachable through `[[` and `$children` | cons-23 |
 | REQ-08 sorting | `peter$find(sort = c("path", "mtime", "size", "relevance"))` (fuzzy score); `peter$grep(output = "files", sort = c("path", "count", "mtime"))` | req-30 |

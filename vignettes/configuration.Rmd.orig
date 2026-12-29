@@ -37,8 +37,8 @@ scopes below it.
 | `"project"` | `.gptr/settings.json` | Everyone who uses the project |
 | `"user"` | `settings.json` in `tools::R_user_dir("gptr", "config")` | All your projects |
 
-Without `.scope`, a setting goes to the project if it has a `.gptr/` folder, and otherwise to this
-R process.
+Without `.scope`, a setting goes to the project if it has a `.gptr/` folder and you trust it, and
+otherwise to this R process.
 
 An argument to `peter()` wins over the R process, then R options, the project, your user settings
 and the package defaults. `attr(gptr_config(), "sources")` shows where each value came from.

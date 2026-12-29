@@ -11870,7 +11870,10 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   creates `.gptr/` with `.gitignore` only, no is remembered (`workspace: false`, user-level project
   file). `workspace_create()` serves `gptr_init()` too, which adds a package source's
   `.Rbuildignore` line for the folder it was given and says so, instead of a second question.
-- Amends: contract 6.2 (`gptr_init()` offered the line).
+- `gptr_config()` without `.scope` writes to the project only when it is trusted, else to this R
+  session. The folder no longer means that somebody decided on trust, and a setting such as `budget`
+  was saved to a file that did not count.
+- Amends: contract 6.2 (`gptr_init()` offered the line), IC-71 (`.scope = NULL`).
 - Not asked for a named team or fan-out that opens a project's first session.
 - Contract-visible: 04 section 6.2, 03 section 6.1.
 - Tests: test-gptr-config.

@@ -4,6 +4,8 @@
 
 * Before the first run in a project, gptr asks once whether to keep its sessions in `.gptr/`. Enter
   means yes. In the home folder, or when nobody can answer, sessions last until R exits.
+* Without `.scope`, `gptr_config()` saves to the project only when you trust it, and otherwise sets
+  this R session. In an untrusted project the setting was saved but not used.
 * Every session is also an R Markdown file in `.gptr/transcripts/`. Knit it, or run it with
   `gptr_source()`, to make the objects again without a model. `gptr_config(transcript = "off")`
   keeps none.

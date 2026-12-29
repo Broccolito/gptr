@@ -635,7 +635,7 @@ test_that("gptr_config(mode = ) in a trusted project applies there; yolo is refu
   # untrusted, a project mode only tightens: every mode it may save is tighter than the auto
   # default, so it applies without a warning (D-396)
   gptr_trust(proj, FALSE)
-  expect_no_warning(gptr_config(mode = edits))
+  expect_no_warning(gptr_config(mode = edits, .scope = "project"))
   expect_identical(gptr_config()$mode, "edits")
 })
 
@@ -1388,9 +1388,14 @@ test_that("gptr_config() warns when a saved model setting names no known model (
   expect_identical(settings_read("session")$model, "bedrock/m1")
 })
 
-test_that("gptr_config(.scope = NULL) writes the project file when a workspace exists (IC-71)", {
+test_that("gptr_config(.scope = NULL) writes the file of a trusted project only (IC-71)", {
   skip_on_cran()
-  local_gw()
+  proj = local_gw()
+  # untrusted, as after the folder question: the setting applies, so it goes to this R session
+  expect_no_warning(gptr_config(budget = list(cost = 5)))
+  expect_identical(settings_get("budget")$cost, 5)
+  expect_null(settings_read("project")$budget)
+  gptr_trust(proj, TRUE)
   gptr_config(mode = manual)
   expect_identical(settings_read("project")$mode, "manual")
   expect_null(settings_read("session")$mode)
@@ -1400,24 +1405,27 @@ test_that("gptr_config() warns when an untrusted project will not apply what it 
   skip_on_cran()
   proj = local_gw()
   m = list(id = "my-id", tool_call = TRUE)
-  cnd = expect_warning(gptr_config(providers = list(bedrock = list(models = list(m)))),
-                       class = "gptr_warning_untrusted_setting")
+  cnd = expect_warning(gptr_config(providers = list(bedrock = list(models = list(m))),
+                                   .scope = "project"), class = "gptr_warning_untrusted_setting")
   expect_match(conditionMessage(cnd), "`providers`", fixed = TRUE)
   expect_match(conditionMessage(cnd), paste0("gptr_trust(\"", proj, "\", trust = TRUE)"),
                fixed = TRUE)
   expect_identical(settings_read("project")$providers$bedrock$models[[1]]$id, "my-id")
   expect_null(settings_get("providers")$bedrock)
   # tightening applies untrusted, so it is silent
-  expect_no_warning(gptr_config(mode = plan, permissions = list(deny = "r(fn:unlink)")))
+  expect_no_warning(gptr_config(mode = plan, permissions = list(deny = "r(fn:unlink)"),
+                                .scope = "project"))
   expect_identical(settings_get("mode"), "plan")
   # deny and ask rules apply untrusted too; only the allow rules are named
   rules = list(allow = "r(level<=1)", deny = "r(fn:system)")
-  cnd = expect_warning(gptr_config(permissions = rules), class = "gptr_warning_untrusted_setting")
+  cnd = expect_warning(gptr_config(permissions = rules, .scope = "project"),
+                       class = "gptr_warning_untrusted_setting")
   expect_identical(cnd$keys, "permissions.allow")
   expect_match(conditionMessage(cnd), "`permissions.allow`", fixed = TRUE)
   # a recorded "no" shows no trust notice at all, so the warning is the only signal
   gptr_trust(proj, FALSE)
-  cnd = expect_warning(gptr_config(model = opus), class = "gptr_warning_untrusted_setting")
+  cnd = expect_warning(gptr_config(model = opus, .scope = "project"),
+                       class = "gptr_warning_untrusted_setting")
   expect_match(conditionMessage(cnd), "`model`", fixed = TRUE)
   gptr_trust(proj, TRUE)
   expect_no_warning(gptr_config(providers = list(bedrock = list(models = list(m)))))
@@ -1611,9 +1619,9 @@ test_that("gptr_init() does not ask about trust again while a trust decision hol
 test_that("a project never relaxes the protected local-only control by gptr_config() (IC-74)", {
   skip_on_cran()
   local_gw()
-  # .scope = NULL is the project here: a project cannot turn local-only inference off (07 s. 5)
-  cnd = expect_error(gptr_config(providers = list(ollama = list(local_only = FALSE))),
-                     class = "gptr_error_invalid_argument")
+  # a project cannot turn local-only inference off (07 s. 5)
+  cnd = expect_error(gptr_config(providers = list(ollama = list(local_only = FALSE)),
+                                 .scope = "project"), class = "gptr_error_invalid_argument")
   expect_identical(cnd$arg, ".scope")
   expect_match(conditionMessage(cnd), ".scope = \"user\"", fixed = TRUE)
   expect_error(gptr_config(providers = list(ollama = list(models = "m"),
@@ -1637,7 +1645,7 @@ test_that("a project never relaxes the protected local-only control by gptr_conf
   expect_true(settings_local_only("ollama"))
   gptr_config(providers = NULL, .scope = "session")
   expect_false(settings_local_only("ollama"))
-  gptr_config(providers = list(ollama = list(local_only = TRUE)))
+  gptr_config(providers = list(ollama = list(local_only = TRUE)), .scope = "project")
   expect_true(settings_read("project")$providers$ollama$local_only)
   expect_true(settings_local_only("ollama"))
 })

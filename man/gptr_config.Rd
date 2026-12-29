@@ -9,8 +9,8 @@ gptr_config(..., .scope = NULL)
 \arguments{
 \item{...}{Named settings, e.g. \code{mode = manual}, \code{budget = list(cost = 2)}.}
 
-\item{.scope}{\code{NULL} (the project when it has a \verb{.gptr/} folder, else this R session), or
-\code{"session"}, \code{"project"} or \code{"user"}.}
+\item{.scope}{\code{NULL} (the project when it has a \verb{.gptr/} folder and you trust it, else this R
+session), or \code{"session"}, \code{"project"} or \code{"user"}.}
 }
 \value{
 Without arguments, a \code{gptr_config} list. Otherwise the previous values in that scope,
