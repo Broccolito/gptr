@@ -11831,3 +11831,18 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - The budget of `<environment>` is 250 tokens (100): two temporary paths did not fit.
 - Contract-visible: 04 section 6.5; 03 sections 5.1, 6.8.1, 12.1 and 12.2.
 - Tests: test-session-record, test-tool-namespace.
+
+## D-457 - Three replay repairs (2026-12-28)
+- A replayed script that rewinds kept undoing: the undone block added no turn, so the
+  `gptr_rewind()` after it undid the turn before, and wrote that into the script. Now the turns of
+  the undone blocks count for that rewind, and a rewind of a replayed session in replay mode writes
+  to no document. A first turn that was undone leaves the empty session, not `NULL`, for the rewind
+  to work on.
+- The block of a System 1 call is not replayed as a chat turn: when its model is unknown the call
+  ends in `unknown_model`; it gave an empty session. The block is known by its summary line and by
+  having no `session=`, which alone is not enough: the key is only recommended for chat blocks.
+- `files=` in a block header names the files that `write` and `edit` made, which a replay names
+  (`Not rebuilt: ...`). Blocks recorded before have none.
+- Limit: a fork made from a turn that was undone later starts from what the script made, without it.
+- Contract-visible: 04 sections 6.5, 7.6, 11.5 and 12.2.
+- Tests: test-doc-replay.

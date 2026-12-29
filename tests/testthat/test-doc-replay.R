@@ -2436,6 +2436,87 @@ test_that("a call without a block runs and is recorded; replay mode refuses a st
   expect_length(doc_state()$sources, 0L)
 })
 
+# A script recorded with a fake provider, whose sessions this process then forgets
+doc_recorded_script = function(lines, script, .env = parent.frame()) {
+  local_project(.env = .env)
+  fake = local_fake_provider(script, .env = .env)
+  local_gptr_options(record = "auto", mode = "auto", model = "fake/fake-1", .env = .env)
+  writeLines(lines, "job.R")
+  e = new.env()
+  gptr_source("job.R", replay = "auto", envir = e)
+  for (s in live_all()) {
+    file = session_data(s)$file
+    live_forget(s)
+    if (!is.null(file)) lock_release(lock_path(file))
+  }
+  list(env = e, fake = fake, lines = readLines("job.R"))
+}
+
+test_that("a script that rewinds replays again and again, and keeps its text", {
+  skip_on_cran()
+  code = c(base = "v = 1", double = "v = v * 2", triple = "v = v * 3", other = "u = 5",
+           last = "u = u + v")
+  x = doc_recorded_script(c("s = peter(\"base\")", "s |> peter(\"double\")", "gptr_rewind(s)",
+                            "after = v", "s |> peter(\"triple\")", "r = peter(\"other\")",
+                            "gptr_rewind(r, 0)", "r |> peter(\"last\")", "gptr_rewind(r, 0)",
+                            "n = c(s$turns, r$turns)", "id = r$id"),
+                          function(req) {
+                            if (length(req$last_results)) return("Done.")
+                            fake_tool("r", code = if (req$last_user == "last") "u = v" else
+                              code[[req$last_user]])
+                          })
+  want = list(v = 3, after = 1, n = c(2L, 0L))
+  expect_identical(mget(names(want), envir = x$env), want)
+  expect_identical(sum(grepl("status=undone", x$lines)), 3L)
+  asked = length(x$fake$log$requests)
+  forget = function() {
+    unlink(".gptr/sessions", recursive = TRUE)
+    for (s in live_all()) live_forget(s)
+  }
+  # with the session files, and from the text alone
+  for (mode in c("replay", "auto", "replay")) {
+    e = new.env()
+    gptr_source("job.R", replay = mode, envir = e)
+    expect_identical(mget(c(names(want), "id"), envir = e), c(want, id = x$env$id))
+    expect_identical(readLines("job.R"), x$lines)
+    forget()
+  }
+  expect_length(x$fake$log$requests, asked)
+  # a rewind that finds a live turn to undo writes nothing in replay mode either
+  writeLines(c(x$lines, "gptr_rewind(s)", "left = s$turns"), "job.R")
+  before = readLines("job.R")
+  gptr_source("job.R", replay = "replay", envir = e)
+  expect_identical(e$left, 1L)
+  expect_identical(readLines("job.R"), before)
+})
+
+test_that("a replay names the files the agent wrote with its file tools", {
+  skip_on_cran()
+  x = doc_recorded_script(c("writeLines(\"1\", \"d.txt\")", "s = peter(\"go\")"), list(
+    fake_tool("write", path = "out/a b.txt", content = "one"),
+    fake_tool("edit", path = "d.txt", edits = list(list(oldText = "1", newText = "2"))),
+    fake_tool("edit", path = "d.txt", edits = list(list(oldText = "absent", newText = "2"))),
+    fake_tool("r", code = "x = 1"), "Done."))
+  expect_match(x$lines[3L], "files=\"out/a b.txt, d.txt\"", fixed = TRUE)
+  local_gptr_options(quiet = FALSE)
+  expect_message(gptr_source("job.R", replay = "replay", envir = new.env()),
+                 "Not rebuilt: out/a b.txt, d.txt", fixed = TRUE, class = "gptr_message_notice")
+})
+
+test_that("a System 1 block whose model is unknown is not replayed as a session", {
+  skip_on_cran()
+  local_project()
+  body = "#> gptr_decision: 1 TRUE / 0 FALSE (judge-s1-1.0, 2026-12-28)"
+  writeLines(c("ok = peter(\"Is it prime?\", 7, model = \"judge/judge-s1\")",
+               doc_render_block("46c3c3", list(model = "judge-s1-1.0",
+                                               prompt = prompt_hash("Is it prime?"),
+                                               sha = doc_body_sha(body)), body)), "job.R")
+  for (mode in c("auto", "replay")) {
+    expect_error(gptr_source("job.R", replay = mode, envir = new.env()),
+                 class = "gptr_error_unknown_model")
+  }
+})
+
 test_that("gptr_source() validates its arguments and runs plain scripts", {
   local_project()
   f = file.path(getwd(), "plain.R")

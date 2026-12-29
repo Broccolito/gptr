@@ -14,8 +14,8 @@ doc_block_token = "@@GPTR_BLOCK@@"
 # what a recorded gptr_return(<expression>) assigns, and value= names (doc_rewrite_return())
 doc_value_name = paste0(".gptr_value_", doc_block_token)
 doc_header_keys = c("model", "date", "prompt", "sha", "call", "tokens", "cost", "session", "turn",
-                    "value", "created", "fork", "plan", "status", "args", "kind", "children",
-                    "harness", "start", "coach", "gptr")
+                    "value", "created", "files", "fork", "plan", "status", "args", "kind",
+                    "children", "harness", "start", "coach", "gptr")
 doc_quoted_keys = "children"
 # the context blocks the console sends with a typed prompt (its !code notes and @file heads),
 # which a block records as `#< ` lines (IC-49)
@@ -1386,7 +1386,8 @@ doc_nested_parts = function(body, kids, heads = NULL) {
 #' Body lines, recorded code, value, plan facts, last assistant message, tokens and cost of one
 #' turn (tokens and cost are known only when every assistant message of the turn reports them,
 #' IC-74: missing usage stays unknown), the texts of the console's context blocks its prompt was
-#' sent with (`sent`) and the objects its r calls created (`created`, what a rewind removes)
+#' sent with (`sent`), the objects its r calls created (`created`, what a rewind removes) and the
+#' files its write and edit calls made (`files`)
 #' @noRd
 doc_turn_body = function(ents, with_out = TRUE, plan_mode = FALSE) {
   results = list()
@@ -1397,7 +1398,7 @@ doc_turn_body = function(ents, with_out = TRUE, plan_mode = FALSE) {
   out = list(body = character(), code = character(), secrets = FALSE, value = NULL,
              plan_path = NULL, plan_from = NULL, last = NULL, tokens = c(0, 0),
              tokens_known = TRUE, cost = 0, cost_known = TRUE, sent = character(),
-             created = character())
+             created = character(), files = character())
   for (i in seq_along(ents)) {
     e = ents[[i]]
     m = e$message
@@ -1477,10 +1478,14 @@ doc_turn_assistant = function(out, m, results, with_out, plan_mode) {
   out$last = m
   out = doc_turn_usage(out, m$usage)
   for (b in m$content) {
-    if (!identical(b$type, "tool_call") || !identical(b$name, "r")) next
+    if (!identical(b$type, "tool_call")) next
     res = results[[b$id]]
     if (is.null(res)) next
     det = res$details %||% list()
+    if (b$name %in% c("write", "edit") && !isTRUE(res$is_error)) {
+      out$files = union(out$files, b$arguments$path %||% det$path)
+    }
+    if (!identical(b$name, "r")) next
     if (isTRUE(res$is_error)) det = doc_ran_part(det)
     if (!is.null(det)) out = doc_turn_r(out, det, b$arguments, with_out, plan_mode)
   }
@@ -1618,7 +1623,7 @@ doc_kept = function(path) {
 #' model keeps its tag (IC-74). In an .R document the body opens with the `#< ` lines of the
 #' console's context blocks the prompt was sent with; in every format recorded code that would read
 #' as part of that run gets one more `#` (doc_block_sent()). `created=` names the objects the turn
-#' created (IC-49).
+#' created (IC-49), `files=` the files a replay does not make again (D-457).
 #' @noRd
 doc_block_lines = function(session, turn, site, call_ordinal) {
   d = session_data(session)
@@ -1652,6 +1657,7 @@ doc_block_lines = function(session, turn, site, call_ordinal) {
   header$turn = as.integer(turn)
   header$value = tb$value
   header$created = if (length(tb$created)) paste(tb$created, collapse = ",")
+  header$files = if (length(tb$files)) doc_one_line(paste(tb$files, collapse = ", "))
   header$fork = fork
   header$plan = tb$plan_from
   children = doc_nested_parts(body, doc_turn_children(session, ents), site$heads)

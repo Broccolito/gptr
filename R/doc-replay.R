@@ -388,7 +388,8 @@ doc_replay_header = function(header, site, mode) {
 #' document gains the block's turn; the block's steers become notes), else a replayed session
 #' (the live one holding the header's id, the JSONL cut at the recorded turn, or the history
 #' reconstructed from the document); a fork block is bound to its id for gptr_resume(block =).
-#' No provider is called and no model is discovered (IC-74).
+#' No provider is called and no model is discovered (IC-74). The files that `write` and `edit` made
+#' are named.
 #' @noRd
 doc_replay_call = function(call, site, mode = "replay") {
   b = site$block
@@ -406,6 +407,9 @@ doc_replay_call = function(call, site, mode = "replay") {
   if (!is.null(h$fork)) session_replay_bind(b$id, s)
   doc_replay_no_answer(site, s)
   doc_replay_no_value(site, b, doc$code, s)
+  if (!is.null(h$files)) {
+    gptr_inform(paste0("Not rebuilt: ", h$files), "notice", .once = paste0("doc_files:", b$id))
+  }
   doc_used_early(site, b$id, doc$code, doc_created(h$created), replay = TRUE)
   doc_source_log(site$path, b$id, "replayed")
   assign("doc", NULL, envir = call)
@@ -698,11 +702,22 @@ doc_route_run = function(call) {
   if (!is.null(site$in_block)) return(doc_run_block_nested(call, site, mode))
   decision = if (is.null(site$block)) "record" else
     doc_decide(site, site$prompt_hash, site$args_hash, mode)
-  if (identical(decision, "replay")) return(doc_replay_call(call, site, mode))
+  if (identical(decision, "replay")) {
+    # a System 1 block, which names no session: its own route takes the call only of a known model
+    if (is.null(site$block$header$session) &&
+        any(grepl("^#> gptr_(decision|choice|score): ", doc_site_block(site)$body))) {
+      assign("doc", NULL, envir = call)
+      return(route_pass())
+    }
+    return(doc_replay_call(call, site, mode))
+  }
   if (identical(decision, "skip")) {
     doc_skip_undone(site)
     assign("doc", NULL, envir = call)
-    return(invisible(call$session))
+    b = site$block
+    header = doc_replay_header(b$header, site, mode)
+    return(invisible(session_replay_skip(call$session, b$id, header, call$envir,
+                                         doc_replay_doc(site, call, b$id))))
   }
   if (identical(decision, "regenerate")) site = doc_skip_old(site)
   assign("sent", doc_site_block(site)$sent, envir = call)
@@ -1370,7 +1385,8 @@ doc_ancestors = function(ents, id) {
 
 #' session_tree: the blocks of turns a rewind abandoned become inert, the blocks of turns a redo
 #' brings back become live again, and console transcripts get a `# /rewind` line (G7 3.8, 4.4)
-#' and switch their direct R lines off or back on (doc_transcript_rescan()).
+#' and switch their direct R lines off or back on (doc_transcript_rescan()). A replayed session
+#' changes no document in replay mode (D-457).
 #' Only records that wrote a live block choose blocks: the hook's own `undone` entries sit under
 #' the rewind target (P16 appends there), so a later branch from that target holds them, and
 #' entering that branch must not revive the block its turn never wrote. A block that such a record
@@ -1385,7 +1401,9 @@ doc_ancestors = function(ents, id) {
 #' @noRd
 doc_on_session_tree = function(event, ctx) {
   s = ctx$session
-  if (is.null(s)) return(NULL)
+  if (is.null(s) || (isTRUE(session_data(s)$replayed) && identical(replay_mode(), "replay"))) {
+    return(NULL)
+  }
   ents = session_data(s)$entries
   from = doc_ancestors(ents, event$from)
   to = doc_ancestors(ents, event$to)

@@ -1955,7 +1955,9 @@ items and whether each would be restored) and changes nothing. The plan lists ea
 application order, and the report each plan item once, by its last line `<item>: ...`: the item's outcome after the
 whole rewind; other lines are kept (D-214). Appends one `gptr.rewind` entry (the JSONL stays
 byte-append-only). Returns `invisible(s)` (so it pipes), with `s$last_rewind` and `s$editor_text` set. Warns
-`gptr_warning_rewind_partial` when some items were not restored. Conditions: `busy` (running), `rewind_range`,
+`gptr_warning_rewind_partial` when some items were not restored. In a replayed script the turns of undone blocks are
+not in the session, so a rewind that follows them counts those as undone already and changes nothing else (D-457).
+Conditions: `busy` (running), `rewind_range`,
 `invalid_argument`. Emits `session_before_tree` (first decision; a handler may cancel) and `session_tree`
 (notify). Copy-safety: [R1][R6] (pre-images are released or swapped by reference, never copied).
 
@@ -2746,6 +2748,8 @@ rebuilt session moves to the block's turn, a reconstructed one gains it from `do
 `session_replay_new(block, header, envir, doc)` (the live session with the header's id, else a `replayed` session
 adopting the recorded id, from the JSONL or reconstructed from the document with `history_source =
 "reconstructed"`),
+`session_replay_skip(s, block, header, envir, doc)` (passes over an undone block and counts its turn for the
+`gptr_rewind()` that follows; without a session, the one of the header before its first turn, or `NULL`; D-457),
 `session_replay_bind(block, s, child = NULL)` and `replay_lookup(block, child = NULL)` (the `the$replay_blocks`
 table behind `gptr_resume(block =)`). Consumers: P15, P19.
 
@@ -4191,6 +4195,7 @@ present:
 | `turn` | recommended | turn number in the session |
 | `value` | optional | the name designated with `gptr_return()` (replay binds `$value` to it): a bare name as written, `.gptr_value_<block id>` for an expression the body assigns, else omitted (one name, never an expression) |
 | `created` | when any | the objects the turn's r calls created, comma separated (IC-49) |
+| `files` | when any | the files the turn's `write` and `edit` calls made, as the calls name them, separated by `, `; a replay names them in a `notice`: "Not rebuilt: <files>" (D-457) |
 | `fork` | forks | `<parent session id>:<turn>` |
 | `plan` | when used | id of the session whose pending plan was consumed |
 | `status` | undone blocks | `undone` |
@@ -4249,7 +4254,8 @@ statement's first line. Ownership: the run of blocks starting at the first non-b
 **Undone blocks** (G7 §3.8): header `status=undone`, every body line prefixed `#~ `; Rmd/qmd chunks get
 `eval=FALSE` (`#| eval: false`); ipynb `metadata.gptr.status = "undone"` plus `#~ ` source lines. A top-level System 1
 statement gets a one-line block: `#> gptr_decision: 14 TRUE / 6 FALSE (jev-1.13.0, 2026-09-29)` (choices:
-`#> gptr_choice: liver 8, lung 5, other 2 (...)`; scores: `#> gptr_score: mean 1.4 (...)`).
+`#> gptr_choice: liver 8, lung 5, other 2 (...)`; scores: `#> gptr_score: mean 1.4 (...)`). Its header has no
+`session=`. The `document` route passes its call on, which ends in `unknown_model` when the model is unknown (D-457).
 
 ### 11.6 Artifacts (§5.7 of `03`)
 
@@ -4719,7 +4725,7 @@ functions, by a function-level allowlist (req-13, cons-2, req-32):
 - *Kernel SDK* (callable from any layer L3-L6 and from L4 built-ins): `session_data()` (read), `session_live()`,
   `session_home()`, `session_append()`, `session_record_initial_model()`, `session_set_model()`,
   `session_set_mode()`, `session_enqueue()`,
-  `session_value_set()`, `session_value_get()`, `session_replay_apply()`, `session_replay_new()`,
+  `session_value_set()`, `session_value_get()`, `session_replay_apply()`, `session_replay_new()`, `session_replay_skip()`,
   `session_replay_bind()`, `replay_lookup()`, `session_run()`, `run_start()`, `run_wait()`, `run_abort()`,
   `run_current()`, `run_eval_env()`, `run_emit()`, `dispatch_nested()`, `perm_check()`,
   `tool_result_message()`, `store_read()`, `store_rebuild()`, `call_value()`, `route_pass()`, `gateway_run()`,
