@@ -128,7 +128,8 @@ peter("Is this a randomized trial?", abstracts, model = "jev")
 peter("Is this a randomized trial?", abstracts, model = "ollama/clef-flash")
 ```
 
-Clef needs Ollama 0.35.1 or later.
+The model you set up is the default for calls that give `choices`, `levels` or another decision
+argument, so they need no `model`. Clef needs Ollama 0.35.1 or later.
 
 A chat model can stand in for a decision model. Its probabilities are always uncalibrated:
 

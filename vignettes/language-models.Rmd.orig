@@ -99,18 +99,8 @@ server at another address, pass `url`, as in
 
 ### Other servers
 
-`gptr_setup("vllm")` takes the address of any OpenAI-compatible server. Peter needs tools to run R
-code, and a vLLM or llama.cpp server does not report whether a model supports them. If yours does,
-declare it in each R session:
-
-```{r, eval = FALSE}
-gptr_config(
-  providers = list(vllm = list(models = list(
-    list(id = "my-model", tool_call = TRUE, context = 32000, max_output = 4000)
-  ))),
-  .scope = "session"
-)
-```
+`gptr_setup("vllm")` takes the address of any OpenAI-compatible server. It asks whether the model
+supports tool calls, which Peter needs to run R code. A script gets yes.
 
 ## Change the model
 
