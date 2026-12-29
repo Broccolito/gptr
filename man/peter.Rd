@@ -151,6 +151,11 @@ A pipe such as \code{session |> peter("Explain the result.")} adds a turn to the
 and workspace. Use \code{\link[=gptr_fork]{gptr_fork()}} to branch. \code{session$text} is the last turn's answer and
 \code{session$value} the newest R value selected by \code{\link[=gptr_return]{gptr_return()}} in any turn. Objects the agent
 creates remain in \code{envir}.
+
+Every session is kept as an R Markdown file in \verb{.gptr/transcripts/}, which the agent searches
+when you ask about earlier work. Knit the file, or run it with \code{\link[=gptr_source]{gptr_source()}}, to make the
+objects again without a model, for example after a restart of R. Objects you made yourself, and
+files the agent wrote with its \code{write} and \code{edit} tools, are not made again.
 }
 
 \section{Goals and loops in words}{

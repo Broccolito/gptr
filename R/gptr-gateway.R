@@ -36,6 +36,11 @@
 #' `session$value` the newest R value selected by [gptr_return()] in any turn. Objects the agent
 #' creates remain in `envir`.
 #'
+#' Every session is kept as an R Markdown file in `.gptr/transcripts/`, which the agent searches
+#' when you ask about earlier work. Knit the file, or run it with [gptr_source()], to make the
+#' objects again without a model, for example after a restart of R. Objects you made yourself, and
+#' files the agent wrote with its `write` and `edit` tools, are not made again.
+#'
 #' @section Goals and loops in words:
 #' `peter("/goal raise the silhouette width above 0.4")` works in rounds until a judge finds the
 #' condition met or impossible. The judge is one more request to the model after each round.

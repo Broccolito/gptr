@@ -649,10 +649,10 @@ sessions_dir = function() file.path(workspace_root(create = FALSE), "sessions")
 #' Without a `.gptr/` workspace, sessions are stored only until R exits.
 #'
 #' Each session is also kept as an R Markdown file, `.gptr/transcripts/<date>_<id>.Rmd`: your
-#' prompts, the R code that ran with its output, and the answers. Knit it, or run its chunks, to do
-#' the work again without a model. Objects you made yourself are not in it. gptr rewrites the file
-#' when you resume or rewind the session, so edit a copy. `gptr_config(transcript = "off")` keeps
-#' none.
+#' prompts, the R code that ran with its output, and the answers. Knit it, or run it with
+#' [gptr_source()], to do the work again without a model. Objects you made yourself are not in it.
+#' gptr rewrites the file when you resume or rewind the session, so edit a copy.
+#' `gptr_config(transcript = "off")` keeps none.
 #'
 #' @param project `FALSE` also lists the live sessions of this process that are not stored there.
 #' @return `gptr_sessions()` returns a data frame with `id`, `file`, `created`, `updated`, `turns`,

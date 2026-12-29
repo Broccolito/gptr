@@ -9,6 +9,10 @@
 * Every session is also kept as an R Markdown file in `.gptr/transcripts/`: your prompts, the R code
   that ran with its output, your `!` lines and the answers. Knit it to do the work again without a
   model. `gptr_config(transcript = "off")` keeps none.
+* `gptr_source()` runs the R Markdown file of a session and makes its objects again. After a restart
+  `gptr_resume()` names the call to run, and the agent is told where to look up what was said
+  before. Replaying a script leaves it as it is when it calls `gptr_rewind()`, and names the files
+  the agent wrote with its file tools.
 * gptr no longer asks where to record a console session. The answer a project remembered is no longer
   read: to keep a console session as `peter()` calls, as before, bind a script with `gptr_doc()`.
   The `.R` files in `.gptr/transcripts/` stay as they are.

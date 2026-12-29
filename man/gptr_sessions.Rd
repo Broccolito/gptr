@@ -41,10 +41,10 @@ interrupted before you could assign the result.
 }
 \details{
 Each session is also kept as an R Markdown file, \verb{.gptr/transcripts/<date>_<id>.Rmd}: your
-prompts, the R code that ran with its output, and the answers. Knit it, or run its chunks, to do
-the work again without a model. Objects you made yourself are not in it. gptr rewrites the file
-when you resume or rewind the session, so edit a copy. \code{gptr_config(transcript = "off")} keeps
-none.
+prompts, the R code that ran with its output, and the answers. Knit it, or run it with
+\code{\link[=gptr_source]{gptr_source()}}, to do the work again without a model. Objects you made yourself are not in it.
+gptr rewrites the file when you resume or rewind the session, so edit a copy.
+\code{gptr_config(transcript = "off")} keeps none.
 }
 \examples{
 session = peter("hi", model = gptr_fake_provider(list("hello")))
