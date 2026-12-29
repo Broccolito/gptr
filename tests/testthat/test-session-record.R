@@ -78,10 +78,36 @@ test_that("the record holds prompts, code with its output, other tools and answe
     paste0("knitr::opts_knit$set(root.dir = \"", root, "\")"), "```"))
   expect_identical(record_body(s), c(
     "## 1 \u00b7 <time>", "", "> Add", "> ", "> one and one", "",
-    "```{r}", "n = 1 + 1", "print(n)", "#> [1] 2", "#> + n <numeric length 1>", "```", "",
+    "```{r}", "n = 1 + 1", "print(n)", "#> [1] 2", "```", "",
     "read: notes.txt", "", "Two.", "", "Really.", "",
     "## 2 \u00b7 <time>", "", "> Thanks", "", "Bye."))
   if (!is_windows()) expect_identical(format(file.mode(record_file(s))), "600")
+})
+
+test_that("the output in the record has no line meant for the model alone", {
+  skip_on_cran()
+  local_project()
+  fake = gptr_fake_provider(list(
+    fake_tool("r", code = paste("x = 1:5", "f = function() stop('boom')", "plot(1)",
+                                "warning('careful')", "cat('+ x\\n')", "f()", sep = "\n")),
+    fake_tool("r", code = "x[1] = 2L\nrm(f)"), "Done."))
+  s = peter("go", model = fake, mode = "auto", envir = new.env())
+  expect_identical(grep("^#>", record_text(s), value = TRUE), c(
+    "#> Warning: careful", "#> + x", "#> Error in f(): boom  [expression at line 6]"))
+})
+
+test_that("a search of the records leaves its hits out of the record of the session it ran in", {
+  skip_on_cran()
+  local_project()
+  fake = gptr_fake_provider(function(req) {
+    if (length(req$last_results)) return("Found it.")
+    fake_tool("r", code = "peter$grep('batch 7731', '.gptr/transcripts')")
+  })
+  first = peter("Remember batch 7731", model = fake, mode = "auto", envir = new.env())
+  s = peter("Look it up", model = fake, mode = "auto", envir = new.env())
+  result = Find(function(e) identical(e$message$role, "tool_result"), session_data(s)$entries)
+  expect_match(msg_text(result$message), "Remember batch 7731", fixed = TRUE)
+  expect_false(any(grepl("Remember batch 7731", record_text(s), fixed = TRUE)))
 })
 
 test_that("code that failed fails again, and refused code is shown but does not run", {
@@ -110,9 +136,10 @@ test_that("plan mode's code ran in a throwaway environment, so it is shown but d
 })
 
 test_that("of code that timed out only the expressions that completed run again", {
-  x = record_code("a = 1; b =\n  2\nrepeat {}", "[status: timeout]", "timeout", 2L)
+  x = record_code("a = 1; b =\n  2\nrepeat {}", "Error: Timed out after 1s", "timeout", 2L)
   expect_identical(x, c("", "```{r, eval=FALSE}", "a = 1; b =", "  2", "repeat {}",
-                        "#> [status: timeout]", "```", "", "```{r}", "a = 1", "b =", "  2", "```"))
+                        "#> Error: Timed out after 1s", "```", "", "```{r}", "a = 1", "b =", "  2",
+                        "```"))
   expect_identical(record_code("repeat {}", NULL, "timeout", 0L)[2L], "```{r, eval=FALSE}")
 })
 
@@ -302,8 +329,7 @@ test_that("the person's ! lines are in the record, those typed before the first 
   expect_rendered(s)
   expect_identical(session_data(s)$entries[[1L]]$custom_type, "gptr.frozen")
   x = record_body(s)
-  expect_identical(x[1:7], c("```{r}", "a = 5; a", "#> [1] 5", "#> + a <numeric length 1>", "```",
-                             "", "## 1 \u00b7 <time>"))
+  expect_identical(x[1:6], c("```{r}", "a = 5; a", "#> [1] 5", "```", "", "## 1 \u00b7 <time>"))
   # the output of a !! line stays with the person
   i = match("secret_table = 7; secret_table", x)
   expect_identical(x[i + -1:1], c("```{r}", "secret_table = 7; secret_table", "```"))

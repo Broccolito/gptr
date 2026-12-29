@@ -208,6 +208,7 @@ record_result = function(m, args, live) {
 #' @noRd
 record_code = function(code, output, status, n_done = NULL, live = TRUE) {
   ran = live && isTRUE(n_done > 0L) && status %in% c("timeout", "interrupt")
+  output = record_output(code, output)
   c(record_chunk(code, output, if (!live || !status %in% c("ok", "error")) {
     ", eval=FALSE"
   } else if (status == "error") {
@@ -219,6 +220,18 @@ record_code = function(code, output, status, n_done = NULL, live = TRUE) {
   })
 }
 
+#' The output of R code without what only the model needs: the object changes, the traceback, the
+#' status and the notes on plots. Code that searched or read the records shows none, or each search
+#' would find the hits of the earlier ones
+#' @noRd
+record_output = function(code, output) {
+  if (any(grepl("gptr/transcripts", code, fixed = TRUE))) return(NULL)
+  out = record_split(output)
+  out = out[cumsum(out == "Traceback (outermost first):") == 0L]
+  out[!grepl(paste0("^([+~] \\S+ <.*>( modified.*)?|- \\S+ removed|[(][+] [0-9]+ more object ",
+                    "changes[)]|\\[(status: .*|plot [0-9]+ attached|no output)\\])$"), out)]
+}
+
 #' A chunk; its fence is longer than any run of backticks in the code, and a first line that
 #' starts with `#|` is no chunk option
 #' @noRd
@@ -227,7 +240,6 @@ record_chunk = function(code, output = NULL, options = NULL) {
   if (any(grepl("^\\s*#[|]", code[1L]))) code = c("", code)
   runs = unlist(lapply(gregexpr("`+", code), attr, "match.length"))
   fence = strrep("`", max(2L, runs) + 1L)
-  output = record_split(output)
   c("", paste0(fence, "{r", options, "}"), code, if (length(output)) paste0("#> ", output), fence)
 }
 

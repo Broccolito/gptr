@@ -4161,7 +4161,9 @@ the code of that chunk) and sets knitr's `root.dir` to the header's `cwd`. Then 
 | `gptr.subagent` | `Sub-agent: <its record>` |
 | all others | nothing |
 
-A chunk holds the code, then its output as `#> ` lines as the model saw it; its fence is longer than any run of
+A chunk holds the code, then its output as `#> ` lines as the model saw it, without the object changes, the traceback,
+the status line and the notes `[plot n attached]` and `[no output]`; code that names `gptr/transcripts` shows no output,
+so that a search does not find the hits of earlier searches. Its fence is longer than any run of
 backticks in the code, and code whose first line starts with `#|` gets a blank line before it. Header `{r}` for code
 that ran; `{r, error=1}` for code that failed (it stops at the failure as it did; `error=TRUE` would go on);
 `{r, eval=FALSE}` for code that was refused, timed out, was interrupted, was undone by a rewind of the workspace, or
