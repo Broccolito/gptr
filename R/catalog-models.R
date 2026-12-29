@@ -362,6 +362,7 @@ catalog_index = function(models) {
                    type = f("type", "chat"), owner = f("owner"), stringsAsFactors = FALSE)
   idx$name = ifelse(is.na(idx$name), idx$id, idx$name)
   idx$norm = catalog_norm_id(idx$id)
+  idx$key = tolower(idx$ref)
   idx
 }
 
@@ -601,7 +602,7 @@ model_alias_target = function(name, targets) {
 model_match = function(pat, ctg) {
   idx = ctg$index
   lp = tolower(pat)
-  w = which(tolower(idx$ref) == lp)
+  w = which(idx$key == lp)
   if (length(w) == 1L) return(list(entry = ctg$models[[w]], how = "exact provider/id"))
   targets = ctg$alias_targets
   alias = model_alias_target(pat, targets)
