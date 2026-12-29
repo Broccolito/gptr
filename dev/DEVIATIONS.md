@@ -11796,4 +11796,6 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   15th digit is now seen. Strings are still compared as text.
 - `kill_all()` leaves the processes that carry gptr's marker to `proc_cleanup_record()`, which reads
   the process table for them once, and again only when it had something to kill.
-- Tests: test-perm-classify, test-proc-supervise, test-utils-hash.
+- `ckpt_gc()`, once per session, reads the session files only while a blob old enough to delete is
+  left unreferenced, not all of them each time. A session file it need not read can be unreadable.
+- Tests: test-ckpt-files, test-perm-classify, test-proc-supervise, test-utils-hash.

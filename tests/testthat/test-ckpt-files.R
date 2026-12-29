@@ -425,6 +425,35 @@ test_that("blob GC keeps referenced and young blobs and deletes old unreferenced
                  class = "gptr_message_notice")
 })
 
+test_that("blob GC reads the session files only for a blob old enough to delete (D-473)", {
+  skip_on_cran()
+  local_project()
+  root = workspace_root(create = FALSE)
+  f = withr::local_tempfile(fileext = ".txt")
+  hash = vapply(c("a", "b"), function(x) {
+    writeLines(x, f)
+    ckpt_store_put(f)
+  }, "")
+  sf = file.path(root, "sessions", sprintf("20260930T00000%d_s000000000%d.jsonl", 1:3, 1:3))
+  writeLines(paste0('{"pre":"', hash[["a"]], '"}'), sf[1L])
+  writeLines(paste0('{"pre":"', hash[["b"]], '"}'), sf[2L])
+  # reading this one fails
+  dir.create(sf[3L])
+  gc = function(aged) {
+    for (h in hash[aged]) Sys.setFileTime(ckpt_blob_find(h), Sys.time() - 40 * 86400)
+    ckpt_gc(root, days = 30)$deleted
+  }
+  expect_identical(gc(character()), 0L)
+  # the first two files name both old blobs
+  expect_identical(gc(c("a", "b")), 0L)
+  writeLines("{}", sf[2L])
+  suppressWarnings(expect_error(gc("b")))
+  expect_false(is.null(ckpt_blob_find(hash[["b"]])))
+  unlink(sf[3L], recursive = TRUE)
+  expect_identical(gc("b"), 1L)
+  expect_false(is.null(ckpt_blob_find(hash[["a"]])))
+})
+
 test_that("blob GC skips while another live process holds a session lock (IC-71)", {
   proj = local_project()
   root = workspace_root(create = FALSE)
