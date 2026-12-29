@@ -918,6 +918,36 @@ test_that("a !code note's lines are those its transcript records, a lone CR too 
                    c("> a = 1", "> # b", "> c = 2", "#> [1] 1"))
 })
 
+test_that("a key in a !gptr_setup() line reaches no session file, document or request (D-437)", {
+  skip_on_cran()
+  local_user_dirs()
+  x = local_doc_e2e(list(fake_text("Done."), fake_text("Done again.")))
+  local_no_fd0()
+  local_console_blocks()
+  tr = file.path(x$root, ".gptr", "transcripts", "t.R")
+  dir.create(dirname(tr), recursive = TRUE)
+  local_doc_binding(tr, "transcript")
+  rs = repl_state(NULL, new.env(parent = globalenv()))
+  keys = paste0("bang-canary-", letters[1:3], strrep("b", 20))
+  run = function(code) {
+    utils::capture.output(utils::capture.output(repl_passthrough(rs, code), type = "message"))
+  }
+  shown = c(run(paste0("!gptr_setup('groq', key = '", keys[1], "', ack = TRUE, check = FALSE)")),
+            run(paste0("!gptr_setup('gorq', key = '", keys[2], "', ack = TRUE)")))
+  expect_identical(secret_value(auth_store_get("groq")$key, "https://api.groq.com"), keys[1])
+  console_send(rs, "go on")
+  run(paste0("!gptr_setup('groq', key = '", keys[3], "', check = 1)"))
+  console_send(rs, "and on")
+  files = list.files(x$root, recursive = TRUE, all.files = TRUE, full.names = TRUE)
+  expect_true(any(grepl("sessions/", files, fixed = TRUE)))
+  expect_true(tr %in% path_norm(files))
+  seen = c(shown, rs$notes, json_encode(rs$session$history), json_encode(rs$session$messages),
+           vapply(fake_requests(x$fake), function(r) json_encode(r$messages), ""),
+           vapply(files, function(f) read_utf8(f)$text, ""))
+  expect_true(any(grepl("gptr_setup('groq'", seen, fixed = TRUE)))
+  expect_false(any(grepl("bang-canary", seen, fixed = TRUE)))
+})
+
 test_that("console_send() attaches @objects by name and @files as a block", {
   skip_on_cran()
   local_project(files = list("a.R" = "fit = lm(mpg ~ wt, data = mtcars)"))
