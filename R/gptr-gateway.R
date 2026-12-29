@@ -91,7 +91,8 @@
 #'   [gptr-background]).
 #' @param budget `list(tokens =, cost =, turns =, runs =)` limits for this call. `turns` counts
 #'   model requests. `runs` caps the rounds of a loop (default 5), and the other limits apply to
-#'   each round. A model without prices, such as Codex, has no cost limit.
+#'   each round. A model without prices, such as Codex, has no cost limit. A turn of Claude Code or
+#'   Codex is one request, which `tokens` does not stop.
 #' @param until An R expression, such as `auc >= 0.85`, that makes a call in a document an
 #'   improvement loop. Each round Peter edits the code above the call, and gptr runs that code again
 #'   and evaluates `until`. The loop stops when it is `TRUE`, after `budget$runs` rounds, after two
