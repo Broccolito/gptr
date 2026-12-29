@@ -29,6 +29,12 @@
 * Code that uses a column named `q`, such as `subset(df, q < 0.05)`, is no longer refused as a
   call to `q()`.
 
+## Speed
+
+* gptr's own work takes less CPU time: about 40% less for an `r` call, half for a turn of a long
+  session or a batch of System 1 answers, two thirds for a call with 86 skills installed, and
+  three quarters for `gptr_models()`.
+
 ## Releases
 
 * The R package and its MCP bridge share one version number, so the package skips 1.4.0.
