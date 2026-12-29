@@ -58,8 +58,8 @@ registry_leave = function(reg) {
   invisible(NULL)
 }
 
-#' Note a change that can alter gptr_registry() (records, filters, kinds); the cached listing
-#' is rebuilt on its next call
+#' Note a change that can alter gptr_registry() (process-level records, filters, kinds); the
+#' caches keyed on the version are rebuilt on their next call. They read no session's record
 #' @noRd
 registry_touch = function(reg = registry_env()) {
   reg$version = reg$version + 1L
@@ -379,7 +379,7 @@ registry_add = function(spec, source, rank, session = NULL, state = "active") {
   registry_index_push(reg$by_kind, spec$kind, id)
   registry_index_push(reg$by_key, paste(spec$kind, key, sep = "\r"), id)
   if (identical(spec$kind, "hook")) registry_index_push(reg$hooks, spec[["event"]] %||% key, id)
-  registry_touch(reg)
+  if (is.null(sid)) registry_touch(reg)
   registry_collision(rec, reg)
   id
 }
@@ -398,7 +398,7 @@ registry_remove = function(id) {
     registry_index_drop(reg$hooks, rec$hook_event %||% rec$spec[["event"]] %||% rec$name, id)
   }
   if (identical(rec$kind, "kind")) kind_undefine(rec$name, id)
-  registry_touch(reg)
+  if (is.null(rec$session)) registry_touch(reg)
   invisible(TRUE)
 }
 

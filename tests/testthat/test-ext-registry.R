@@ -227,6 +227,33 @@ test_that("the full listing is cached until records or kinds change", {
   expect_equal(nrow(gptr_registry("command")), 1L)
 })
 
+test_that("a session's record leaves the registry version and the cached listing alone", {
+  reg = local_registry()
+  off = registry_add(cmd("a"), "user", 3L)
+  first = gptr_registry()
+  version = reg$version
+  hook = gptr_hook("tool_execution_start", function(event, ctx) NULL)
+  id = registry_add(hook, "session", 0L, session = "s1")
+  expect_length(registry_all("hook", session = "s1"), 1L)
+  registry_remove(id)
+  expect_length(registry_all("hook", session = "s1"), 0L)
+  expect_identical(reg$version, version)
+  expect_identical(gptr_registry(), first)
+  # a kind is defined for the process, whoever registers it
+  registry_add(gptr_spec("reviewer", "stats"), "session", 0L, session = "s1") |>
+    expect_error(class = "gptr_error_unknown_kind")
+  kid = registry_add(gptr_spec("kind", "reviewer", validate = function(spec) spec), "session", 0L,
+                     session = "s1")
+  registry_add(gptr_spec("reviewer", "stats"), "user", 3L)
+  expect_true("reviewer" %in% gptr_registry()$kind)
+  registry_remove(kid)
+  expect_false("reviewer" %in% gptr_registry()$kind)
+  version = reg$version
+  registry_remove(off)
+  expect_gt(reg$version, version)
+  expect_false("a" %in% gptr_registry()$name)
+})
+
 test_that("diagnostics are redacted, capped and listed", {
   skip_on_cran()
   local_registry()
