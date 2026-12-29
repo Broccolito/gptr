@@ -1,6 +1,6 @@
 ---
 title: "Teams and background work"
-description: "Teams, fan-outs and sub-agents; background jobs, checkpoints and usage."
+description: "Run several LLM agents at once in R, control a session from code, and undo a turn."
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Teams and background work}
@@ -14,14 +14,9 @@ old_options = options(gptr.quiet = TRUE, gptr.interactive = FALSE, gptr.record =
                       cli.unicode = FALSE, cli.num_colors = 1, width = 80)
 ```
 
-Use a team for several roles working on one task, a fan-out for the same task over several
-inputs, or `gptr_parallel()` for independently specified calls. Each returns a session whose
-children can be inspected. Model requests run concurrently; ordinary inline R code still
-executes in the one R process.
+Run several agents at once, or control one session from R code.
 
-The examples below need a configured model and are shown without running them.
-
-## A team of named roles
+## Several roles on one task
 
 ```{r, eval = FALSE}
 library(gptr)
@@ -29,126 +24,40 @@ session = peter("Review the analysis workflow.", agents = list(
   statistics = gptr_agent(system = "Check the statistical assumptions."),
   code = gptr_agent(system = "Check the code and input/output handling.")
 ))
+session$text
 session$statistics$text
-session$code$status
 ```
 
-The member names identify roles. `gptr_agent()` can specify each role's model, system text,
-tools, skills, backend and exported object names. A multi-member inline team uses child
-workspace overlays: reads can use the parent's already-loaded objects, while ordinary
-assignments stay in each child until requested exports are collected. That is not a security
-boundary or protection against arbitrary code mutating an external resource. Worker backends
-use separate R processes and serialize selected inputs, with their own memory and temporary
-file costs; CLI backends need their external CLI and authentication. See
-[Execution model](execution-model.html) for copy-on-modify and backend boundaries.
-Role definitions do not waive the usual tool permission checks.
+Each member can read your objects and keeps the ones it creates to itself. `gptr_agent()` also sets
+a member's model, tools and skills, and its `export` names the objects to bring back. The
+separation is not a security boundary, and the usual permission checks apply.
 
-`session$text` joins member reports under headings, where a member that failed says
-`(ended with status error)`, and `session$value` is their named list of values, until the
-team is continued; `session$statistics` is the member session. A report is model-generated
-output, not verification. Inspect each child's status and the actual results before relying
-on it.
-
-Continuing a team without `agents =` asks the container's model to synthesize those reports.
-Afterwards `session$text` and printing show the synthesis, `session$value` is a value it
-returns, and `session$statistics$text` is still that member's report:
+Reports are model output, so check them against your data. To merge them, continue the session,
+which asks the model once more:
 
 ```{r, eval = FALSE}
 session |> peter("Reconcile the reviews into one prioritized list of fixes.")
 ```
 
-This adds a model request. `agents =` starts new children; it cannot be used to continue a
-piped session. Teams and fan-outs run in the foreground and cannot be combined with
-`background = TRUE`, `.run = FALSE`, or nested as `gptr_parallel()` members.
-
-## Choosing models
-
-Children inherit the running session's model unless you choose another. Use `gptr_providers()`
-to inspect configured providers and `gptr_models(provider = "claude-cli")` or
-`gptr_models("sonnet")` to find references. Catalog entries do not guarantee account access.
-Provider-qualified references choose the transport: `anthropic/...` uses the API,
-`claude-cli/...` uses Claude Code and `codex/...` uses Codex. For example, either kind of main
-agent can delegate with:
-
-```{r, eval = FALSE}
-reviews = peter("Review this analysis.", analysis,
-                agents = list(stats = agent(model = "claude-cli/sonnet"),
-                              code = agent(model = "codex/default")))
-```
-
-Model aliases resolve before backend selection. Each child keeps the selected provider's
-configuration and its own permission/egress checks.
-
-## A fan-out over input elements
+## One task over many inputs
 
 ```{r, eval = FALSE}
 cohorts = list(A = 1:3, B = 4:6, C = 7:9)
 session = peter("Summarize this cohort.", cohorts, parallel = 2)
+session$text
 session$A$text
 ```
 
-`parallel = 2` limits active children, not the number of inputs processed: every element is
-queued. Exactly one attached context object must supply the batch, as a list, atomic vector
-or data-frame rows. Each child receives its own element. Unique nonempty element names become
-child names; otherwise positions are used. Inspect a child with `session$A` or
-`session[[1]]`. `session$text` is the named vector of the children's answers, and printing the
-session shows each answer under its child's name.
+Pass one list, vector or data frame. Each element or row gets its own agent, and `parallel` limits
+how many run at once. Of the objects an agent makes, only what it returns with `gptr_return()` is
+kept, as in `session$A$value`.
 
-![A fan-out with parallel = 2. Every element is queued and at most two children run at once, so C
-starts when A finishes; session$text keeps the order of the elements, not the order in which they
-finished.](figures/fan-out.svg){alt="Timeline: a fan-out over three inputs, two at a time"}
+![A fan-out with parallel = 2. Answers keep the order of the
+inputs.](figures/fan-out.svg){alt="Timeline: a fan-out over three inputs, two at a time"}
 
-For object-producing work, keep each child's results separate and specify exports only when
-needed. Export-name collisions are reported and results are collected in task order; this
-is not an automatic merge of competing analyses. Keep exports and returned values
-self-contained: a fan-out child that succeeds keeps only the values it returned with
-`gptr_return()`, and a worker sends back only its exports, so an exported function or plot
-finds the caller's objects but none of the child's other objects.
+To classify many inputs, a [decision model](system-one.html) needs one call and no agents.
 
-At the console each child of a foreground call prints one line when it starts,
-`sub-agent A (<model>) started`, and one when it ends, `sub-agent A done (1/3)` with its turns
-and seconds, or `sub-agent A failed (1/3): <reason>`. A child's approval prompts and questions
-name it (`? sub-agent A: allow r?`; a nested `peter()` call by its prompt and number,
-`'Summarise ...' #2`), and its printed output stays in its own result. A `peter()` call that
-the agent's own R code makes without `envir =` reads your objects and keeps the ones it creates
-in `res$envir`. R code that wraps such calls in `capture.output()` or `sink()` also captures
-their prompts.
-
-Teams and fan-outs also show completed, active and pending counts. A short roster names the
-active and pending children whenever the group changes; each list shows up to eight names and
-an explicit count of any others. Names include their model: pending children show the requested
-target, and active children show the resolved target when their backend reports it.
-At normal interactive verbosity, child tool names and retries
-show progress without streaming child conversations. On supported terminals the single live
-row keeps the group counts and active phases beside your input; a direct group gets a live row
-too. Workers say `working`, since their internal tool stream is not forwarded.
-
-A direct team or fan-out call displays its reports when R prints the returned session. If you
-assign the result, use `print(result)` to show them, or inspect `result$children`. Calls made
-by the main agent keep their reports out of its terminal output for the main agent to use.
-
-## System 1 decision leaves
-
-A main agent or one of its children can call a decision model from R and use the typed result
-in a later step. For hundreds or thousands of judgments, pass the inputs as one batch:
-
-```{r, eval = FALSE}
-keep = peter("Is this abstract about a randomised trial?", abstracts, model = "jev")
-selected = abstracts[keep]
-```
-
-System 1 returns decisions rather than chat sessions, so leave out `agents =` and `parallel =`.
-Its own scheduler preserves order, deduplicates and caches inputs, and bounds active requests
-at eight by default; `gptr.s1_max_active` set to one runs them sequentially. Split batches above
-`gptr.s1_max_elements` (10,000 by default). The configured decision guidance is available to
-lightweight child agents too. Workers inherit the configured decision model and its limits.
-Nested decisions are recorded in the owning session, charge its
-budgets and ancestors once, and retain completed answers in the cache if the batch stops.
-
-![System 1 decisions from an agent's R code. Each distinct input is asked once, up to eight at a
-time by default, and the typed answers return in input order.](figures/decision-leaves.svg){alt="Diagram: typed decisions from an agent's R code"}
-
-## Independent calls with gptr_parallel()
+## Different calls at once
 
 ```{r, eval = FALSE}
 session = gptr_parallel(
@@ -160,138 +69,43 @@ session$planner$text
 session$review$text
 ```
 
-The calls are deferred while the members are constructed, then scheduled together. You can
-also pass `.list =` a named list of sessions created with `.run = FALSE`. Member names must
-not collide with session accessors such as `text` or `status`. A member must be idle with
-queued input, rather than an already completed call passed by variable.
+Give each member its own `envir = new.env()`, or they overwrite each other's objects. A member's
+`tools`, `budget` and `.opts` limits such as `max_turns` are not applied. In a
+[recorded script](script-as-history.html), use `agents` or `parallel`, because `gptr_parallel()`
+records nothing.
 
-Each member retains its own model. A member without `envir =` evaluates in the caller's
-environment, which it shares with the other members, so give each one `envir = new.env()` to
-keep their objects apart. Member `tools =`, `budget =` and per-run `.opts` (including
-`max_turns`) are not applied. Members share the call's budget. Set
-applicable defaults before launch or run under an enclosing budget; see
-[Token efficiency](token-efficiency.html). `on_error = "return"` keeps failed members for
-inspection; `"stop"` signals the first failed member's condition after all members settle.
-A team, fan-out or `gptr_parallel()` result whose members did not all finish takes the first
-such member's status, and `$reason` names each one; `agents =` and `parallel =` signal that
-member's condition, with the team as `$session`, when no member finished.
+In all three, one failed member does not stop the others. `session$reason` names it, and
+`gptr_usage(session, by = "agent")` shows what each member used.
 
-## Coaching runs many sessions
-
-`gptr_coach()` also runs many sessions, but to improve a harness rather than to answer a
-question. With the defaults it runs your task 4 times and starts 3 coach sessions, and it says
-how many before it starts. Each session runs unattended in its own R process, with copies of
-your objects and an empty folder of its own, so it cannot change your objects. A step that needs
-your approval ends that run, so most tasks need `mode = "auto"`. On a Claude Code or Codex plan,
-at most two sessions run at once. The result is a harness, a function you call like `peter()`,
-not the work of the runs. See [Harnesses and coaching](tailor-and-coach.html).
-
-## Deferred sessions and SDK control
-
-`.run = FALSE` constructs an idle session with queued input without requesting a model yet.
-`gptr_step()` advances it by model turns; `gptr_wait()` runs queued work until it finishes or
-times out. Returned sessions can be inspected at each stage.
+## Control a session from code
 
 ```{r, eval = FALSE}
-session = peter("Prepare a plan.", .run = FALSE)
-session$status
-gptr_step(session, turns = 1)
-session$text
-
+session = peter("Prepare a plan.", .run = FALSE) # build it without asking the model
+gptr_step(session, turns = 1)                    # advance one model turn
 gptr_steer(session, "Include an input validation step.", as = "follow_up")
-gptr_wait(session, timeout = 10)
-session$text
+gptr_wait(session, timeout = 10)                 # run until done, or 10 seconds
+gptr_cancel(session)                             # stop a run
 ```
 
-A steer reaches a running agent after its current tool results; a follow-up is delivered when
-it would otherwise stop. On an idle session, either remains queued until the next run.
-Piping a prompt into a running session uses the same steering mechanism. `gptr_wait()` timing
-out leaves the run running; it does not cancel it. `gptr_cancel()` aborts active runs, keeps
-partial history and leaves idle sessions alone.
+A timeout does not stop the run. `gptr_on()` calls your function on session events.
 
-`gptr_on(session, event, function(event, ctx) ...)` subscribes to cataloged session events and
-returns a function that removes the listener. Keep reporting state outside the agent's
-workspace and remove listeners when finished:
+## Background work (experimental)
 
-```{r, eval = FALSE}
-seen = new.env()
-seen$roles = character()
-off = gptr_on(session, "message_end", function(event, ctx) {
-  seen$roles = c(seen$roles, event$message$role)
-  NULL
-})
-session |> peter("Check the plan's assumptions.")
-off()
-seen$roles
-```
+`peter("...", background = TRUE)` returns at once and needs the `later` package. The run advances
+while the R console is idle, and the console is busy while its R code runs. A session with status
+`waiting` needs your approval or answer, which `gptr_wait(session)` asks for. See
+`help("gptr-background")`.
 
-## Experimental background work
-
-A background session runs through idle-console callbacks from the optional `later` package.
-It is not an independent R execution thread. Given an existing fitted model `fit`, start with
-a short task and an explicit workspace:
+## Undo a turn
 
 ```{r, eval = FALSE}
-work = new.env()
-work$fit = fit
-session = peter("Inspect fit and propose follow-up checks.", fit = work$fit,
-                envir = work, background = TRUE)
-session$status
-gptr_jobs()
-session |> peter("Prioritize residual diagnostics.")
-gptr_wait(session, timeout = 30)
-# Cancel only if the run is still active and you want to stop it.
-gptr_cancel(session)
-```
-
-With `gptr.background_tools = "idle"` (default), an R tool can run at an idle tick and occupy
-the R console until it finishes. `"wait"` defers those tools to a blocking gptr call. Rscript,
-knitr and Quarto have no idle-console progress: use `gptr_wait()` or another blocking call.
-Other front ends have the support limits documented in `help("gptr-background", package = "gptr")`;
-do not infer support from the mere return of a session object.
-
-An approval or question at an idle tick parks the session as `waiting`, without performing
-the action. `gptr_wait()` on the session resumes it with a message saying that you are at
-the console, and the model repeats its request before the usual prompt; other calls leave it
-waiting. That extra request can use tokens. A waiting session has no active run for
-`gptr_cancel()` to abort; inspect its status before choosing how to resume or stop jobs.
-
-## Checkpoints, usage and durable history
-
-After a modifying run, inspect checkpoints and preview a rewind before restoring state:
-
-```{r, eval = FALSE}
-gptr_checkpoints(session)
-gptr_rewind(session, preview = TRUE)
+gptr_rewind(session, preview = TRUE) # show what would change
 gptr_rewind(session)
-gptr_usage(session, by = "agent")
 ```
 
-`restore = "conversation"` changes the conversation; `"workspace"` restores captured
-workspace state; `"all"` requests both. Restoration covers captured objects/files and
-registered checkpointers, with conflicts and unsupported changes reported. `gptr_checkpoints()`
-counts an object as restorable only while its image is kept within the `undo` limits
-([Configuration](configuration.html)). It does not undo arbitrary external services or
-uncaptured side effects. Check the report and restored data.
-Assigning a session to another name keeps the same object; use `gptr_fork()` for a branch.
-
-Automatic file scans stop after two seconds. They inspect at most 2,000 entries and back up
-at most 256 files within the configured byte limits. Peter reports partial coverage rather than
-waiting for a large directory to finish. It backs up the files its tools name before they run,
-but other changes to unvisited files (computed paths in R code, shell commands, a CLI's own
-edits) have no automatic backup. An incomplete inventory never makes an existing file look newly
-created or makes an unvisited file look deleted. Ask Peter to use `ls`, `find` or `read` for
-more detail about a folder; it does not need to load every filename before answering.
-
-For a top-level team (`agents =`) or fan-out (`parallel =`) call in a designated history
-document, the code of each child that exports objects or returns a value with `gptr_return()` is
-recorded under that statement. Replay reconstructs the children and reruns that code, so the
-exported objects and each child's `$value` (`f$value` of a fan-out) come back without a model
-call. `gptr_parallel()` records nothing, since its members are nested calls: use `agents =` or
-`parallel =` for a team a document should replay. Recording, answer caches and
-usable blocks must be present; a narrative team report alone is not a replayable workflow.
-See [Record, replay and export](script-as-history.html) for recording and summary recipes, and
-[Token efficiency](token-efficiency.html) for shared budgets and usage.
+This restores the objects, files and conversation from before the last turn. Use
+`restore = "workspace"` or `"conversation"` for one part. Effects outside R, such as databases and
+network calls, are not undone. gptr reports whatever it could not restore.
 
 ```{r offline-team, include = FALSE}
 library(gptr)
@@ -304,10 +118,8 @@ session = peter("Review the analysis workflow.", model = reviewer, envir = new.e
                    code = gptr_agent(system = "Check the code and input/output handling.",
                                      backend = "inline")
                  ))
-session$kind
-names(session$children)
+session$text
 session$statistics$text
-session$code$status
 ```
 
 ```{r offline-fan-out, include = FALSE}
@@ -315,9 +127,8 @@ cohorts = list(A = 1:3, B = 4:6, C = 7:9)
 cohort_model = gptr_fake_provider(list("A scripted cohort summary."), name = "cohort")
 session = peter("Summarize this cohort.", cohorts, model = cohort_model,
                   envir = new.env(), parallel = 2, .opts = list(backend = "inline"))
-session$kind
 session$text
-vapply(session$children, function(child) child$status, "")
+session$A$text
 ```
 
 ```{r offline-parallel, include = FALSE}
@@ -338,28 +149,10 @@ session$review$text
 staged_model = gptr_fake_provider(list("First answer.", "Answer after the follow-up."),
                                   name = "session")
 session = peter("Prepare a plan.", model = staged_model, envir = new.env(), .run = FALSE)
-session$status
-session$turns
 gptr_step(session, turns = 1)
-session$text
-
 gptr_steer(session, "Include an input validation step.", as = "follow_up")
 gptr_wait(session, timeout = 10)
-session$text
-```
-
-```{r offline-events, include = FALSE}
-seen = new.env()
-seen$roles = character()
-session = peter("Say hello.", model = gptr_fake_provider(list("Hello."), name = "session"),
-                envir = new.env(), .run = FALSE)
-off = gptr_on(session, "message_end", function(event, ctx) {
-  seen$roles = c(seen$roles, event$message$role)
-  NULL
-})
-gptr_step(session)
-off()
-seen$roles
+gptr_cancel(session)
 ```
 
 ```{r cleanup, include = FALSE}
