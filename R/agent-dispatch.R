@@ -104,6 +104,8 @@ dispatch_steps = function(run, call, st = NULL) {
   call$input = dec$input %||% call$input
   call$approved_level = risk_level(dec$risk)
   if (isTRUE(run$signal$aborted)) return(aborted())
+  # predicted once, before the code runs, for the checkpointers and env_size_forget() (D-470)
+  if (identical(call$name, "r")) call$targets = ns_fun("ckpt_predict")(call$input$code)
   tokens = checkpoint_before(run, call, ctx)
   res = tool_execute_frame(run, call, ctx, st)
   res = checkpoint_after(run, call, ctx, tokens, res)

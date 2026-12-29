@@ -11753,3 +11753,10 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   another name (`g = q`), not as any other value.
 - Amends: IC-67.
 - Tests: test-eval-guard, test-eval-core.
+
+## D-470 - A speed pass deletes repeated work (2026-12-28)
+- Rule: work that one request repeated is done once; no cache is added, and decisions, records and
+  outputs are unchanged. `dev/bench/perf/run.R --only=PERF-10` counts it.
+- The targets of an `r` call (`ckpt_predict()`) are predicted once, before the code runs, as
+  `call$targets`; the checkpointers and `env_size_forget()` read them there.
+- Tests: test-agent-dispatch.

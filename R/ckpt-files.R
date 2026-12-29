@@ -399,7 +399,8 @@ ckpt_files_sync = function(tr, start = TRUE) {
 #' @noRd
 ckpt_call_paths = function(call) {
   inp = call$input
-  p = c(if (rlang::is_string(inp$path)) inp$path, ckpt_predict(inp$code)$files)
+  p = c(if (rlang::is_string(inp$path)) inp$path,
+        (call$targets %||% ckpt_predict(inp$code))$files)
   p = p[nzchar(p) & !grepl("^[A-Za-z][A-Za-z0-9+.-]*://|[*?]", p)]
   unique(path_norm(p))
 }

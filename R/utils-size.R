@@ -113,7 +113,7 @@ env_size_forget = function(call, envir) {
   if (!identical(call$name, "r")) {
     edits = !isTRUE(call$tool$annotations$read_only) && !any(call$name %in% env_size_outside)
   } else {
-    tg = ns_fun("ckpt_predict")(call$input$code)
+    tg = call$targets %||% ns_fun("ckpt_predict")(call$input$code)
     edits = length(tg$unknown) || length(tg$inplace)
     for (nm in unique(c(tg$modify, tg$super))) {
       e = envir

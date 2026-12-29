@@ -480,7 +480,7 @@ ckpt_objects_before = function(ck, call, envir, turn = 1L) {
   lim = ckpt_limits()
   full = env_snapshot(envir)
   snap = full[full$kind == "value", , drop = FALSE]
-  tg = ckpt_predict(code)
+  tg = call$targets %||% ckpt_predict(code)
   pred = ckpt_predicted(snap$name, tg)
   pm = ckpt_preimage_modes(store, envir, snap, pred, lim)
   cap = ckpt_capture_how(snap$bytes, pred, pm, lim)

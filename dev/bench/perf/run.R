@@ -122,7 +122,7 @@ perf_count_bars = c(
   "no-tool catalog_build" = 0, "ten r catalog_build" = 0, "ten r registry_rec_state" = 0,
   "no-tool registry_get" = 830, "no-tool with_calendar_preserved" = 18,
   "no-tool Sys.getenv" = 1, "ten r Sys.getenv" = 41, "script Sys.getenv" = 5,
-  "continued Sys.getenv" = 0, "ten r risk_scan" = 30, "script risk_scan" = 4,
+  "continued Sys.getenv" = 0, "ten r risk_scan" = 20, "script risk_scan" = 2,
   "script risk_table" = 80, "script path_norm" = 460, "script Sys.info" = 320,
   "continued env_snap_size" = 1, "continued usage_row_canonical" = 3,
   "ten r prompt_decl_json" = 40)
