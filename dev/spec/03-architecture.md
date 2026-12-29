@@ -528,7 +528,7 @@ redacted, encrypted reasoning, parallel tools, overload, truncation), `fixtures/
 | `dev/release/catalog-snapshot.R`, `dev/release/catalog-reviewed.json` | builds `inst/extdata/models.json.gz` from models.dev with the reviewed corrections (D-394) | P36 |
 | `dev/bench/tokens/run.R` and the NS-2/NS-3 golden transcripts | the token ratchet runner, from M1 [IC-73] | P07 (fixtures added by P10, P13, P15, P18, P19, P22, P23) |
 | `dev/bench/tokens/` (other fixtures, `live.R`), `dev/bench/polyglot/`, `dev/bench/shiny-html/`, `dev/bench/cache-sim/`, `dev/bench/perf/` | token-efficiency and performance benchmark suite (§12.6) | P24 |
-| `vignettes/*.Rmd.orig -> *.Rmd` | precomputed: getting-started, system-one, script-as-history, extending-gptr, token-efficiency | P25 |
+| `vignettes/*.Rmd.orig -> *.Rmd` | precomputed: getting-started, system-one, script-as-history, extending-gptr | P25 |
 | `README.Rmd`, `README.md`, `NEWS.md`, `cran-comments.md`, `_pkgdown.yml` | release documentation | P25 |
 
 ---

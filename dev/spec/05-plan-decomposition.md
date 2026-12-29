@@ -1302,7 +1302,7 @@ transcripts check the requirements end to end. INFRA-01..28 map to plans and tes
 - **Goal.** gptr 1.0.0 on CRAN.
 - **Scope.** Roxygen documentation review for all 63 exports (`@return`, offline examples, "Security
   considerations" and data-egress help pages); precomputed vignettes from `.Rmd.orig` (getting-started,
-  system-one, script-as-history, extending-gptr, token-efficiency); `README.Rmd`/`README.md`; `NEWS.md` with a
+  system-one, script-as-history, extending-gptr); `README.Rmd`/`README.md`; `NEWS.md` with a
   "Breaking changes" section for the removal of `get_response()` and `dataframe_to_text()` (S-7, no shims);
   `cran-comments.md` citing the consent design and precedents and recording
   `tools::package_dependencies("gptr", reverse = TRUE, which = "all")` run on submission day; `_pkgdown.yml`;
