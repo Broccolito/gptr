@@ -11755,11 +11755,15 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Tests: test-eval-guard, test-eval-core.
 
 ## D-437 - gptr_setup(): one call sets up any provider (2026-12-28)
-- Rule: `gptr_setup()` (`auth-setup.R`, export 67) asks for or takes consent, address, key and default
-  model, in that order, for every provider, the CLIs included. `/setup` calls it. A key is text or the
-  path of a file: a `.env` value of one of the provider's variables, else the one line of a file
-  without assignments. A line whose name part is over 64 characters is no assignment, so a base64 key
-  with `=` padding is read. From model code only `provider` may be given, and a person must be present.
+- Rule: `gptr_setup()` (`auth-setup.R`, export 67) asks for or takes address, consent, key and default
+  model, in that order, for every provider, the CLIs included, so the consent names the address that is
+  used. `/setup` calls it. A key is text or the path of a file: a `.env` value of one of the provider's
+  variables, else the one line of a file without assignments. A line whose name part is over 64
+  characters is no assignment, so a base64 key with `=` padding is read.
+- A call that stops before the key is stored (consent declined, cancelled, key refused, error) puts back
+  the address and the key there were.
+- From model code only `provider` may be given, and a person must be present. This holds for
+  `gptr_setup()`; in `yolo` mode model code can write the same settings with `gptr_config()`, as before.
 - Contract-visible: 04 `gptr_setup()`; message class `setup`; `TRUE` carries `model` when a chat model
   was saved, which `/setup` reads to switch the open session.
 - Tests: test-auth-setup, test-console-commands, test-console-repl (no key in the session file, the

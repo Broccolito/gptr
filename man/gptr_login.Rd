@@ -50,10 +50,11 @@ key is read from a file whose path you give, and an MCP login is refused: log in
 with a remembering \code{scope}.
 An MCP prompt shows the destination and storage before entry. For key entry, leave it blank
 (in a terminal, Ctrl-D counts as blank) or type \verb{/skip} to skip; type \verb{/cancel}, dismiss or
-interrupt (Ctrl-C) it to cancel. An MCP server's OAuth login first offers Skip and Cancel.
-Secret answers are not returned to the model.
+interrupt (Ctrl-C) it to cancel. A blank keeps the key a provider already has. An MCP server's
+OAuth login first offers Skip and Cancel. Secret answers are not returned to the model.
 \code{scope = "session"} keeps credentials in this R process until logout or exit; it does not
-export an environment variable or create a credential file.
+export an environment variable or create a credential file. Your consent that prompts may go to a
+provider is remembered in your settings whatever the scope.
 The default \code{scope = "user"} remembers credentials in \code{auth.json} (mode 0600 on Unix; on
 Windows, protected by your user profile's access control list), or its existing keyring
 reference. \code{scope = "keyring"} explicitly uses the native OS credential backend through the

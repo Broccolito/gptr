@@ -1336,7 +1336,7 @@ gptr_setup(provider = NULL, key = NULL, url = NULL, ack = FALSE, check = TRUE,
            scope = c("user", "session", "keyring"))
 ```
 
-Sets up one provider in one call (D-437), in this order: consent, address (`compat$base_url_label`), key, check (the
+Sets up one provider in one call (D-437), in this order: address (`compat$base_url_label`), consent, key, check (the
 provider's model list), default model. What is not given is asked by `label` when a person can answer
 (`gptr_can_prompt()` and `has_ui()`), else `gptr_error_noninteractive` names it; missing consent is `gptr_error_egress`.
 `provider`: a provider id or alias, or a model reference (`"openai/gpt-6.2-sol"`, `"jev"`, `"emulate:<ref>"`), which
@@ -1347,12 +1347,14 @@ resolves to nothing does when a person is present. A chat model saved as the def
 catalog nor the server states is asked about, without a person `TRUE`, and declared in `providers.<id>.models` (D-446).
 When a project, option or session setting comes before the default saved, one line names it and its model. `key`: the
 key, or the path of a file with one key of that provider, as a `.env` value or alone; a UI without hidden input takes
-only a path. `url` fills the provider's address template and is saved as `providers.<id>.base_url`. A key the check
-answers with 401 or 403 is not stored; a new key comes before every other one in this session (D-438). The CLI providers
-use their own sign-in. From model code only `provider` may be given (`gptr_error_permission`), the call is a `control`
-action, and a person must be present. Returns `invisible(TRUE)`, with the attribute `model` when a chat model was saved,
-or `invisible(FALSE)` with `status` `"skipped"` or `"cancelled"`. `/setup [provider or model]` calls it at `peter>`, and
-the open session goes on with the chat model saved.
+only a path. `url` (an address, or a region) fills the provider's address template and is saved as
+`providers.<id>.base_url`; a call that is refused, declined or cancelled puts the address back. A typed `/skip` is a
+blank; `/cancel` or an interrupt cancels. A key the check answers with 401 or 403 is not stored; a new key comes before
+every other one in this session (D-438). The CLI providers use their own sign-in. From model code only `provider` may be
+given (`gptr_error_permission`), the call is a `control` action, and a person must be present. Returns
+`invisible(TRUE)`, with the attribute `model` when a chat model was saved, or `invisible(FALSE)` with `status`
+`"skipped"` or `"cancelled"`. `/setup [provider or model]` calls it at `peter>`, and the open session goes on with the
+chat model saved.
 Conditions: `invalid_argument`, `noninteractive`, `egress`, `permission`, `provider` (key refused), `unknown_model`,
 `not_available`, `cli_missing`, `missing_package`. Emits `secret_registered`.
 
@@ -1372,8 +1374,8 @@ gptr_logout(provider)
 (PKCE S256, loopback callback when httpuv/later are installed, hidden paste fallback otherwise or
 inside a nested pump or served tool, where loopback callbacks cannot run safely) for providers and MCP
 servers that support it, else masked key entry (`rstudioapi::askForPassword()` when available, else a no-echo
-console read). For a model provider it is `gptr_setup()` without the check and the model (D-440): consent, a missing
-address, then the browser or the key. MCP login refuses a UI that cannot hide input, and its prompt shows the actual
+console read). For a model provider it is `gptr_setup()` without the check and the model (D-440): a missing address,
+consent, then the browser or the key. MCP login refuses a UI that cannot hide input, and its prompt shows the actual
 destination and storage; entry authorizes them. `scope = "session"` holds metadata and vault handles for this R
 process only, with no credential file or global environment export. `"user"` preserves the default
 credential store (`auth.json`, 0600, or an existing keyring reference); `"keyring"` explicitly stores

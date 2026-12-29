@@ -443,7 +443,7 @@ declares, if any.
 | `mcp-namespace.R` | L4 | `peter$mcp$<server>$<tool>()`, budgeted signature catalog, lazy connect | mcp | P18 |
 | `mcp-server.R` | L4 | MCP dispatcher over the session's tools; claude `sdk` transport; loopback HTTP; `gptr_mcp_serve()` | - | P18 |
 | `auth-oauth.R` | L0 | PKCE S256, loopback or paste callback, locked refresh; `gptr_login()`, `gptr_logout()` | - | P18 |
-| `auth-setup.R` | L6 | `gptr_setup()`: consent, address, key, check and default model of one provider (D-437) | - | P08 |
+| `auth-setup.R` | L6 | `gptr_setup()`: address, consent, key, check and default model of one provider (D-437) | - | P08 |
 | `subagent-backends.R` | L4 | backends `inline`, `worker` (Rscript/processx), `cli`; limits; `auto` rule | subagents | P19 |
 | `subagent-team.R` | L4 | teams (`agents =`), fan-out (`parallel =`, through the internal `gptr_map()`), `gptr_parallel()` | - | P19 |
 | `subagent-worker.R` | L4 | `worker_main()` run inside fixed Rscript/processx children (JSONL events out, answers in) | - | P19 |

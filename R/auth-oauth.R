@@ -643,12 +643,12 @@ oauth_need_hidden = function() {
   ui
 }
 
-#' One answer read through the UI (P11: rstudioapi::askForPassword() or a no-echo read) without
+#' One answer read through the UI (a secret: rstudioapi::askForPassword() or a no-echo read) without
 #' its blanks: "" for a blank or /skip, NA for /cancel, a dismissal or an interrupt. These commands,
 #' in any case, are never stored as a credential.
 #' @noRd
-oauth_read = function(ui, what, secret = TRUE) {
-  v = tryCatch(ui$input(what, secret = secret), error = function(e) {
+oauth_read = function(ui, what, secret = TRUE, default = "") {
+  v = tryCatch(ui$input(what, default = default, secret = secret), error = function(e) {
     gptr_abort("Credential input failed; no credential was stored.", "not_available",
                member = "credential input", provided_by = "UI backend")
   }, interrupt = function(e) NA_character_)
@@ -693,13 +693,14 @@ oauth_login_prompt = function(what, destination, key, scope, entry = TRUE) {
             "\nContinuing authorizes this destination and storage.")
 }
 
-#' A safe, distinguishable result for an unfinished login, said to the person and the model
+#' A safe, distinguishable result for an unfinished login, said to the person and the model; a NULL
+#' `label` is a provider that takes no credential
 #' @noRd
 oauth_login_incomplete = function(value, key, label = key) {
   status = if (is.na(value)) "cancelled" else "skipped"
   gptr_inform(paste0(if (is.na(value)) "Cancelled" else "Skipped",
-                     ": no credential was stored for ", label, "."), "login", key = key,
-              status = status)
+                     if (!is.null(label)) paste0(": no credential was stored for ", label), "."),
+              "login", key = key, status = status)
   invisible(structure(FALSE, status = status))
 }
 
@@ -753,10 +754,11 @@ oauth_login_store = function(key, rec, scope) {
 #' with a remembering `scope`.
 #' An MCP prompt shows the destination and storage before entry. For key entry, leave it blank
 #' (in a terminal, Ctrl-D counts as blank) or type `/skip` to skip; type `/cancel`, dismiss or
-#' interrupt (Ctrl-C) it to cancel. An MCP server's OAuth login first offers Skip and Cancel.
-#' Secret answers are not returned to the model.
+#' interrupt (Ctrl-C) it to cancel. A blank keeps the key a provider already has. An MCP server's
+#' OAuth login first offers Skip and Cancel. Secret answers are not returned to the model.
 #' `scope = "session"` keeps credentials in this R process until logout or exit; it does not
-#' export an environment variable or create a credential file.
+#' export an environment variable or create a credential file. Your consent that prompts may go to a
+#' provider is remembered in your settings whatever the scope.
 #' The default `scope = "user"` remembers credentials in `auth.json` (mode 0600 on Unix; on
 #' Windows, protected by your user profile's access control list), or its existing keyring
 #' reference. `scope = "keyring"` explicitly uses the native OS credential backend through the

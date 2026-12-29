@@ -682,17 +682,68 @@ test_that("an address fills the template, is asked for by its label and binds th
   expect_identical(settings_read("user")$providers$bedrock$base_url,
                    "https://bedrock-runtime.eu-west-1.amazonaws.com/openai/v1")
   # blank keeps the region there is
-  ui = local_setup(list("", key, ""))
-  expect_true(gptr_setup("bedrock"))
-  expect_identical(ui$log$prompt[[1L]], "AWS region")
-  expect_null(settings_read("user")$providers)
+  for (blank in c("", "/skip")) {
+    ui = local_setup(list(blank, key, ""))
+    expect_true(gptr_setup("bedrock"))
+    expect_identical(ui$log$prompt[[1L]], "AWS region")
+    expect_null(settings_read("user")$providers)
+  }
   # any HTTP provider takes an address, a command-line tool none
   expect_true(gptr_setup("openai", key = key, url = "https://proxy.example/v1", ack = TRUE))
   expect_identical(auth_store_get("openai")$resource, "https://proxy.example/v1")
   expect_error(gptr_setup("openai", url = "lab.example"), "Not a valid address", fixed = TRUE)
   expect_error(gptr_setup("azure", url = "lab"), "Not a valid Azure OpenAI endpoint", fixed = TRUE)
+  expect_error(gptr_setup("bedrock", url = "ABSKpastedKey", ack = TRUE), "Not a valid AWS region.",
+               fixed = TRUE)
   expect_error(gptr_setup("codex", url = "https://x.example"), "Codex takes no address",
                fixed = TRUE)
+})
+
+test_that("the region is asked with its default, before the consent that names it", {
+  ui = local_setup(yes = FALSE)
+  shown = NULL
+  typed = "eu-west-1"
+  pick = ui_scripted_spec(ui)
+  pick$input = function(prompt, default = "", secret = FALSE) {
+    shown <<- c(shown, default)
+    typed
+  }
+  withr::local_options(gptr.ui = pick)
+  expect_identical(attr(gptr_setup("bedrock"), "status"), "cancelled")
+  expect_identical(shown, "us-east-1")
+  expect_length(ui$asked, 1L)
+  expect_match(ui$asked, "https://bedrock-runtime.eu-west-1.amazonaws.com", fixed = TRUE)
+  expect_identical(provider_base_url(provider_get("bedrock")),
+                   "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1")
+  withr::local_envvar(AWS_REGION = "eu-north-1", AZURE_OPENAI_ENDPOINT = "https://lab.example/")
+  gptr_setup("bedrock")
+  typed = NA_character_
+  gptr_setup("azure")
+  expect_identical(shown[2:3], c("eu-north-1", "https://lab.example"))
+})
+
+test_that("/cancel, /skip and an interrupt at an address or a model name save nothing", {
+  key = paste0("command-canary-", strrep("c", 24))
+  status = function(id, ...) {
+    ui = local_setup(list(...), .env = parent.frame())
+    res = gptr_setup(id)
+    expect_null(settings_read("user")$providers)
+    expect_null(settings_read("user")$model)
+    attr(res, "status")
+  }
+  for (id in c("bedrock", "azure", "vllm")) expect_identical(status(id, "/cancel"), "cancelled")
+  expect_identical(status("azure", " /Skip "), "skipped")
+  for (name in c("/cancel", "/skip")) {
+    expect_null(status("groq", key, name))
+    expect_identical(setup_key_value("groq"), key)
+  }
+  ui = local_setup()
+  pick = ui_scripted_spec(ui)
+  pick$input = function(...) signalCondition(structure(class = c("interrupt", "condition"), list()))
+  withr::local_options(gptr.ui = pick)
+  expect_identical(attr(gptr_setup("azure"), "status"), "cancelled")
+  withr::local_envvar(GROQ_API_KEY = key)
+  expect_null(setup_choose(setup_target("groq"), NULL, FALSE))
 })
 
 test_that("a server that is not on this machine is asked about once its address is known", {
@@ -728,6 +779,25 @@ test_that("a refused key is not saved and the one before it stays", {
   withr::local_options(gptr.interactive = FALSE)
   expect_error(gptr_setup("openai", ack = TRUE), "OpenAI refused the key (HTTP 403).",
                fixed = TRUE)
+})
+
+test_that("a call that does not finish leaves the address as it was", {
+  good = paste0("good-canary-", strrep("g", 24))
+  ui = local_setup(list("/cancel"), error = "HTTP 401")
+  auth_store_set("groq", list(type = "api_key", key = good,
+                              endpoint_hash = hash_sha256("https://api.groq.com/openai/v1")))
+  set = function(...) gptr_setup("groq", url = "https://proxy.example/v1", ...)
+  expect_error(set(key = "bad-canary-123456", ack = TRUE), "The key was not saved.", fixed = TRUE)
+  expect_identical(setup_key_value("groq"), good)
+  gptr_config(providers = list(groq = list(base_url = "https://old.example/v1", enabled = TRUE)),
+              .scope = "user")
+  before = settings_read("user")$providers
+  expect_error(set(key = "bad-canary-123456", ack = TRUE), class = "gptr_error_provider")
+  expect_identical(settings_read("user")$providers, before)
+  expect_identical(attr(set(), "status"), "cancelled")
+  expect_identical(settings_read("user")$providers, before)
+  expect_error(set(key = "", ack = TRUE), "is empty", fixed = TRUE)
+  expect_identical(settings_read("user")$providers, before)
 })
 
 test_that("the messages after storing tell what was checked", {
@@ -933,6 +1003,10 @@ test_that("a command-line tool is set up when signed in; else its command is nam
   withr::local_options(gptr.interactive = FALSE)
   expect_identical(utils::capture.output(gptr_setup("codex", ack = TRUE)),
                    "Not checked (sign-in status unknown).")
+  # it has no key to speak of
+  local_setup(yes = FALSE)
+  withr::local_options(gptr.quiet = FALSE)
+  expect_identical(utils::capture.output(gptr_setup("claude-cli")), "Cancelled.")
 })
 
 test_that("without arguments it shows what is set up and offers the providers, ready ones first", {

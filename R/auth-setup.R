@@ -1,4 +1,4 @@
-# gptr_setup() (D-437): consent, address, key, check and default model of one provider in one call.
+# gptr_setup() (D-437): address, consent, key, check and default model of one provider in one call.
 # setup_provider() does the work for gptr_setup() and for the provider branch of gptr_login();
 # each of them keeps its own ext_control_guard().
 
@@ -14,7 +14,10 @@
 #' Without arguments it shows what is set up and lets you choose a provider. At the prompt for a
 #' key, type the key, which is hidden, or the path of a file that holds it: a file with the key
 #' alone, or a `.env` file. Where a front end cannot hide typing, only a path is accepted. The new
-#' key is used at once, before one from the environment.
+#' key is used at once, before one from the environment, until this R session ends; in later
+#' sessions one from the environment comes first. Each provider has a key of its own, so Jev on
+#' OpenRouter asks for the OpenRouter key again. A blank answer skips a question or keeps what is
+#' there, and `/cancel` stops.
 #'
 #' A script gives the answers as arguments. A key written in code stays in the script and in R's
 #' history, so give the path of a file or `Sys.getenv("NAME")` instead. When a model's code calls
@@ -162,8 +165,9 @@ setup_target = function(x) {
        ask = key == "model" && !grepl("/", x, fixed = TRUE))
 }
 
-#' Consent, address, key and check of provider `p`: TRUE with the listed model `ids`, or FALSE with
-#' a `status`. With a `model` named, only what is missing is asked for.
+#' Address, consent, key and check of provider `p`: TRUE with the listed model `ids`, or FALSE with
+#' a `status`. With a `model` named, only what is missing is asked for. A call that does not finish
+#' leaves the address and the key as they were.
 #' @noRd
 setup_provider = function(p, key = NULL, url = NULL, ack = FALSE, check = TRUE, scope = "user",
                           model = NULL, method = "auto") {
@@ -171,30 +175,36 @@ setup_provider = function(p, key = NULL, url = NULL, ack = FALSE, check = TRUE, 
   person = setup_person()
   vars = setup_vars(p)
   optional = is.function(p$auth)
-  unfinished = function(value) oauth_login_incomplete(value, id, p$label)
+  unfinished = function(value) oauth_login_incomplete(value, id, if (length(vars)) p$label)
   if (!is.null(key) && !length(vars)) setup_abort("key", paste(p$label, "needs no key."))
   if (identical(scope, "keyring")) auth_need_os_keyring()
-  if (!is.null(url)) setup_url(p, url)
-  consent = function() {
-    if (ack && !isTRUE(egress_state(p)$exempt)) egress_record(id)
-    tryCatch(egress_check(id, p), gptr_error_egress = function(e) {
-      if (isTRUE(e$declined)) FALSE else stop(e)
-    })
-  }
-  if (!consent()) return(unfinished(NA_character_))
+  st = secrets_state()
+  old_key = st$auth[[id]]
+  saved_url = function() settings_read("user")$providers[[id]]$base_url
+  old_url = saved_url()
+  done = FALSE
+  on.exit(if (!done) {
+    st$auth[[id]] = old_key
+    if (!identical(saved_url(), old_url)) setup_url_save(id, old_url)
+  }, add = TRUE)
 
+  if (!is.null(url)) setup_url(p, url)
   base = provider_base_url(p)
   ask = person && is.null(model)
   address = p$compat$base_url_label
   if (is.null(url) && person && (ask && !is.null(address) || is.null(base) && provider_http(p))) {
-    answer = trimws(oauth_ui()$input(address %||% paste(p$label, "address"),
-                                     default = base %||% ""))
+    # the default is what a person types: a region, not the address that the template makes of it
+    around = strsplit(p$compat$base_url_template %||% "", "{value}", fixed = TRUE)[[1L]]
+    typed = sub(paste0("^", paste(re_escape(around), collapse = "(.+)"), "$"), "\\1", base %||% "")
+    answer = oauth_read(oauth_ui(), address %||% paste(p$label, "address"), FALSE, typed)
     if (is.na(answer) || !nzchar(answer) && is.null(base)) return(unfinished(answer))
-    if (nzchar(answer) && !identical(answer, base)) {
-      setup_url(p, answer)
-      if (!consent()) return(unfinished(NA_character_))
-    }
+    if (nzchar(answer)) setup_url(p, answer)
   }
+  if (ack && !isTRUE(egress_state(p)$exempt)) egress_record(id)
+  ok = tryCatch(egress_check(id, p), gptr_error_egress = function(e) {
+    if (isTRUE(e$declined)) FALSE else stop(e)
+  })
+  if (!ok) return(unfinished(NA_character_))
 
   has_key = length(vars) > 0L &&
     !is.null(tryCatch(provider_credential(p, register = FALSE), gptr_error = function(e) NULL))
@@ -213,10 +223,6 @@ setup_provider = function(p, key = NULL, url = NULL, ack = FALSE, check = TRUE, 
     dest = provider_base_url(p)
     rec$resource = url_for_log(dest)
     rec$endpoint_hash = hash_sha256(dest)
-    st = secrets_state()
-    old = st$auth[[id]]
-    stored = FALSE
-    on.exit(if (!stored) st$auth[[id]] = old, add = TRUE)
     auth_store_set(id, rec, "session")
   }
   found = if (check) setup_check(p, model)
@@ -234,11 +240,11 @@ setup_provider = function(p, key = NULL, url = NULL, ack = FALSE, check = TRUE, 
   }
   if (!is.null(rec)) {
     oauth_login_store(id, rec, scope)
-    stored = TRUE
     # a key that gptr_env() loaded comes before the store, so this session keeps the new one
     used = provider_credential(p)$fp
     if (!identical(used, substr(hash_sha256(rec$key), 1L, 6L))) auth_store_set(id, rec, "session")
   }
+  done = TRUE
   if (!is.null(found)) {
     gptr_inform(if (is.null(found$error)) "Ready." else
       paste0("Not checked (", found$error, ")."), "setup")
@@ -260,17 +266,21 @@ setup_need = function(p, model, need_key) {
              "noninteractive", what = "gptr_setup()", questions = NULL)
 }
 
-#' Save the address of provider `p`, filled into its template
+#' Save the address of provider `p`, filled into its template: a full address, or a region
 #' @noRd
 setup_url = function(p, url) {
   if (!provider_http(p)) setup_abort("url", paste(p$label, "takes no address."))
-  full = sub("/+$", "", provider_url_fill(sub("/+$", "", trimws(url)), p$compat))
-  if (is.na(url_origin(full))) {
+  url = sub("/+$", "", trimws(url))
+  full = sub("/+$", "", provider_url_fill(url, p$compat))
+  if (!grepl("^(https?://.*|[a-z0-9-]+)$", url) || is.na(url_origin(full))) {
     setup_abort("url", paste0("Not a valid ", p$compat$base_url_label %||% "address", "."))
   }
-  if (!identical(full, provider_base_url(p))) {
-    settings_user_merge(list(providers = stats::setNames(list(list(base_url = full)), p$id)))
-  }
+  if (!identical(full, provider_base_url(p))) setup_url_save(p$id, full)
+}
+
+#' @noRd
+setup_url_save = function(id, url) {
+  settings_user_merge(list(providers = stats::setNames(list(list(base_url = url)), id)))
 }
 
 # an answer or argument with this start is a path, never a key
@@ -437,8 +447,8 @@ setup_choose = function(target, ids, deployment) {
                              default = length(ids) + 1L)
     return(if (isTRUE(pick <= length(ids))) ref(ids[[pick]]))
   }
-  name = oauth_ui()$input(paste(if (deployment) "Deployment name" else "Model name",
-                                "(blank skips)"))
-  name = sub(paste0("^", p$id, "/"), "", trimws(name))
+  name = oauth_read(oauth_ui(), paste(if (deployment) "Deployment name" else "Model name",
+                                      "(blank skips)"), secret = FALSE)
+  name = sub(paste0("^", p$id, "/"), "", name)
   if (!is.na(name) && nzchar(name)) ref(name)
 }
