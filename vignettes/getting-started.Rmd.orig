@@ -203,9 +203,9 @@ gptr_config(egress = utils::modifyList(gptr_config()$egress, list(openai = "ack"
 ```
 
 Offline scripted providers and local loopback routes need no acknowledgment, with Ollama
-exempt only while local-only inference is on. For persistent storage, call
-`gptr_init("/path/to/project")` to create a `.gptr/` workspace and review its separate trust
-decision. Without a project workspace, session storage is temporary. Defaults and storage
+exempt only while local-only inference is on. Before the first run in a project, gptr asks whether
+to keep its sessions in a `.gptr/` folder. In a script, where nobody can answer, create it with
+`gptr_init("/path/to/project")`. Without it, sessions last until R exits. Defaults and storage
 policy are covered in [Configuration](configuration.html).
 
 ## Where to go next

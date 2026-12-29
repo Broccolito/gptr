@@ -102,7 +102,7 @@ peter$app("survey-view", data = "survey", title = "Survey", launch = TRUE)
 ```
 
 `data` names the objects the app uses. Each `peter$app()` call saves a new version with a copy of
-them, so choose only what the app needs. Without `gptr_init()`, artifacts are deleted when R exits.
+them, so choose only what the app needs. Without a `.gptr/` folder, artifacts are deleted when R exits.
 For a static page, write `page.html` in the same folder and pass `kind = "html"`.
 
 ![Each call saves a version, and the app runs in its own R

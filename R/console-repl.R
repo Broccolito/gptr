@@ -1240,6 +1240,7 @@ repl_main = function(rs) {
     on.exit(options(old), add = TRUE)
   }
   if (!repl_setup(rs)) return(invisible(NULL))
+  if (!rs$stdin) workspace_ask()
   if (!rs$stdin && console_class() == "T") repl_background(rs$reader)
   repl_banner(rs)
   # gptr's warnings show at once through the console's writer, the live row cleared: R would hold

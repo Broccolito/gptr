@@ -144,16 +144,19 @@ skip_if_sigint_ignored = function() {
 # everything shown and `seen(x)` counts `x` in it; `interrupt()` sends SIGINT, as a terminal's
 # Ctrl-C does where isig is on (the pty is not the child's controlling terminal, so `\003` is not),
 # and `ctrl_c()` sends it to the child's process group, its stty runs too, as that Ctrl-C reaches
-# the terminal's foreground group. The child dies with the test.
+# the terminal's foreground group. The child dies with the test. Its project has a `.gptr/`, so gptr
+# does not ask for one.
 local_pty_r = function(child, term = "xterm-256color", echo = TRUE, .env = parent.frame()) {
   dir = withr::local_tempdir("gptr-pty-", .local_envir = .env)
+  dir.create(file.path(dir, ".gptr"))
   script = file.path(dir, "child.R")
   writeLines(c(tracemem_loader(), child, "cat('CHILD DONE\\n')"), script)
   # an absolute path, so R CMD check's dummy `R` on PATH is never used (IC-60)
   p = processx::process$new(
     file.path(R.home("bin"), "R"), c("--vanilla", "--quiet"), pty = TRUE,
     pty_options = list(echo = echo, rows = 24L, cols = 80L), wd = dir,
-    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep), TERM = term),
+    env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep), TERM = term,
+            GPTR_PROJECT_ROOT = dir),
     cleanup = TRUE
   )
   # a pty child exits only once its output is read: p$kill() would wait for it forever

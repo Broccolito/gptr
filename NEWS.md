@@ -1,5 +1,12 @@
 # gptr 1.5.0
 
+## Sessions
+
+* Before the first run in a project, gptr asks once whether to keep its sessions in `.gptr/`, and
+  Enter means yes. In the home folder, or when nobody can answer, sessions still last until R exits.
+  In a package source the same yes adds `.gptr/` to `.Rbuildignore`, and `gptr_init()` adds that
+  line too.
+
 ## Improvement loops
 
 * `peter(until =)` turns the R Markdown, Quarto or Jupyter chunk that holds the call, or the end

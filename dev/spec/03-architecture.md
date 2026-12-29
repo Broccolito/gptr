@@ -764,8 +764,9 @@ gptr_scrub(paths = NULL, dry_run = TRUE, error = FALSE)
 
 `gptr_init()` has no default path: a missing `path` asks "Create .gptr/ in <root>?" when a human is present
 and errors otherwise [13 §2.3-2.4]; it writes `.gptr/` (vignette.Rmd template, settings.json, `.gitignore`,
-`skills/`, `agents/`, `prompts/`) and *offers* (never silently writes) `^\.gptr$` for `.Rbuildignore` in a
-package source. Creating `.gptr/` is consent to write there; it is not trust (`gptr_trust()` records trust
+`skills/`, `agents/`, `prompts/`) and, in a package source, adds `^\.gptr$` to `.Rbuildignore` and says so.
+Before the first run in a project without `.gptr/`, a present person is asked once whether to keep its sessions
+there; yes creates the folder with `.gitignore` only (D-451). Creating `.gptr/` is consent to write there; it is not trust (`gptr_trust()` records trust
 separately, §6.10). `gptr_config(model = sonnet, mode = manual)` takes bare identifiers; `.scope = NULL` means
 the project when a workspace exists (NS-9's "project defaults"), else this session; project scope may only
 tighten security settings. `gptr_scrub()` audits persisted files for secrets registered too late and, with

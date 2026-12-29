@@ -1112,6 +1112,7 @@ gateway_run = function(call, s = NULL) {
   })
   if (!first) gateway_continue_session(call, s, cur, checked$ref, tools)
   if (is.null(cur)) last_set(s)
+  if (first && is.null(cur)) workspace_ask()
   input = gateway_input(call, s, first, nested, checked)
   if (is.null(input)) return(invisible(s))
   ropts = gateway_run_opts(call, s, cur)

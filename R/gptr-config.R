@@ -1580,33 +1580,67 @@ init_settings = function(root, dest) {
   })
 }
 
-#' Offers `^\.gptr$` for .Rbuildignore in a package source; never writes it silently (13 2.3)
+#' Does a package source at `root` lack the `.Rbuildignore` line that keeps `.gptr/` out of its
+#' build?
 #' @noRd
-init_rbuildignore = function(dir) {
-  desc = file.path(dir, "DESCRIPTION")
-  if (!file.exists(desc)) return(invisible(FALSE))
-  if (!any(grepl("^Package:", readLines(desc, warn = FALSE, encoding = "UTF-8")))) {
-    return(invisible(FALSE))
+workspace_in_build = function(root) {
+  lines = function(name) {
+    f = file.path(root, name)
+    if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8")
   }
-  rb = file.path(dir, ".Rbuildignore")
-  lines = if (file.exists(rb)) readLines(rb, warn = FALSE, encoding = "UTF-8") else character()
-  line = "^\\.gptr$"
-  if (line %in% trimws(lines)) return(invisible(FALSE))
-  ask = paste0("Add ", line, " to .Rbuildignore?")
-  if (gptr_can_prompt() && isTRUE(gptr_confirm(ask))) {
-    write_atomic(rb, c(lines, line))
-    return(invisible(TRUE))
+  any(startsWith(as.character(lines("DESCRIPTION")), "Package:")) &&
+    !"^\\.gptr$" %in% trimws(lines(".Rbuildignore"))
+}
+
+#' Creates `.gptr/` in `root`, with its `.gitignore` and a package source's `.Rbuildignore` line
+#' @return The normalised path of `.gptr/`.
+#' @noRd
+workspace_create = function(root, gitignore = TRUE) {
+  ws = file.path(root, ".gptr")
+  if (file.exists(ws) && !dir.exists(ws)) {
+    gptr_abort(paste0(ws, " exists and is not a directory."), "workspace", path = ws)
   }
-  gptr_inform(paste0("This is a package source: add the line ", line, " to ", rb,
-                     " so that R CMD build skips the workspace."), "notice")
-  invisible(FALSE)
+  if (!dir.exists(ws) && !dir.create(ws, showWarnings = FALSE)) {
+    gptr_abort(paste0("Could not create ", ws, "."), "workspace", path = ws)
+  }
+  if (gitignore) template_copy("gitignore", file.path(ws, ".gitignore"))
+  if (workspace_in_build(root)) {
+    rb = file.path(root, ".Rbuildignore")
+    write_atomic(rb, c(if (file.exists(rb)) readLines(rb, warn = FALSE, encoding = "UTF-8"),
+                       "^\\.gptr$"))
+    gptr_inform("Added ^\\.gptr$ to .Rbuildignore, so R CMD build skips .gptr/.", "notice")
+  }
+  path_norm(ws)
+}
+
+#' Asks once per project whether its sessions are kept in `.gptr/`, before the first run (D-451):
+#' never without a person, in the home folder, at a file system root or in tempdir(); a no is
+#' remembered in the user-level project file
+#' @noRd
+workspace_ask = function() {
+  root = project_root()
+  if (!gptr_can_prompt() || !is.null(workspace_dir()) || identical(dirname(root), root) ||
+      identical(path_key(root), path_key(user_home())) || path_inside(root, tempdir()) ||
+      isFALSE(settings_read("user_project")$workspace)) return(invisible(NULL))
+  question = paste0("Keep this project's sessions (prompts, code, output) in .gptr/",
+                    if (workspace_in_build(root)) " and add it to .Rbuildignore", "?")
+  if (gptr_confirm(question, default = TRUE)) {
+    workspace_create(root)
+  } else {
+    settings_write("user_project", list(workspace = FALSE))
+  }
+  invisible(NULL)
 }
 
 #' Create the project workspace `.gptr/`
 #'
 #' Creates `.gptr/` with `settings.json`, `skills/`, `agents/`, `prompts/`, the project-instructions
-#' file `vignette.Rmd` and `.gitignore`. Existing files are never overwritten. gptr then asks
-#' whether to trust the project (see [gptr_trust()]).
+#' file `vignette.Rmd` and `.gitignore`. Existing files are never overwritten. A package source
+#' also gets the line `^\.gptr$` in `.Rbuildignore`. gptr then asks whether to trust the project
+#' (see [gptr_trust()]).
+#'
+#' You rarely need it to keep sessions: before the first run in a project, [peter()] asks whether to
+#' keep them in `.gptr/`, and creates the folder with its `.gitignore` when you agree.
 #'
 #' @param path The project directory (it must exist). Without it, gptr asks whether to use the
 #'   current project, and signals an error when nobody can answer.
@@ -1643,20 +1677,12 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
                arg = "path", expected = "an existing directory")
   }
   proj = path_norm(proj)
-  ws = file.path(proj, ".gptr")
-  if (file.exists(ws) && !dir.exists(ws)) {
-    gptr_abort(paste0(ws, " exists and is not a directory."), "workspace", path = ws)
-  }
-  if (!dir.exists(ws) && !dir.create(ws, showWarnings = FALSE)) {
-    gptr_abort(paste0("Could not create ", ws, "."), "workspace", path = ws)
-  }
+  ws = workspace_create(proj, gitignore)
   for (sub in c("skills", "agents", "prompts")) {
     dir.create(file.path(ws, sub), showWarnings = FALSE)
   }
   init_settings(proj, file.path(ws, "settings.json"))
   if (instructions) template_copy("vignette.Rmd", file.path(ws, "vignette.Rmd"))
-  if (gitignore) template_copy("gitignore", file.path(ws, ".gitignore"))
-  init_rbuildignore(proj)
   # `proj` itself: project_root() may return an IC-63 override, not the directory initialised
   held = trust_holds(proj)
   if (gptr_can_prompt() && !held$record && !held$live) {
@@ -1664,7 +1690,7 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
                                         "templates, agent files, extensions and MCP servers)?")))
     trust_store(proj, answer)
   }
-  invisible(path_norm(ws))
+  invisible(ws)
 }
 
 #' Security considerations

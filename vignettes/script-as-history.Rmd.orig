@@ -73,7 +73,8 @@ again.](figures/block-status.svg){alt="Diagram: the replay status of three recor
   that depends on it.
 - `source()` and `Rscript` run the old code of a stale block, or of any block under `"live"`, with
   a warning. Use `gptr_source()` to update it.
-- Run `gptr_init(".")` once so that the agent's answers (`$text`) also replay in a new R session.
+- The agent's answers (`$text`) also replay in a new R session when the project has a `.gptr/` folder
+  (say yes when gptr asks, or run `gptr_init(".")`).
 
 ## R Markdown, Quarto and Jupyter
 

@@ -1236,12 +1236,18 @@ gptr_init(path, instructions = TRUE, gitignore = TRUE)
 
 Returns `invisible(<absolute path of .gptr>)`. Creates `.gptr/`, `settings.json` (from
 `inst/templates/settings.json`), `skills/`, `agents/`, `prompts/` (never overwrites existing files; idempotent).
-In a package source (a `DESCRIPTION` with `Package:`) whose `.Rbuildignore` lacks `^\.gptr$` it **offers** the line
-(interactive `gptr_confirm()`; otherwise one `notice` message naming the line); it never writes it silently
-[13 §2.3]. With a human present, unless the project's trust already holds (`trust_holds()`), it then asks a separate
+In a package source (a `DESCRIPTION` with `Package:`) whose `.Rbuildignore` lacks `^\.gptr$` it adds the line and
+says so in one `notice` (D-451). With a human present, unless the project's trust already holds (`trust_holds()`), it then asks a separate
 question `Trust this project (its settings, skills, prompt templates, agent files, extensions and MCP servers)? [y/N]`
 and records the answer with `gptr_trust()`; without a human nothing is trusted. Conditions: `noninteractive`,
 `workspace`, `invalid_argument`. Emits nothing.
+
+The folder question (D-451): before the first run of a top-level session, and before the first prompt of a console
+that does not read `.stdin`, gptr asks `Keep this project's sessions (prompts, code, output) in .gptr/?` through
+`gptr_confirm(default = TRUE)`; in a package source it ends `in .gptr/ and add it to .Rbuildignore?`. It is asked
+only when `gptr_can_prompt()` and there is no `.gptr/`, never in the home folder, at a file system root or in
+`tempdir()`. Yes creates `.gptr/` with `.gitignore` only; no is remembered as `workspace: false` in the user-level
+project file.
 
 ```r
 d = tempfile("proj"); dir.create(d)

@@ -11753,3 +11753,15 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   another name (`g = q`), not as any other value.
 - Amends: IC-67.
 - Tests: test-eval-guard, test-eval-core.
+
+## D-451 - The folder question (2026-12-28)
+- Rule: before the first run of a top-level session and before the first prompt of a console that
+  does not read `.stdin`, a present person is asked once per project whether its sessions are kept
+  in `.gptr/`; Enter is yes. Never in the home folder, at a file system root or in `tempdir()`. Yes
+  creates `.gptr/` with `.gitignore` only, no is remembered (`workspace: false`, user-level project
+  file). `workspace_create()` serves `gptr_init()` too, which adds a package source's
+  `.Rbuildignore` line for the folder it was given and says so, instead of a second question.
+- Amends: contract 6.2 (`gptr_init()` offered the line).
+- Not asked for a named team or fan-out that opens a project's first session.
+- Contract-visible: 04 section 6.2, 03 section 6.1.
+- Tests: test-gptr-config.
