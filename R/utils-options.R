@@ -701,6 +701,9 @@ s3_register = function(generic, class, method = NULL) {
 #'   Changing one from model code asks first, except in `yolo`.
 #' - `_R_CHECK_PACKAGE_NAME_`: set by `R CMD check`; model calls without a `replay` argument then
 #'   run in replay mode and never contact a model server.
+#' - `GPTR_WORKER` and `GPTR_SUBAGENT_DEPTH` (set by gptr in its child processes), `GPTR_MCP_TOKEN`
+#'   (the token in the Codex snippet of [gptr_mcp_serve()]) and `GPTR_LIVE_TESTS` (the package's
+#'   live tests) need no setting by you.
 #'
 #' @seealso [gptr_config()] for settings stored in files, [gptr_security] and [gptr_egress];
 #'   `vignette("configuration", package = "gptr")` for scope, precedence and grouped examples.

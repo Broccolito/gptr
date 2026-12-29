@@ -1671,9 +1671,9 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
 #' Security considerations
 #'
 #' gptr evaluates model-written R code in your own R session, with your files and your
-#' permissions. A permission gate asks before the riskiest actions. The gate is advisory and gptr
-#' is not a sandbox: run untrusted prompts or projects in a disposable container or virtual
-#' machine. [gptr_egress] covers what is sent to model providers.
+#' permissions. A permission gate asks before the riskiest actions. The gate is advisory. It is
+#' not a security boundary and gptr is not a sandbox, so run untrusted prompts or projects in a
+#' disposable container or virtual machine. [gptr_egress] covers what is sent to model providers.
 #'
 #' @section Permission modes:
 #'
@@ -1714,10 +1714,10 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
 #'
 #' @section Other processes:
 #' Workers, coaching runs, MCP servers, shell commands, Shiny artifacts and the `claude` and
-#' `codex` tools run as ordinary processes of your account, with your file permissions. On the
-#' `codex` route, Codex's own shell does not pass gptr's gate: it can read any file you can and, in
-#' `auto` and `yolo`, change files in the project. On R before 4.4, a crafted worker result file
-#' can run code in your session.
+#' `codex` tools run as ordinary processes of your account, with your file permissions. The worker
+#' backend is not an isolation boundary, and on R before 4.4 a crafted worker result file can run
+#' code in your session. On the `codex` route, Codex's own shell does not pass gptr's gate: it can
+#' read any file you can and, in `auto` and `yolo`, change files in the project.
 #'
 #' @section Untrusted content:
 #' Replies, tool results and file contents are treated as data. Until you trust a project with
@@ -1738,8 +1738,8 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
 #' @section Data at rest:
 #' gptr writes files only to paths you name, `.gptr/` once it exists, `tools::R_user_dir("gptr")`
 #' and the session's temporary directory; tool calls write where the mode allows. Review what you
-#' commit when your data are personal or clinical (PHI). The `.gitignore` that [gptr_init()] writes
-#' keeps part of `.gptr/` out of git:
+#' commit when your data are personal or protected health information (PHI). The `.gitignore` that
+#' [gptr_init()] writes keeps part of `.gptr/` out of git:
 #'
 #' | Path | Holds | In git |
 #' |---|---|---|
@@ -1750,8 +1750,8 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
 #' | `cache/s1/` | System 1 answers, salted hashes of the inputs, and the salt | yes |
 #' | `plans/`, each artifact's `app.R` | text that can quote your data | yes |
 #'
-#' Anyone with the repository can test guesses of short inputs against `cache/s1/`. For PHI, keep
-#' it out of git with
+#' Anyone with the repository can test guesses of short inputs against `.gptr/cache/s1/`. For PHI,
+#' keep it out of git with
 #' `gptr_config(cache_commit = list(s1 = FALSE, s2 = FALSE), .scope = "project")`.
 #' Documents that record a session also hold printed output and the first lines of files attached
 #' with `@file`, and a recorded [gptr_coach()] block holds the coaching it kept.
