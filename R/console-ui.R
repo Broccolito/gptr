@@ -365,7 +365,7 @@ ui_permission_detail = function(request, asked = FALSE) {
   what = c("yes", if (can) {
     paste0(c("always in this session: ", "always in this project: "),
            ui_escape(request$suggested_rule))
-  }, "no (type n <what to do instead> to tell peter)", "abort the run")
+  }, "no; n <text> tells peter what to do instead", "abort the run")
   keys = format(keys)
   c(out, console_hang(paste0("    ", cli::style_bold(keys), "  ", sym$dim(what)), width,
                       6L + nchar(keys[[1L]])))

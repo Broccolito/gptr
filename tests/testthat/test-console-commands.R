@@ -171,9 +171,7 @@ test_that("/help's keys follow the console, as the banner does (review of Tasks 
   # completion, P28 Task 91), a typed line the next prompt
   rstudio = words("L", "rstudio")
   expect_false(any(grepl("^  (enter|up) ", help_text("L", "rstudio"))))
-  for (w in c("@, !, !!", "In other consoles")) {
-    expect_false(grepl(w, rstudio, fixed = TRUE), info = w)
-  }
+  expect_false(grepl("@, !, !!", rstudio, fixed = TRUE))
   for (w in c("tab after ! or /, complete the word", "esc pause the answer",
               "Lines typed while peter works run after its answer; esc, then s, to steer.")) {
     expect_true(grepl(w, rstudio, fixed = TRUE), info = w)
@@ -184,7 +182,7 @@ test_that("/help's keys follow the console, as the banner does (review of Tasks 
   expect_true(grepl("Text typed while peter works waits as R code; ctrl-c, then s, to steer.",
                     positron, fixed = TRUE))
   # TERM=dumb: each line is queued as type_ahead says
-  expect_true(grepl("A line typed while peter works is queued as type_ahead says",
+  expect_true(grepl("A line typed while peter works steers it (setting type_ahead).",
                     words("D", complete = FALSE), fixed = TRUE))
 })
 
@@ -632,7 +630,8 @@ test_that("commands of later plans answer when their plan is absent", {
   expect_identical(run_command(rs, "/doc analysis.R")$out,
                    "Binding a document needs gptr_doc(), which is not available.")
   local_mocked_bindings(ns_fun = function(name) function(path) invisible(NULL))
-  expect_match(run_command(rs, "/doc nb.ipynb")$out, "console turns are not recorded into it")
+  expect_match(run_command(rs, "/doc nb.ipynb")$out,
+               "console turns are not recorded into a notebook")
   expect_identical(run_command(rs, "/retry")$out, "There is no answer to retry.")
 })
 

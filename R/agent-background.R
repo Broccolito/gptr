@@ -334,9 +334,8 @@ bg_track = function(s, run) {
     name = bg_cut(if (length(first)) msg_text(first[[1L]]), 40L)
     bg = list(ui = bg_install_ui(d$id), name = name)
     bg_job_add(d$id, name)
-    gptr_inform(c("Background sessions are experimental.",
-                  "See help(\"gptr-background\") for the consoles where they are supported."),
-                "notice", .once = "background_experimental")
+    gptr_inform("Background sessions are experimental (?\"gptr-background\").", "notice",
+                .once = "background_experimental")
   }
   bg$run = run$id
   bg$ask = NULL

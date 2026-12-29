@@ -94,9 +94,9 @@ jsonl_frontend_run = function(session, ..., call = NULL, con = stdout()) {
   on.exit(options(old), add = TRUE)
   if (!isTRUE(call$args$stdin)) {
     if (!inherits(session, "gptr_session")) {
-      gptr_abort(c("The jsonl frontend streams a session or reads prompts from standard input:",
-                   "s |> peter(.opts = list(frontend = \"jsonl\")) at a console, or",
-                   "peter(.stdin = TRUE, .opts = list(frontend = \"jsonl\")) from a script."),
+      gptr_abort(c("The jsonl frontend needs a session or piped input:",
+                   "s |> peter(.opts = list(frontend = \"jsonl\")) or",
+                   "peter(.stdin = TRUE, .opts = list(frontend = \"jsonl\"))."),
                  "invalid_argument", arg = "session", expected = "a gptr_session")
     }
     off = jsonl_sink(session, con)

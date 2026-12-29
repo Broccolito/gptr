@@ -114,7 +114,7 @@ test_that("a line at the readline limit is warned about and dropped", {
   out = NULL
   expect_warning({
     out = repl_read_logical(rd, "peter> ")
-  }, "next line you entered", class = "gptr_warning_readline_limit")
+  }, "hit the console limit", class = "gptr_warning_readline_limit")
   expect_identical(out, "")
   expect_identical(readline_limit(), if (getRversion() >= "4.5.0") 8190L else 4095L)
 })
@@ -1365,7 +1365,7 @@ test_that("a line at the readline limit is reported at once and not sent", {
     res = console_run(NULL, new.env())
   })
   expect_null(res)
-  expect_true(any(grepl("^Warning: That line was [0-9]+ bytes long", out)))
+  expect_true(any(grepl("^Warning: That line hit the console limit", out)))
 })
 
 test_that("a pasted three-line block is one console turn (acceptance)", {
