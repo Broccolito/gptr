@@ -455,9 +455,7 @@ skill_body = function(name, session = NULL) {
     hit = df[df$origin == "project" & !df$trusted & res_norm(df$name) == res_norm(name), ,
              drop = FALSE]
     if (nrow(hit)) {
-      gptr_abort(paste0("This skill belongs to a project that is not trusted; trust it with ",
-                        "gptr_trust(\".\", trust = TRUE) to use its skills."), "untrusted",
-                 what = "skill",
+      gptr_abort(untrusted_text(paste("Skill", name)), "untrusted", what = "skill",
                  path = hit$path[1L], origin = "project")
     }
     f = attr(df, "skipped")

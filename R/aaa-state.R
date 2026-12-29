@@ -173,10 +173,7 @@ ext_service_get = function(name) {
   provider = the$services[[name]]$provided_by %||% unname(service_plans[name])
   if (is.na(provider)) provider = "no known plan"
   gptr_abort(
-    paste0(
-      "The gptr service '", name, "' is not available: it is provided by ", provider,
-      ", which is not loaded or is disabled."
-    ),
+    paste0("The gptr service '", name, "' is not loaded or is disabled."),
     "not_available",
     member = name,
     provided_by = provider

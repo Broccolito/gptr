@@ -296,10 +296,8 @@ context_instruction_items = function(inp, notify = TRUE) {
   withhold = !trusted && !isTRUE(inp$human) && isTRUE(inp$mode %in% c("auto", "edits", "yolo"))
   if (withhold && any(!vapply(files, function(f) isTRUE(f$user), NA))) {
     if (notify) {
-      gptr_inform(paste0("Project instructions were not sent: the project is not trusted and ",
-                         "no one can confirm in mode '", inp$mode, "'. Trust it with ",
-                         "gptr_trust(\".\", trust = TRUE)."),
-                  "notice", .once = paste0("gptr_untrusted_instructions:", root))
+      gptr_inform(untrusted_text("Project instructions"), "notice",
+                  .once = paste0("gptr_untrusted_instructions:", root))
     }
     files = Filter(function(f) isTRUE(f$user), files)
   }

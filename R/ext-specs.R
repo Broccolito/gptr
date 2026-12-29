@@ -1256,8 +1256,7 @@ gptr_agent = function(name = NULL, description = NULL, model = NULL, tools = NUL
     }
     load = ext_service_try("agent_def.get")
     if (is.null(load)) {
-      gptr_abort(paste0("gptr_agent() with only a name loads a saved agent definition, which ",
-                        "needs the agent loader (plan P17); give the definition's fields instead."),
+      gptr_abort("gptr_agent() cannot load a saved agent here. Give the definition's fields.",
                  "not_available", member = "agent_def.get", provided_by = "P17")
     }
     return(load(name, file = file))
