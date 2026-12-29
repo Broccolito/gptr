@@ -647,8 +647,9 @@ trust_resolve = function(root) {
 #'
 #' Trust decides whether gptr applies what a project directory contains: its settings, extensions,
 #' plugins, MCP servers, skills, prompts, agent files, instruction files and `.env` file. Some of
-#' these run code. The decision is stored in your user directory, and when one of the files it
-#' covers changes, the project counts as untrusted until you confirm again.
+#' these run code. An untrusted project can only tighten your settings. The decision is stored in
+#' your user directory, and when one of the files it covers changes, the project counts as
+#' untrusted until you confirm again.
 #'
 #' @param path A directory inside the project; its project root is used.
 #' @param trust `NULL` to read the decision, `TRUE` or `FALSE` to record one.

@@ -368,8 +368,8 @@ redact_tree = function(x, profile = "persist", structural = FALSE) {
 #'
 #' Replaces registered secrets, also in URL-encoded, JSON-escaped and base64 form, with markers such
 #' as `[secret:TYPESAFE_API_KEY]`. Every profile but `user_data` also redacts text that looks like a
-#' provider key, bearer token, URL password, private key or `NAME=value` line. gptr redacts what it
-#' writes, shows and sends; use this function for your own logs.
+#' provider key, bearer token, URL password, private key or `NAME=value` line. gptr does this for
+#' sessions, documents, console output and model requests; use this function for your own logs.
 #'
 #' @param x A character vector, or a list (redacted recursively).
 #' @param profile Where the text goes: `"persist"` (files), `"stream"` (console and events),
