@@ -20,7 +20,7 @@ with their report tools and run \code{.ipynb} files in Jupyter.}
 \code{"replay"} never asks a model and stops there. \code{"live"} asks every call again. \code{"record"} works
 like \code{"auto"} and also regenerates undone blocks. A call's own \verb{replay =} argument wins. Left
 out, each call uses the option \code{gptr.replay} (see \link{gptr_options}). A session record asks no
-model unless this is \code{"live"}, which asks its sub-agents again.}
+model unless this is \code{"live"}, which asks its sub-agents and System 1 calls again.}
 
 \item{envir}{Environment in which the expressions are evaluated.}
 

@@ -432,6 +432,29 @@ test_that("sub-agents of a record answer from their own sessions, and rebuild th
   expect_identical(length(fake$log$requests), asked)
 })
 
+test_that("a System 1 call in a record asks no model, also when the record is knitted", {
+  skip_on_cran()
+  skip_if_not_installed("knitr")
+  local_project()
+  judge = local_fake_provider(list(0.9), name = "judge", type = "classifier")
+  fake = gptr_fake_provider(list(
+    fake_tool("r", code = "ok = peter('Is it even?', c(a = 2), model = 'judge/judge-s1')"), "Yes."))
+  s = peter("go", model = fake, mode = "auto", envir = new.env())
+  expect_true(rerun_record(s)$ok[["a"]])
+  expect_length(fake_requests(judge), 1L)
+  # a model that is not offline, and no answer in the cache
+  judge$offline = FALSE
+  off = gptr_register(judge)
+  withr::defer(off())
+  unlink(".gptr/cache", recursive = TRUE)
+  said = "Replay mode.*Run gptr_source[(][)] with replay = \"live\""
+  expect_error(gptr_source(record_file(s), envir = new.env()), said)
+  out = file.path(withr::local_tempdir(), "out.md")
+  withr::local_options(gptr.replay = "auto")
+  knitr::knit(record_file(s), out, quiet = TRUE, envir = new.env())
+  expect_match(paste(readLines(out), collapse = " "), said)
+})
+
 test_that("the agent finds in the record what a checkpoint left out, and a new session does", {
   skip_on_cran()
   for (place in c("root", "folder", "temporary")) {

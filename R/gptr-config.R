@@ -1057,10 +1057,18 @@ on_load(ext_service_set("settings.get", settings_get, provided_by = "P08", built
 #' @noRd
 replay_modes = function() c("auto", "replay", "live", "record")
 
-#' The replay mode: `arg` > gptr.replay > GPTR_REPLAY > settings > "auto"; "replay" is forced when
-#' R CMD check runs outside testthat (examples), unless `arg` is given (IC-45)
+#' The replay mode: the one that is set, but in the code of a session record, which asks no model
+#' unless told "live", also when knitr runs it, "replay" (D-455)
 #' @noRd
 replay_mode = function(arg = NULL) {
+  mode = replay_mode_set(arg)
+  if (identical(mode, "live") || is.null(doc_record_of())) mode else "replay"
+}
+
+#' The replay mode that is set: `arg` > gptr.replay > GPTR_REPLAY > settings > "auto"; "replay" is
+#' forced when R CMD check runs outside testthat (examples), unless `arg` is given (IC-45)
+#' @noRd
+replay_mode_set = function(arg = NULL) {
   if (!is.null(arg)) {
     mode = check_choice(arg, replay_modes(), "replay")
     return(mode)
@@ -1118,7 +1126,11 @@ replay_guard = function(model, what = "model call", mode = replay_mode()) {
                  paste0("Outside a .gptr/ workspace, recorded answers last only for the R ",
                         "session that made them; gptr_init(\".\") keeps them for later sessions.")
                },
-               "Unset GPTR_REPLAY or pass replay = \"auto\" to call the model."),
+               if (is.null(doc_record_of())) {
+                 "Unset GPTR_REPLAY or pass replay = \"auto\" to call the model."
+               } else {
+                 "Run gptr_source() with replay = \"live\" to call the model."
+               }),
              "not_recorded", document = NA_character_, prompt = NA_character_)
 }
 

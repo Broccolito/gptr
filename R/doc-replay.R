@@ -498,10 +498,10 @@ doc_replay_team = function(call, site, mode) {
 #' The session id of the record whose code makes a call: of the innermost gptr_source() frame, else
 #' of the document knitr runs; NULL elsewhere
 #' @noRd
-doc_record_of = function(call) {
+doc_record_of = function() {
   frame = utils::tail(doc_state()$sources, 1L)
   if (length(frame)) return(frame[[1L]]$record)
-  path = doc_site_knitr(call)$path
+  path = doc_site_knitr()$path
   if (!is.null(path)) record_id(readLines(path, n = 5L, encoding = "UTF-8", warn = FALSE))
 }
 
@@ -525,7 +525,7 @@ doc_record_child = function(call, mode) {
     return(route_pass())
   }
   if (!is.null(call$session)) return(call$session)
-  record = doc_record_of(call)
+  record = doc_record_of()
   k = doc_counter_next(record, prompt_hash(call$prompt))
   child = record_child(record, call$prompt, k, call$envir,
                        overlay = !isTRUE(call$args$envir_given)) %||% doc_record_miss(call)
@@ -625,7 +625,7 @@ doc_touch = function(call, site, where, keep) {
 #' gptr_doc() binds a notebook, which takes only its own cells' calls (IC-49), says so once.
 #' @noRd
 doc_route_match = function(call) {
-  if (!is.null(doc_record_of(call))) return(TRUE)
+  if (!is.null(doc_record_of())) return(TRUE)
   if (!is.null(run_current())) return(FALSE)
   site = doc_locate(call)
   if (is.null(site) && gptr_can_prompt()) {
@@ -957,7 +957,7 @@ doc_s1_block_service = function(call, summary) {
 #' statement live. In the code of a session record a team or fan-out has no answer.
 #' @noRd
 doc_replay_service = function(call) {
-  if (!is.null(doc_record_of(call))) {
+  if (!is.null(doc_record_of())) {
     if (identical(replay_mode(call$args$replay), "live")) return(NULL)
     doc_record_miss(call)
   }
@@ -2108,7 +2108,7 @@ doc_catalog_prune = function() {
 #'   `"replay"` never asks a model and stops there. `"live"` asks every call again. `"record"` works
 #'   like `"auto"` and also regenerates undone blocks. A call's own `replay =` argument wins. Left
 #'   out, each call uses the option `gptr.replay` (see [gptr_options]). A session record asks no
-#'   model unless this is `"live"`, which asks its sub-agents again.
+#'   model unless this is `"live"`, which asks its sub-agents and System 1 calls again.
 #' @param envir Environment in which the expressions are evaluated.
 #' @param echo `TRUE` prints each expression before it is evaluated.
 #' @param model `NULL`, or the name of a model (`"anthropic/claude-sonnet-5-5"`) that every call
