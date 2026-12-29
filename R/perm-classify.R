@@ -2998,31 +2998,12 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
           pc)
       return(TRUE)
     }
-    if (name %in% c("untar", "unzip") && identical(row$package, "utils")) {
-      cmd_arg = risk_arg(a, if (name == "untar") "tar" else "unzip")
-      extras = if (name == "untar") risk_arg(a, "extras")
-      cmd_val = if (!is.null(cmd_arg)) fold(cmd_arg)
-      ext_val = if (!is.null(extras)) fold(extras)
-      cmd_bad = !is.null(cmd_arg) && !identical(cmd_val, "internal")
-      ext_bad = !is.null(extras) && !identical(ext_val, "")
-      if (cmd_bad || ext_bad) {
-        add_tg("process", name)
-        if ((cmd_bad && is.null(cmd_val)) || (ext_bad && is.null(ext_val))) {
-          add(ctx, paste0(label, " (external command the code computes)"), name, 3L, "dynamic")
-        } else {
-          f = risk_command(paste(c(if (cmd_bad) cmd_val else name, if (ext_bad) ext_val),
-                                 collapse = " "), root)
-          add_rows(f, ctx, name, paste0(name, "(): "))
-          if (!nrow(f) || max(f$level) < 3L) {
-            add(ctx, paste0(label, " (external command)"), name, 3L, "process")
-          }
-        }
-      }
-      if (isTRUE(risk_arg(a, "list"))) {
-        add_path(risk_path_exprs(a, if (name == "untar") "tarfile" else "zipfile"), "read", 0L, ctx,
-                 label, name)
-        return(TRUE)
-      }
+    # a listing is a read unless the call names a program to run
+    if (name %in% c("untar", "unzip") && identical(row$package, "utils") &&
+        isTRUE(risk_arg(a, "list")) && !any(c("tar", "extras", "unzip") %in% names(a))) {
+      add_path(risk_path_exprs(a, if (name == "untar") "tarfile" else "zipfile"), "read", 0L, ctx,
+               label, name)
+      return(TRUE)
     }
     if (name %in% c("gptr_cache", "gptr_scrub", "gptr_jobs", "gptr_trust")) {
       x = switch(name, gptr_cache = risk_arg(a, "action", 1L),

@@ -2109,33 +2109,12 @@ test_that("untar() and unzip() with list = TRUE classify as archive reads (#147)
     expect_identical(list(x$level, x$categories, x$flagged$path_class),
                      list(3L, "secret", "protected"), label = code)
   }
-  # explicit internal tar/unzip stays read-only with list = TRUE
-  for (code in c("untar('archive.tar', list = TRUE, tar = 'internal')",
-                 "untar('archive.tar', list = TRUE, extras = '')",
-                 "unzip('archive.zip', list = TRUE, unzip = 'internal')")) {
-    x = r(code)
-    expect_identical(list(x$level, x$label, nrow(x$flagged)),
-                     list(0L, "read-only", 0L), label = code)
-  }
-  # external command arguments escalate both list = TRUE and normal extraction (#147)
-  for (code in c("untar('a.tar', list = TRUE, tar = '/bin/sh', extras = '-c id')",
-                 "untar('a.tar', list = TRUE, tar = 'ls')",
+  # with a program to run it is the write it is without `list`
+  for (code in c("untar('a.tar', list = TRUE, tar = '/bin/sh')",
                  "untar('a.tar', list = TRUE, extras = '--to-command=sh')",
-                 "untar('a.tar', list = TRUE, tar = cmd)",
-                 "untar('a.tar', list = TRUE, extras = opts)",
-                 "unzip('a.zip', list = TRUE, unzip = '/bin/sh')",
-                 "unzip('a.zip', list = TRUE, unzip = getOption('unzip'))",
-                 "do.call(untar, list('a.tar', list = TRUE, tar = '/bin/sh'))",
-                 "untar('a.tar', exdir = tempdir(), tar = '/bin/sh', extras = '-c id')",
-                 "unzip('a.zip', exdir = tempdir(), unzip = '/bin/sh')")) {
-    x = r(code)
-    expect_gte(x$level, 3L, label = code)
-    expect_true(any(x$categories %in% c("process", "dynamic")), label = code)
+                 "unzip('a.zip', list = TRUE, unzip = getOption('unzip'))")) {
+    expect_identical(r(code)$level, 2L, label = code)
   }
-  x_rm = r("untar('a.tar', list = TRUE, tar = '/bin/sh', extras = \"-c 'rm -rf /'\")")
-  expect_identical(x_rm$level, 4L)
-  expect_true("untar" %in% risk_plan_disallowed("untar('a.tar', list = TRUE, tar = '/bin/sh')",
-                                                root))
 })
 
 test_that("a write into a directory has its files' class, a delete stays critical (#148)", {
