@@ -11782,6 +11782,8 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   `gptr.compact_cold_min`, `context_idle()` and the reason `"cold"`; the argument `idle_s` of the
   service `compact.should` and the `reason` attribute of its answer.
 - A JSON array that mixes whole and other numbers is read as a numeric vector.
+- The refusal of a model whose window the room for the answer fills, such as one of 16,384 tokens,
+  no longer offers `tools = "minimal"`: that preset was refused too.
 - Amends: D-067, D-250, D-298, IC-71; contract 3.1, 7.0, 7.7, 11.2; architecture 6.11.
 - Tests: test-prompt-compact, test-prompt-sections, test-gptr-config, test-console-render.
 

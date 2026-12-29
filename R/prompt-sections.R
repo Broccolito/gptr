@@ -852,8 +852,9 @@ prompt_floor_check = function(frozen, project_tokens, skills_budget = 0) {
   floor = static + min(project_tokens, cut) + min(skills_budget, cut) + 634
   if (floor < thr) return(frozen)
   big = function(x) format(round(x), big.mark = ",", scientific = FALSE)
-  # peter() takes the preset as tools = "minimal"; context = "names" does not lower the floor
-  offer = !identical(frozen$preset, "minimal")
+  # peter() takes the preset as tools = "minimal"; context = "names" does not lower the floor, and
+  # no preset fits a window that the room for the answer fills
+  offer = thr > 0 && !identical(frozen$preset, "minimal")
   if (thr == compact_at(window)) {
     gptr_abort(paste0("compact_at (", big(thr), " tokens) is too small for the ", frozen$preset,
                       " preset: after a compaction the context (about ", big(floor),
