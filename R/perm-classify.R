@@ -1991,9 +1991,9 @@ risk_unknown_funs = c("load", "list2env", "attach", "eval", "evalq", "local", "w
 #' Classify the risk of R code without running it
 #'
 #' `gptr_risk()` reads `code` without running it and gives each effect it can see a category and a
-#' level, from 0 (read-only) to 4 (critical). gptr uses it to decide when to ask you. It cannot see
-#' S4 methods, compiled code, package load hooks or the files `source()` reads, so it is not a
-#' security boundary.
+#' level: 0 read-only, 1 local, 2 mutating, 3 dangerous or 4 critical. gptr uses it to decide when
+#' to ask you. It cannot see S4 methods, compiled code, package load hooks or the files `source()`
+#' reads, so it is not a security boundary.
 #'
 #' The categories are `read`, `object_write`, `file_write`, `file_delete`, `network`, `process`,
 #' `install`, `dynamic`, `session`, `secret`, `interactive`, `critical`, `control` and `unlisted` (a
