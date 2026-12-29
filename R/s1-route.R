@@ -1060,9 +1060,7 @@ s1_decide = function(question, x, ..., .session = NULL) {
   .session = s1_session(.session)
   ref = s1_default_ref()
   if (is.null(ref)) {
-    gptr_abort(c("No System 1 model is configured.",
-                 paste0("Set TYPESAFE_API_KEY (for example with gptr_env()), prepare a local ",
-                        "decision model, or choose one with gptr_config(system1 = ...).")),
+    gptr_abort("No System 1 model is set up. Run gptr_setup(\"jev\").",
                "no_key", provider = "typesafe", variables = "TYPESAFE_API_KEY")
   }
   safety = if (!is.null(.session)) session_live(.session)$run$opts$safety
