@@ -6,7 +6,8 @@
 
 # How the child loads gptr: the installed package when the tested namespace is installed (R CMD
 # check), else the source tree the tests run from (devtools::test()). pkgload::load_all() appears
-# only inside the generated script text (IC-71).
+# only inside the generated script text (IC-71). A source tree is not compiled, so a copy that only
+# compiled code makes shows against the installed package alone.
 tracemem_loader = function() {
   path = getNamespaceInfo(asNamespace("gptr"), "path")
   if (file.exists(file.path(path, "R", "aaa-state.R"))) {

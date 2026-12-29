@@ -294,9 +294,12 @@ coach_task = function(sc, caller, ...) {
     gptr_abort("gptr_coach() needs the task's prompt, and it starts new runs, never a session.",
                "invalid_argument", arg = "...", expected = "a prompt and context objects")
   }
-  for (j in sel$context) {
+  i = 1L
+  while (i <= length(sel$context)) {
+    j = sel$context[i]
     facts[[j]]$bytes = env_size_of(if (is.na(sites[j])) ...elt(keep[j]) else
       dot_get(sites[j], caller), NULL, fresh = TRUE)
+    i = i + 1L
   }
   prompt = as_utf8(prompt)
   literal = if (!is.null(args$prompt)) is.character(exprs[[match("prompt", nms)]]) else

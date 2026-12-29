@@ -129,7 +129,8 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
                            budget = NULL, until = NULL, replay = NULL, .opts = list(),
                            .run = TRUE, .stdin = FALSE) {
   # Capture rules R2-R3 (IC-41): this frame holds `...` and the caller frame, so it makes no
-  # closure, handler or match.arg() call, never assigns a formal, and never forces a symbol dot
+  # closure, handler or match.arg() call, never assigns a formal, never forces a symbol dot, and
+  # loops with `while`: a compiled `for` that calls a closure keeps the caller frame referenced
   caller = parent.frame()
   env_given = !missing(envir)
   if (env_given) check_env(envir, "envir")
@@ -171,9 +172,12 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
   }
   p_arg = check_string(prompt, "prompt", null = TRUE)
   sel = select_prompt(nms, facts, kinds, !is.null(p_arg))
-  for (j in sel$context) {
+  i = 1L
+  while (i <= length(sel$context)) {
+    j = sel$context[i]
     facts[[j]]$bytes = env_size_of(if (is.na(sites[j])) ...elt(j) else dot_get(sites[j], caller),
                                    NULL, fresh = TRUE)
+    i = i + 1L
   }
   warn_partial_names(nms, facts, sel$context)
   args = gateway_args(parallel, choices, levels, threshold, min_confidence, uncertain, background,
