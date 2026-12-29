@@ -2790,7 +2790,7 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
        --tools "" --strict-mcp-config --setting-sources "" --disable-slash-commands
        --mcp-config <file> --permission-prompt-tool stdio --permission-mode default
        --allowedTools mcp__gptr__* --system-prompt-file <file> --model <full id>
-       [--max-turns <remaining turns> --max-budget-usd <remaining cost>]
+       --max-turns <remaining turns> [--max-budget-usd <remaining cost>]
 ```
 
 Never `--bare` (it never reads the subscription login [07]); a capability probe of `--help` and the version
@@ -3445,8 +3445,8 @@ the source (in a C locale unmarked text is over-counted, which is conservative [
 - Budgets: `budget = list(tokens =, cost =, turns =)` per call, session defaults in settings (no limit
   by default) [IC-66, D-461]; budgets are hierarchical: every request charges the
   root session and children start with the smaller of their share and the root's remainder; at most 20 `peter()`
-  calls per `r` evaluation and 10,000 elements per System 1 call; the CLI routes get `--max-turns`/
-  `--max-budget-usd` or a turn counter; checks run before each request; `budget_near` at 80%; reaching a limit asks
+  calls per `r` evaluation and 10,000 elements per System 1 call; the CLI routes get what is left of
+  the call's turns and cost as `--max-turns`/`--max-budget-usd` or a turn counter [D-461]; checks run before each request; `budget_near` at 80%; reaching a limit asks
   to extend interactively and otherwise stops at a turn boundary with `status = "budget"`, a `budget_exceeded` event
   and the classed `gptr_error_budget_<kind>` for programmatic callers; the partial transcript is kept [G2].
 - Per-kind budgets are enforced at registration by `gptr_check()` (sections, catalogs, context blocks, direct

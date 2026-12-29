@@ -279,6 +279,21 @@ test_that("children of a root without a run share one budget through opts$root (
   expect_true(top_run$id %in% vapply(run_chain(ro), function(r) r$id, ""))
 })
 
+test_that("run_left() is the least of max_turns and every budget that applies (IC-65, IC-66)", {
+  root = test_session()
+  test_run(root, list(budget = list(cost = 5, turns = 40)))
+  child = test_session(kind = "child", parent = root)
+  run = test_run(child, list(budget = list(cost = 9), max_turns = 30L))
+  run$loop = loop_new()
+  run$loop$turn = 1L
+  expect_equal(run_left(run), list(turns = 30, cost = 5))
+  usage_add(child, usage_fixture(session_data(child)$id, "q-1", cost = 1.5))
+  run$loop$turn = 2L
+  expect_equal(run_left(run), list(turns = 29, cost = 3.5))
+  run$max_turns = 50L
+  expect_equal(run_left(run)$turns, 39)
+})
+
 test_that("budget_near is emitted once per kind at 80%", {
   s = test_session()
   ev = local_events("budget_near")

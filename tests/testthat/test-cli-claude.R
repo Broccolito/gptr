@@ -709,10 +709,24 @@ test_that("the claude argv of a peter() call equals architecture 8.3", {
   local_cli_cleanup(s)
   st = pcli_tracked(s$id)
   expect_identical(fake_argv(f)[[1]],
-                   claude_argv_8_3(st$claude_mcp_file, st$claude_system_file,
-                                   "claude-sonnet-5-5"))
+                   c(claude_argv_8_3(st$claude_mcp_file, st$claude_system_file,
+                                     "claude-sonnet-5-5"), "--max-turns", "50"))
   expect_identical(readLines(st$claude_mcp_file), pcli_claude_mcp_json())
   expect_gt(file.size(st$claude_system_file), 0)
+})
+
+test_that("the limits of one call reach the claude child, over those of the settings (D-461)", {
+  skip_on_cran()
+  old = gptr_config(budget = list(cost = 5), .scope = "session")
+  withr::defer(gptr_config(budget = old$budget, .scope = "session"))
+  f = local_fake_cli("claude", "text")
+  s = peter("Say hello", model = f$model, envir = new.env(), mode = "auto",
+            budget = list(turns = 7, cost = 3))
+  local_cli_cleanup(s)
+  s |> peter("Again", .opts = list(max_turns = 4))
+  flags = lapply(fake_argv(f), function(a) a[match("--max-turns", a) + 0:3])
+  expect_identical(flags, list(c("--max-turns", "7", "--max-budget-usd", "3"),
+                               c("--max-turns", "4", "--max-budget-usd", "5")))
 })
 
 test_that("usage fields are populated and the rate-limit event becomes plan status", {

@@ -723,7 +723,7 @@ run_request_params = function(run, target, params) {
   fields = adapter$capabilities$request_params %||% character()
   if (!length(fields)) return(params)
   res = run_emit(run, "request_params", provider = target$provider, model = target$ref,
-                 params = params[intersect(names(params), fields)])
+                 params = params[intersect(names(params), fields)], budget = run_left(run))
   patched = if (is.list(res)) res$params else NULL
   if (!is.list(patched)) return(params)
   bad = setdiff(names(patched), fields)

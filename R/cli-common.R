@@ -1325,49 +1325,13 @@ pcli_capabilities = function() {
        tool_shape = "anthropic")
 }
 
-#' Cost and request count of the session's current run, kept in its plugin state inside an
-#' environment, so P06 never persists them as a gptr.ext entry
-#' @noRd
-pcli_used = function(ctx) {
-  st = tryCatch(ctx$state(), error = function(e) NULL)
-  if (!is.environment(st)) return(NULL)
-  run = tryCatch(ctx$run, error = function(e) NULL)
-  u = st$used
-  if (!is.environment(u) || !identical(u$run, run)) {
-    u = new.env(parent = emptyenv())
-    u$run = run
-    u$cost = 0
-    u$turns = 0
-    st$used = u
-  }
-  u
-}
-
-#' `usage` hook: count each request of the run (contract 10.4 payload `row`)
-#' @noRd
-pcli_hook_usage = function(event, ctx) {
-  row = event[["row"]]
-  u = pcli_used(ctx)
-  if (is.null(u) || !is.data.frame(row)) return(invisible(NULL))
-  u$cost = u$cost + sum(row[["cost"]], na.rm = TRUE)
-  u$turns = u$turns + nrow(row)
-  invisible(NULL)
-}
-
-#' `request_params` hook: the run's mode and the settings budget less this run's requests for the
-#' plan routes (IC-65; per-call and root budgets do not reach it, D-149)
+#' `request_params` hook: the run's mode and what is left of its turns and cost (run_left()), for
+#' the plan routes (IC-65)
 #' @noRd
 pcli_hook_params = function(event, ctx) {
   p = tryCatch(ctx$get("provider", event[["provider"]]), error = function(e) NULL)
-  api = p[["api"]] %||% ""
-  if (!(api %in% c("cli-claude", "cli-codex"))) return(NULL)
-  lim = setting_get("budget", session = ctx$session)
-  u = pcli_used(ctx)
-  turns = pcli_scalar_num(lim[["turns"]])
-  cost = pcli_scalar_num(lim[["cost"]])
-  if (!is.null(turns)) turns = max(1, turns - (u$turns %||% 0))
-  if (!is.null(cost)) cost = max(0.01, cost - (u$cost %||% 0))
-  list(params = list(cli_mode = ctx$mode(), cli_budget = list(turns = turns, cost = cost)))
+  if (!isTRUE(p[["api"]] %in% c("cli-claude", "cli-codex"))) return(NULL)
+  list(params = list(cli_mode = ctx$mode(), cli_budget = event[["budget"]]))
 }
 
 #' `agent_start` hook: probe the CLI of a session on a plan route, and once it passes ask it for
@@ -1456,7 +1420,6 @@ builtin_cli = function(gptr) {
                              parse = pcli_codex_parse, capabilities = pcli_capabilities()))
   gptr$on("agent_start", pcli_hook_start)
   gptr$on("request_params", pcli_hook_params)
-  gptr$on("usage", pcli_hook_usage)
   gptr$on("agent_end", pcli_hook_end)
   gptr$on("session_shutdown", pcli_hook_shutdown)
   gptr$on("session_tree", pcli_hook_forget)

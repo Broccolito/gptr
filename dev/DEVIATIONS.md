@@ -11762,7 +11762,13 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   budget (`pcli_hook_end()`). D-101 let a child without budget flags live across runs. With no
   limit by default every session would have kept one: its watcher holds the session, which was then
   never collected, and a finished `peter()` call left a process until R ended.
-- Amends: IC-66 (safe-11's ceiling of 2e6 tokens and 5 USD), D-025, D-101 item 1.
+- The CLI flags: `run_left()` gives the least of the run's `max_turns` and of every budget that
+  applies (the call's, the settings', a root's), and the event `request_params` carries it as
+  `budget`. So a call's own `budget` and `max_turns` reach `--max-turns`, `--max-budget-usd` and
+  the codex step cap, as D-149 proposed; the plugin's own count of requests and cost is gone. One
+  request on the claude route is a whole CLI run, which the 50 turns of a call now stop too.
+- Amends: IC-66 (safe-11's ceiling of 2e6 tokens and 5 USD), D-025, D-101 item 1, D-149; contract
+  8.5, 10.4.
 - Tests: test-session-budget, test-gptr-config, test-cli-claude, test-cli-common.
 
 ## D-462 - Compaction starts at a share of the window or a number of tokens (2026-12-28)

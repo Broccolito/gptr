@@ -3468,7 +3468,7 @@ of `03`. The two plan routes are `type = "cli"` providers whose adapters use `pr
   `-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --tools ""
   --strict-mcp-config --setting-sources "" --disable-slash-commands --mcp-config <file> --permission-prompt-tool
   stdio --permission-mode default --allowedTools mcp__gptr__* --system-prompt-file <file> --model <full id>`, plus
-  `--max-turns <n> --max-budget-usd <x>` when a budget is in force (IC-65, IC-66) (never `--bare`; a CLI whose
+  `--max-turns <n>` and, under a cost limit, `--max-budget-usd <x>` (IC-65, IC-66, D-461) (never `--bare`; a CLI whose
   `-p` defaults to bare is handled by the probe of IC-65; the binary is native, never the `claude.cmd` shim); `<file>` for `--mcp-config` contains
   `{"mcpServers":{"gptr":{"type":"sdk","name":"gptr"}}}`; the system-prompt file holds the session's frozen T0 +
   T1; the child environment is `child_env("cli-claude")` (billing variables removed with a `billing_env` informational notice).
@@ -3850,7 +3850,7 @@ name and semantics follow Pi `1b347794`; `gptr` means gptr-specific. Handlers mu
 | `agent_start`, `agent_end` | pi | notify | `agent_end`: `status`, `reason`, `usage` (the run's rows), `doc` (site or NULL), `turns` | - | P06 |
 | `turn_start`, `turn_end` | pi | notify | `turn_end`: `message` (assistant), `results` (tool results) | - | P06 |
 | `before_request` | gptr | notify, read-only | `provider`, `model`, `request_id`, `view`, `tokens_est` | - (a handler that changes the frozen prefix triggers `cache_break`) | P06 |
-| `request_params` | gptr | patch chain | `provider`, `model`, `params` (only the adapter's `capabilities$request_params` fields, e.g. `service_tier`, `metadata`, `user`) | `list(params)`; patches to other fields are ignored with a diagnostic (IC-69) | P06 |
+| `request_params` | gptr | patch chain | `provider`, `model`, `params` (only the adapter's `capabilities$request_params` fields, e.g. `service_tier`, `metadata`, `user`), `budget` (`turns`, `cost`: what is left for this request of `max_turns` and every budget that applies, `Inf` without a limit; D-461) | `list(params)`; patches to other fields are ignored with a diagnostic (IC-69) | P06 |
 | `message_start`, `message_update`, `message_end` | pi | notify | `role`; update: `index`, `kind` (`text`, `thinking`, `toolcall`), `delta`; end: `message` | - | P06 |
 | `tool_call` | pi | decision, **error = block** | `tool_name`, `tool_call_id`, `input`, `nested`, `parent_tool_call_id`, `risk` | `NULL`, `list(decision = "block", reason)`, or `list(decision = "modify", input)` | P06 |
 | `permission_request` | gptr | first decision, **error = deny** | the §7.11 permission request record | `list(decision = "allow" \| "deny", reason)` | P06 |
@@ -5410,8 +5410,8 @@ document are exact.
   billing or online credential validity.
 - **claude** argv adds `--permission-mode default` and `--allowedTools "mcp__gptr__*"`, so the CLI sends no
   `can_use_tool` for gptr's own tools and gating happens once, in the `mcp_message` dispatch (the handler still
-  denies anything else). With a budget in force it adds `--max-turns <remaining turns>` and
-  `--max-budget-usd <remaining cost>` [07 table]. The child environment follows G6 §3.7 verbatim: remove
+  denies anything else). It adds `--max-turns <remaining turns>`, the least of `max_turns` and the budgets that
+  apply, and under a cost limit `--max-budget-usd <remaining cost>` [07 table; D-461]. The child environment follows G6 §3.7 verbatim: remove
   secret-like names, registered values, `^(CLAUDECODE$|CLAUDE_CODE_|CLAUDE_AGENT_SDK_|CLAUDE_PID$)` and
   `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_PROFILE`, `ANTHROPIC_BASE_URL`,
   `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`; keep `CLAUDE_CODE_OAUTH_TOKEN`,

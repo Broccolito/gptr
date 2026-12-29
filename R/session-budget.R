@@ -424,6 +424,19 @@ budget_check = function(s, estimate = 0) {
   NULL
 }
 
+#' What is left for a run's current request: the least of its `max_turns` and of the turns and cost
+#' of every budget that applies; `Inf` is no limit. A CLI makes many model calls in one request, so
+#' its flags carry this (IC-65, D-461)
+#' @noRd
+run_left = function(run) {
+  left = list(turns = min(run$max_turns - run$loop$turn + 1, Inf), cost = Inf)
+  for (r in run_chain(run)) {
+    used = run_used(r)
+    for (k in names(left)) left[[k]] = min(left[[k]], r$budget[[k]] - used[[k]])
+  }
+  left
+}
+
 #' Emit `budget_near` once per kind when a budget that applies to the run passes 80%
 #' @noRd
 budget_near = function(run) {
