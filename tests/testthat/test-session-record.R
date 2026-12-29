@@ -491,6 +491,27 @@ test_that("sub-agents of a record answer from their own sessions, and rebuild th
   expect_identical(length(fake$log$requests), asked)
 })
 
+test_that("the record of a fork finds the sub-agents its source had started", {
+  skip_on_cran()
+  local_project()
+  n = 0
+  fake = gptr_fake_provider(function(req) {
+    if (length(req$last_results)) return("Done.")
+    if (identical(req$last_user, "kid")) return(paste("kid", n <<- n + 1))
+    fake_tool("r", code = req$last_user)
+  })
+  s = peter("a = peter('kid')$text", model = fake, mode = "auto", envir = new.env())
+  f = gptr_fork(s) |> peter("b = peter('kid')$text")
+  # one that the source starts after the fork is not the fork's
+  s |> peter("d = peter('kid')$text")
+  f |> peter("e = peter('kid')$text")
+  kids = function(s) as.list(rerun_record(s), sorted = TRUE)
+  expect_identical(kids(f), list(a = "kid 1", b = "kid 2", e = "kid 4"))
+  expect_identical(kids(s), list(a = "kid 1", d = "kid 3"))
+  f2 = gptr_fork(f) |> peter("g = 5")
+  expect_identical(kids(f2), list(a = "kid 1", b = "kid 2", e = "kid 4", g = 5))
+})
+
 test_that("a System 1 call in a record asks no model, also when the record is knitted", {
   skip_on_cran()
   skip_if_not_installed("knitr")

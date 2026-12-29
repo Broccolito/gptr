@@ -36,9 +36,21 @@ record_id = function(lines) {
 #' its objects; a session of this process is given as it is. NULL when there is none
 #' @noRd
 record_child = function(parent, prompt, k, home, overlay) {
+  head = function(f) json_decode(readLines(f, n = 1L, encoding = "UTF-8", warn = FALSE))
+  # a fork holds the calls its source made before it: whose sub-agents count, and until when
+  until = character()
+  id = parent
+  time = "9"
+  while (!is.null(id)) {
+    until[id] = time
+    f = store_find(id)
+    h = if (!is.null(f)) head(f)
+    id = h$gptr$forkOf$id
+    time = h$timestamp
+  }
   begun = function(f) {
-    h = json_decode(readLines(f, n = 1L, encoding = "UTF-8", warn = FALSE))
-    if (!identical(h$gptr$parent, parent)) return(NA)
+    h = head(f)
+    if (!isTRUE(h$timestamp < until[h$gptr$parent])) return(NA)
     first = Find(function(e) identical(e$message$role, "user"), store_read(f)$entries)
     if (identical(text_norm(msg_text(first$message)), text_norm(prompt))) h$timestamp else NA
   }

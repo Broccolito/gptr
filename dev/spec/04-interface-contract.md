@@ -1658,7 +1658,8 @@ code signals. Side effects: those of the sourced code; document writes for regen
 `envir` in the folder its first chunk names, or in the project root, with a `notice`, when that folder is gone; the
 working directory is restored. `eval=FALSE` chunks are passed over, a chunk with `error=` stops where it fails, and
 the first other failure is a `record_chunk` condition. A `notice` names the files that `write` and `edit` made. A
-`peter()` call in its code, also when the record is knitted, gets the session it had started
+`peter()` call in its code, also when the record is knitted, gets the session it had started, or that a source of
+its fork had started before the fork
 (`record_child(parent, prompt, k, home, overlay)`, P06), whose own record runs in its workspace first; a team or
 fan-out, or a call without a stored session, is `not_recorded`, as is a System 1 call without a cached answer. For a
 record, also a knitted one, every replay mode but `"live"` counts as `"replay"`, so only `"live"` asks a model. The record is not changed. A call in its code that runs the same record does nothing. Returns
