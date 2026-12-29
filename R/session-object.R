@@ -1287,6 +1287,27 @@ session_replay_new = function(block, header, envir, doc = NULL) {
   s
 }
 
+#' Pass over an undone block: its turn is not in the session, and counts for a gptr_rewind() that
+#' the script runs before the session goes on (ckpt_rewind_skipped()). Without a piped session that
+#' statement needs one: the recorded session, before its first turn. NULL for a block of no session.
+#' @noRd
+session_replay_skip = function(s, block, header, envir, doc) {
+  if (is.null(s) && is.null(header$session)) return(NULL)
+  s = s %||% session_by_id(header$session)
+  if (is.null(s)) {
+    s = session_replay_new(block, header, envir, doc)
+    d = session_data(s)
+    d$leaf = NULL
+    d$turns = 0L
+    d$last_text = NA_character_
+    d$values = list()
+  }
+  d = session_data(s)
+  n = if (identical(d$skipped$leaf, d$leaf)) d$skipped$n else 0L
+  d$skipped = list(leaf = d$leaf, n = n + 1L)
+  s
+}
+
 #' Make a rebuilt or reconstructed session the replayed session of a block and record the block
 #' @return `s`.
 #' @noRd

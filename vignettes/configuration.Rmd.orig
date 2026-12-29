@@ -45,7 +45,8 @@ and the package defaults. `attr(gptr_config(), "sources")` shows where each valu
 
 ![Each layer replaces only the budget limits it sets.](figures/settings-layers.svg){alt="Diagram: settings layers, from the call argument down to package defaults"}
 
-Create the project folder with `gptr_init()`. It also asks whether you trust the project:
+gptr offers the `.gptr/` folder before the first run in a project. `gptr_init()` also writes its
+templates and asks whether you trust the project:
 
 ```{r, eval = FALSE}
 gptr_init("/path/to/project")
@@ -80,7 +81,7 @@ the same folder, which only your account can read. `gptr_logout("openai")` remov
 | `context` | `"summary"` | `"names"` sends object names, `"none"` no object descriptions |
 | `record` | `"ask"` | `"auto"` records into documents without asking, `"off"` never records |
 | `replay` | `"auto"` | `"replay"`, `"live"` or `"record"` for recorded calls |
-| `transcript` | `"ask"` | Where the console is recorded: `"file"`, `"active-document"`, `"off"` |
+| `transcript` | `"file"` | Every session is kept as R Markdown in `.gptr/transcripts/`; `"off"` keeps none |
 | `doc` | `outputs = TRUE, output_lines = 12` | Output kept in recorded documents |
 | `cache_commit` | `s1 = TRUE` | `FALSE` keeps the cache of typed decisions out of Git |
 | `cache` | `ttl = "gap"` | Lifetime of the prompt cache: also `"5m"`, `"1h"` |

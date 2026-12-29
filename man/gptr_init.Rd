@@ -7,7 +7,8 @@
 gptr_init(path, instructions = TRUE, gitignore = TRUE)
 }
 \arguments{
-\item{path}{The project directory (it must exist).}
+\item{path}{The project directory (it must exist). Without it, gptr asks whether to use the
+current project, and signals an error when nobody can answer.}
 
 \item{instructions}{Write \code{vignette.Rmd} from the template when it is absent.}
 
@@ -17,13 +18,14 @@ gptr_init(path, instructions = TRUE, gitignore = TRUE)
 The absolute path of \verb{.gptr/}, invisibly (\code{NULL} when you declined).
 }
 \description{
-Creates \verb{.gptr/} with \code{settings.json}, \verb{skills/}, \verb{agents/}, \verb{prompts/}, and (by default) the
-project-instructions file \code{vignette.Rmd} and \code{.gitignore}. Existing files are never
-overwritten, so calling it again is safe. There is no default path: without \code{path} gptr asks
-whether to create \verb{.gptr/} in the project when you can answer, and signals an error otherwise.
-Creating the workspace is consent to write there; it is not trust: gptr then asks separately
-whether to trust the project, unless it is trusted already (see \code{\link[=gptr_trust]{gptr_trust()}}). In a package
-source it offers the \verb{^\\.gptr$} line for \code{.Rbuildignore} and never writes it silently.
+Creates \verb{.gptr/} with \code{settings.json}, \verb{skills/}, \verb{agents/}, \verb{prompts/}, the project-instructions
+file \code{vignette.Rmd} and \code{.gitignore}. Existing files are never overwritten. A package source
+also gets the line \verb{^\\.gptr$} in \code{.Rbuildignore}. gptr then asks whether to trust the project
+(see \code{\link[=gptr_trust]{gptr_trust()}}).
+}
+\details{
+You rarely need it to keep sessions: before the first run in a project, \code{\link[=peter]{peter()}} asks whether to
+keep them in \verb{.gptr/}, and creates the folder with its \code{.gitignore} when you agree.
 }
 \examples{
 d = tempfile("proj")

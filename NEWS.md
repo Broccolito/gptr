@@ -1,5 +1,25 @@
 # gptr 1.5.0
 
+## Sessions
+
+* Before the first run in a project, gptr asks once whether to keep its sessions in `.gptr/`, and
+  Enter means yes. In the home folder, or when nobody can answer, sessions still last until R exits.
+  In a package source the same yes adds `.gptr/` to `.Rbuildignore`, and `gptr_init()` adds that
+  line too.
+* Every session is also kept as an R Markdown file in `.gptr/transcripts/`: your prompts, the R code
+  that ran with its output, your `!` lines and the answers. Knit it to do the work again without a
+  model. `gptr_config(transcript = "off")` keeps none.
+* `gptr_source()` runs the R Markdown file of a session and makes its objects again. After a restart
+  `gptr_resume()` names the call to run, and the agent is told where to look up what was said
+  before. Replaying a script leaves it as it is when it calls `gptr_rewind()`, and names the files
+  the agent wrote with its file tools.
+* gptr no longer asks where to record a console session, and the answer a project remembered is no
+  longer read, "Nowhere" included: set `gptr_config(transcript = "off")` to keep no R Markdown file.
+  To keep a console session as `peter()` calls, as before, bind a script with `gptr_doc()`.
+  The `.R` files in `.gptr/transcripts/` stay as they are.
+* A session on the `claude-cli` and `codex` routes now holds the R code the agent ran, also when no
+  document records it.
+
 ## Improvement loops
 
 * `peter(until =)` turns the R Markdown, Quarto or Jupyter chunk that holds the call, or the end

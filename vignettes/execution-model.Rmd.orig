@@ -94,7 +94,8 @@ a request contains.
 | `gptr_fork()`, `gptr_checkpoints()`, `gptr_rewind()` | Branch or undo |
 
 Resuming a saved session restores its conversation. Your R objects are not saved with it.
-Sessions are temporary until `gptr_init()` creates a `.gptr/` folder in the project.
+Before the first run in a project, gptr asks whether to keep its sessions in a `.gptr/` folder. If
+you say no, or nobody can answer, sessions last until R exits.
 
 ## Tokens and cost
 

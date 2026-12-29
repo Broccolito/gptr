@@ -1472,9 +1472,9 @@ tool_plot_execute = function(input, ctx) {
 
 # ---- risk (contract section 9.4; control and instructions path classes, IC-54) -------------------
 
-#' Level and category of one path (IC-54). Reads: 0 in the project (root included) and skill
-#' paths, 1 outside (instructions files too), 2 protected, critical or control. Writes: 2 in the
-#' project or tempdir(), 3 outside, protected or instructions, 4 control or critical.
+#' Level and category of one path (IC-54). Reads: 0 in the project (root included), tempdir() and
+#' skill paths, 1 outside (instructions files too), 2 protected, critical or control. Writes: 2 in
+#' the project or tempdir(), 3 outside, protected or instructions, 4 control or critical.
 #' @noRd
 tool_path_risk = function(path, write = FALSE) {
   if (!is.character(path) || length(path) != 1L || is.na(path)) {
@@ -1492,7 +1492,7 @@ tool_path_risk = function(path, write = FALSE) {
     cls = "outside"
   }
   if (!write) {
-    level = switch(cls, workspace = , instructions = 0L,
+    level = switch(cls, workspace = , temp = , instructions = 0L,
                    protected = , critical = , control = 2L, 1L)
     return(list(level = level, category = "read"))
   }

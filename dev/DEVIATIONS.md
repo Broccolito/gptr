@@ -11853,6 +11853,112 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Contract-visible: 04 `gptr_setup()`.
 - Tests: test-auth-setup.
 
+## D-451 - The folder question (2026-12-28)
+- Rule: before the first run of a top-level session and before the first prompt of a console that
+  does not read `.stdin`, a present person is asked once per project whether its sessions are kept
+  in `.gptr/`; Enter is yes. Never in the home folder, at a file system root or in `tempdir()`. Yes
+  creates `.gptr/` with `.gitignore` only, no is remembered (`workspace: false`, user-level project
+  file). `workspace_create()` serves `gptr_init()` too, which adds a package source's
+  `.Rbuildignore` line for the folder it was given and says so, instead of a second question.
+- Amends: contract 6.2 (`gptr_init()` offered the line).
+- Not asked for a named team or fan-out that opens a project's first session.
+- Contract-visible: 04 section 6.2, 03 section 6.1.
+- Tests: test-gptr-config.
+
+## D-452 - The R Markdown record of a session (2026-12-28)
+- Rule: `.gptr/transcripts/<stamp>_<id>.Rmd` equals `.gptr/sessions/<stamp>_<id>.jsonl` rendered
+  (one test). The store writes it: whole when it creates or opens the session file and after a
+  rewind that restored the workspace, appended to otherwise. A write that fails is a registry
+  diagnostic, never an error, and the next entry writes the record whole. Rendering is in contract
+  11.4.
+- `{r, error=1}`, not `error=TRUE`: knitr's TRUE goes on to the code after the failure, which never
+  ran (checked with knitr 1.52: a file was made).
+- Code that timed out is shown with `eval=FALSE`, and a second chunk holds what completed, so a
+  rerun neither hangs nor loses the objects.
+- A chunk counts as undone by the rule of `ckpt_wanted()`: not on the path to the target of the last
+  rewind that restored the workspace. What the workspace held when a chunk that stays ran is kept too,
+  so a rerun may make an object more than the session had, not one less (120 random sequences of
+  turns and rewinds, with and without compaction: the only other differences were in objects that
+  `gptr_rewind()` said it had not restored).
+- knitr's chunk references are off in the record: a string holding the line `<<unnamed-chunk-2>>`
+  made the knit run half of another chunk as code.
+- Limits: Quarto includes a file that the text names in a shortcode, also inside a string of a chunk,
+  so the help says not to render a record with it. HTML in a prompt or an answer is HTML in the
+  knitted page. knitr puts the working directory back after each chunk, `gptr_source()` does not.
+- The `History:` line of a first message is written before the file is, so it names a record that a
+  read-only `.gptr/transcripts/` then refuses. Later texts name none.
+- Cost: 0.2 ms CPU per `r` call, 1% of a call of the fake provider (40 calls, 9 pairs with
+  `transcript = "off"`: 142.0 against 140.5 ms on a loaded machine); 14 ms to write the whole record
+  of 40 calls again.
+- Contract-visible: 04 sections 4.6, 11.1 and 11.4; 03 section 3.2 (file table) and 6.1.
+- Tests: test-session-record.
+
+## D-453 - `!` lines and served R in the session file (2026-12-28)
+- Rule: a console `!code` line is a `gptr.direct` entry; `!!code` keeps no output there, as it is
+  kept from the model. A line typed before the first prompt enters after `gptr.frozen`, before the
+  prompt. A served `r` call of a run is a `gptr.mcp_r` entry with or without a document, also when
+  it failed before its first expression completed, and holds the text the model saw. Before, a
+  console session on a CLI route held no R code at all.
+- Amends: D-373.
+- Left out: steps outside `r` on a CLI route (its own shell and file tools, gptr's served `write`
+  and `edit`) are in no session file, so the record does not name them.
+- Contract-visible: 04 section 4.6.
+- Tests: test-session-record, test-mcp-recording.
+
+## D-454 - No console transcript menu (2026-12-28)
+- Rule: `transcript` defaults to `"file"`, the record of D-452. The question where to record the
+  console, the `.R` file it made and the remembered target are gone: console turns are written as
+  `peter()` calls only into a `gptr_doc()` binding or, with `"active-document"`, the IDE's document.
+  `"ask"` stays valid and means `"file"`.
+- Migration: `transcript.target` in the user-level project file is ignored, also as write consent.
+- Amends: IC-49, IC-52 and cheat-sheet review R10 (`doc.site`).
+- Contract-visible: 04 sections 7.0, 11.1, 11.2, 11.3, 11.5 and 15 (IC-52); 03 sections 6.1 and 6.9.
+- Tests: test-doc-locate, test-doc-replay, test-doc-io, test-doc-blocks.
+
+## D-455 - `gptr_source()` runs a session record (2026-12-28)
+- Rule: contract 6.4. Knitting and `gptr_source()` make the same objects (one test for both). Before,
+  an `.Rmd` was refused.
+- New condition `record_chunk`. The record says ` (undone)` after a `write` or `edit` that was undone,
+  so that it is not named as missing.
+- Sub-agents: the design's record ran a nested `peter()` call again, which asked a model. The stored
+  child session answers now, from a copy of its file: the original may be open in another process.
+- `replay_mode()` is "replay" in the code of a record unless "live" is asked for, so that knitting one
+  asks no System 1 model either.
+- Left out: a team or fan-out in the session's code stops the run (`not_recorded`); a file the code
+  changed with `peter$edit()` holds the edit already, so that call fails when the record runs again.
+- Contract-visible: 04 sections 2.2, 6.4 and 11.4.
+- Tests: test-session-record, test-doc-replay.
+
+## D-456 - Looking back in the record (2026-12-28)
+- Rule: `<environment>` names the session's record (`History:`), the checkpoint names it again, and a
+  session resumed after a restart is told once that its objects may be gone and which chunks made
+  them. The agent searches the file with the tools it has; there is no new tool and no new sentence
+  in the system prompt.
+- The checkpoint gives the path instead of "the History file": a fork reuses the environment block of
+  its source, whose record ends where the fork begins.
+- The model is told with a queued `reminder` (contract 4.3), not a context block: a block with the
+  same text would be dropped at the second restart.
+- `read` and `grep` of a path in `tempdir()` are level 0, as `readLines()` of it was already. At
+  level 1 plan mode refused the record of a session without a workspace, and manual mode asked.
+- The budget of `<environment>` is 250 tokens (100): two temporary paths did not fit.
+- Contract-visible: 04 section 6.5; 03 sections 5.1, 6.8.1, 12.1 and 12.2.
+- Tests: test-session-record, test-tool-namespace.
+
+## D-457 - Three replay repairs (2026-12-28)
+- A replayed script that rewinds kept undoing: the undone block added no turn, so the
+  `gptr_rewind()` after it undid the turn before, and wrote that into the script. Now the turns of
+  the undone blocks count for that rewind, and a rewind of a replayed session in replay mode writes
+  to no document. A first turn that was undone leaves the empty session, not `NULL`, for the rewind
+  to work on.
+- The block of a System 1 call is not replayed as a chat turn: when its model is unknown the call
+  ends in `unknown_model`; it gave an empty session. The block is known by its summary line and by
+  having no `session=`, which alone is not enough: the key is only recommended for chat blocks.
+- `files=` in a block header names the files that `write` and `edit` made, which a replay names
+  (`Not rebuilt: ...`). Blocks recorded before have none.
+- Limit: a fork made from a turn that was undone later starts from what the script made, without it.
+- Contract-visible: 04 sections 6.5, 7.6, 11.5 and 12.2.
+- Tests: test-doc-replay.
+
 ## D-461 - No default limit on tokens or cost (2026-12-28)
 - Rule: the setting `budget` holds no limit by default; `settings_core()` (`R/gptr-config.R`) is the
   one place that says so. A limit set for a project, a user, this R process or one call works as

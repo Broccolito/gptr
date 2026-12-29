@@ -53,8 +53,9 @@ store_persist = function(s, entries) {
 }
 
 #' Open the file of a session: create it with the header and every entry in memory, or open an
-#' existing file (lock, torn-line recovery)
-#' @return A `gptr_store` environment (`path`, `lock`, `fresh`); no connection is kept.
+#' existing file (lock, torn-line recovery); then write its record (session-record.R)
+#' @return A `gptr_store` environment (`path`, `lock`, `fresh`, `record`, `seen`); no connection is
+#'   kept.
 #' @noRd
 store_open = function(s) {
   d = session_data(s)
@@ -76,14 +77,16 @@ store_open = function(s) {
     store_write_lines(path, lines, append = FALSE)
     d$file = path
   }
+  record_open(st)
   st
 }
 
-#' Append entries: one JSON line each (open, append, flush, close)
+#' Append entries: one JSON line each (open, append, flush, close), then to the record
 #' @noRd
 store_append = function(store, entries) {
   if (!length(entries)) return(invisible(store))
   store_write_lines(store$path, vapply(entries, entry_json_line, ""), append = TRUE)
+  record_append(store, entries)
   invisible(store)
 }
 
@@ -645,6 +648,12 @@ sessions_dir = function() file.path(workspace_root(create = FALSE), "sessions")
 #' `gptr_sessions()` lists the sessions stored in the project's `.gptr/sessions/`, newest first.
 #' Without a `.gptr/` workspace, sessions are stored only until R exits.
 #'
+#' Each session is also kept as an R Markdown file, `.gptr/transcripts/<date>_<id>.Rmd`: your
+#' prompts, the R code that ran with its output, and the answers. Knit it, or run it with
+#' [gptr_source()], to do the work again without a model. Objects you made yourself are not in it.
+#' gptr rewrites the file when you resume or rewind the session, so edit a copy.
+#' `gptr_config(transcript = "off")` keeps none.
+#'
 #' @param project `FALSE` also lists the live sessions of this process that are not stored there.
 #' @return `gptr_sessions()` returns a data frame with `id`, `file`, `created`, `updated`, `turns`,
 #'   `model`, `status`, `title` and `live`. `gptr_resume()` and `gptr_last()` return a
@@ -794,7 +803,8 @@ file_chunk_lines = function(path, from_end, n) {
 
 #' @description
 #' `gptr_resume()` returns a session of this process, or rebuilds one from its file. Resuming
-#' restores the conversation, not the workspace, and runs no code; supply the objects in `envir`.
+#' restores the conversation, not the workspace, and runs no code: [gptr_source()] on the session's
+#' record in `.gptr/transcripts/` makes its objects again.
 #' @param x `NULL` (the most recently updated stored session), a session id, a file path, or a
 #'   `gptr_session` read back with `readRDS()`.
 #' @param envir The workspace of a rebuilt session.
@@ -821,8 +831,9 @@ gptr_resume = function(x = NULL, envir = parent.frame(), block = NULL, child = N
   check_env(envir, "envir")
   if (inherits(x, "gptr_session")) {
     session_control_check("gptr_resume", x)
+    live = session_live(x)
     session_attach(x, envir)
-    return(x)
+    return(if (is.null(live)) resume_note(x) else x)
   }
   if (rlang::is_string(x) && grepl("^s[0-9a-f]{10}$", x)) {
     live_s = session_by_id(x)
@@ -833,7 +844,24 @@ gptr_resume = function(x = NULL, envir = parent.frame(), block = NULL, child = N
   }
   path = resume_path(x)
   session_control_check("gptr_resume", NULL)
-  store_rebuild(path, envir)
+  live = names(live_all())
+  s = store_rebuild(path, envir)
+  if (session_data(s)$id %in% live) s else resume_note(s)
+}
+
+#' Say what a restart of R took from a session that ran R code: to the person how its objects come
+#' back, to the model with its next request; returns the session
+#' @noRd
+resume_note = function(s) {
+  if (!any(vapply(session_data(s)$entries, record_ran, NA))) return(s)
+  record = record_of(s)
+  note = c(prompt_text("restarted"),
+           if (!is.null(record)) sprintf(prompt_text("restarted_history"), record))
+  prompt_pending_add(s, msg_operator("reminder", paste(note, collapse = " ")))
+  gptr_inform(paste0("Objects are not restored.", if (!is.null(record)) {
+    paste0(" gptr_source(\"", record, "\") rebuilds them.")
+  }), "notice")
+  s
 }
 
 #' The file gptr_resume() rebuilds from; a miss outside a `.gptr/` workspace says why the store is
