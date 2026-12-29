@@ -7,9 +7,9 @@
 #' Asks for what the provider needs and stores it: your consent that prompts and session context may
 #' go there, its address where it has one of your own (Azure OpenAI, Amazon Bedrock, an
 #' OpenAI-compatible server), its API key, and the model to use by default. When the server does not
-#' say whether that model supports tool calls, which Peter needs to run R code, you are asked, and a
-#' script gets yes. It works for chat models and System 1 models, and for Claude Code and Codex,
-#' which use their own sign-in. In the console of [peter()], type `/setup`.
+#' say whether that model supports tool calls, which Peter needs to run R code, you are asked; in
+#' a script, gptr assumes it does. It works for chat models and System 1 models, and for Claude Code
+#' and Codex, which use their own sign-in. In the console of [peter()], type `/setup`.
 #'
 #' At the prompt for a
 #' key, type the key, which is hidden, or the path of a file that holds it: a file with the key

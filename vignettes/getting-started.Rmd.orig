@@ -172,8 +172,8 @@ session$text
 ```
 
 `gptr_setup()` asks whether your prompts and session context may go to the provider (`?gptr_egress`
-lists what is sent), then for your API key and a default model.
-[Language models](language-models.html) covers each provider and use in scripts.
+lists what is sent), then for your API key and a default model. Claude Code, Codex and Ollama need no
+key. [Language models](language-models.html) covers each provider and use in scripts.
 
 Before the first run in a project, gptr asks whether to keep its sessions in a `.gptr/` folder
 there. In a script, create it with `gptr_init("/path/to/project")`. Without it, sessions last until R

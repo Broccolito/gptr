@@ -13,7 +13,7 @@ peter(..., model = NULL, mode = NULL, skills = NULL, plugins = NULL,
       .run = TRUE, .stdin = FALSE)
 }
 \arguments{
-\item{...}{A session to continue, the prompt, and context objects. A decision model reads a
+\item{...}{A session to continue, the prompt, and context objects. A System 1 model reads a
 named object under its name (\code{text = x}) and any other as \code{input}.}
 
 \item{model}{A model name (\code{sonnet}, \code{"anthropic/claude-sonnet-5-5"}, \code{"codex/default"}; an id
@@ -39,7 +39,7 @@ A bare tool name adds the tool, like \code{"+name"}; to narrow the set, choose a
 Each child gets its element in \code{.x}, a named list of one, and hands back values with
 \code{\link[=gptr_return]{gptr_return()}}.}
 
-\item{choices, levels, threshold}{System 1 answer shape, for a decision model such as \code{"jev"} or
+\item{choices, levels, threshold}{Answer shape, for a System 1 model such as \code{"jev"} or
 \code{"ollama/clef-flash"}; a conversational model refuses them. A new call without \code{model} uses
 your default System 1 model. The default answer is a logical, TRUE when P(yes) is at least
 \code{threshold}. \code{choices} gives one of those labels; ordered \code{levels} give a score, the expected
@@ -90,7 +90,7 @@ lines.}
 }
 \value{
 A \code{gptr_session} for agent work (invisibly when its answer was streamed to the
-console), or a typed System 1 vector for a decision model.
+console), or a typed vector for a System 1 model.
 }
 \description{
 Give \code{peter()} a quoted prompt and, optionally, the objects the agent should work on; it returns

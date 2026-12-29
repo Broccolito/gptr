@@ -67,8 +67,8 @@ the same folder, which only your account can read. `gptr_logout("openai")` remov
 | Setting | Default | Meaning |
 |---|---|---|
 | `model` | `NULL` | The first ready of Anthropic, OpenAI, Google, Claude Code and Codex |
-| `system1` | `NULL` | Model for typed decisions: hosted Jev if it has a key, or a local decision model |
-| `mode` | `"auto"` | `"plan"` proposes, `"manual"` asks before every change, `"edits"` allows file edits in the project, `"auto"` asks only for critical actions and reads of secrets, `"yolo"` does not ask before reading secrets either. See `?gptr_security` |
+| `system1` | `NULL` | Model for typed decisions: hosted Jev if it has a key, or a local System 1 model |
+| `mode` | `"auto"` | `"plan"` proposes, `"manual"` asks before every change, `"edits"` allows file edits in the project, `"auto"` asks only for critical actions and reads of secrets, `"yolo"` also reads secrets and changes gptr's own settings without asking; it still asks before other critical actions. See `?gptr_security` |
 | `preset` | `"standard"` | Tools and prompt: also `"minimal"`, `"readonly"`, `"extended"` |
 | `tools` | empty | `enable` and `disable` lists, and `presets` by model name |
 | `budget` | no limit on tokens or cost | Limits for one call, such as `list(tokens = 2e6, cost = 5, turns = 10)`; `NULL` removes a limit. A call also stops after 50 turns and a console prompt after 200 (`?gptr_options`) |

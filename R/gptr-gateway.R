@@ -54,7 +54,7 @@
 #'       prompt = NULL, envir = parent.frame(), background = FALSE,
 #'       budget = NULL, until = NULL, replay = NULL, .opts = list(),
 #'       .run = TRUE, .stdin = FALSE)
-#' @param ... A session to continue, the prompt, and context objects. A decision model reads a
+#' @param ... A session to continue, the prompt, and context objects. A System 1 model reads a
 #'   named object under its name (`text = x`) and any other as `input`.
 #' @param model A model name (`sonnet`, `"anthropic/claude-sonnet-5-5"`, `"codex/default"`; an id
 #'   the catalog lacks is written in, see [gptr_models()]), a provider or router spec such as
@@ -73,7 +73,7 @@
 #' @param parallel Fan one list-like context object out over this many concurrent sub-agents.
 #'   Each child gets its element in `.x`, a named list of one, and hands back values with
 #'   [gptr_return()].
-#' @param choices,levels,threshold System 1 answer shape, for a decision model such as `"jev"` or
+#' @param choices,levels,threshold Answer shape, for a System 1 model such as `"jev"` or
 #'   `"ollama/clef-flash"`; a conversational model refuses them. A new call without `model` uses
 #'   your default System 1 model. The default answer is a logical, TRUE when P(yes) is at least
 #'   `threshold`. `choices` gives one of those labels; ordered `levels` give a score, the expected
@@ -111,7 +111,7 @@
 #'   `.opts = list(frontend = "jsonl")` each input line is a prompt and events are printed as JSON
 #'   lines.
 #' @return A `gptr_session` for agent work (invisibly when its answer was streamed to the
-#'   console), or a typed System 1 vector for a decision model.
+#'   console), or a typed vector for a System 1 model.
 #' @examples
 #' fake = gptr_fake_provider(list("The data has 32 rows.", "The data has 11 columns."))
 #' session = peter("How many rows does the data have?", mtcars, model = fake)

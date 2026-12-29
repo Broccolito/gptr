@@ -7,9 +7,9 @@
 gptr_scrub(paths = NULL, dry_run = TRUE, error = FALSE)
 }
 \arguments{
-\item{paths}{\code{NULL} for the sessions, caches, spill files, plans, transcripts and bound
-documents, or a character vector of files and directories. Binary files and files locked by a
-writer are reported but not rewritten.}
+\item{paths}{\code{NULL} for this project's sessions, caches, spill files, plans, transcripts and
+bound documents, or a character vector of files and directories. Binary files and files locked
+by a writer are reported but not rewritten.}
 
 \item{dry_run}{If \code{TRUE} (the default), only report; if \code{FALSE}, rewrite the files.}
 
