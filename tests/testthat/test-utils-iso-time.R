@@ -5,9 +5,12 @@ iso_tzdir_probe = function(value, formatter, windows = FALSE, restore = NULL) {
   state$calls = 0L
   state$sets = 0L
   state$unsets = 0L
-  read = function(...) state$values
+  # one variable by name: the guard never reads the whole environment
+  read = function(x, unset = "") {
+    if (x %in% names(state$values)) state$values[[x]] else as.character(unset)
+  }
   if (is.null(restore)) {
-    restore = env_restore_python
+    restore = env_restore_one
     environment(restore) = list2env(list(Sys.getenv = read,
       Sys.setenv = function(...) {
         state$sets = state$sets + 1L
@@ -18,11 +21,11 @@ iso_tzdir_probe = function(value, formatter, windows = FALSE, restore = NULL) {
         state$unsets = state$unsets + 1L
         state$values = state$values[!names(state$values) %in% keys]
         TRUE
-      }), parent = environment(env_restore_python))
+      }), parent = environment(env_restore_one))
   }
   fun = iso_time
   scope = list2env(list(Sys.getenv = read,
-    is_windows = function() windows, env_restore_python = restore,
+    is_windows = function() windows, env_restore_one = restore,
     format = function(...) {
       state$calls = state$calls + 1L
       formatter(state)

@@ -57,13 +57,10 @@ id_new = function(prefix = "", n = 10L) {
 #' Capture precedes lazy input evaluation; local dates, timezone arguments and dispatch stay intact.
 #' @noRd
 with_calendar_preserved = function(expr) {
-  windows = is_windows()
-  before = Sys.getenv()
-  key = if (windows) toupper else identity
-  before = before[key(names(before)) == "TZDIR"]
+  before = Sys.getenv("TZDIR", unset = NA)
   result = NULL
   on.exit({
-    restored = isTRUE(tryCatch(env_restore_python(before, "TZDIR", windows),
+    restored = isTRUE(tryCatch(env_restore_one("TZDIR", before, is_windows()),
       error = function(error) FALSE, interrupt = function(interrupt) FALSE))
     if (!restored) {
       if (!inherits(result, "condition")) {

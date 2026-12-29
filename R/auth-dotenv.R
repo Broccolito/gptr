@@ -32,6 +32,20 @@ env_restore_python = function(before, keys, windows) {
   !length(blocked) && ok && identical(read(), before)
 }
 
+#' Put one variable back to `before` (NA when it was unset); TRUE when it is as before
+#' An empty Windows value cannot be set again, as in env_restore_python().
+#' @noRd
+env_restore_one = function(name, before, windows) {
+  if (identical(Sys.getenv(name, unset = NA), before)) return(TRUE)
+  if (windows && identical(before, "")) return(FALSE)
+  if (is.na(before)) {
+    Sys.unsetenv(name)
+  } else {
+    do.call(Sys.setenv, stats::setNames(list(before), name))
+  }
+  identical(Sys.getenv(name, unset = NA), before)
+}
+
 #' The built-in alias table: canonical name -> aliases (REQ-13)
 #' @noRd
 alias_builtin = function() {
