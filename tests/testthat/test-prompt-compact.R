@@ -453,7 +453,7 @@ test_that("the checkpoint request does not replace the guard's view of the model
   target = model_resolve("fake/fake-1")
   v = request_build(s, target)$view
   prefix_guard(s, target, v)
-  compact_ask_once(s, target, compact_request_text(NULL))
+  compact_ask(s, target, compact_request_text(NULL))
   expect_identical(get0(prompt_view_key(target), envir = session_live(s)$memo,
                         inherits = FALSE), v)
 })
@@ -704,6 +704,18 @@ test_that("peter$compact() compacts before the next request and the run goes on 
   expect_identical(reqs[[3L]]$last_user, paste0(prompt_text("checkpoint_continue"), "count"))
   expect_identical(s$text, "a is 2")
   expect_identical(session_home(s)$a, 2)
+})
+
+test_that("a compaction the agent asked for ends with a run that stops before it (D-464)", {
+  skip_on_cran()
+  local_project()
+  x = compact_session(list(fake_tool("r", code = "peter$compact()"), "second answer"))
+  s = x$s
+  session_run(s, msg_user("first"), list(max_turns = 1L))
+  expect_identical(s$status, "max_turns")
+  session_run(s, msg_user("second"))
+  expect_length(compactions(s), 0L)
+  expect_identical(s$text, "second answer")
 })
 
 test_that("a sub-agent compacts its own conversation; outside a run there is nothing to do", {

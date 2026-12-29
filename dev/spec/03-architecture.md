@@ -983,7 +983,7 @@ reactor holds a running session strongly until it settles.
 | `listeners` | session-scoped hooks (never copied by fork) |
 | `store` | the file path and lock `<file>.lock/pid` only; entries are appended open-append-close, so no R connection outlives a gptr call [IC-59] |
 | `out`, `mcp_token` | the session's `peter$out()` store; the MCP bearer token bound to this session [IC-58, IC-71] |
-| `compact_asked` | the focus of a `peter$compact()` call, until the next request takes it [D-464] |
+| `compact_asked` | the focus of a `peter$compact()` call, until the next request takes it or its run ends (a CLI route keeps it for the next prompt) [D-464] |
 | `background`, `ctx` | background handle (experimental); the `ctx` object handed to handlers |
 
 **Accessors** (`$.gptr_session`, `[[`, `.DollarNames`): `text`, `value`, `values`, `usage`, `cost`,

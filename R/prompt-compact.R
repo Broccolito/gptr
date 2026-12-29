@@ -534,8 +534,7 @@ compact_trim = function(req, limit, target, sid) {
 #' active runs yield a retained checkpoint; a manual request pumps no tool (IC-57). `state` holds
 #' the token limit of the request and gets what was sent and the provider's error.
 #' @noRd
-compact_ask_once = function(s, target, text, run = session_live(s)$run, defer = FALSE,
-                            state = new.env()) {
+compact_ask_once = function(s, target, text, run, defer, state) {
   live = session_live(s)
   pr = provider_effective(registry_get("provider", target$provider, session = prompt_sid(s))) %||%
     provider_get(target$provider)

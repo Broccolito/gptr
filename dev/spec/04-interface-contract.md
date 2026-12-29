@@ -798,7 +798,8 @@ fork overlay; never a function frame), `run` (`gptr_run` or `NULL`), `listeners`
 0), `store` (`gptr_store`: the file path and lock only; no open connection, IC-59), `ctx` (`gptr_ctx`), `memo`
 (environment: serialised entry JSON by `<entry id>|<api>|<same model>`), `adapter` (environment: per-provider live
 state, e.g. the claude child), `background` (list or `NULL`), `lock` (chr path), `out` (the session's `peter$out()`
-store, IC-71), `compact_asked` (`list(focus)` once `peter$compact()` asked, until the next request, D-464),
+store, IC-71), `compact_asked` (`list(focus)` once `peter$compact()` asked, until the next request or, off the
+CLI routes, the run's end, D-464),
 `mcp_token` (the MCP bearer token bound to this session, IC-58).
 
 **Accessors** (`$.gptr_session`, `[[.gptr_session`; unknown names signal `gptr_error_unknown_member` listing

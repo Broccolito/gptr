@@ -1694,7 +1694,11 @@ run_settle = function(run, reason) {
   ids = as.character(c(run$task, run$timers, run$transfers, run$fifo))
   ids = ids[!is.na(ids) & nzchar(ids)]
   if (length(ids)) tryCatch(reactor_cancel(ids), error = function(e) NULL)
-  if (!is.null(live) && identical(live$run, run)) live$run = NULL
+  if (!is.null(live)) {
+    if (identical(live$run, run)) live$run = NULL
+    # on a CLI route a run is one request, so its peter$compact() waits for the next prompt
+    if (!identical(run$model[["type"]], "cli")) live$compact_asked = NULL
+  }
   reactor_run_remove(run)
   u = d$usage
   run_emit(run, "agent_end", status = status, reason = d$reason,
