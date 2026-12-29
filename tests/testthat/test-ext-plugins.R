@@ -112,6 +112,26 @@ test_that("res_cached parses a file again only after it changes", {
   expect_identical(count$n, 2L)
 })
 
+test_that("a file signature follows time and size, without a calendar conversion", {
+  dir = withr::local_tempdir()
+  f = file.path(dir, c("a.md", "b.md"))
+  for (p in f) writeLines("one", p)
+  Sys.setFileTime(f, as.POSIXct(1.7e9, origin = "1970-01-01"))
+  local_mocked_bindings(with_calendar_preserved = function(expr) stop("a calendar conversion"))
+  sig = res_file_sig(f)
+  expect_identical(res_file_sig(f), sig)
+  expect_match(sig, paste0(f[1L], ":1700000000.000000:", file.size(f[1L]), "|"), fixed = TRUE)
+  Sys.setFileTime(f[2L], as.POSIXct(1.7e9 + 1, origin = "1970-01-01"))
+  later = res_file_sig(f)
+  expect_false(identical(later, sig))
+  writeLines("other", f[2L])
+  Sys.setFileTime(f[2L], as.POSIXct(1.7e9 + 1, origin = "1970-01-01"))
+  expect_false(identical(res_file_sig(f), later))
+  expect_identical(res_file_sig(file.path(dir, "none.md")),
+                   paste0(file.path(dir, "none.md"), ":NA:NA"))
+  expect_identical(res_file_sig(character()), "")
+})
+
 test_that("res_project_dirs walks from the working directory up to the project root", {
   skip_on_cran()
   p = local_project()
