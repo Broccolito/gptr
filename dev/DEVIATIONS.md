@@ -12027,3 +12027,59 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Contract-visible: 04 section 9.4, IC-48; 03 sections 4.2, 6.11, 7.3.
 - Tests: test-prompt-compact, test-cli-claude, test-perm-classify, test-tool-namespace,
   test-northstar.
+
+## D-470 - A speed pass deletes repeated work (2026-12-28)
+- Rule: work that one request repeated is done once; no cache is added, and decisions, records and
+  outputs are unchanged. `dev/bench/perf/run.R --only=PERF-10` counts it.
+- The targets of an `r` call (`ckpt_predict()`) are predicted once, before the code runs, as
+  `call$targets`; the checkpointers and `env_size_forget()` read them there.
+- `risk_scan()` reads the risk table once, and `risk_target()` classes a directory's guard children
+  in one `path_class()` call. `dev/bench/perf/corpus.R` compares the classifier's answers to 1,624
+  code strings with those before this entry.
+- Only a context dot is sized, not the prompt or the session a call continues (`dot_facts()` has no
+  `bytes`): that session's stored size is dropped, and a workspace view that holds it sizes it
+  anew. Amends 6.1.1 and 7.8.
+- `entries_path()` is `entry_path()`, the walker the prompt uses. A leaf that is not in the
+  transcript is `gptr_error_internal`, not an empty path; no session reaches that, as `store_read()`
+  repairs the parents of a damaged file. In a file that repeats an id the first entry counts, for
+  the prompt as before and now for the views too. A walk costs the length of the transcript, not of
+  the path: with 5,000 entries 2.0 ms in place of 5.5, also when rewinds left 60 of them on the
+  path (0.06 before).
+- `usage_row_store()` takes a canonical row: its callers have it from `usage_row_canonical()` or
+  `usage_add_durable()`.
+- Tests: test-agent-dispatch, test-perm-classify, test-gptr-capture, test-session-object,
+  test-session-usage-durable, test-utils-size.
+
+## D-471 - A served call passes the tool_result hooks (2026-12-28)
+- Rule: `mcp_serve_exec()` ends with `tool_result_hooks()`, with a live run or without one, and
+  `mcp_gate_idle()` asks each policy inside `ctx_with_source()`, as `perm_strictest()` does. Before,
+  R served over MCP (`gptr_mcp_serve()`, the CLI routes) could read a key file and then send its
+  value over the network in `auto`, which the agent loop stops: no hook marked the name as secret,
+  and the idle gate read no policy's state.
+- Amends: IC-79 (contract 15.9). Fixes a permission bypass.
+- Contract-visible: a hook on `tool_result` sees and may patch served results; a call reported in a
+  live run emits `checkpoint`, and its result carries the note on objects that cannot be undone. On
+  a CLI route a served call now meets a tailored harness's `require` rule (08 section 3.2), which
+  before was reminded of twice and recorded as unmet.
+- Tests: test-mcp-server, test-gptr-tailor.
+
+## D-472 - A secret file is one in any case (2026-12-28)
+- Rule: `scan_secret_path_re` ignores case itself, so every reader agrees. Two of four did not:
+  `system("cat server.PEM")` and `file.info("server.PEM")` were level 0 and
+  `readLines("server.PEM")` level 3; on macOS and Windows all name the file `server.pem`.
+- Contract-visible: shell text or a read target that names a secret file in another case is
+  level 3, on Linux too.
+- Tests: test-perm-classify.
+
+## D-473 - The work left after the speed pass (2026-12-29)
+- Rule: as D-470. `risk_scan()` makes the context of its path classes (`path_class_context()`, eight
+  resolved paths) once, when it meets a path, and hands it to `path_class()`.
+- `fingerprint_sample()` hashes the bits of the 64 numbers it samples: an edit in place below the
+  15th digit is now seen. Strings are still compared as text.
+- `kill_all()` leaves the processes that carry gptr's marker to `proc_cleanup_record()`, which reads
+  the process table for them once, and again only when it had something to kill. Measured alone,
+  with the fake CLIs: a claude call 0.35 to 0.28 s of gptr's CPU; a codex call gains on a busy
+  machine and not on a quiet one (0.18 s both), so not the 22% that commit fbc5c118 states.
+- `ckpt_gc()`, once per session, reads the session files only while a blob old enough to delete is
+  left unreferenced, not all of them each time. A session file it need not read can be unreadable.
+- Tests: test-ckpt-files, test-perm-classify, test-proc-supervise, test-utils-hash.

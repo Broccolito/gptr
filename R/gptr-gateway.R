@@ -171,6 +171,10 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
   }
   p_arg = check_string(prompt, "prompt", null = TRUE)
   sel = select_prompt(nms, facts, kinds, !is.null(p_arg))
+  for (j in sel$context) {
+    facts[[j]]$bytes = env_size_of(if (is.na(sites[j])) ...elt(j) else dot_get(sites[j], caller),
+                                   NULL, fresh = TRUE)
+  }
   warn_partial_names(nms, facts, sel$context)
   args = gateway_args(parallel, choices, levels, threshold, min_confidence, uncertain, background,
                       budget, replay, .opts, .run, .stdin, substitute(until))
@@ -183,6 +187,8 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
     } else {
       get(paste0(".v", sel$target), envir = values, inherits = FALSE)
     }
+    # this call adds to its history, so a view of the workspace sizes it anew
+    env_size_drop(obj_address_leaf(target))
   }
   prompt_text = p_arg
   if (is.null(prompt_text) && !is.na(sel$prompt)) prompt_text = facts[[sel$prompt]]$text

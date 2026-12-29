@@ -111,10 +111,10 @@ usage_double_restore = function(value) {
   number
 }
 
-#' Persist every canonical column; JSON null represents an unknown value
+#' Persist every column of a canonical row (from usage_row_canonical(), which the caller has
+#' called, or usage_add_durable()); JSON null represents an unknown value
 #' @noRd
 usage_row_store = function(row) {
-  row = usage_row_canonical(row)
   stored = as.list(row)
   stored$started = as.numeric(row$started)
   stored = lapply(stored, function(value) if (is.na(value)) NULL else value)

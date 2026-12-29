@@ -51,6 +51,17 @@
   the folder itself still does.
 * Code that uses a column named `q`, such as `subset(df, q < 0.05)`, is no longer refused as a
   call to `q()`.
+* An agent that reaches R through gptr's MCP server (Claude Code, Codex, Biorouter, the CLI routes)
+  can no longer send a value it read from a secret file over the network in `auto`. The
+  `tool_result` hooks now run for its calls, and a harness's `require` rules count them.
+* A secret file is recognised in any case: `system("cat server.PEM")` asks as
+  `readLines("server.pem")` does.
+
+## Speed
+
+* gptr's own work takes less CPU time: about half less for an `r` call or a batch of System 1
+  answers, two thirds for a call with 86 skills installed or a turn of a long session, and nine
+  tenths for `gptr_models()`. A new session no longer reads every earlier session of the project.
 
 ## Limits and compaction
 

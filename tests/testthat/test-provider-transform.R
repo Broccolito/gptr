@@ -357,6 +357,26 @@ test_that("the path follows parent ids, tolerates a missing parent and rejects a
   expect_error(project_messages(entries, "nope", target_sonnet()), class = "gptr_error_internal")
 })
 
+test_that("a path follows branches, missing parents and rootless entries, and ends at a loop", {
+  entries = function(...) {
+    parents = list(...)
+    lapply(seq_along(parents), function(i) {
+      list(type = "message", id = paste0("e", i), parent_id = parents[[i]])
+    })
+  }
+  ids = function(entries, leaf) vapply(entry_path(entries, leaf), function(e) e$id, "")
+  tree = entries(NULL, "e1", "e2", "e2", "e4", "e1", "gone", "e5", NA_character_, "e9")
+  expect_identical(ids(tree, "e3"), c("e1", "e2", "e3"))
+  expect_identical(ids(tree, "e5"), c("e1", "e2", "e4", "e5"))
+  expect_identical(ids(tree, "e7"), c("e1", "e6", "e7"))
+  expect_identical(ids(tree, "e8"), c("e1", "e2", "e4", "e5", "e8"))
+  expect_identical(ids(tree, "e10"), c("e9", "e10"))
+  loop = entries("e4", "e1", "e2", "e3", "e2")
+  expect_identical(ids(loop, "e3"), c("e4", "e1", "e2", "e3"))
+  expect_identical(ids(loop, "e5"), c("e3", "e4", "e1", "e2", "e5"))
+  expect_identical(entry_path(loop, NULL), list())
+})
+
 test_that("partial results and held relays survive abort and error closure deterministically", {
   skip_on_cran()
   calls = anthropic_msg(list(block_tool_call("a", "r", list()),

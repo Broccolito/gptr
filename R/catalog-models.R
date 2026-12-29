@@ -362,6 +362,7 @@ catalog_index = function(models) {
                    type = f("type", "chat"), owner = f("owner"), stringsAsFactors = FALSE)
   idx$name = ifelse(is.na(idx$name), idx$id, idx$name)
   idx$norm = catalog_norm_id(idx$id)
+  idx$key = tolower(idx$ref)
   idx
 }
 
@@ -425,17 +426,12 @@ catalog_build = function() {
   ctg
 }
 
-#' What the cached catalog depends on (registered providers and model specs, user config, cache
-#' file, discovery)
+#' What the cached catalog depends on (the registry version, for registered providers and model
+#' specs; user config, cache file, discovery)
 #' @noRd
 catalog_key = function() {
-  specs = lapply(sort(registry_names("provider")), function(nm) {
-    p = registry_get("provider", nm)
-    list(nm, p[["models"]], p[["api"]], p[["local"]])
-  })
   reg = registry_env()
   list(registry = reg, generation = reg$generation, version = reg$version,
-       specs = specs, models = tryCatch(registry_all("model"), error = function(e) list()),
        config = setting_get("providers", default = NULL),
        cache = file.info(catalog_cache_path())[["mtime"]],
        discovered = the$catalog[["discovered"]])
@@ -606,7 +602,7 @@ model_alias_target = function(name, targets) {
 model_match = function(pat, ctg) {
   idx = ctg$index
   lp = tolower(pat)
-  w = which(tolower(idx$ref) == lp)
+  w = which(idx$key == lp)
   if (length(w) == 1L) return(list(entry = ctg$models[[w]], how = "exact provider/id"))
   targets = ctg$alias_targets
   alias = model_alias_target(pat, targets)
@@ -1812,9 +1808,9 @@ gptr_models = function(query = NULL, provider = NULL, refresh = FALSE) {
   rows = rows[order(!(rows$ref %in% first), rows$provider, rows$ref, method = "radix"), ,
               drop = FALSE]
   entries = ctg$models[rows$ref]
+  when = with_calendar_preserved(Sys.Date())
   today = lapply(entries, function(e) {
-    tryCatch(price_select(e[["prices"]], 0, with_calendar_preserved(Sys.Date())),
-             error = function(err) NULL)
+    tryCatch(price_select(e[["prices"]], 0, when), error = function(err) NULL)
   })
   rate = function(k) {
     vapply(today, function(r) if (is.null(r)) NA_real_ else as.numeric(r[[k]][[1]]), 0,

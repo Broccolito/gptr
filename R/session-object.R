@@ -220,20 +220,7 @@ entries_push = function(d, e) {
 
 #' Entries on the path root -> leaf (`d` is a `.d` environment or a list with the same fields)
 #' @noRd
-entries_path = function(d, leaf = d$leaf) {
-  out = list()
-  id = leaf
-  guard = length(d$entries) + 1L
-  while (!is.null(id) && guard > 0L) {
-    i = get0(id, envir = d$index, inherits = FALSE)
-    if (is.null(i)) break
-    e = d$entries[[i]]
-    out[[length(out) + 1L]] = e
-    id = e$parent_id
-    guard = guard - 1L
-  }
-  rev(out)
-}
+entries_path = function(d, leaf = d$leaf) entry_path(d$entries, leaf)
 
 #' Messages (R shape, unprojected) of the entries of a path
 #' @noRd

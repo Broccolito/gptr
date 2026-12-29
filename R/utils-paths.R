@@ -108,7 +108,7 @@ is_windows = function() {
 
 #' @noRd
 is_macos = function() {
-  identical(Sys.info()[["sysname"]], "Darwin")
+  startsWith(R.version$os, "darwin")
 }
 
 #' The Rscript binary of the running R, never a PATH lookup (IC-60)
@@ -442,12 +442,13 @@ reserved_name = function(x) {
 #'
 #' One of `url`, `wildcard`, `control` (level 4), `critical`, `protected`, `instructions`
 #' (level 3), `workspace`, `temp`, `outside`, or `unknown` (missing or empty). Relative paths are
-#' resolved against `root`.
+#' resolved against `root`; `context` is that root's path_class_context(), given by a caller that
+#' classes many paths in one go.
 #' @noRd
-path_class = function(path, root = project_root()) {
+path_class = function(path, root = project_root(), context = path_class_context(root)) {
   if (!is.character(path)) arg_abort(path, "path", "a character vector")
   check_string(root, "root")
-  context = path_class_context(root)
+  force(context)
   # one encoding mark for the vector: a C locale cannot match marked and unmarked text together
   path = as_utf8(path)
   out = rep("unknown", length(path))

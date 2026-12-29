@@ -423,12 +423,13 @@ test_that("env_fmt_n() writes integer text without format()'s marks (P32 T8)", {
     marks <<- marks + 1L
     pretty(x, ...)
   }, .package = "base")
-  n = list(0, 0L, 999, 999L, 1e3, 1000L, 2^31, 1e15, -1234567, c(4211L, 7L, NA))
+  n = list(0, 0L, 999, 999L, 1e3, 1000L, 2^31, 1e15, -1234567, -123456, -999, -Inf,
+           c(4211L, 7L, NA))
   plain = lapply(n, env_fmt_n)
   comma = withr::with_options(list(OutDec = ","), lapply(n, env_fmt_n))
   expect_identical(marks, 0L)
   old = list("0", "0", "999", "999", "1,000", "1,000", "2,147,483,648", "1,000,000,000,000,000",
-             "-1,234,567", c("4,211", "7", "NA"))
+             "-1,234,567", "-123,456", "-999", "-Inf", c("4,211", "7", "NA"))
   expect_identical(plain, old)
   expect_identical(comma, old)
 })

@@ -324,6 +324,19 @@ test_that("model code needs a one-shot approval to change rules during a run (IC
   expect_s3_class(gptr_permissions(), "gptr_permissions")
 })
 
+test_that("perm_rules_table() lists every scope's rules in one plain table", {
+  local_project(files = list(".gptr/settings.json" = paste0(
+    "{\"permissions\": {\"deny\": [\"r(fn:system)\", \"r(fn:unlink)\"], ",
+    "\"allow\": [\"write(**)\"]}}")))
+  local_permission_rules()
+  the$rules_session = list(allow = c("read", "ls"), ask = character(), deny = "r(level<=1)")
+  want = data.frame(rule = c("read", "ls", "r(level<=1)", "r(fn:system)", "r(fn:unlink)"),
+                    list = c("allow", "allow", "deny", "deny", "deny"),
+                    scope = rep(c("session", "project"), 3:2),
+                    source = rep(c("process", ".gptr/settings.json"), 3:2))
+  expect_identical(perm_rules_table(), want)
+})
+
 test_that("a cloned settings.local.json only tightens, and only when trusted (IC-52)", {
   root = local_project(files = list(
     ".gptr/settings.local.json" = paste0("{\"permissions\": {\"allow\": [\"r(level<=3)\"], ",

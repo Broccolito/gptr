@@ -1093,8 +1093,8 @@ agent(...))` form (D-322).
 #### 6.1.1 Dispatch
 
 1. **Capture** [R3]: `exprs = as.list(substitute(list(...)))[-1L]`, `nms = ...names()`; dot facts
-   (`is_session`, `is_literal`, `is_chr1`, `class`, `length`, `dim`, `bytes`, small-character `text` copy) are
-   computed by leaves: for a dot whose expression is a plain symbol, `dot_facts()` of a leaf
+   (`is_session`, `is_literal`, `is_chr1`, `class`, `length`, `dim`, small-character `text` copy, and `bytes` of a
+   context dot only) are computed by leaves: for a dot whose expression is a plain symbol, `dot_facts()` of a leaf
    `get0(name, envir = parent.frame())` and the dot's promise is never forced; calls and forwarded `...`/`..n`
    dots go through `dot_facts(...elt(i))` in a `while` loop (IC-41); evaluating a call among the dots (the inner
    `peter()` of a pipe) runs it exactly once; values of calls are held only in the call record's `values`
@@ -2900,7 +2900,7 @@ Functions (P08):
 | `route_pass()` | the sentinel a route's `run()` returns to continue routing | P13, P14, P15, P19 |
 | `gateway_defer(expr_fun)` | evaluates `expr_fun()` with deferral on: every `peter()` call made meanwhile behaves as `.run = FALSE` and returns its unstarted session | P19 (`gptr_parallel()` forces its `...` promises inside it) |
 | `gateway_run(call, s = NULL)` | the default System 2 runner used by the `continue`/`new` routes and by other routes: creates the session when `s` is `NULL` (`session_new()` with the resolved model, mode and home; a router model is stored as `router:<name>`, IC-69; without `model =` inside a run, the running session's model; inside a run the model is resolved as the running session sees it and that session's own spec of it is registered for the child, D-210), chooses the evaluation environment by the IC-40 precedence and checks that context symbols are visible there, applies model/mode changes and `session_add_tools()` for `tools =`/`plugins =`/`extensions =` on a continuation, tightens the mode to the running one when `run_current()` is non-NULL (IC-53), runs `egress_check()`, calls `replay_guard()`, builds the input (first message or turn blocks, the prompt, `skills =` preloads, the pending plan once), then `session_run()`/`run_start()`/queue per `.run` and `background`; writes nothing to documents itself | P13 (escalation), P14, P15, P19 |
-| `dot_facts(x)` [leaf] | `list(class, is_session, is_chr1, length, dim, bytes, text)` (`bytes` by `env_snapshot()`'s size rule, D-247; `text` = a `paste0()` copy of character values up to 64 KiB, else `NULL`) | P08 |
+| `dot_facts(x)` [leaf] | `list(class, is_session, is_chr1, length, dim, text)` (a context dot's `bytes`, by `env_snapshot()`'s size rule, D-247, are added once it is chosen, D-470; `text` = a `paste0()` copy of character values up to 64 KiB, else `NULL`) | P08 |
 | `resolve_identifier(expr, arg, envir)` (service `identifier.resolve`) | §6.1.3; returns chr or a spec | P08, P17 (`agents` mask); P02 stores raw expressions and never calls it (IC-34) |
 | `identifier_known(name, arg)` | `lgl(1)`: catalog aliases, registered provider/model/router ids, modes, presets, skill/plugin/extension/agent names (by `arg`) | P08 |
 | `interpolate_prompt(template, envir)` [leaf per value] | §6.1.4 | P08 |
@@ -6010,11 +6010,13 @@ totals line names the model and the context left.
   a tool other than `r` then runs as the agent loop runs it (`tool_run()`: its record's source, the result check),
   in the run's tool frame (`tool_execute_frame()`) when the call is reported (D-192). A reported call, `r` included,
   runs between the checkpointers' `before` and `after` (`checkpoint_before()`, `checkpoint_after()`), as a call of
-  the loop does, so `/undo` restores what it changed (#24); on a CLI route the files checkpointer then records the
-  edits the child made since the turn's start rather than absorbing them: a scanned target gets a pre-image only
-  while it is as the last scan saw it (its hash, or without one its size and time, or its proven absence), else
-  the turn's recording scan records it, and a target no scan observed gets its state just before the call (7.16,
-  D-313). A served `r` call made while a run is live draws
+  the loop does, so `/undo` restores what it changed (#24). The result of a served call that ran, with a live run
+  or without one, passes the session's `tool_result` hooks (`tool_result_hooks()`), and the gate of a call without
+  a run asks each policy with its own extension's state, as the loop does (D-471).
+  On a CLI route the files checkpointer then records the edits the child made since the turn's start rather than
+  absorbing them: a scanned target gets a pre-image only while it is as the last scan saw it (its hash, or without
+  one its size and time, or its proven absence), else the turn's recording scan records it, and a target no scan
+  observed gets its state just before the call (7.16, D-313). A served `r` call made while a run is live draws
   its plots as the loop's `r` tool does (`plots = "auto"`: on the person's device when one is open or a human is
   present), so a CLI route's plots reach the screen (#42); without a run they stay offscreen (`"capture"`). A
   claude child keeps for its run the list it read at its start (`listChanged = FALSE`); a tool removed by a refreeze
@@ -6029,8 +6031,8 @@ totals line names the model and the context left.
   reference that starts with a known `provider/` gets suggestions from that provider's references only (D-226). The
   console and MCP edges (`cmd_model()` -> `kernel_model_ref()`, `cmd_model_label()` -> `pcli_default_model()`,
   `mcp_serve_exec()` -> `tool_call_hook`, `tool_run`, `tool_execute_frame`, `checkpoint_before`,
-  `checkpoint_after`, `perm_denial_text` and `perm_refused`, which word a denial and why the call did not run as
-  the loop does, IC-77; `mcp_serve_r()` -> `r_call_new`) are contract edges of the
+  `checkpoint_after`, `tool_result_hooks`, `perm_denial_text` and `perm_refused`, which word a denial and why the
+  call did not run as the loop does, IC-77; `mcp_serve_r()` -> `r_call_new`) are contract edges of the
   layering test (12.2). A served `r` call binds the r tool's marker with the served call as the run's tool
   call, so its nested `peter$` calls pass `dispatch_nested()` as the loop's do (the deny and ask rules on a
   `sh` or `bg` command, the critical and secret guards, the member's own level); with no pump serving it the idle gate

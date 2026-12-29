@@ -103,6 +103,27 @@ test_that("entries_path() walks leaf to root; path_messages(), path_turn(), fina
   expect_null(final_text(entries_path(d)))
 })
 
+test_that("entries_path() follows the branch of a leaf and refuses an unknown one", {
+  s = test_session()
+  d = session_data(s)
+  expect_identical(entries_path(d), list())
+  add = function(text) {
+    session_append(s, entry_message(msg_user(text)))
+    d$leaf
+  }
+  ids = vapply(c("q1", "q2", "q3"), add, "")
+  d$leaf = ids[["q1"]]
+  ids = c(ids, vapply(c("b2", "b3"), add, ""))
+  on_path = function(...) vapply(entries_path(d, ...), function(e) e$id, "")
+  expect_identical(entries_path(d), d$entries[match(ids[c("q1", "b2", "b3")], ids)])
+  expect_identical(on_path(), unname(ids[c("q1", "b2", "b3")]))
+  expect_identical(on_path(ids[["q3"]]), unname(ids[c("q1", "q2", "q3")]))
+  expect_identical(on_path(ids[["b2"]]), unname(ids[c("q1", "b2")]))
+  expect_identical(entries_path(d, NULL), list())
+  # only a damaged session has such a leaf; a silent empty path would hide it
+  expect_error(entries_path(d, "none"), class = "gptr_error_internal")
+})
+
 test_that("entry_model_change() records routers as provider router", {
   e = entry_model_change("router:cheapest", reason = "router")
   expect_identical(c(e$provider, e$model_id), c("router", "cheapest"))

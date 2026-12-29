@@ -159,12 +159,12 @@ redact_literals = function(y, st, use_bytes = FALSE) {
 redact_literal_group = function(y, pattern, st, fixed = FALSE, use_bytes = FALSE) {
   encodings = Encoding(y)
   if (use_bytes) Encoding(y) = "bytes"
-  matches = gregexpr(pattern, y, perl = !fixed, fixed = fixed, useBytes = use_bytes)
-  values = regmatches(y, matches)
-  if (!any(lengths(values))) {
+  if (!any(grepl(pattern, y, perl = !fixed, fixed = fixed, useBytes = use_bytes))) {
     Encoding(y) = encodings
     return(y)
   }
+  matches = gregexpr(pattern, y, perl = !fixed, fixed = fixed, useBytes = use_bytes)
+  values = regmatches(y, matches)
   markers = gregexpr(secret_marker_re, y, perl = TRUE, useBytes = use_bytes)
   marker_values = regmatches(y, markers)
   known = redact_known_markers(st)

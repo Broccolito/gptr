@@ -180,8 +180,8 @@ skill_roots = function(listing = FALSE) {
 #' `skill_project_synced()` walk the project roots only.
 #' @noRd
 skill_collect = function(roots = skill_roots()) {
-  rows = list()
   specs = list()
+  at = integer()
   seen = character()
   skipped = character()
   for (i in seq_len(nrow(roots))) {
@@ -196,25 +196,21 @@ skill_collect = function(roots = skill_roots()) {
       }
       spec[["source"]] = roots$label[i]
       specs[[length(specs) + 1L]] = spec
-      rows[[length(rows) + 1L]] = data.frame(
-        name = spec[["name"]], description = spec[["description"]], source = roots$label[i],
-        path = spec[["path"]], tokens = as.numeric(spec[["tokens"]]), origin = roots$origin[i],
-        rank = roots$rank[i], reg = roots$reg[i], trusted = roots$trusted[i],
-        dmi = isTRUE(spec[["disable_model_invocation"]]), stringsAsFactors = FALSE
-      )
+      at = c(at, i)
     }
   }
+  col = function(field, type) vapply(specs, function(s) s[[field]], type)
   df = data.frame(
-    name = character(), description = character(), source = character(), path = character(),
-    tokens = numeric(), origin = character(), rank = integer(), reg = character(),
-    trusted = logical(), dmi = logical(), stringsAsFactors = FALSE
+    name = col("name", ""), description = col("description", ""), source = roots$label[at],
+    path = col("path", ""), tokens = col("tokens", 0), origin = roots$origin[at],
+    rank = roots$rank[at], reg = roots$reg[at], trusted = roots$trusted[at],
+    dmi = vapply(specs, function(s) isTRUE(s[["disable_model_invocation"]]), NA),
+    stringsAsFactors = FALSE
   )
-  if (length(rows)) df = do.call(rbind, rows)
   ok = which(df$trusted)
   cand = ok[order(df$rank[ok], ok, method = "radix")]
   winners = cand[!duplicated(df$name[cand])]
   df$visible = seq_len(nrow(df)) %in% winners & !df$dmi
-  rownames(df) = NULL
   list(rows = df, specs = specs, skipped = skipped)
 }
 

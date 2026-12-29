@@ -202,11 +202,13 @@ mcp_gate_idle = function(call, ctx, sid = NULL, notice = TRUE) {
   if (isTRUE(gptr_opt("unsafe_no_permissions"))) {
     return(list(decision = "allow", reason = "gptr.unsafe_no_permissions is set"))
   }
-  pols = registry_all("policy", session = sid)
-  ask = if (!"mode" %in% names(pols)) list(reason = "no permission mode policy is active")
+  recs = registry_all_recs("policy", session = sid)
+  has_mode = "mode" %in% vapply(recs, function(r) r$name, "")
+  ask = if (!has_mode) list(reason = "no permission mode policy is active")
   person = FALSE
-  for (p in pols) {
-    d = ext_policy_decide(p, call, ctx)
+  for (r in recs) {
+    # with its own extension's state, as perm_strictest() calls it
+    d = ctx_with_source(ctx, r$source, function() ext_policy_decide(r$spec, call, ctx))
     if (identical(d$decision, "deny")) return(d)
     if (!is.null(d) && !identical(d$decision, "allow")) ask = ask %||% d
     person = person || identical(d$decision, "ask_human")
@@ -283,8 +285,9 @@ mcp_serve_call = function(target, name, args, id, schema) {
 #' A tool other than `r` runs as the agent loop runs it (tool_run(): its record's source, the
 #' result check), a reported one (`st`, which marks the start of its execution) in the run's tool
 #' frame (tool_execute_frame()). A reported call runs between the checkpointers' before and after,
-#' as dispatch_steps() runs one. Its child waits cannot reenter later callbacks or sibling tools,
-#' even when entered at idle.
+#' as dispatch_steps() runs one. The result of any call that ran, also without a run, passes the
+#' session's tool_result hooks (D-471). Its child waits cannot reenter later callbacks or sibling
+#' tools, even when entered at idle.
 #' @noRd
 mcp_serve_exec = function(target, name, args, id, schema, st = NULL) {
   s = target$session
@@ -346,6 +349,8 @@ mcp_serve_exec = function(target, name, args, id, schema, st = NULL) {
   call$risk = d$risk %||% call$risk
   refused = mcp_inspect_refusal(name, call$risk, target$tools, st)
   if (!is.null(refused)) return(refused)
+  # once, before the code runs, as dispatch_steps() predicts them (D-470)
+  if (identical(tool, "r")) call$targets = ns_fun("ckpt_predict")(call$input$code)
   tokens = NULL
   if (!is.null(st)) {
     tokens = checkpoint_before(run, call, ctx)
@@ -366,7 +371,7 @@ mcp_serve_exec = function(target, name, args, id, schema, st = NULL) {
   } else {
     tool_execute_frame(run, call, ctx)
   }
-  checkpoint_after(run, call, ctx, tokens, res)
+  tool_result_hooks(run, call, checkpoint_after(run, call, ctx, tokens, res), s)
 }
 
 #' The refusal of a served `inspect` call whose risk is above level 0 (marking a reported call's

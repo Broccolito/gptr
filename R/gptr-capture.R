@@ -5,7 +5,8 @@
 
 # ------------------------------------------------------------------ dot facts (leaves)
 
-#' Facts about one dot value (leaf function; contract 7.8; G3 `.leaf_dot`)
+#' Facts about one dot value (leaf function; contract 7.8; G3 `.leaf_dot`), without its size: a
+#' walk of the object, which gateway_context_items()'s callers take of the attached dots only
 #' @noRd
 dot_facts = function(x) {
   chr = is.character(x)
@@ -15,7 +16,6 @@ dot_facts = function(x) {
        is_chr1 = chr && n == 1L && !is.na(x) && (!is.object(x) || inherits(x, c("glue", "AsIs"))),
        length = n,
        dim = dim(x),
-       bytes = env_size_of(x, NULL, fresh = TRUE),
        text = if (chr && n <= 65536L && sum(nchar(x, type = "bytes"), na.rm = TRUE) <= 65536L) {
          as_utf8(paste0(x))
        } else {

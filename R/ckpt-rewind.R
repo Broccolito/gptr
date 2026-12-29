@@ -37,7 +37,7 @@ ckpt_turn = function(s) {
 ckpt_pure_read = function(call) {
   code = call$input$code
   identical(as.integer(call$risk$level), 0L) && rlang::is_string(code) &&
-    !length(unlist(ckpt_predict(code)))
+    !length(unlist(call$targets %||% ckpt_predict(code)))
 }
 
 #' Can a call write no file: R code whose classified effects are only reads and object writes

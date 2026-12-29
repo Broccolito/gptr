@@ -105,6 +105,15 @@ test_that("a tool added to a continued session and an r member under minimal can
   expect_match(msg_text(res), "fit.R", fixed = TRUE)
 })
 
+test_that("a tool turn reads the names of the offered tools without their JSON (D-470)", {
+  local_project()
+  n = local_calls("prompt_decl_json")
+  s = peter("Go.", model = gptr_fake_provider(list(fake_tool("r", code = "x = 1"), "Done.")),
+            envir = new.env(), mode = "auto")
+  expect_length(tool_results(s), 1L)
+  expect_identical(n(), c(prompt_decl_json = 0L))
+})
+
 test_that("throw, warn-as-error, time limit and interrupt give paired events (INFRA-10)", {
   skip_on_cran()
   local_permissive()
@@ -1369,6 +1378,24 @@ test_that("an r call is classified once with built-in hooks only, again otherwis
   expect_identical(out$assign$levels, 3L)
   expect_identical(out$assign$keep, 2)
   expect_identical(home$x, 2)
+})
+
+test_that("an r call's targets are predicted once, before it runs (D-470)", {
+  local_project()
+  local_permissive()
+  home = new.env(parent = globalenv())
+  s = test_session(home = home)
+  n = local_calls("risk_scan")
+  for (code in c("x = 1", "x = 2\ny = x + 1\nwriteLines('a', 'a.txt')")) {
+    n0 = n()
+    dispatch(s, list(tc("r", list(code = code))))
+    # one for the classification, one for the checkpointers and the size store
+    expect_identical(n() - n0, c(risk_scan = 2L))
+  }
+  cps = Filter(function(e) identical(e$custom_type, "gptr.checkpoint"), session_data(s)$entries)
+  frags = cps[[2L]]$data$fragments
+  expect_identical(vapply(frags$objects$objects, function(o) o$name, ""), c("x", "y"))
+  expect_identical(basename(vapply(frags$files$files, function(f) f$path, "")), "a.txt")
 })
 
 test_that("a nested call's gate classifies its own input (D-359)", {

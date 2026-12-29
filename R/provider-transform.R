@@ -263,33 +263,36 @@ path_context = function(entries, leaf) {
   unlist(lapply(path, entry_messages), recursive = FALSE) %||% list()
 }
 
-#' Entries on the path root -> `leaf` (a missing parent re-parents to the previous entry); one
-#' match() finds every parent
+#' Entries on the path root -> `leaf` (a missing parent re-parents to the previous entry): the runs
+#' of entries that each follow the one before, from the leaf up
 #' @noRd
 entry_path = function(entries, leaf) {
   if (is.null(leaf)) return(list())
-  ids = vapply(entries, function(e) as.character(e[["id"]] %||% NA_character_), "")
+  field = function(name) {
+    x = lapply(entries, .subset2, name)
+    x[lengths(x) != 1L] = NA_character_
+    as.character(unlist(x, use.names = FALSE))
+  }
+  ids = field("id")
   pos = match(leaf, ids)
   if (is.na(pos)) {
     gptr_abort(paste0("The leaf entry ", leaf, " is not in the transcript."), "internal",
                detail = "project_messages: unknown leaf")
   }
-  parents = vapply(entries, function(e) as.character(e[["parent_id"]] %||% NA_character_)[1L],
-                   "")
+  parents = field("parent_id")
+  before = seq_along(ids) - 1L
   up = match(parents, ids)
-  chain = integer(length(entries))
-  seen = logical(length(entries))
-  k = 0L
-  while (!is.na(pos) && !seen[pos]) {
-    seen[pos] = TRUE
-    k = k + 1L
-    chain[k] = pos
-    if (is.na(parents[pos])) break
-    nxt = up[pos]
-    if (is.na(nxt)) nxt = if (pos > 1L) pos - 1L else NA_integer_
-    pos = nxt
+  up = ifelse(is.na(parents), 0L, ifelse(is.na(up), before, up))
+  turns = which(up != before)
+  chain = integer()
+  while (pos > 0L) {
+    run = seq.int(pos, max(1L, turns[turns <= pos]))
+    run = run[!run %in% chain]
+    if (!length(run)) break
+    chain = c(chain, run)
+    pos = up[run[length(run)]]
   }
-  entries[rev(chain[seq_len(k)])]
+  entries[rev(chain)]
 }
 
 #' Apply the newest compaction entry: it first, then its kept range, then what follows it

@@ -2169,3 +2169,47 @@ test_that("a write into a directory has its files' class, a delete stays critica
     expect_identical(cls("unlink(tempdir(), recursive = TRUE)", root)[[1L]], 4L)
   })
 })
+
+test_that("a scan reads the risk table once; guard children are classed in one call (D-470)", {
+  root = local_project()
+  n = local_calls("risk_table")
+  risk_classify_r("x = mean(1:3)\nwrite.csv(x, 'a.csv')\nprint(head(x))", new.env(), root)
+  expect_identical(n(), c(risk_table = 1L))
+  sizes = integer()
+  class_of = path_class
+  local_mocked_bindings(path_class = function(path, root, ...) {
+    sizes <<- c(sizes, length(path))
+    class_of(path, root, ...)
+  })
+  expect_identical(risk_target("a.csv", "write", root)$pc, "workspace")
+  expect_identical(sizes, c(1L, length(risk_guard_children)))
+})
+
+test_that("a scan makes the context of its path classes once, and only for a path (D-473)", {
+  root = local_project()
+  n = local_calls("path_class_context")
+  env = list2env(list(put = function(x) writeLines(x, "c.txt")), parent = baseenv())
+  risk_classify_r("x = 1:3\nmean(x)", env, root)
+  expect_identical(n(), c(path_class_context = 0L))
+  code = "a = readLines('a.txt')\nwriteLines(a, 'b/')\nput(a)\nunlink('b', recursive = TRUE)"
+  risk_classify_r(code, env, root)
+  expect_identical(n(), c(path_class_context = 1L))
+})
+
+test_that("flag rows keep data.frame()'s refusal of missing cells", {
+  expect_identical(risk_flags_row(c("a", "b"), "f", 1:2, "read")$fn, c("f", "f"))
+  expect_error(risk_flags_row("a", character(), 1L, "read"), "differing number of rows")
+})
+
+test_that("a secret file is one in any case, in R code, a target and shell text (D-472)", {
+  root = local_project()
+  files = c("~/.ssh/id_rsa", "~/.SSH/ID_RSA", ".env", ".ENV", "~/.aws/credentials",
+            "~/.AWS/Credentials", "server.pem", "server.PEM")
+  forms = c("readLines('%s')", "system('cat %s')", "file.info('%s')")
+  for (f in files) for (code in sprintf(forms, f)) {
+    r = risk_classify_r(code, new.env(), root)
+    expect_identical(r$level, 3L, label = code)
+    expect_true("secret" %in% r$categories, label = code)
+  }
+  expect_identical(risk_classify_r("system('cat report.CSV')", new.env(), root)$level, 0L)
+})

@@ -242,8 +242,11 @@ test_that("peter(raw, ...) after a snapshot walks raw neither for its dots nor t
   s = env_snapshot(environment())
   fake = local_fake_provider(list("done"))
   walked = local_walks()
-  expect_identical(dot_facts(raw)$bytes, s$bytes[s$name == "raw"])
+  call = NULL
+  dispatch = gateway_dispatch
+  local_mocked_bindings(gateway_dispatch = function(x) dispatch(call <<- x))
   peter(raw, "Describe.", model = fake, .run = FALSE)
+  expect_identical(call$context[[1L]]$facts$bytes, s$bytes[s$name == "raw"])
   expect_identical(sum(walked() == rlang::obj_address(raw)), 0L)
 })
 

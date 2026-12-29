@@ -113,7 +113,7 @@ env_size_forget = function(call, envir) {
   if (!identical(call$name, "r")) {
     edits = !isTRUE(call$tool$annotations$read_only) && !any(call$name %in% env_size_outside)
   } else {
-    tg = ns_fun("ckpt_predict")(call$input$code)
+    tg = call$targets %||% ns_fun("ckpt_predict")(call$input$code)
     edits = length(tg$unknown) || length(tg$inplace)
     for (nm in unique(c(tg$modify, tg$super))) {
       e = envir
@@ -121,10 +121,7 @@ env_size_forget = function(call, envir) {
         if (exists(nm, envir = e, inherits = FALSE) && !bindingIsActive(nm, e) &&
               !rlang::env_binding_are_lazy(e, nm) &&
               !identical(.subset2(e, nm), quote(expr = ))) {
-          key = rlang::obj_address(.subset2(e, nm))
-          for (g in list(the$size_cur, the$size_old)) {
-            if (exists(key, envir = g, inherits = FALSE)) rm(list = key, envir = g)
-          }
+          env_size_drop(rlang::obj_address(.subset2(e, nm)))
         }
         e = if (env_size_top(e)) NULL else parent.env(e)
       }
@@ -132,6 +129,14 @@ env_size_forget = function(call, envir) {
   }
   if (edits) env_size_epoch()
   invisible()
+}
+
+#' Forget the stored size of the object at address `key`
+#' @noRd
+env_size_drop = function(key) {
+  for (g in list(the$size_cur, the$size_old)) {
+    if (exists(key, envir = g, inherits = FALSE)) rm(list = key, envir = g)
+  }
 }
 
 #' Tools that are not read-only but run no code in this R process: files and child processes

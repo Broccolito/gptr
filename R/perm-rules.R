@@ -250,12 +250,12 @@ perm_rules_table = function() {
     list("project", ".gptr/settings.local.json", local, if (trusted) ask_deny else character()),
     list("user", "user settings", perm_file_rules(perm_user_file()), perm_lists)
   )
-  do.call(rbind, lapply(src, function(s) {
-    r = s[[3L]][s[[4L]]]
-    n = sum(lengths(r))
-    data.frame(rule = as.character(unlist(r, use.names = FALSE)), list = rep(s[[4L]], lengths(r)),
-               scope = rep(s[[1L]], n), source = rep(s[[2L]], n))
-  }))
+  rules = lapply(src, function(s) s[[3L]][s[[4L]]])
+  n = vapply(rules, function(r) sum(lengths(r)), 0L)
+  col = function(k) rep(vapply(src, function(s) s[[k]], ""), n)
+  list2DF(list(rule = as.character(unlist(rules, use.names = FALSE)),
+               list = as.character(unlist(lapply(rules, function(r) rep(names(r), lengths(r))))),
+               scope = col(1L), source = col(2L)))
 }
 
 #' The rules in effect as list(allow, ask, deny)
