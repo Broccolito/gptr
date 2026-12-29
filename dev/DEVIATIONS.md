@@ -11753,3 +11753,39 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   another name (`g = q`), not as any other value.
 - Amends: IC-67.
 - Tests: test-eval-guard, test-eval-core.
+
+## D-437 - gptr_setup(): one call sets up any provider (2026-12-28)
+- Rule: `gptr_setup()` (`auth-setup.R`, export 67) asks for or takes consent, address, key and default
+  model, in that order, for every provider, the CLIs included. `/setup` calls it. A key is text or the
+  path of a file: a `.env` value of one of the provider's variables, else the one line of a file
+  without assignments. A line whose name part is over 64 characters is no assignment, so a base64 key
+  with `=` padding is read. From model code only `provider` may be given, and a person must be present.
+- Contract-visible: 04 `gptr_setup()`; message class `setup`; `TRUE` carries `model` when a chat model
+  was saved, which `/setup` reads to switch the open session.
+- Tests: test-auth-setup, test-console-commands, test-console-repl (no key in the session file, the
+  document or the requests), test-env-history.
+
+## D-438 - A key set up in this session comes first (2026-12-28)
+- Rule: `provider_credential()` and the workers' environment read this session's credential record
+  before the vault. `gptr_setup()` keeps such a record when a key that `gptr_env()` or the environment
+  loaded would come before the one just stored; the next R session has the order of 03 section 8 again.
+  A key that the check answers with 401 or 403 is not stored, and the one before it stays.
+- Amends: 03 section 8, 04 section 7.5.
+- Tests: test-auth-setup, test-auth-childenv.
+
+## D-439 - Short consent and errors that name the call (2026-12-28)
+- Rule: the consent question names the provider's label, its origin and what goes there in one
+  sentence, with variants for a listing, a sub-agent, `context = "none"` and a System 1 provider;
+  `?gptr_egress` has the whole list. `how_to_ack` is `gptr_setup("<id>", ack = TRUE)`. A missing key,
+  address or model names the provider and the `gptr_setup()` call, not variables. The `egress_ack`
+  message is gone: the question already says "from now on".
+- Amends: IC-71 (`egress_ack`), D-210, D-307.
+- Tests: test-gptr-config, test-provider-registry, test-provider-model-discovery.
+
+## D-440 - Provider labels; gptr_login() shares the setup path (2026-12-28)
+- Rule: `gptr_provider()` takes `label`, by default the id. `compat$base_url_label` names the address a
+  provider needs (Azure, Bedrock, vLLM). `gptr_login()` for a provider asks as `gptr_setup()` does,
+  without the network check and the model step; it refuses a provider that takes no key. The load-time
+  callback `provider_target` is gone.
+- Contract-visible: 04 `gptr_provider()`, section 9 provider row, `gptr_login()`.
+- Tests: test-provider-registry, test-auth-setup, test-auth-oauth.
