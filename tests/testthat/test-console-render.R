@@ -1651,9 +1651,9 @@ test_that("console_context_left() measures the last request against compact_thre
   u = fake_usage(input = 12000, cache_read = 6000)
   u$cache_write_5m = 1500
   u$cache_write_1h = 500
-  # 20,000 prompt tokens; compaction of the fake's window starts at 170,000
-  expect_identical(compact_threshold(200000, 8192, gptr_opt("r_output_tokens")), 170000)
-  expect_identical(console_context_left(u), round(100 * (1 - 20000 / 170000)))
+  # 20,000 prompt tokens; compaction of the fake's window starts at 120,000
+  expect_identical(compact_threshold(200000, 8192, gptr_opt("r_output_tokens")), 120000)
+  expect_identical(console_context_left(u), round(100 * (1 - 20000 / 120000)))
   local_gptr_options(compact_at = 40000)
   expect_identical(console_context_left(u), 50)
   # a model whose window is unknown: compact_at alone; with compact_at off nothing is known

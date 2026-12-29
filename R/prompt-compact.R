@@ -1,4 +1,4 @@
-# Compaction: the threshold and cold rule, the in-conversation checkpoint request, harness state
+# Compaction: the threshold, the in-conversation checkpoint request, harness state
 # extraction and the compaction entry (P07; G4 5.5, checkpoint prompt G4 3.6). The harness, not
 # the model, writes the user's messages, objects with their code, decisions, files, skills and
 # the plan. keep_recent = 0: the compaction entry replaces everything before it.
@@ -19,18 +19,25 @@ model_request_max_tokens = function(target) {
   if (is.finite(mo)) as.integer(mo) else 16384L
 }
 
-#' Compaction threshold (contract section 7.7; architecture section 6.11)
-#' The cap is setting `compact_at` (process-wide, contract 5: no session); null, `NA` or `Inf`
-#' disables it (contract 11.2). An unknown window gives the cap alone.
+#' Setting `compact_at` in tokens (process-wide, contract 5: no session; D-462)
+#' A number up to 1 is a share of the window, a larger one is tokens, and the earliest counts;
+#' null, `NA` or `Inf` is never. An unknown window counts as 200,000 tokens.
+#' @noRd
+compact_at = function(window) {
+  at = suppressWarnings(as.numeric(unlist(setting_get("compact_at"))))
+  if (!length(window) || is.na(window)) window = 200000
+  min(ifelse(at <= 1, at * window, at), Inf, na.rm = TRUE)
+}
+
+#' Compaction threshold (contract section 7.7; architecture section 6.11): `compact_at`, or earlier
+#' where a known window needs the room for the model's answer
 #' @noRd
 compact_threshold = function(window, max_output, r_cap = 4000) {
-  cap = setting_get("compact_at")
-  cap = if (!length(cap) || is.na(cap[[1]])) Inf else as.numeric(cap[[1]])
-  if (!length(window) || is.na(window)) return(cap)
+  at = compact_at(window)
+  if (!length(window) || is.na(window)) return(at)
   mo = model_output_cap(window, max_output)
   if (is.na(mo)) mo = 0
-  min(window - min(max(30000, 0.10 * window), 0.25 * window),
-      window - max(16384, mo + 2 * r_cap), cap)
+  min(at, window - max(16384, mo + 2 * r_cap))
 }
 
 # ---- harness state (G4 sections 4.4.2-4.4.3) ----------------------------------------------------
@@ -377,66 +384,44 @@ compact_compactor = function(s) {
 }
 
 #' Should the session compact now? (the compact.should service, `lgl(1)`, contract 7.0)
-#' The compactor's `should()` decides (an error: diagnostic, FALSE); TRUE's `reason` is also kept
-#' in the memo, as P06 calls compact.run(s, "threshold") for every TRUE.
+#' Asks the selected compactor's `should(session, ctx)`, its inputs in `ctx$input`.
 #' @noRd
-compact_should = function(s, tokens, idle_s) {
+compact_should = function(s, tokens) {
   comp = compact_compactor(s)
   ctx = prompt_ctx(s)
-  res = tryCatch(with_prompt_input(ctx, list(tokens = tokens, idle_s = idle_s),
-                                   function() comp$should(s, ctx)),
-                 error = function(e) {
-                   registry_diagnostic(paste0("compactor:", comp$name %||% "checkpoint"),
-                                       "should", class(e)[1], conditionMessage(e))
-                   FALSE
-                 })
-  hit = isTRUE(res)
-  reason = if (hit) attr(res, "reason") else NULL
-  if (hit && !isTRUE(reason %in% c("threshold", "cold"))) reason = "threshold"
-  memo = prompt_memo(s)
-  if (!is.null(memo)) assign("prompt_should", reason, envir = memo)
-  if (hit) structure(TRUE, reason = reason) else FALSE
+  isTRUE(tryCatch(with_prompt_input(ctx, list(tokens = tokens), function() comp$should(s, ctx)),
+                  error = function(e) {
+                    registry_diagnostic(paste0("compactor:", comp$name %||% "checkpoint"),
+                                        "should", class(e)[1], conditionMessage(e))
+                    FALSE
+                  }))
 }
 
-#' The checkpoint compactor's trigger: the threshold (waiting, after a threshold compaction, for
-#' growth of 20% of the threshold, which is at most the window: IC-71, D-298) or the
-#' cold rule (idle beyond the tail TTL with at least `gptr.compact_cold_min` tokens). An unknown
-#' count or idle time is no evidence (IC-74). A CLI model never triggers: the CLI compacts its
-#' own conversation (D-202).
+#' The checkpoint compactor's trigger: the threshold, waiting after a threshold compaction for
+#' growth of 20% of the threshold, which is at most the window (IC-71, D-298). An unknown count is
+#' no evidence (IC-74). A CLI model never triggers: the CLI compacts its own conversation (D-202).
 #' @noRd
 compact_checkpoint_should = function(session, ctx) {
   num = function(x) suppressWarnings(as.numeric(x %||% NA_real_))[1]
-  inp = ctx$input
-  tokens = num(inp$tokens)
-  idle = num(inp$idle_s)
+  tokens = num(ctx$input$tokens)
   if (is.na(tokens)) return(FALSE)
   m = compact_target(session)
   if (is.null(m) || identical(m[["type"]], "cli")) return(FALSE)
   window = num(m[["context"]])
   thr = compact_threshold(window, num(m[["max_output"]]), gptr_opt("r_output_tokens"))
-  if (tokens >= thr) {
-    last = compact_last(session)
-    after = num(last$details$tokens_after)
-    waits = !is.null(last) && identical(last$details$reason, "threshold")
-    if (waits && is.na(window) && is.finite(thr)) {
-      multiplier = num(session_data(session)$estimator$m %||% 1)
-      calibrated = after * multiplier
-      if (is.finite(multiplier) && multiplier > 0 && is.finite(tokens) &&
-          is.finite(after) && after >= 0 && is.finite(calibrated) &&
-          tokens >= calibrated + 0.2 * thr) {
-        return(structure(TRUE, reason = "threshold"))
-      }
-    } else {
-      if (is.na(after)) after = 0
-      waits = waits && !is.na(window)
-      if (!waits || tokens >= after + 0.2 * thr) return(structure(TRUE, reason = "threshold"))
-    }
+  if (tokens < thr) return(FALSE)
+  last = compact_last(session)
+  if (is.null(last) || !identical(last$details$reason, "threshold")) return(TRUE)
+  after = num(last$details$tokens_after)
+  if (is.na(window)) {
+    multiplier = num(session_data(session)$estimator$m %||% 1)
+    calibrated = after * multiplier
+    return(is.finite(multiplier) && multiplier > 0 && is.finite(tokens) &&
+             is.finite(after) && after >= 0 && is.finite(calibrated) &&
+             tokens >= calibrated + 0.2 * thr)
   }
-  ttl = if (identical(prompt_cache_gap_state(session)$ttl, "1h")) 3600 else 300
-  if (!is.na(idle) && idle > ttl && tokens >= gptr_opt("compact_cold_min")) {
-    return(structure(TRUE, reason = "cold"))
-  }
-  FALSE
+  if (is.na(after)) after = 0
+  tokens >= after + 0.2 * thr
 }
 
 # ---- the checkpoint request and entry -----------------------------------------------------------
@@ -922,18 +907,12 @@ compact_result_ok = function(res) {
 #' entry; dropped operator state is re-appended; a halted run records nothing.
 #' @noRd
 compact_run = function(s, reason, focus = NULL) {
-  reason = check_choice(reason, c("threshold", "cold", "overflow", "manual"), "reason")
+  reason = check_choice(reason, c("threshold", "overflow", "manual"), "reason")
   check_string(focus, "focus", null = TRUE, empty = TRUE)
   if (isTRUE(session_live(s)$compacting)) return(invisible(s))
   run0 = session_live(s)$run
   d = session_data(s)
   ctx = prompt_ctx(s)
-  memo = prompt_memo(s)
-  if (!is.null(memo)) {
-    why = get0("prompt_should", envir = memo, inherits = FALSE)
-    if (identical(reason, "threshold") && identical(why, "cold")) reason = "cold"
-    assign("prompt_should", NULL, envir = memo)
-  }
   target = compact_target(s, reason)
   # an unknown count stays NA (IC-74): the events carry NA and the entry omits tokensBefore
   tokens = NA_real_

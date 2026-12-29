@@ -33,6 +33,9 @@
 
 * A call has no limit on tokens or cost by default. Set one with
   `gptr_config(budget = list(tokens = 2e6, cost = 5))` or `peter(budget = )`.
+* gptr compacts a conversation at 60% of the model's context window or at 200,000 tokens,
+  whichever comes first. `gptr_config(compact_at = c(0.6, 200000))` takes shares of the window and
+  numbers of tokens; `Inf` is never. The option `gptr.compact_cold_min` is gone.
 
 ## Releases
 

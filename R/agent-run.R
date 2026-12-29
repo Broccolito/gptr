@@ -901,18 +901,6 @@ reported_total = function(e) {
   as.numeric(total)
 }
 
-#' Seconds since the last assistant message on the path (the cold rule of compact.should)
-#' @noRd
-context_idle = function(s) {
-  d = session_data(s)
-  for (e in rev(entries_path(d))) {
-    if (identical(e$type, "message") && identical(e$message$role, "assistant")) {
-      return(max(0, as.numeric(Sys.time()) - (e$message$timestamp %||% 0) / 1000))
-    }
-  }
-  0
-}
-
 # ---------------------------------------------------------------------------- starting and waiting
 
 #' Run a session to settlement under the interrupt policy (`console.interrupt_policy`, P14, else
@@ -1499,8 +1487,7 @@ run_compact_check = function(run) {
   run$pending_compact = NULL
   if (is.null(reason) && ext_service_has("compact.should")) {
     should_fun = ext_service_get("compact.should")
-    should = tryCatch(isTRUE(should_fun(s, context_tokens(s), context_idle(s))),
-                      error = function(e) FALSE)
+    should = tryCatch(isTRUE(should_fun(s, context_tokens(s))), error = function(e) FALSE)
     if (should) reason = "threshold"
   }
   if (is.null(reason) || !ext_service_has("compact.run")) return(invisible(FALSE))

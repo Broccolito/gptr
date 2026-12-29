@@ -80,7 +80,7 @@ extensions, skills and MCP servers do not run. If its settings or extensions cha
 | `doc` | `outputs = TRUE, output_lines = 12` | Output kept in recorded documents |
 | `cache_commit` | `s1 = TRUE` | `FALSE` keeps the cache of typed decisions out of Git |
 | `cache` | `ttl = "gap"` | Lifetime of the prompt cache: also `"5m"`, `"1h"` |
-| `compact_at` | `200000` | Tokens at which older messages are summarized |
+| `compact_at` | `c(0.6, 200000)` | When a summary replaces the conversation so far: at 60% of the context window or 200,000 tokens, whichever comes first. A number up to 1 is a share, a larger one is tokens, `Inf` is never |
 | `checkpoint` | `"on"` | `"files"` keeps only files for undo, `"off"` nothing |
 | `undo` | `capture_max = 1e8, memory = 1e9, disk = 2e9, turns = 20` | Undo limits, in bytes and turns. See `?gptr_rewind` |
 

@@ -1,25 +1,38 @@
 # P07 compaction: the threshold (Task 6), harness state (Task 12), the trigger, the checkpoint
 # compactor and INFRA-26 (Task 13).
 
-test_that("compact_threshold follows architecture 6.11", {
+test_that("compact_threshold is 60% of the window, at most 200,000 tokens (6.11, D-462)", {
   skip_on_cran()
-  expect_equal(compact_threshold(32768, 4096), 16384)
-  expect_equal(compact_threshold(131072, 8192), 101072)
-  expect_equal(compact_threshold(200000, 8192), 170000)
-  expect_equal(compact_threshold(200000, 64000), 128000)
   expect_equal(compact_threshold(1e6, 64000), 200000)
+  expect_equal(compact_threshold(200000, 8192), 120000)
+  expect_equal(compact_threshold(200000, NA), 120000)
+  expect_equal(compact_threshold(131072, 8192), 0.6 * 131072)
+  # an unknown window counts as 200,000 tokens
+  expect_equal(compact_threshold(NA, 1024), 120000)
+  # the room for the model's answer comes first
+  expect_equal(compact_threshold(200000, 128000), 92000)
+  expect_equal(compact_threshold(32768, 4096), 16384)
   expect_equal(compact_threshold(8192, 1024), -8192)
-  expect_equal(compact_threshold(NA, 1024), 200000)
-  expect_equal(compact_threshold(200000, NA), 170000)
-  local_gptr_options(compact_at = Inf)
-  expect_equal(compact_threshold(1e6, 64000), 900000)
+})
+
+test_that("compact_at takes shares of the window and tokens; the earliest counts (D-462)", {
   local_gptr_options(compact_at = 50000)
   expect_equal(compact_threshold(200000, 8192), 50000)
+  expect_equal(compact_threshold(NA, 1024), 50000)
+  local_gptr_options(compact_at = 0.8)
+  expect_equal(compact_threshold(1e6, 64000), 800000)
+  local_gptr_options(compact_at = c(0.5, 300000, 0.7))
+  expect_equal(compact_threshold(1e6, 64000), 300000)
+  expect_equal(compact_threshold(400000, 64000), 200000)
+  local_gptr_options(compact_at = Inf)
+  expect_equal(compact_threshold(1e6, 64000), 928000)
+  expect_equal(compact_threshold(NA, 1024), Inf)
 })
 
 test_that("the output reserve is at most half the window (D-250)", {
   # models.dev often gives a model's whole window as its max_output
-  expect_equal(compact_threshold(524288, 524288), 200000)
+  local_gptr_options(compact_at = Inf)
+  expect_equal(compact_threshold(524288, 524288), 254144)
   expect_equal(compact_threshold(262144, 262144), 123072)
   expect_equal(compact_threshold(131072, 131072), 57536)
   expect_equal(model_output_cap(131072, 131072), 65536)
@@ -28,9 +41,9 @@ test_that("the output reserve is at most half the window (D-250)", {
   expect_identical(model_output_cap(131072, NULL), NA_real_)
 })
 
-test_that("NA in gptr.compact_at disables the cap", {
+test_that("NA in gptr.compact_at is never", {
   local_gptr_options(compact_at = NA)
-  expect_equal(compact_threshold(1e6, 64000), 900000)
+  expect_equal(compact_threshold(1e6, 64000), 928000)
   expect_equal(compact_threshold(NA, 1024), Inf)
 })
 
@@ -39,7 +52,7 @@ test_that("compact_threshold keeps the contract 7.7 signature", {
   expect_identical(formals(compact_threshold)$r_cap, 4000)
 })
 
-test_that("compact_at comes from the settings service; a null setting disables the cap", {
+test_that("compact_at comes from the settings service; a null setting is never", {
   local_gptr_options(compact_at = NULL)
   seen = new.env()
   local_mocked_bindings(service_lookup = function(name) {
@@ -50,11 +63,11 @@ test_that("compact_at comes from the settings service; a null setting disables t
       }
     }
   })
-  expect_equal(compact_threshold(1e6, 64000), 900000)
+  expect_equal(compact_threshold(1e6, 64000), 928000)
   expect_identical(seen$key, "compact_at")
-  seen$value = 120000
-  expect_equal(compact_threshold(200000, 8192), 120000)
-  expect_equal(compact_threshold(NA, 1024), 120000)
+  seen$value = 110000
+  expect_equal(compact_threshold(200000, 8192), 110000)
+  expect_equal(compact_threshold(NA, 1024), 110000)
 })
 
 # ---- Task 12: harness state and the checkpoint body ---------------------------------------------
@@ -445,16 +458,6 @@ test_that("the checkpoint request does not replace the guard's view of the model
                         inherits = FALSE), v)
 })
 
-test_that("a cold compaction the kernel requests as threshold is recorded as cold", {
-  skip_on_cran()
-  x = compact_session(list("## Goal\n- g"))
-  s = x$s
-  msg_entry(s, msg_user("hi"))
-  expect_identical(attr(compact_should(s, tokens = 150000, idle_s = 400), "reason"), "cold")
-  compact_run(s, "threshold")
-  expect_identical(compactions(s)[[1]]$details$reason, "cold")
-})
-
 test_that("after a compaction the request starts with the reused project block", {
   skip_on_cran()
   p07_project(list("AGENTS.md" = "- rule"))
@@ -536,25 +539,20 @@ test_that("an error reply is not retried; the checkpoint keeps the harness state
   expect_length(fake_requests(x$fake), 1L)
 })
 
-test_that("compact_should applies the threshold, the growth rule and the cold rule", {
+test_that("compact_should applies the threshold and the growth rule", {
   skip_on_cran()
   x = compact_session()
   s = x$s
   msg_entry(s, msg_user("hi"))
-  expect_false(compact_should(s, tokens = 1000, idle_s = 0))
-  hit = compact_should(s, tokens = 175000, idle_s = 0)
-  expect_true(hit)
-  expect_identical(attr(hit, "reason"), "threshold")
-  cold = compact_should(s, tokens = 150000, idle_s = 400)
-  expect_identical(attr(cold, "reason"), "cold")
-  expect_false(compact_should(s, tokens = 50000, idle_s = 4000))
+  expect_false(compact_should(s, tokens = 119999))
+  expect_true(compact_should(s, tokens = 120000))
   session_append(s, list(type = "compaction", summary = "s", first_kept_entry_id = NULL,
                          tokens_before = 175000,
-                         details = list(reason = "threshold", tokens_after = 160000),
+                         details = list(reason = "threshold", tokens_after = 151000),
                          usage = NULL, gptr = list(blocks = list(block_text("c")),
                                                    state = compact_state_empty(), n = 1L)))
-  expect_false(compact_should(s, tokens = 175000, idle_s = 0))
-  expect_true(compact_should(s, tokens = 200001, idle_s = 0))
+  expect_false(compact_should(s, tokens = 174999))
+  expect_true(compact_should(s, tokens = 175000))
 })
 
 test_that("a CLI turn's total is no context size; a CLI route never compacts by itself (D-202)", {
@@ -574,7 +572,7 @@ test_that("a CLI turn's total is no context size; a CLI route never compacts by 
   session_append(s, cli)
   expect_identical(reported_total(cli), NA_real_)
   expect_lt(context_tokens(s), 10000)
-  expect_false(compact_should(s, tokens = 2.4e6, idle_s = 4000))
+  expect_false(compact_should(s, tokens = 2.4e6))
   # nor is an r result's budget halved by the turn's usage row
   usage_add(s, list(request_id = "cli-1", session = d$id, input = 2.4e6, output = 10))
   expect_false(eval_pressure(s))
@@ -675,8 +673,8 @@ test_that("inside a run the checkpoint request uses the run's model and safety r
   withr::defer({
     live$run = NULL
   })
-  # the 64K window of the run's model gives a threshold of 47,616; the catalog's 200K would not
-  expect_true(compact_should(s, tokens = 50000, idle_s = 0))
+  # the 64K window of the run's model gives a threshold of 38,400; the catalog's 200K would not
+  expect_true(compact_should(s, tokens = 50000))
   seen = new.env()
   local_mocked_bindings(provider_stream = function(model, context, opts, emit, done,
                                                    run = NULL) {
@@ -690,7 +688,7 @@ test_that("inside a run the checkpoint request uses the run's model and safety r
   expect_identical(seen$opts$safety, list(ollama_local_only = TRUE))
   expect_identical(compactions(s)[[1]]$summary, "## Goal\n- mocked")
   live$run = NULL
-  expect_false(compact_should(s, tokens = 50000, idle_s = 0))
+  expect_false(compact_should(s, tokens = 50000))
 })
 
 test_that("a router session outside a run asks router.call for the compaction model", {
@@ -700,13 +698,13 @@ test_that("a router session outside a run asks router.call for the compaction mo
   msg_entry(s, msg_user("hi"))
   d = session_data(s)
   d$model = "router:demo"
-  expect_false(compact_should(s, tokens = 175000, idle_s = 0))
+  expect_false(compact_should(s, tokens = 175000))
   seen = new.env()
   local_service("router.call", function(s, reason) {
     seen$reason = c(seen$reason, reason)
     list(model = "fake/fake-1", thinking = NULL, state = NULL)
   })
-  expect_true(compact_should(s, tokens = 175000, idle_s = 0))
+  expect_true(compact_should(s, tokens = 175000))
   expect_identical(seen$reason, "compaction")
 })
 
@@ -842,10 +840,7 @@ test_that("a failing plugin compactor falls back to the checkpoint compactor", {
                                 }))
   withr::defer(off())
   local_gptr_options(compactor = "plug")
-  # a bare TRUE from a plugin's should() is a threshold compaction
-  hit = compact_should(s, tokens = 1, idle_s = 0)
-  expect_true(hit)
-  expect_identical(attr(hit, "reason"), "threshold")
+  expect_true(compact_should(s, tokens = 1))
   compact_run(s, "threshold", focus = "qc")
   expect_identical(seen$input$reason, "threshold")
   expect_identical(seen$input$focus, "qc")
@@ -863,9 +858,7 @@ test_that("compact_should takes unknown counts as no evidence; compact_run check
   x = compact_session()
   s = x$s
   msg_entry(s, msg_user("hi"))
-  expect_false(compact_should(s, tokens = NA, idle_s = 0))
-  expect_false(compact_should(s, tokens = 150000, idle_s = NA))
-  expect_identical(attr(compact_should(s, tokens = 175000, idle_s = NA), "reason"), "threshold")
+  expect_false(compact_should(s, tokens = NA))
   expect_error(compact_run(s, "later"), class = "gptr_error_invalid_argument")
   expect_error(compact_run(s, "manual", focus = 1), class = "gptr_error_invalid_argument")
   expect_length(compactions(s), 0L)
@@ -1157,7 +1150,7 @@ test_that("a reason given as the whole choice vector is recorded as its first ch
     NULL
   }))
   withr::defer(off())
-  compact_run(s, c("threshold", "cold", "overflow", "manual"))
+  compact_run(s, c("threshold", "overflow", "manual"))
   expect_identical(seen$reason, "threshold")
   expect_identical(compactions(s)[[1]]$details$reason, "threshold")
 })
@@ -1210,18 +1203,16 @@ test_that("unknown-window threshold compaction waits for measured finite-cap gro
     list(context = NA_real_, max_output = NA)
   })
   msg_entry(s, msg_user("hi"))
-  expect_true(compact_should(s, tokens = 1500, idle_s = 0))
+  expect_true(compact_should(s, tokens = 1500))
   session_append(s, list(type = "compaction", summary = "checkpoint", first_kept_entry_id = NULL,
                          tokens_before = 8000,
                          details = list(reason = "threshold", tokens_after = 7000),
                          usage = NULL, gptr = list(blocks = list(block_text("c")),
                                                    state = compact_state_empty(), n = 1L)))
-  expect_false(compact_should(s, tokens = 7000, idle_s = 0))
-  expect_false(compact_should(s, tokens = 7001, idle_s = 0))
-  expect_false(compact_should(s, tokens = 7299, idle_s = 0))
-  hit = compact_should(s, tokens = 7300, idle_s = 0)
-  expect_true(hit)
-  expect_identical(attr(hit, "reason"), "threshold")
+  expect_false(compact_should(s, tokens = 7000))
+  expect_false(compact_should(s, tokens = 7001))
+  expect_false(compact_should(s, tokens = 7299))
+  expect_true(compact_should(s, tokens = 7300))
   expect_length(fake_requests(x$fake), 0L)
   expect_equal(nrow(session_data(s)$usage), 0L)
 })
@@ -1240,13 +1231,13 @@ test_that("unknown-window growth requires finite post-checkpoint and current cou
   })
   for (after in list(NULL, NA_real_, NaN, Inf, -Inf, -1)) {
     measured$after = after
-    expect_false(compact_should(s, tokens = 8000, idle_s = 0))
+    expect_false(compact_should(s, tokens = 8000))
   }
   measured$after = 7000
   for (tokens in c(NA_real_, NaN, Inf, -Inf)) {
-    expect_false(compact_should(s, tokens = tokens, idle_s = 0))
+    expect_false(compact_should(s, tokens = tokens))
   }
-  expect_true(compact_should(s, tokens = 7300, idle_s = 0))
+  expect_true(compact_should(s, tokens = 7300))
   expect_length(fake_requests(x$fake), 0L)
   expect_equal(nrow(session_data(s)$usage), 0L)
 })
@@ -1273,23 +1264,21 @@ test_that("finite-cap growth produces one durable checkpoint charge at the bound
   d$estimator = list(m = 1.08, n = 1L)
   calibrated = 14000 * d$estimator$m
   boundary = calibrated + 0.2 * 12000
-  expect_false(compact_should(s, tokens = calibrated, idle_s = 0))
-  expect_false(compact_should(s, tokens = boundary - 1, idle_s = 0))
+  expect_false(compact_should(s, tokens = calibrated))
+  expect_false(compact_should(s, tokens = boundary - 1))
   expect_length(fake_requests(x$fake), 0L)
   expect_equal(nrow(session_data(s)$usage), 0L)
-  hit = compact_should(s, tokens = boundary, idle_s = 0)
-  expect_identical(attr(hit, "reason"), "threshold")
-  compact_run(s, attr(hit, "reason"))
+  expect_true(compact_should(s, tokens = boundary))
+  compact_run(s, "threshold")
   expect_length(fake_requests(x$fake), 1L)
   expect_equal(nrow(session_data(s)$usage), 1L)
   expect_length(compactions(s), 2L)
 })
 
-test_that("finite-cap waiting leaves known-window cold and disabled-cap rules intact", {
+test_that("a known window waits for 20% of the threshold; Inf never compacts an unknown one", {
   skip_on_cran()
   x = compact_session()
   s = x$s
-  local_gptr_options(compact_at = 1500, compact_cold_min = 1000)
   target = new.env()
   target$window = NA_real_
   local_mocked_bindings(compact_target = function(s, reason = NULL) {
@@ -1297,16 +1286,13 @@ test_that("finite-cap waiting leaves known-window cold and disabled-cap rules in
   }, compact_last = function(s) {
     list(details = list(reason = "threshold", tokens_after = 7000))
   })
-  cold = compact_should(s, tokens = 7000, idle_s = 400)
-  expect_identical(attr(cold, "reason"), "cold")
   local_gptr_options(compact_at = Inf)
-  expect_false(compact_should(s, tokens = 7000, idle_s = 0))
-  expect_identical(attr(compact_should(s, tokens = 7000, idle_s = 400), "reason"), "cold")
+  expect_false(compact_should(s, tokens = 1e9))
   local_gptr_options(compact_at = 1500)
   target$window = 200000
   # Changed (FIX-37, F-91, D-298): a known window also waits for 20% of the threshold, the cap
-  expect_false(compact_should(s, tokens = 7299, idle_s = 0))
-  expect_true(compact_should(s, tokens = 7300, idle_s = 0))
+  expect_false(compact_should(s, tokens = 7299))
+  expect_true(compact_should(s, tokens = 7300))
   expect_length(fake_requests(x$fake), 0L)
   expect_equal(nrow(session_data(s)$usage), 0L)
 })
@@ -1324,29 +1310,29 @@ test_that("unknown-window growth compares checkpoint and current counts on one c
   })
   d$estimator = list(m = 1.08, n = 1L)
   calibrated = 7000 * d$estimator$m
-  expect_false(compact_should(s, tokens = calibrated, idle_s = 0))
-  expect_false(compact_should(s, tokens = calibrated + 299, idle_s = 0))
-  expect_true(compact_should(s, tokens = calibrated + 300, idle_s = 0))
+  expect_false(compact_should(s, tokens = calibrated))
+  expect_false(compact_should(s, tokens = calibrated + 299))
+  expect_true(compact_should(s, tokens = calibrated + 300))
   d$estimator$m = 1.2
   calibrated = 7000 * d$estimator$m
-  expect_false(compact_should(s, tokens = calibrated, idle_s = 0))
-  expect_false(compact_should(s, tokens = calibrated + 299, idle_s = 0))
-  expect_true(compact_should(s, tokens = calibrated + 300, idle_s = 0))
+  expect_false(compact_should(s, tokens = calibrated))
+  expect_false(compact_should(s, tokens = calibrated + 299))
+  expect_true(compact_should(s, tokens = calibrated + 300))
   d$estimator$m = 0.9
   calibrated = 7000 * d$estimator$m
-  expect_false(compact_should(s, tokens = calibrated, idle_s = 0))
-  expect_false(compact_should(s, tokens = calibrated + 299, idle_s = 0))
-  expect_true(compact_should(s, tokens = calibrated + 300, idle_s = 0))
+  expect_false(compact_should(s, tokens = calibrated))
+  expect_false(compact_should(s, tokens = calibrated + 299))
+  expect_true(compact_should(s, tokens = calibrated + 300))
   for (multiplier in c(NA_real_, NaN, Inf, -Inf, 0, -1)) {
     d$estimator$m = multiplier
-    expect_false(compact_should(s, tokens = 8000, idle_s = 0))
+    expect_false(compact_should(s, tokens = 8000))
   }
   d$estimator = NULL
-  expect_false(compact_should(s, tokens = 7000, idle_s = 0))
-  expect_true(compact_should(s, tokens = 7300, idle_s = 0))
+  expect_false(compact_should(s, tokens = 7000))
+  expect_true(compact_should(s, tokens = 7300))
   d$estimator = list(n = 1L)
-  expect_false(compact_should(s, tokens = 7000, idle_s = 0))
-  expect_true(compact_should(s, tokens = 7300, idle_s = 0))
+  expect_false(compact_should(s, tokens = 7000))
+  expect_true(compact_should(s, tokens = 7300))
   expect_length(fake_requests(x$fake), 0L)
   expect_equal(nrow(d$usage), 0L)
 })

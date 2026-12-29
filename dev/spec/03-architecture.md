@@ -1947,10 +1947,9 @@ byte prefix emits `cache_break` naming the first differing element and the culpr
 on `session_tree` (rewind) [G4 §4.3.5, G7].
 
 **Compaction** (`compactor` spec, replaceable) [G4 section 4.4, G2]:
-`threshold = min(window - min(max(30000, 0.10 * window), 0.25 * window), window - max(16384, mo + 2 * r_cap),
-gptr.compact_at = 200000)` with `mo = min(max_output, window / 2)`, the output reserve also sent as
-`max_tokens` [D-250], plus the cold rule (idle beyond the tail TTL and context >= 100k:
-compact first). Checks run between tool rounds, before a new prompt and after an overflow error (one
+`threshold = min(0.6 * window, 200000, window - max(16384, mo + 2 * r_cap))`, the first two from the
+setting `compact_at = c(0.6, 200000)` [D-462], with `mo = min(max_output, window / 2)`, the output
+reserve also sent as `max_tokens` [D-250]. Checks run between tool rounds, before a new prompt and after an overflow error (one
 compact-and-retry, INFRA-26). The checkpoint request is sent in-conversation (a cache read;
 `max_tokens =
 2048`; a tool-calling reply is rejected) with G4's verbatim `<compaction_request>` prompt; the
@@ -1963,7 +1962,7 @@ half the threshold. For small windows the post-compaction floor (static prefix +
 instructions + re-injection + checkpoint) is checked at freeze: re-injection budgets shrink to 25%
 of the threshold, and a model whose floor still reaches the threshold is refused for that preset;
 after a threshold compaction the next one waits until the context grew by 20% of the threshold
-[IC-71, D-298]. On a CLI route (a model of `type = "cli"`) neither rule triggers, nor the halved
+[IC-71, D-298]. On a CLI route (a model of `type = "cli"`) the threshold never triggers, nor the halved
 tool-output budget: the CLI compacts its own conversation; `/compact` still runs, and the next turn
 starts a fresh CLI conversation from its checkpoint [D-203]. A compaction during a foreground run
 prints one dim line with its before and after token counts [D-202]; `/compact` reports the same

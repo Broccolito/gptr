@@ -831,7 +831,6 @@ test_that("context_tokens() is the last reported total plus the multiplier times
   expect_equal(context_tokens(s), 520)
   session_append(s, entry_message(msg_user(strrep("x", 400))))
   expect_equal(context_tokens(s), 520 + est_tokens(strrep("x", 400), "prose"))
-  expect_gte(context_idle(s), 0)
 })
 
 # ---------------------------------------------------- request shaping: IC-67, IC-69, IC-74

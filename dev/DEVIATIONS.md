@@ -11762,3 +11762,15 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   child process serves the whole session (`pcli_claude_build()`).
 - Amends: IC-66 (safe-11's ceiling of 2e6 tokens and 5 USD), D-025.
 - Tests: test-session-budget, test-gptr-config, test-cli-claude.
+
+## D-462 - Compaction starts at a share of the window or a number of tokens (2026-12-28)
+- Rule: `compact_at` takes several numbers, `c(0.6, 200000)` by default. Each up to 1 is a share of
+  the model's window, a larger one is tokens, and the earliest counts. `NULL`, `NA` and `Inf` are
+  never. An unknown window counts as 200,000 tokens. `compact_threshold()` is the smaller of that and
+  the room for the model's answer, so `Inf` still compacts where a known window is nearly full.
+- Deleted: the 10% to 25% reserve, which 60% always precedes; the cold rule with
+  `gptr.compact_cold_min`, `context_idle()` and the reason `"cold"`; the argument `idle_s` of the
+  service `compact.should` and the `reason` attribute of its answer.
+- A JSON array that mixes whole and other numbers is read as a numeric vector.
+- Amends: D-067, D-250, D-298, IC-71; contract 3.1, 7.0, 7.7, 11.2; architecture 6.11.
+- Tests: test-prompt-compact, test-prompt-sections, test-gptr-config, test-console-render.

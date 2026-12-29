@@ -840,7 +840,9 @@ test_that("user-scope settings and egress come from the user file only", {
 test_that("an explicit null in a settings file is a value; option-only keys keep their defaults", {
   skip_on_cran()
   proj = local_gw()
-  expect_identical(settings_get("compact_at"), 200000)
+  expect_identical(settings_get("compact_at"), c(0.6, 200000))
+  writeLines('{"compact_at": [0.5, 100000]}', settings_path("user", create = TRUE))
+  expect_identical(settings_get("compact_at"), c(0.5, 100000))
   writeLines('{"compact_at": null}', settings_path("user", create = TRUE))
   expect_null(settings_get("compact_at"))
   expect_identical(settings_resolve("compact_at")$source, "user")
