@@ -11765,3 +11765,32 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Not asked for a named team or fan-out that opens a project's first session.
 - Contract-visible: 04 section 6.2, 03 section 6.1.
 - Tests: test-gptr-config.
+
+## D-452 - The R Markdown record of a session (2026-12-28)
+- Rule: `.gptr/transcripts/<stamp>_<id>.Rmd` equals `.gptr/sessions/<stamp>_<id>.jsonl` rendered
+  (one test). The store writes it: whole when it creates or opens the session file and after a
+  rewind that restored the workspace, appended to otherwise. A write that fails is a registry
+  diagnostic, never an error. Rendering is in contract 11.4.
+- `{r, error=1}`, not `error=TRUE`: knitr's TRUE goes on to the code after the failure, which never
+  ran (checked with knitr 1.52: a file was made).
+- Code that timed out is shown with `eval=FALSE`, and a second chunk holds what completed, so a
+  rerun neither hangs nor loses the objects.
+- A chunk counts as undone by the rule of `ckpt_wanted()`: not on the path to the target of the last
+  rewind that restored the workspace.
+- Cost: 0.2 ms CPU per `r` call, 1% of a call of the fake provider (40 calls, 9 pairs with
+  `transcript = "off"`: 142.0 against 140.5 ms on a loaded machine); 14 ms to write the whole record
+  of 40 calls again.
+- Contract-visible: 04 sections 4.6, 11.1 and 11.4; 03 section 3.2 (file table) and 6.1.
+- Tests: test-session-record.
+
+## D-453 - `!` lines and served R in the session file (2026-12-28)
+- Rule: a console `!code` line is a `gptr.direct` entry; `!!code` keeps no output there, as it is
+  kept from the model. A line typed before the first prompt enters after `gptr.frozen`, before the
+  prompt. A served `r` call of a run is a `gptr.mcp_r` entry with or without a document, also when
+  it failed before its first expression completed, and holds the text the model saw. Before, a
+  console session on a CLI route held no R code at all.
+- Amends: D-373.
+- Left out: steps outside `r` on a CLI route (its own shell and file tools, gptr's served `write`
+  and `edit`) are in no session file, so the record does not name them.
+- Contract-visible: 04 section 4.6.
+- Tests: test-session-record, test-mcp-recording.

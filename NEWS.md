@@ -6,6 +6,11 @@
   Enter means yes. In the home folder, or when nobody can answer, sessions still last until R exits.
   In a package source the same yes adds `.gptr/` to `.Rbuildignore`, and `gptr_init()` adds that
   line too.
+* Every session is also kept as an R Markdown file in `.gptr/transcripts/`: your prompts, the R code
+  that ran with its output, your `!` lines and the answers. Knit it to do the work again without a
+  model. `gptr_config(transcript = "off")` keeps none.
+* A session on the `claude-cli` and `codex` routes now holds the R code the agent ran, also when no
+  document records it.
 
 ## Improvement loops
 

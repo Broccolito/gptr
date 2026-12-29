@@ -48,7 +48,7 @@ peter> """
 ```
 
 `!` and `!!` run your code at once, without a permission check. Peter can still see objects that
-`!!` creates, and a recorded chat can include its code.
+`!!` creates, and the session's record in `.gptr/transcripts/` includes its code.
 
 ## Commands
 

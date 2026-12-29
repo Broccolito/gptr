@@ -48,6 +48,7 @@ arch_layer_table = function() {
     "session-object.R", "L3", "P06",
     "session-live.R", "L3", "P06",
     "session-store.R", "L3", "P06",
+    "session-record.R", "L3", "P06",
     "session-budget.R", "L3", "P06",
     "agent-loop.R", "L2", "P06",
     "agent-run.R", "L3", "P06",

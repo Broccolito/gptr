@@ -53,8 +53,9 @@ store_persist = function(s, entries) {
 }
 
 #' Open the file of a session: create it with the header and every entry in memory, or open an
-#' existing file (lock, torn-line recovery)
-#' @return A `gptr_store` environment (`path`, `lock`, `fresh`); no connection is kept.
+#' existing file (lock, torn-line recovery); then write its record (session-record.R)
+#' @return A `gptr_store` environment (`path`, `lock`, `fresh`, `record`, `seen`); no connection is
+#'   kept.
 #' @noRd
 store_open = function(s) {
   d = session_data(s)
@@ -76,14 +77,16 @@ store_open = function(s) {
     store_write_lines(path, lines, append = FALSE)
     d$file = path
   }
+  record_open(st)
   st
 }
 
-#' Append entries: one JSON line each (open, append, flush, close)
+#' Append entries: one JSON line each (open, append, flush, close), then to the record
 #' @noRd
 store_append = function(store, entries) {
   if (!length(entries)) return(invisible(store))
   store_write_lines(store$path, vapply(entries, entry_json_line, ""), append = TRUE)
+  record_append(store, entries)
   invisible(store)
 }
 
@@ -644,6 +647,12 @@ sessions_dir = function() file.path(workspace_root(create = FALSE), "sessions")
 #'
 #' `gptr_sessions()` lists the sessions stored in the project's `.gptr/sessions/`, newest first.
 #' Without a `.gptr/` workspace, sessions are stored only until R exits.
+#'
+#' Each session is also kept as an R Markdown file, `.gptr/transcripts/<date>_<id>.Rmd`: your
+#' prompts, the R code that ran with its output, and the answers. Knit it, or run its chunks, to do
+#' the work again without a model. Objects you made yourself are not in it. gptr rewrites the file
+#' when you resume or rewind the session, so edit a copy. `gptr_config(transcript = "off")` keeps
+#' none.
 #'
 #' @param project `FALSE` also lists the live sessions of this process that are not stored there.
 #' @return `gptr_sessions()` returns a data frame with `id`, `file`, `created`, `updated`, `turns`,

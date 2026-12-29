@@ -13,45 +13,37 @@ gptr_resume(x = NULL, envir = parent.frame(), block = NULL, child = NULL)
 gptr_last()
 }
 \arguments{
-\item{project}{\code{TRUE}: the stored sessions; \code{FALSE}: also the live sessions of this process
-that are not in that store.}
+\item{project}{\code{FALSE} also lists the live sessions of this process that are not stored there.}
 
 \item{x}{\code{NULL} (the most recently updated stored session), a session id, a file path, or a
-detached \code{gptr_session}.}
+\code{gptr_session} read back with \code{readRDS()}.}
 
-\item{envir}{The home of a rebuilt session.}
+\item{envir}{The workspace of a rebuilt session.}
 
-\item{block, child}{A document block id (and a team member name): the session replay bound to
-that block in this process, or \code{gptr_error_replay_unbound}; never a fallback to \code{envir}.}
+\item{block, child}{A document block id, and a team member's name, to get the session that a
+replay in this process made for that block.}
 }
 \value{
-\code{gptr_sessions()} returns a \code{gptr_sessions} data frame: \code{id}, \code{file}, \code{created},
-\code{updated}, \code{turns}, \code{model}, \code{status}, \code{title} (the first prompt, 60 characters), \code{live}.
-\code{gptr_resume()} returns a \code{gptr_session}: the live object when one exists in this process,
-otherwise one rebuilt from its session file. \code{gptr_last()} returns the most recently active
-session of this process, or \code{NULL} when no session was created in this process.
+\code{gptr_sessions()} returns a data frame with \code{id}, \code{file}, \code{created}, \code{updated}, \code{turns},
+\code{model}, \code{status}, \code{title} and \code{live}. \code{gptr_resume()} and \code{gptr_last()} return a
+\code{gptr_session}; \code{gptr_last()} returns \code{NULL} when this process has none.
 }
 \description{
-\code{gptr_sessions()} lists the sessions of the workspace store (\verb{.gptr/sessions/}, or
-\verb{tempdir()/gptr/sessions/} without a workspace), newest first. It reads only the header and
-the last lines of each file.
+\code{gptr_sessions()} lists the sessions stored in the project's \verb{.gptr/sessions/}, newest first.
+Without a \verb{.gptr/} workspace, sessions are stored only until R exits.
 
-\code{gptr_resume()} returns the live object when one exists in this process; otherwise it rebuilds
-the session from its JSONL file (leaf = the last entry; the mode it last ran with, or the \code{mode}
-setting for a file that records none; status \code{idle} when the tail is a final answer or, for a
-team or fan-out, an idle settlement, else \code{interrupted}) with home \code{envir}. A rebuilt fork
-always gets a fresh overlay of \code{envir}. A detached copy (from \code{saveRDS()}, a knitr cache or
-callr) is attached under the split-brain rules. \verb{block =} returns the session that a document
-replay bound to that block. Resuming restores conversation state, not a complete analysis
-workspace, and does not rerun the R tool code. Make required objects available in \code{envir}; use
-document replay when the intention is to execute the recorded analysis again.
-From model code during a run, \code{gptr_resume()} needs an allowing permission decision (a person's,
-in every mode but \code{yolo}; see \link{gptr_security}); otherwise it signals
-\code{gptr_error_permission}.
+\code{gptr_resume()} returns a session of this process, or rebuilds one from its file. Resuming
+restores the conversation, not the workspace, and runs no code; supply the objects in \code{envir}.
 
-\code{gptr_last()} returns the most recently active session of this R process. It is held strongly
-(it survives \code{gc()}), so a session whose call was interrupted before its result was assigned
-is not lost.
+\code{gptr_last()} returns the most recently active session of this process, also when its call was
+interrupted before you could assign the result.
+}
+\details{
+Each session is also kept as an R Markdown file, \verb{.gptr/transcripts/<date>_<id>.Rmd}: your
+prompts, the R code that ran with its output, and the answers. Knit it, or run its chunks, to do
+the work again without a model. Objects you made yourself are not in it. gptr rewrites the file
+when you resume or rewind the session, so edit a copy. \code{gptr_config(transcript = "off")} keeps
+none.
 }
 \examples{
 session = peter("hi", model = gptr_fake_provider(list("hello")))

@@ -113,7 +113,7 @@ test_that("served gptr_return(<expression>) records the block's hidden value, wh
   expect_length(fake_requests(fake), 2L)
 })
 
-test_that("plan and non-recording runs record no code, failed R what ran, idle R its session", {
+test_that("served R is in its session; a document gets no plan code and what failed R ran", {
   skip_on_cran()
   root = local_project()
   local_gptr_options(record = "auto", replay = "auto", mode = "auto")
@@ -133,19 +133,26 @@ test_that("plan and non-recording runs record no code, failed R what ran, idle R
     writeLines(line, path)
     work = new.env(parent = globalenv())
     gptr_source(path, replay = "record", envir = work)
-    # a call that stopped part-way records the expressions that ran (FIX-33 PERM-5)
+    # the document of a call that stopped part-way holds the expressions that ran (FIX-33 PERM-5)
     failed = identical(nm, "failed")
-    expect_length(mcp_record_entries(work$res), as.integer(failed))
+    plan = identical(nm, "plan")
+    trace = mcp_record_entries(work$res)
+    expect_length(trace, 1L - plan)
+    if (!plan) {
+      expect_identical(trace[[1L]]$data$code, z$code, info = nm)
+      expect_match(trace[[1L]]$data$text, if (failed) "Error: not successful" else "+ unrecorded",
+                   fixed = TRUE)
+    }
     expect_identical("partial = 1" %in% readLines(path), failed, info = nm)
     expect_false(any(readLines(path) %in% c("scratch = 1", "unrecorded = 1")), info = nm)
     expect_false(any(grepl("not successful", readLines(path), fixed = TRUE)), info = nm)
-    if (identical(nm, "plan")) expect_false(exists("scratch", envir = work, inherits = FALSE))
+    if (plan) expect_false(exists("scratch", envir = work, inherits = FALSE))
     # Once settled, served R records on the session outside plan mode (D-373); the document that
     # holds the call is not bound, so it is not written.
     before = readLines(path)
     msg = mcp_test_msg("tools/call", list(name = "r", arguments = list(code = "idle = 2")))
     mcp_dispatch_local(msg, work$res)
-    expect_length(mcp_record_entries(work$res), failed + !identical(nm, "plan"))
+    expect_length(mcp_record_entries(work$res), if (plan) 0L else 2L)
     expect_identical(readLines(path), before, info = nm)
   }
 })
@@ -170,15 +177,17 @@ test_that("idle served R records on the server's session and its bound document 
   expect_false(serve("fit = lm(mpg ~ wt, d)"))
   expect_false(serve("summary(fit)$r.squared", "inspect"))
   expect_true(serve("beta = coef(fit)\nstop('after beta')"))
-  # nothing ran, refused, or plan mode's scratch environment: nothing is recorded
+  # the document gets no call that completed nothing
   expect_true(serve("stop('nothing ran')"))
+  # refused, or plan mode's scratch environment: nothing is recorded
   expect_true(serve("gone = 1", "inspect"))
   expect_false(serve("nrow(d)", session = plan))
   expect_length(mcp_record_entries(plan), 0L)
   trace = mcp_record_entries(s)
   # inspection is history but not code (?gptr_doc); a call stopped part-way keeps what ran
-  expect_identical(vapply(trace, function(e) e$data$record, NA), c(TRUE, FALSE, TRUE))
-  expect_identical(trace[[3L]]$data$n_done, 1L)
+  expect_identical(vapply(trace, function(e) e$data$record, NA),
+                   c(TRUE, FALSE, TRUE, TRUE))
+  expect_identical(vapply(trace[3:4], function(e) e$data$n_done, 0L), 1:0)
   txt = readLines(path)
   expect_true(all(c("# direct R (no model) created=fit", "fit = lm(mpg ~ wt, d)",
                     "# direct R (no model) created=beta", "beta = coef(fit)") %in% txt))
@@ -196,10 +205,10 @@ test_that("idle served R records on the server's session and its bound document 
   expect_identical(gptr_last(), s)
   gptr_last() |> peter("Report beta")
   expect_equal(session_data(s)$turns, 1)
-  expect_length(mcp_record_entries(s), 3L)
+  expect_length(mcp_record_entries(s), 4L)
 })
 
-test_that("a native execution trace belongs only to its still-active document owner", {
+test_that("a native execution trace belongs only to the session of its still-active run", {
   root = local_project()
   own_env = new.env(parent = baseenv())
   owner = session_new("fake/fake-1", "auto", home = own_env)
@@ -215,7 +224,8 @@ test_that("a native execution trace belongs only to its still-active document ow
   expect_length(mcp_record_entries(owner), 0L)
   evaluate(owner)
   expect_length(mcp_record_entries(owner), 1L)
-  expect_named(mcp_record_entries(owner)[[1L]]$data, c("code", "record", "status", "outputs"))
+  expect_named(mcp_record_entries(owner)[[1L]]$data, c("code", "record", "status", "text",
+                                                             "outputs"))
   run$signal$aborted = TRUE
   evaluate(owner)
   expect_length(mcp_record_entries(owner), 1L)
@@ -228,9 +238,10 @@ test_that("a native execution trace belongs only to its still-active document ow
   evaluate(owner)
   expect_length(mcp_record_entries(owner), 1L)
   live$run = run
+  # the run needs no document: the session and its record hold what ran
   run$opts$doc = NULL
   evaluate(owner)
-  expect_length(mcp_record_entries(owner), 1L)
+  expect_length(mcp_record_entries(owner), 2L)
   expect_length(mcp_record_entries(other), 0L)
   expect_identical(own_env$x, 1)
 })

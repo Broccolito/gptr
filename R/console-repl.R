@@ -39,6 +39,7 @@ repl_state = function(session, envir, stdin = FALSE, call = NULL) {
   rs$attach = unique(vapply(syms, function(item) item$name, ""))
   rs$pending_call = !is.null(call)
   rs$notes = character()
+  rs$direct = list()
   rs$files = character()
   rs$next_skills = NULL
   rs$sending = NULL
@@ -662,9 +663,12 @@ console_blocks = function() {
 #' The `input` event (source "passthrough") may handle or transform the code first. The code's own
 #' output, messages and warnings print as R prints them; only an error, on stderr, red, at column 4,
 #' and the blank row that ends a block that showed anything, as a command's output does, use the
-#' console margin. `!code` leaves a note for the next prompt. The `console:direct` channel tells
-#' transcript writers (P15) what ran and the objects it created (the evaluator's diff, also of a
-#' line that failed). A gptr_wait() in the code waits through console_wait() (`.gptr_console_wait`).
+#' console margin. `!code` leaves a note for the next prompt. The session keeps the line as a
+#' `gptr.direct` entry (D-453), without the output of `!!code`; a line typed before the first prompt
+#' waits in `rs$direct` for the run that starts the session (console_on_agent_start()). The
+#' `console:direct` channel tells transcript writers (P15) what ran and the objects it created (the
+#' evaluator's diff, also of a line that failed). A gptr_wait() in the code waits through
+#' console_wait() (`.gptr_console_wait`).
 #' @noRd
 repl_passthrough = function(rs, text) {
   noted = !startsWith(text, "!!")
@@ -701,6 +705,14 @@ repl_passthrough = function(rs, text) {
     console_write("")
   }
   if (noted) rs$notes = utils::tail(c(rs$notes, repl_note(code, res)), 20L)
+  direct = list(type = "custom", custom_type = "gptr.direct", data = compact(list(
+    code = code, output = if (noted) format_eval_result(res, 300L)$text, status = res$status,
+    n_done = res$n_done)))
+  if (is.null(rs$session)) {
+    rs$direct = c(rs$direct, list(direct))
+  } else {
+    session_append(rs$session, direct)
+  }
   data = list(code = code, output = as.character(unlist(res$outputs)), status = res$status,
               noted = noted, created = as.character(res$changes$objects$added))
   ev_dispatch("console:direct", list(data = data), session = rs$session)
@@ -1432,7 +1444,7 @@ on_load(ext_declare_builtin("console", builtin_console))
 #'
 #' * a prompt, in which `@file` adds the first lines of a file and `@object` attaches an object;
 #' * `!code`, your own R code. It runs at once without the permission gate, and its output goes with
-#'   the next prompt. `!!code` leaves the output out, but a transcript can still record the code;
+#'   the next prompt. `!!code` leaves the output out, but the session file keeps the code;
 #' * a command such as `/model`, `/mode` or `/undo`; `/help` lists them all.
 #'
 #' In a terminal you can type while peter works: Enter sends the text to the running agent, and Tab

@@ -14,8 +14,7 @@ peter(..., model = NULL, mode = NULL, skills = NULL, plugins = NULL,
 }
 \arguments{
 \item{...}{A session to continue, the prompt, and context objects. A decision model reads a
-named object under its name (\code{text = x}) and any other as \code{input}, so its answers and cache
-entries never depend on how a variable is named or subset.}
+named object under its name (\code{text = x}) and any other as \code{input}.}
 
 \item{model}{A model name (\code{sonnet}, \code{"anthropic/claude-sonnet-5-5"}, \code{"codex/default"}; an id
 the catalog lacks is written in, see \code{\link[=gptr_models]{gptr_models()}}), a provider or router spec such as
@@ -25,13 +24,7 @@ instead.}
 
 \item{mode}{One of \code{plan}, \code{manual}, \code{edits}, \code{auto}, \code{yolo}; \code{NULL} for the configured default,
 \code{auto} unless \code{\link[=gptr_config]{gptr_config()}} sets another (see \link{gptr_security}). The plan a \code{plan} run
-proposes goes once, as a \verb{<plan>} block, to the next top-level \code{peter()} call from the same
-environment, within an hour and in another mode, whatever that call asks: a script runs the
-plan with \code{peter("Go ahead.", mode = auto)}. Another \code{peter()} call first, or a next call
-inside a loop or a run, discards it;
-\code{options(gptr.plan_handoff = FALSE)} turns the hand-off off. Interactively a \code{plan} run then
-asks whether to execute the plan: a mode chosen there is the session's, and its next prompt,
-such as \verb{Go ahead.}, runs the plan.}
+proposes goes to your next \code{peter()} call, so \code{peter("Go ahead.", mode = auto)} runs it.}
 
 \item{skills, plugins, extensions}{Names (bare or quoted) of skills to preload, plugins and
 extensions to enable for this session; \code{extensions} also takes \verb{function(gptr)} factories and
@@ -39,33 +32,22 @@ file paths.}
 
 \item{tools}{Tool names, \code{"+name"}/\code{"-name"} modifiers, one preset name, or \code{\link[=gptr_tool]{gptr_tool()}} specs.
 A bare tool name adds the tool, like \code{"+name"}; to narrow the set, choose a preset such as
-\code{readonly} or remove tools with \code{"-name"}. A name that is neither a tool nor a preset is
-refused.}
+\code{readonly} or remove tools with \code{"-name"}.}
 
-\item{agents}{A named list of agent definitions for a team (\code{agent()} means \code{\link[=gptr_agent]{gptr_agent()}}).
-A decision model refuses it and \code{parallel}: it answers in one call.}
+\item{agents}{A named list of agent definitions for a team (\code{agent()} means \code{\link[=gptr_agent]{gptr_agent()}}).}
 
 \item{parallel}{Fan one list-like context object out over this many concurrent sub-agents.
-Each child gets its element alone as \code{.x}, a named list of one attached as \code{.x[["A"]]};
-\code{.opts = list(context = "none")}, which would drop it, is refused. A child that succeeds
-keeps only the values it returned with \code{\link[=gptr_return]{gptr_return()}}, so they must be self-contained.}
+Each child gets its element in \code{.x}, a named list of one, and hands back values with
+\code{\link[=gptr_return]{gptr_return()}}.}
 
-\item{choices, levels, threshold}{System 1 answer shape, for a decision model (\code{"jev"},
-\code{"ollama/clef-flash"}; after \code{gptr_config(system1 = "emulate:<ref>")}, \code{model = "jev"} runs
-it through a chat model). The default is a logical \code{gptr_decision}, TRUE when P(yes) is at
-least \code{threshold}; \code{choices} give a \code{gptr_choice} of labels; ordered \code{levels} give a
-\code{gptr_score}, the expected 0-based level (0 to k - 1), whose level probabilities
-\code{gptr_prob(x, "probabilities")} returns. A conversational model refuses them,
-\code{min_confidence} and \code{uncertain} (\code{threshold} only when it is not 0.5) rather than ignore
-them. \code{choices} given as a factor, or
-\code{.opts = list(output = "factor")}, return a plain factor with those levels and no
-probabilities or confidence.}
+\item{choices, levels, threshold}{System 1 answer shape, for a decision model such as \code{"jev"} or
+\code{"ollama/clef-flash"}; a conversational model refuses them. The default is a logical, TRUE
+when P(yes) is at least \code{threshold}. \code{choices} gives one of those labels; ordered \code{levels} give
+a score, the expected 0-based level (0 to k - 1). \code{\link[=gptr_prob]{gptr_prob()}} returns the probabilities.}
 
 \item{min_confidence}{A number from 0 to 1. An answer whose confidence is below it is
-uncertain, as is an unknown confidence unless it is 0. A decision's confidence is
-\code{abs(2 * p - 1)}, so 0.8 keeps only P(yes) at most 0.1 or at least 0.9. For choices and
-scores it is the engine's own scale, so a value tuned on Jev abstains differently on Clef
-(see \code{\link[=gptr_prob]{gptr_prob()}}).}
+uncertain. Engines scale the confidence of choices and scores differently (see
+\code{\link[=gptr_prob]{gptr_prob()}}).}
 
 \item{uncertain}{What an uncertain answer becomes: \code{NA} (the default), \code{TRUE} or \code{FALSE} (yes/no
 only), \verb{function(state, answer)} returning one replacement of the answer's type, or \code{"stop"}
@@ -73,37 +55,24 @@ for a \code{gptr_error_s1_uncertain} error. It has no effect without \code{min_c
 
 \item{prompt}{An explicit prompt; wins over positional selection.}
 
-\item{envir}{Where the agent evaluates R code and creates objects. A call made by the agent's
-own R code without \code{envir} evaluates in a new environment whose parent is the caller's,
-\code{res$envir}: it reads the caller's objects and keeps the ones it creates there. A function
-frame (the default inside a function, or \code{environment()}) serves only that call, so the
-session keeps no workspace for later turns; pass \code{envir = new.env()} to keep one.}
+\item{envir}{Where the agent evaluates R code and creates objects. Inside a function, pass
+\code{envir = new.env()} to keep the workspace for later turns.}
 
-\item{background}{Experimental: return the running session at once (needs later).}
+\item{background}{Experimental: return the running session at once (needs later; see
+\link{gptr-background}).}
 
 \item{budget}{\code{list(tokens =, cost =, turns =, runs =)} limits for this call. \code{turns} counts
-model requests, retries and sub-agents' requests included; \code{session$turns} counts prompts
-instead. \code{cost} counts priced requests only: a model without prices (such as Codex, or a
-\code{\link[=gptr_provider]{gptr_provider()}} without \code{prices}) has an unknown cost that counts nothing, so the call says
-once that its cost limit is not enforced; the \code{tokens} and \code{turns} limits still apply. \code{runs}
-caps the rounds of a loop (\code{until}, \verb{/goal} or \verb{/loop}, default 5) and is ignored by a call
-without one; the other limits apply to each round.}
+model requests. \code{runs} caps the rounds of a loop (default 5), and the other limits apply to
+each round. A model without prices, such as Codex, has no cost limit.}
 
 \item{until}{An R expression, such as \code{auc >= 0.85}, that makes a call in a document an
-improvement loop. Each round Peter edits the code above the call in the file; gptr runs that
-code again in \code{envir}, without earlier \code{peter()} calls and their blocks, and evaluates
-\code{until}. The loop stops when it is \code{TRUE} (a call where it holds already asks no model), after
-\code{budget$runs} rounds, after two rounds in a row without improvement, or after a round that
-leaves the file unchanged. When \code{until} compares a value with a bound, the left side is the
-score (higher is better for \code{>} and \code{>=}): gptr keeps a round only when it improves the score
-and otherwise writes the best version of the document back. Put the score on the left: in
-\code{0.85 <= auc} the score is the constant \code{0.85}, which no round improves. Only the document is
-written back; other files the model changes, as the session's mode allows, stay changed. A
-loop that ended is not started again while the document stays unchanged; \code{replay = "live"}
-starts it again. The call must be at the top level of an R Markdown or Quarto chunk, a
-Jupyter notebook cell or a script run with \code{\link[=source]{source()}}; the re-runs need a permission mode
-that runs R code without asking (\code{"auto"} or \code{"yolo"}). It does not combine with a \verb{/goal} or
-\verb{/loop} prompt. See \code{vignette("script-as-history", package = "gptr")}.}
+improvement loop. Each round Peter edits the code above the call, and gptr runs that code again
+and evaluates \code{until}. The loop stops when it is \code{TRUE}, after \code{budget$runs} rounds, after two
+rounds in a row without improvement, or after a round that leaves the file unchanged. In a
+comparison the left side is the score, and only rounds that improve it are kept. Other files
+the model changes stay changed. The call must be at the top level of an R Markdown or Quarto
+chunk, a Jupyter notebook cell or a script run with \code{\link[=source]{source()}}, in mode \code{"auto"} or \code{"yolo"}.
+See \code{vignette("script-as-history", package = "gptr")}.}
 
 \item{replay}{Document replay mode: \code{"auto"}, \code{"replay"}, \code{"live"} or \code{"record"}.}
 
@@ -112,12 +81,11 @@ that runs R code without asking (\code{"auto"} or \code{"yolo"}). It does not co
 session's later turns; \code{max_turns} caps this call's model requests.}
 
 \item{.run}{\code{FALSE} builds the session with the prompt queued and returns it (see
-\code{\link[=gptr_step]{gptr_step()}}). Building checks egress and replay only; \code{\link[=gptr_step]{gptr_step()}} and \code{\link[=gptr_wait]{gptr_wait()}} check
-the model's provider and key before they start the run. A piped \code{.run = FALSE} call applies
-its model, mode and tools at once; a \code{\link[=gptr_step]{gptr_step()}} or \code{\link[=gptr_wait]{gptr_wait()}} that then refuses leaves
-them, with no turn.}
+\code{\link[=gptr_step]{gptr_step()}}).}
 
-\item{.stdin}{Drive the console from piped standard input.}
+\item{.stdin}{Drive the console from piped standard input. With
+\code{.opts = list(frontend = "jsonl")} each input line is a prompt and events are printed as JSON
+lines.}
 }
 \value{
 A \code{gptr_session} for agent work (invisibly when its answer was streamed to the
@@ -130,228 +98,68 @@ agent should work on; it returns the agent session, which you can print, query (
 tools may be written as bare names.
 }
 \details{
-Conversational agents compute in memory: their R tools use the objects already loaded in
-\code{envir}, and later turns can reuse fitted models and intermediate results without saving and
-reloading the dataset. R computes on the full objects, while the model receives size-limited
-descriptions, previews and tool output that may include data values. Ordinary R allocations,
-file-backed inputs, checkpoints and worker transfers still have their usual costs. See
-\code{vignette("execution-model", package = "gptr")} for these boundaries.
-
-Agent code runs in this R process: a program it starts with \code{system()} or \code{system2()} reads
-standard input from your terminal and prints there, out of the agent's sight, so the agent is
-told, except under the \code{"minimal"} preset that sub-agents run, to use \code{peter$sh()} instead.
+The agent's R code works on the objects already loaded in \code{envir}. The model receives
+size-limited descriptions and tool output, which can include data values (see \link{gptr_egress}).
 
 The dots take, in order: at most one leading session to continue, the prompt (the first
 unnamed string literal, else the first unnamed length-1 character value), and context objects
-(unnamed ones are labeled by their expression, named ones by name). Conversational context
-bindings refer to objects where they live; descriptions are budgeted separately from
-in-memory R computation. Every other argument is matched by its exact name only: a named
-object whose name abbreviates one and whose value fits it, such as \code{mo = "plan"}, or a string
-named as an \code{\link[=gptr_agent]{gptr_agent()}} option, such as \code{export = "fit"}, stays context and warns
-(\code{gptr_warning_partial_name}).
+(unnamed ones are labeled by their expression, named ones by name). Every other argument is
+matched by its exact name.
 
 A literal prompt gets \code{{name}} interpolation from \code{envir} (atomic vectors of 1 to 50 values;
 \verb{\{\{} and \verb{\}\}} are literal braces); \code{.opts = list(interpolate = FALSE)} switches it off.
 
-Terminal statuses become conditions carrying the session as \verb{$session}: \code{error} signals
-\code{gptr_error_provider}, \code{blocked} \code{gptr_error_permission} (\code{gptr_error_noninteractive} when the
-\code{ask} tool has no one to answer), \code{budget} \verb{gptr_error_budget_<kind>} and \code{max_turns}
-\code{gptr_error_max_turns}. A team (\verb{agents =}) or fan-out (\verb{parallel =}) takes the
-status of its first member that did not end idle, with \verb{$reason} naming each such member; when
-no member ended idle it signals that member's condition with the team as \verb{$session}. A call
-whose model cannot be reached (no egress acknowledgment, replay mode, a disabled provider, a
-missing key) is refused before its run: no turn, no model or mode switch, no new
-\code{\link[=gptr_last]{gptr_last()}} and no \verb{$session}. So is a call with an unknown plugin or \verb{skills =} name,
-\code{.opts$images} its model does not take, or a secret-looking prompt you decline to send. A piped
-call loads its \code{extensions}, \code{plugins} and specs first, since they can define that model, and
-unloads them again when it is refused or interrupted before its turn starts; registry filters
-(\code{plugins = "-x"}) stay on the R session only once a call is accepted. \code{peter()} with no
-prompt opens the console when someone can answer, and signals \code{gptr_error_noninteractive}
-otherwise.
-
-A new interactive console without an explicit or configured model first offers CLI selection
-or manual API/Ollama instructions. Selecting an available CLI saves \verb{<route>/default}, the
-model that CLI starts with, at user scope; cancellation (choose Cancel or press Enter) or manual
-setup returns without starting a session.
-Existing sessions, explicit or configured models and \code{.stdin = TRUE} skip setup. CLI-reported
-login is not proof of online access or subscription billing. See
-\code{vignette("interactive-console", package = "gptr")}.
+A run that does not finish signals a condition holding the session as \verb{$session}:
+\code{gptr_error_provider} for status \code{error}, \code{gptr_error_permission} for \code{blocked}
+(\code{gptr_error_noninteractive} when the \code{ask} tool has no one to answer),
+\verb{gptr_error_budget_<kind>} for \code{budget} and \code{gptr_error_max_turns} for \code{max_turns}.
 
 gptr reads as a grammar for Peter, after Peter Naur and Peter Cathcart Wason. In the spirit of
 Naur's readable language definitions, gptr records sessions as runnable documents; Wason's
-reasoning research with Jonathan Evans inspires its System 1 and System 2 roles. See
-\code{vignette("why-peter", package = "gptr")} for the history and sources. A user object named
-\code{peter} hides the gateway; call \code{gptr::peter()} then.
+reasoning research with Jonathan Evans inspires its System 1 and System 2 roles. A user object
+named \code{peter} hides the gateway; call \code{gptr::peter()} then.
 }
 \section{The interactive console}{
 
 \code{peter()} without a prompt opens a console when someone can answer (interactive R or
-IRkernel); \code{peter(.stdin = TRUE)} reads its input from standard input, and
-\code{session |> peter()} opens it on \code{session}. With no explicit or configured model, the
-interactive console first offers Codex CLI, Claude Code CLI or API configuration
-instructions. Choosing an available CLI saves its default model at user scope; cancelling
-returns to R. Piped input skips this setup.
+IRkernel) and signals \code{gptr_error_noninteractive} otherwise. \code{peter(.stdin = TRUE)} reads its
+input from standard input, and \code{session |> peter()} opens it on \code{session}. With no model set up,
+the first \code{peter()} opens \code{\link[=gptr_setup]{gptr_setup()}}.
+
 Each input is one of:
 \itemize{
-\item a prompt, sent as \code{session |> peter("...")} with \code{{name}} interpolation; \verb{@file} adds
-the head of a file (at most 40 lines; the files of one prompt share about 2,000 tokens)
-and \verb{@object} attaches an object by name;
-\item \code{!code}: R code run in the session's environment; the code and its output go with the next
-prompt (at most 300 estimated tokens). \code{!!code} omits that note. Both execute your own R
-immediately, without the model's permission gate or a model request. Workspace changes
-remain visible to later calls, and enabled transcripts can record the code; \verb{!!} is not a
-privacy boundary. A fenced block marked \code{r}, \code{R}, \code{{r}} or unmarked works like \code{!code}
-(other fences are prompt text), a \verb{"""} block is a multi-line prompt, and a trailing
-backslash continues a line;
-\item a slash command such as \verb{/model}, \verb{/mode}, \verb{/cost} or \verb{/exit}; \verb{/help} lists them all.
+\item a prompt, in which \verb{@file} adds the first lines of a file and \verb{@object} attaches an object;
+\item \code{!code}, your own R code. It runs at once without the permission gate, and its output goes with
+the next prompt. \code{!!code} leaves the output out, but the session file keeps the code;
+\item a command such as \verb{/model}, \verb{/mode} or \verb{/undo}; \verb{/help} lists them all.
 }
 
-Each tool call shows as one row: the tool, the first line of its code and \verb{(+N more lines)},
-then what changed (an edit's added and removed lines, an error's message in up to six wrapped
-rows); what R code prints shows at most 5 rows a call, then \verb{(+N more lines)}; what the model
-receives is unchanged. An approval shows the code it asks about. \verb{/calls [n]} prints this
-session's last \code{n} tool calls whole (default 1): all their code, and what an edit or a write
-changes, including the calls a CLI route makes to gptr's tools; a sub-agent's calls and the
-steps a CLI route runs itself, such as Codex's shell, are not among them.
-\code{gptr_config(compact_calls = FALSE)} shows every call's code as it runs (at most 20 rows) and
-all its output.
+In a terminal you can type while peter works: Enter sends the text to the running agent, and Tab
+queues it as the next prompt. Ctrl-C (Esc in RStudio and R.app) pauses the answer so that you can
+steer it, add a follow-up, continue or abort. In Windows' Rgui and Jupyter an interrupt stops the
+answer instead.
 
-In CRAN's R for macOS in a terminal a pasted block is one input: its lines join the first one
-and \code{... } waits for Enter (text typed there is added); a pasted fence or \verb{"""} block is read
-up to its closer at once, a block pasted at an approval or a choice is kept in the console
-history and the question asked again, and one pasted at the pause menu's \verb{steer> } or
-\verb{next> } is the whole text. A last pasted line without a newline waits for Enter at the
-next prompt, so a two-line paste without a final newline answers a question with its first
-line. Elsewhere (Homebrew or conda R, Linux terminals, RStudio, R.app, Positron, Windows) pasted
-lines arrive one at a time, as typed lines do (at a question the first one answers it); wrap a
-multi-line paste in \verb{"""}. Lines typed, pasted or run from a
-script before a question (an approval, a choice) appeared never answer it: while an answer
-runs they are queued for the agent as \code{type_ahead} says (below; a /command or !code line waits
-for the next prompt), otherwise they go to the console history. Answer after the prompt, which
-is indented two columns under the question: only what you send to the agent starts at the left
-edge, as \verb{peter> }, \verb{steer> } or \verb{next> }.
+\verb{/exit} returns the session invisibly, so \code{session = peter()} keeps the conversation. If R is
+killed while peter works, type \code{reset} and press Enter to get the terminal back.
 
-What you type while peter works, and the key that pauses it, depend on the console:
-
-\tabular{lll}{
-\strong{Console} \tab \strong{Typed while peter works} \tab \strong{Pause} \cr
-Terminal R on macOS or Linux, an IDE's Terminal tab \tab a draft: Enter steers, Tab sends a
-follow-up \tab Ctrl-C \cr
-TERM=dumb, Emacs shell, ESS \tab each line, as \code{type_ahead} says \tab Ctrl-C \cr
-RStudio, R.app \tab the next prompt, unless a question reads it \tab Esc \cr
-Positron \tab R code, run after \code{peter()} returns \tab Ctrl-C \cr
-Windows Rterm \tab the next prompt, unless a question reads it \tab Ctrl-C \cr
-Windows Rgui, Jupyter \tab the next input \tab none: Esc or interrupt stops \cr
-Rscript, pipes, knitr \tab nothing; \code{.stdin = TRUE} reads the pipe \tab none
-}
-
-In terminal R and an IDE's Terminal tab what you type while peter works is a draft on the bottom
-row, under the transcript, so it never mixes into the answer; a block pasted there is one message
-where the terminal supports bracketed paste. Enter sends it as a steer and writes it into the
-transcript at once, as \verb{steer> <text>}: the agent reads it at its next step boundary, when the
-response in flight ends after the results of all its tool calls (an answer about to end gets one
-more request). Tab sends it as a follow-up, written as \verb{next> <text>}: the next prompt, sent as
-its own run once the answer ends. \code{type_ahead = "follow_up"} (\code{\link[=gptr_config]{gptr_config()}}) swaps the two
-keys. A draft that starts with \code{/} or \code{!} is always a follow-up, so \verb{/command} and \code{!code} lines
-run at the next prompt, in the order typed. The bottom row counts what is queued (\verb{1 steer queued}); Up on an empty draft takes back the newest message not yet delivered, to edit and send
-again, and Ctrl-U clears the draft. A question (an approval, a choice) waits until typing pauses
-for a second, or three while the draft has text, and the draft stays: through questions, Ctrl-C
-and the pause menu, and to the next prompt, where Enter sends it. Keys typed while R code runs in
-this process (the \code{r} tool) show when it returns. Such code that reads the terminal through
-\code{readline()} or \code{menu()} inside another function shows only that read's prompt (the text printed
-before it shows when the code returns, the typed answer never), and Ctrl-C at that read aborts
-the answer instead of pausing it. A steer the answer did not take (it ended first) is the next
-prompt; after an abort or an error nothing queued is sent: the queued text and the draft go to
-the console history, and Up recalls them. Under TERM=dumb or in ESS a line typed with Enter is
-queued as \code{type_ahead} says. On the CLI routes (\code{claude-cli}, \code{codex}) the agent reads a steer
-after the CLI's answer, which is often the whole run: once the run has sent its request, the
-receipt says so, \verb{(after the CLI's answer)}; a steer sent before the first request goes with it.
-
-RStudio, R.app, Positron and Windows consoles hold what is typed until R reads again. In RStudio,
-R.app and Windows consoles a line typed while peter works is the next prompt, one prompt per
-line, unless a question comes first: it reads the line, queues it as \code{type_ahead} says and asks
-again. Positron's console keeps typed text as R code, which runs after \code{peter()} returns, and
-clears it at Ctrl-C. To steer in these consoles, pause and press \code{s} (Windows' Rgui cannot
-pause), as their banner says: \verb{esc, then s, to steer} in RStudio and R.app,
-\verb{ctrl-c, then s, to steer} in Positron and Windows' Rterm. In RStudio an Esc first closes
-RStudio's own completion list, if open, then clears a line being typed, so the menu comes at the
-next Esc. During \code{peter("...")} at R's prompt, outside the chat, typed lines stay R's next input.
-
-Tab completes only after \code{@} (objects, then files), \verb{@obj$} (its members), \verb{peter$}, a leading
-\code{/} (commands) and on a \code{!} or \verb{!!} line (R code), never in plain text: in terminal R, R in an
-IDE's Terminal tab, Windows' Rgui and Rterm, and RStudio's console, which completes only what its
-popup inserts as offered (the commands after \code{/} and R code after \code{!}, not words holding \code{@} or
-\code{$}, which it would wrap in backticks). In a terminal Tab completes the draft the same way while
-peter works, and on such a word never sends it. R.app, radian and Positron's console keep their
-own completion. gptr never changes RStudio's preferences: as you type in its console, RStudio
-adds closing brackets and quotes unless \code{insert_matching} is off, and opens completions unless
-\code{console_code_completion} is off (Tools > Global Options > Code).
-
-The pause key opens a pause menu while an answer runs, with the keys \code{s} steer, \code{f} follow-up,
-\code{c} continue, \code{a} abort and, for a foreground call (a chat turn included) when available, \code{b}
-background. \code{s} and \code{f} read the text at \verb{steer> } and \verb{next> } and queue it as Enter and Tab do;
-in a \code{peter("...")} call a follow-up is sent when the agent would otherwise stop. A key typed
-right after the pause key answers the menu. Continuing leaves the work as if it had not paused,
-and pressing the pause key again aborts. Abort keeps the partial session; what you queued and the
-draft go to the history, unsent. Background returns to the chat prompt and keeps the run: what
-was queued for after the answer and the draft go to the history, unsent, as after an abort, and
-another prompt steers the running session. Nothing runs it while the chat waits for input: use
-\code{!!gptr::gptr_wait(gptr::gptr_last())} there to continue it, its answer then shown as a prompt's
-and Enter steering it. Under Rscript, background runs advance only inside blocking gptr calls.
-Where an interrupt cannot be resumed (Windows' Rgui, Jupyter) the key stops the answer instead.
-
-\verb{/exit}, two consecutive interrupts at the prompt or the end of piped input return the session
-invisibly, so \code{session = peter()} keeps the conversation. In a terminal the chat reads keys with
-the terminal's echo off and restores it on return, on an error, at an interrupt and at \code{q()};
-if R is killed or crashes while peter works, type \code{reset} and press Enter to get the terminal
-back.
-
-Options: \code{gptr.verbose} (0 silent, 1 progress, 2 streamed console, 3 debug; default 0 in
-knitr and testthat, 1 under Rscript, 2 at the console), \code{gptr.max_turns_console}
-(turns per console prompt, default 200) and \code{gptr.history} (console inputs to R's history,
-default \code{TRUE}). Ordinary progress uses normal output; actual errors use stderr.
-\code{vignette("interactive-console", package = "gptr")} gives input examples and the complete
-built-in command table.
+See \code{vignette("interactive-console", package = "gptr")} for every command and key.
 }
 
 \section{Sessions and results}{
 
-A pipe such as \code{session |> peter("Explain the result.")} adds work to the same session
-and kept workspace. Use \code{\link[=gptr_fork]{gptr_fork()}} to branch explicitly. The last turn's answer is
-\code{session$text}; \code{session$value} is the newest R value selected by \code{\link[=gptr_return]{gptr_return()}} in any turn,
-so a turn that selects none keeps it. Agent-created objects remain in \code{envir}.
+A pipe such as \code{session |> peter("Explain the result.")} adds a turn to the same session
+and workspace. Use \code{\link[=gptr_fork]{gptr_fork()}} to branch. \code{session$text} is the last turn's answer and
+\code{session$value} the newest R value selected by \code{\link[=gptr_return]{gptr_return()}} in any turn. Objects the agent
+creates remain in \code{envir}.
 }
 
 \section{Goals and loops in words}{
 
-A literal prompt that starts with \verb{/goal} and a space names a condition, one that starts with
-\verb{/loop} work to repeat: \code{peter("/goal raise the silhouette width above 0.4")}. Text computed from
-data is never a command and is sent as it is; \code{{name}} interpolation inside the literal still
-works. After each round of a goal a judge, one request to the model without tools in a separate R
-process, its usage charged to the session (to the session-less log of \code{\link[=gptr_usage]{gptr_usage()}} before a
-document's first round), reads the condition, the round's answer, the tool calls and results of
-the rounds so far and, in a document, the printed output of gptr's re-run, and finds the
-condition met, not met or impossible; its reason goes to the next round as the judge's
-assessment, and a judge that gives no verdict stops the loop with an error. A loop asks no judge.
-In a document, where \code{until} loops, the rounds edit the code above the call as for \code{until}, keep
-every round whose code runs and stop after a round that leaves the file unchanged; a goal the
-judge finds met before the first round starts none. At the R console, the \verb{peter>} prompt
-(\verb{/goal}, \verb{/loop}) or \code{Rscript -e}, the rounds are turns of one session, and a round that calls
-no tool ends the loop. Every loop stops after \code{budget$runs} rounds (5 by default) and after a
-round that does not leave the session idle. Refused before the first round: an empty condition or
-prompt, a leading duration such as \verb{/loop 5m}, \code{until} with either, and for \verb{/goal} a model the
-judge cannot use (a router, another process adapter).
-}
-
-\section{Finding APIs}{
-
-Inside agent R code, \code{peter$search("provider setup")} searches callable members, skills, tools
-and gptr's public APIs and help topics; API rows follow the members, skills and tools it finds
-and fill the rows they leave free. \code{peter$help("gptr")} lists the functions and topics;
-\code{peter$help("gptr::gptr_mcp_add")} reads installed help. Add \code{source = TRUE} for bounded
-function-definition text, without executing it. Private source requires an explicit name
-such as \code{peter$help("gptr:::member_help", source = TRUE)}; private functions are not supported
-APIs. Documentation and source are loaded on demand rather than added to every prompt.
+\code{peter("/goal raise the silhouette width above 0.4")} works in rounds until a judge finds the
+condition met or impossible. The judge is one more request to the model after each round.
+\code{peter("/loop <prompt>")} repeats a prompt. Both need the prompt written out in the call, and
+both stop after \code{budget$runs} rounds (5 by default). In a document the rounds edit the code above
+the call, as with \code{until}. At the console a round that calls no tool ends the loop.
 }
 
 \examples{

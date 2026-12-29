@@ -1,0 +1,192 @@
+# session-record.R -- the R Markdown record of a session (P06, layer L3; D-452).
+# `<workspace>/transcripts/<stamp>_<id>.Rmd` is the session file `sessions/<stamp>_<id>.jsonl`
+# rendered: prompts as quotes, the R code that ran as chunks with its output, answers as prose. It
+# holds R code, not peter() calls, so it runs again without a model. Entries are redacted before
+# they reach the store, so the record is too. The session file wins: opening a stored session and a
+# rewind of the workspace write the record anew, everything else is appended.
+
+#' The record of a session file, or NULL for a file outside a `sessions/` folder
+#' @noRd
+record_path = function(file) {
+  if (!identical(basename(dirname(file)), "sessions")) return(NULL)
+  file.path(dirname(dirname(file)), "transcripts", sub("[.]jsonl$", ".Rmd", basename(file)))
+}
+
+#' Write the whole record of an opened store, unless the `transcript` setting is "off"
+#' @noRd
+record_open = function(store) {
+  if (!identical(setting_get("transcript"), "off")) store$record = record_path(store$path)
+  if (is.null(store$record)) return(invisible(NULL))
+  dir.create(dirname(store$record), showWarnings = FALSE)
+  record_try({
+    store$seen = new.env(parent = emptyenv())
+    store_write_lines(store$record, record_lines(store$path, store$seen), append = FALSE)
+  })
+}
+
+#' Append entries to the record of a store
+#' @noRd
+record_append = function(store, entries) {
+  if (is.null(store$record)) return(invisible(NULL))
+  if (any(vapply(entries, record_restores, NA))) return(record_open(store))
+  record_try({
+    lines = unlist(lapply(entries, record_entry, seen = store$seen))
+    if (length(lines)) store_write_lines(store$record, lines)
+  })
+}
+
+#' A record that cannot be written never stops a session
+#' @noRd
+record_try = function(expr) {
+  tryCatch(expr, error = function(e) {
+    registry_diagnostic("session", "record", class(e)[1L], conditionMessage(e))
+  })
+  invisible(NULL)
+}
+
+#' The lines of the record of session file `path`; `seen` collects what later entries need
+#' @noRd
+record_lines = function(path, seen = new.env(parent = emptyenv())) {
+  x = store_read(path)
+  c("Reruns what gptr ran. Objects you made yourself are not rebuilt.", "",
+    paste0("<!-- gptr session ", x$header$id, ", ../sessions/", basename(path),
+           ". gptr rewrites this file: edit a copy. -->"),
+    "", "```{r, include=FALSE}", "library(gptr)",
+    paste0("knitr::opts_knit$set(root.dir = ", encodeString(x$header$cwd, quote = "\""), ")"),
+    "```",
+    unlist(Map(record_entry, x$entries, record_live(x$entries), MoreArgs = list(seen = seen))))
+}
+
+#' Did an entry's rewind restore the workspace?
+#' @noRd
+record_restores = function(e) {
+  identical(e$custom_type, "gptr.rewind") && !identical(e$data$restore, "conversation")
+}
+
+#' For each entry, is its work part of the workspace? Entries before the last rewind that restored
+#' the workspace count only when they are on the path to its target, as in gptr_rewind(); a
+#' workspace-only rewind on that path leads on to its own target
+#' @noRd
+record_live = function(entries) {
+  n = length(entries)
+  i = max(0L, which(vapply(entries, record_restores, NA)))
+  live = seq_len(n) > i
+  ids = vapply(entries, function(e) e$id, "")
+  while (i > 0L) {
+    e = entries[[i]]
+    back = match(if (record_restores(e)) e$data$to else e$parent_id, ids)
+    i = c(back[!is.na(back) & back < i], 0L)[[1L]]
+    live[i] = TRUE
+  }
+  live
+}
+
+#' The lines of one entry (none for what the record leaves out); `live = FALSE`: a rewind undid it
+#' @noRd
+record_entry = function(e, live = TRUE, seen) {
+  m = e$message
+  data = e$data
+  switch(e$custom_type %||% e$type,
+    message = switch(m$role,
+      user = {
+        turn = e$gptr$turn
+        opens = is.null(turn) || !identical(as.integer(turn), seen$turn)
+        seen$turn = as.integer(turn)
+        c(if (opens) c("", paste0("## ", turn, " \u00b7 ", record_time(e))),
+          record_quote(msg_text(m)))
+      },
+      assistant = {
+        for (b in msg_calls(m)) seen[[paste0("call:", b$id)]] = b$arguments
+        record_prose(msg_text(m))
+      },
+      tool_result = record_result(m, seen[[paste0("call:", m$tool_call_id)]], live)),
+    gptr.operator = record_quote(m$origin_text),
+    compaction = c("", paste0("## Compaction \u00b7 ", record_time(e)), record_prose(e$summary)),
+    gptr.mcp_r = record_code(data$code, data$text, data$status, data$n_done,
+                             live && !isFALSE(data$record)),
+    # a rewind does not undo the person's own line, which may need what it did undo
+    gptr.direct = record_code(data$code, data$output, if (live) data$status else "error",
+                              data$n_done),
+    gptr.subagent = if (!is.null(data$file)) {
+      record_prose(paste0("Sub-agent: ", basename(record_path(data$file) %||% data$file)))
+    },
+    gptr.rewind = {
+      seen$turn = NULL
+      record_prose(paste0(switch(data$restore %||% "all", conversation = "Rewound the conversation",
+                                 workspace = "Rewound the workspace", "Rewound"),
+                          if (!is.null(data$keep)) paste0(" to turn ", data$keep), "."))
+    })
+}
+
+#' A tool result: an `r` call as its code, any other tool as one line with its path
+#' @noRd
+record_result = function(m, args, live) {
+  det = m$details
+  if (!identical(m$tool_name, "r")) {
+    path = args$path %||% det$path
+    return(record_prose(paste0(m$tool_name, if (rlang::is_string(path)) paste0(": ", path),
+                               if (isTRUE(m$is_error)) " (failed)")))
+  }
+  status = det$status %||% if (isTRUE(m$is_error)) "refused" else "ok"
+  record_code(det$code %||% args$code, msg_text(m), status, det$n_done,
+              live && !isFALSE(det$record))
+}
+
+#' R code as a chunk that does what it did: code that failed fails again, and of code that was
+#' stopped the expressions that completed run. Code that was refused or undone is shown only, as is
+#' an inspection (`record = false`), which in plan mode ran in an environment of its own.
+#' @noRd
+record_code = function(code, output, status, n_done = NULL, live = TRUE) {
+  ran = live && isTRUE(n_done > 0L) && status %in% c("timeout", "interrupt")
+  c(record_chunk(code, output, if (!live || !status %in% c("ok", "error")) {
+    ", eval=FALSE"
+  } else if (status == "error") {
+    # knitr's error=TRUE would go on to the code after the failure, which never ran
+    ", error=1"
+  }), if (ran) {
+    refs = attr(parse(text = record_split(code), keep.source = TRUE), "srcref")
+    record_chunk(unlist(lapply(refs[seq_len(n_done)], as.character)))
+  })
+}
+
+#' A chunk; its fence is longer than any run of backticks in the code, and a first line that
+#' starts with `#|` is no chunk option
+#' @noRd
+record_chunk = function(code, output = NULL, options = NULL) {
+  code = record_split(code)
+  if (any(grepl("^\\s*#[|]", code[1L]))) code = c("", code)
+  runs = unlist(lapply(gregexpr("`+", code), attr, "match.length"))
+  fence = strrep("`", max(2L, runs) + 1L)
+  output = record_split(output)
+  c("", paste0(fence, "{r", options, "}"), code, if (length(output)) paste0("#> ", output), fence)
+}
+
+#' @noRd
+record_quote = function(text) {
+  lines = record_split(text)
+  if (length(lines)) c("", record_escape(paste0("> ", lines)))
+}
+
+#' @noRd
+record_prose = function(text) {
+  lines = record_split(text)
+  if (length(lines)) c("", record_escape(lines))
+}
+
+#' Lines of prose that hold no chunk and no inline code for knitr, which finds both by pattern
+#' wherever they stand: a fence's `{r` becomes `{.r` and an opening `` `r `` gets a space
+#' @noRd
+record_escape = function(lines) {
+  lines = gsub("^([\t >]*`{3,}\\s*)\\{(?=[A-Za-z0-9_])", "\\1{.", lines, perl = TRUE)
+  gsub("(?<!^``)`(?=\\{?r\\}?[ \t#])", "` ", lines, perl = TRUE)
+}
+
+#' @noRd
+record_split = function(x) {
+  unlist(strsplit(gsub("\r\n?", "\n", as_utf8(as.character(x))), "\n", fixed = TRUE))
+}
+
+#' @noRd
+record_time = function(e) {
+  sub("^(.{10})T(.{5}).*$", "\\1 \\2 UTC", as.character(e$timestamp %||% ""))
+}

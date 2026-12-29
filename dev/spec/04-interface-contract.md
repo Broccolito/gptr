@@ -673,6 +673,8 @@ has `type`, `id` (8 hex), `parentId` (id or `null` for the first entry), `timest
 | `gptr.image_elision` | P06 | `{images: [ids]}`: older images projected as omitted (IC-67) |
 | `gptr.scrub` | P03 | `{date, secrets, count}`: `gptr_scrub()` rewrote this file (IC-70) |
 | `gptr.ext` | P02 | `{plugin, state}`: a plugin's JSON-able per-session state (`ctx$state()` persistence) |
+| `gptr.mcp_r` | P18 | `{code, record, status, text, outputs, n_done, value}`: an `r` call served over MCP, of a CLI route or an outside agent; `text`: what the model saw; `n_done` only when `status` is not `"ok"` (D-453) |
+| `gptr.direct` | P14 | `{code, output, status, n_done}`: the person's `!code` line; a `!!code` line has no `output` (D-453) |
 | `gptr.budget` | P06 | `{kind, budget, used, estimate}` when a budget stops a run (`estimate`: the next request's estimated input tokens) |
 
 ### 4.7 Session header line
@@ -4015,6 +4017,7 @@ Unknown keys are preserved on rewrite and ignored on read.
   checkpoints/                     P16            ignored     blobs, object images, index (§11.14)
   artifacts/<id>/                  P23            partly      app.R and artifact.json committed; vNNN/data/ and run/ ignored (§11.6)
   plans/<YYYY-MM-DD>-<slug>.md     P11            committed   proposed plans
+  transcripts/<YYYYmmddTHHMMSS>_<id>.Rmd  P06      ignored     the record of each session, `sessions/<same name>.jsonl` rendered (§11.4, D-452)
   transcripts/gptr-session-<YYYYmmdd-HHMMSS>.R  P15  ignored  console transcripts (§11.5; ignored by default, IC-70)
   locks/<sha1 of path_key(document path)>/pid  P15  ignored  document locks (pid + creation time; stale when the pid is dead or after 30 s, IC-71)
 ```
@@ -4121,6 +4124,33 @@ and a `gptr.recovered` entry; readers skip any unparsable line with a diagnostic
 `<file>.lock/` with a file `pid` holding the pid and the process creation time, touched every 10
 minutes while the session is live; a lock is stale when `pid_alive()` (ps) is `FALSE`, or, for a
 holder whose pid and creation time cannot be checked, when its heartbeat is older than 24 h (D-298).
+
+**The record** (D-452): `transcripts/<same name>.Rmd` beside `sessions/`, mode 0600, is the session file rendered;
+the setting `transcript = "off"` keeps none. The session file wins: the record is written whole when the session
+file is created or opened and after a rewind that restored the workspace, and appended to otherwise. It starts with
+`Reruns what gptr ran. Objects you made yourself are not rebuilt.`, a comment naming the session file, and one hidden
+chunk that attaches gptr and sets knitr's `root.dir` to the header's `cwd`. Then per entry:
+
+| Entry | Lines |
+|---|---|
+| user message | heading `## <turn> · <time>` when it opens a turn, then the text as a `> ` quote (context blocks left out) |
+| steer relay | the person's text as a `> ` quote |
+| assistant message | its text |
+| tool result | `r`: a chunk; any other tool: `<tool>: <path>`, with ` (failed)` for an error |
+| `gptr.mcp_r`, `gptr.direct` | a chunk |
+| `compaction` | heading `## Compaction · <time>` and the summary |
+| `gptr.rewind` | `Rewound to turn <k>.` (`Rewound the conversation`, `Rewound the workspace`) |
+| `gptr.subagent` | `Sub-agent: <its record>` |
+| all others | nothing |
+
+A chunk holds the code, then its output as `#> ` lines as the model saw it; its fence is longer than any run of
+backticks in the code, and code whose first line starts with `#|` gets a blank line before it. Header `{r}` for code
+that ran; `{r, error=1}` for code that failed (it stops at the failure as it did; `error=TRUE` would go on);
+`{r, eval=FALSE}` for code that was refused, timed out, was interrupted, was undone by a rewind of the workspace, or
+was an inspection (`record = false`, all code of plan mode). A rewind does not undo the person's own line: such a
+`gptr.direct` gets `{r, error=1}`, as it may need what was undone. After code that timed out or was interrupted a second
+chunk holds the expressions that completed. In all other text a fence's `{name` becomes `{.name` and `` `r `` becomes
+`` ` r ``, because knitr finds chunks and inline code by pattern wherever they stand.
 
 ### 11.5 History-document blocks (D-08; report 14 §3 grammar)
 

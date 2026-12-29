@@ -365,6 +365,7 @@ declares, if any.
 | `session-object.R` | L3 | `gptr_session` shell and hidden data env, `$`/`[[`/`.DollarNames`/print/format/summary (`knit_print` is P15's), value policy, `gptr_fork()` | - | P06 |
 | `session-live.R` | L3 | weak live registry, home-workspace policy, file locks, split-brain rules, `gptr_last()` | - | P06 |
 | `session-store.R` | L3 | Pi-v3-shaped JSONL tree writer/reader, open-append-close crash-safe appends with torn-line recovery [IC-59], fork files, `gptr_sessions()`, `gptr_resume()` (incl. `block =`) | - | P06 |
+| `session-record.R` | L3 | the R Markdown record of a session: its file rendered, written by the store (D-452) | - | P06 |
 | `session-budget.R` | L3 | budgets (tokens, cost, turns), token ledger per request and component, `gptr_usage()` | - | P06 |
 | `agent-loop.R` | L2 | pure loop state machine (injected stream function, context builder, tool executor), steer/follow-up queues | - | P06 |
 | `agent-run.R` | L3 | run lifecycle on the reactor: recovery, agent-level retry, overflow and compact-and-retry, settle, nested runs, abort | - | P06 |
@@ -1764,6 +1765,7 @@ not executed keeps `read` and `r` in every mode (D-251).
   checkpoints/blobs/<2hex>/<xxh128>[.gz], checkpoints/objects/   undo store (gitignored)
   artifacts/<id>/                      app.R + artifact.json committed; vNNN/data and run/ gitignored
   plans/<date>-<slug>.md               proposed plans
+  transcripts/<stamp>_<id>.Rmd         the record of each session (gitignored by default, D-452)
   transcripts/gptr-session-<ts>.R      console transcripts when no document is bound (gitignored by default)
 tools::R_user_dir("gptr", "config")    settings.json, auth.json (0600), trust.json (with trust fingerprints),
                                        mcp.json, egress acks, projects/<hash>.json (per-project remembered answers,
