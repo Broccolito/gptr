@@ -216,7 +216,10 @@ test_that("the full listing is cached until records or kinds change", {
   registry_add(cmd("a"), "user", 3L)
   first = gptr_registry()
   expect_identical(reg$listing, first)
-  expect_identical(gptr_registry(), first)
+  local({
+    local_mocked_bindings(registry_protected_builtins = function() stop("the listing is kept"))
+    expect_identical(gptr_registry(), first)
+  })
   id = registry_add(cmd("b"), "user", 3L)
   expect_equal(nrow(gptr_registry()), 2L)
   registry_remove(id)

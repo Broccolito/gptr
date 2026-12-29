@@ -710,7 +710,7 @@ gptr_registry = function(kind = NULL, diagnostics = FALSE) {
   if (diagnostics) return(registry_diag_df(reg))
   registry_enter(reg)
   on.exit(registry_leave(reg), add = TRUE)
-  key = list(reg$version, registry_protected_builtins())
+  key = list(reg$version, the$builtins)
   if (is.null(kind) && identical(reg$listing_key, key)) return(reg$listing)
   kinds = kind %||% kind_names()
   rows = list()
