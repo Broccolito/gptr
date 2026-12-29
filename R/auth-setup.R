@@ -58,7 +58,7 @@ gptr_setup = function(provider = NULL, key = NULL, url = NULL, ack = FALSE, chec
                "permission", action = "gptr_setup", tool = "r", risk = 4L,
                how_to_allow = "call gptr_setup() with the provider alone", session = NULL)
   }
-  if (rlang::is_string(key)) setup_hide(key)
+  if (is.character(key)) setup_hide(key)
   check_string(provider, "provider", null = TRUE)
   check_string(key, "key", null = TRUE, empty = TRUE)
   check_string(url, "url", null = TRUE)
@@ -78,7 +78,7 @@ gptr_setup = function(provider = NULL, key = NULL, url = NULL, ack = FALSE, chec
   if (is.null(target)) {
     if (!is.null(provider)) {
       if (!person || !is.null(key) || !is.null(url)) setup_unknown(provider)
-      gptr_inform(paste0("Unknown provider or model: ", provider, "."), "setup")
+      gptr_inform(setup_unknown_text(provider), "setup")
     }
     rows = setup_status()
     if (!person) return(invisible(TRUE))
@@ -142,8 +142,13 @@ setup_status = function() {
 
 #' @noRd
 setup_unknown = function(x) {
-  setup_abort("provider", paste0("Unknown provider or model: ", x,
-                                 ". Run gptr_setup() to choose one."))
+  setup_abort("provider", paste(setup_unknown_text(x), "Run gptr_setup() to choose one."))
+}
+
+#' What is said of a name that nothing resolves; one that can be a key is not repeated
+#' @noRd
+setup_unknown_text = function(x) {
+  paste0("Unknown provider or model", if (!setup_hide_words(x)) paste0(": ", x), ".")
 }
 
 #' What `x` names: the provider record `p`, and for a model its id, the reference to save, the
@@ -283,40 +288,61 @@ setup_url_save = function(id, url) {
   settings_user_merge(list(providers = stats::setNames(list(list(base_url = url)), id)))
 }
 
-# an answer or argument with this start is a path, never a key
-setup_path = "^(~|/|\\.{1,2}/|[A-Za-z]:[/\\\\])"
+# what is no key: the path of a file, and the name of a variable
+setup_path = "^(~|[.]{0,2}[/\\\\]|[A-Za-z]:[/\\\\])|[.](txt|env|key)$"
+setup_var = "^[A-Z]+(_[A-Z]+)+$"
 
-#' Register a key given or typed for redaction, before anything can print it; a file's path is none
+#' Register each key given or typed for redaction, before anything can print it
 #' @noRd
 setup_hide = function(x) {
-  if (nzchar(trimws(x)) && !utils::file_test("-f", x) && !grepl(setup_path, x)) {
-    secret_register(trimws(x), "login-input", source = "hidden input", active = FALSE)
+  for (key in trimws(x[!is.na(x)])) {
+    if (nzchar(key) && !utils::file_test("-f", key)) {
+      secret_register(key, "login-input", source = "hidden input", active = FALSE)
+    }
   }
 }
 
+#' Hide the words of `text`, a console line that names gptr_setup() or an unknown name, that can be
+#' keys: 20 characters or more, not dashes only, that are no variable, address, provider or model.
+#' TRUE for any.
+#' @noRd
+setup_hide_words = function(text) {
+  words = strsplit(text, "[][\"'`(){},;=[:space:]]+")[[1L]]
+  words = words[nchar(words) >= 20L & grepl("[0-9A-Za-z]{8}", words) &
+                  !grepl(paste0(setup_var, "|://"), words)]
+  words = Filter(function(word) is.null(setup_target(word)), words)
+  setup_hide(words)
+  length(words) > 0L
+}
+
 #' The API key that `x` is, or that the file `x` holds: the value of one of the provider's variables
-#' in a .env file, or the one line of a file without assignments. No error shows a value.
+#' in a .env file, or its only line, without quotes, when that assigns nothing. No error shows a
+#' value.
 #' @noRd
 setup_key = function(p, x) {
   what = paste(p$label, "API key")
   x = trimws(x)
+  setup_hide(x)
   if (utils::file_test("-f", x)) {
     rows = dotenv_parse(x)
-    mine = alias_resolve(rows$name) %in% alias_resolve(setup_vars(p)) & nzchar(rows$value)
-    keys = unique(rows$value[mine])
-    if (!length(keys)) {
+    mine = alias_resolve(rows$name) %in% alias_resolve(setup_vars(p))
+    keys = unique(rows$value[mine & nzchar(rows$value)])
+    if (!any(mine)) {
       keys = trimws(strsplit(read_utf8(x)$text, "[\r\n]+")[[1L]])
       keys = keys[nzchar(keys)]
-      # the padding of a long base64 key is no assignment
-      if (any(grepl("^(export[ \t]+)?[A-Za-z_][A-Za-z0-9_.-]{0,63}[ \t]*=", keys))) keys = NULL
+      # `=` at the end of a line is the padding of a base64 key
+      sets = "^(export[ \t]+)?[A-Za-z_][A-Za-z0-9_.-]*[ \t]*=[ \t]*[^= \t]"
+      # the lines of a wrong file are no secrets
+      keys = if (length(keys) == 1L && !grepl(sets, keys)) sub("^([\"'])(.*)\\1$", "\\2", keys)
     }
-    for (k in keys) secret_register(k, "login-input", source = "hidden input", active = FALSE)
+    setup_hide(keys)
     if (length(keys) != 1L) setup_abort("key", paste0(x, " does not hold one ", what, "."))
     x = keys
   } else if (grepl(setup_path, x)) {
-    setup_abort("key", paste0("No file ", x, "."))
+    setup_abort("key", paste0("No file at the path given for the ", what, "."))
+  } else if (grepl(setup_var, x)) {
+    setup_abort("key", paste0("That is the name of a variable, not the ", what, "."))
   }
-  setup_hide(x)
   if (!nzchar(x)) setup_abort("key", paste0("The ", what, " is empty."))
   if (grepl("[^\x21-\x7e]", x)) {
     setup_abort("key", paste0("The ", what, " has blanks or non-ASCII characters."))
@@ -344,7 +370,7 @@ setup_ask_key = function(p, method = "auto", blank = NULL) {
                  secret = hidden)
   if (is.na(x) || !nzchar(x)) return(x)
   if (!hidden && !utils::file_test("-f", x)) {
-    secret_register(x, "login-input", source = "visible input", active = FALSE)
+    setup_hide(x)
     setup_abort("key", paste0("That is not a file. This front end cannot hide typing, so give ",
                               "the path of a file that holds the ", what, "."))
   }

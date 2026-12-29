@@ -583,9 +583,20 @@ test_that("a key is given by hand, in a .env file or alone in a file", {
   local_setup()
   expect_true(gptr_setup("jev", key = setup_file(paste0("jev-key=", key)), ack = TRUE))
   expect_identical(setup_key_value("typesafe"), key)
-  # a base64 key's padding is no NAME=value line
-  expect_true(gptr_setup("bedrock", key = setup_file(pad), url = "us-east-1", ack = TRUE))
-  expect_identical(setup_key_value("bedrock"), pad)
+  # a base64 key's padding is no NAME=value line, and quotes are not part of a key
+  for (pad in c(pad, substring(pad, 55L), sub("=$", "", pad))) {
+    for (line in c(pad, paste0("\"", pad, "\""), paste0("'", pad, "'"))) {
+      expect_true(gptr_setup("bedrock", key = setup_file(line), url = "us-east-1", ack = TRUE))
+      expect_identical(setup_key_value("bedrock"), pad)
+    }
+  }
+})
+
+test_that("the lines of a wrong file do not become secrets", {
+  local_setup()
+  lines = c("library(gptr)", "summary(fit)", "fit_the_model_again()")
+  expect_error(gptr_setup("openai", key = setup_file(lines), ack = TRUE), "does not hold one")
+  expect_identical(redact(lines, "context"), lines)
 })
 
 test_that("a file without one key of the provider, a missing file and a bad key store nothing", {
@@ -599,10 +610,14 @@ test_that("a file without one key of the provider, a missing file and a bad key 
                        class = "gptr_error_invalid_argument")
     expect_identical(conditionMessage(err), paste0(path, " does not hold one OpenAI API key."))
   }
-  for (path in c("~/no-such-key.txt", "./no-such-key.txt", "../no/key", "/no/key", "C:/no.txt")) {
-    expect_error(gptr_setup("openai", key = path, ack = TRUE), paste0("No file ", path, "."),
-                 fixed = TRUE, class = "gptr_error_invalid_argument")
+  for (path in c("~/no-such-key", "./no-such-key", "../no/key", "/no/key", "C:/no", ".\\no\\key",
+                 "\\\\srv\\share\\key", "keys/no.txt", "no.env")) {
+    err = expect_error(gptr_setup("openai", key = path, ack = TRUE),
+                       class = "gptr_error_invalid_argument")
+    expect_identical(conditionMessage(err), "No file at the path given for the OpenAI API key.")
   }
+  expect_error(gptr_setup("openai", key = "OPENAI_API_KEY", ack = TRUE),
+               "That is the name of a variable, not the OpenAI API key.", fixed = TRUE)
   expect_error(gptr_setup("openai", key = Sys.getenv("GPTR_UNSET_KEY"), ack = TRUE),
                "The OpenAI API key is empty.", fixed = TRUE)
   for (bad in c("blank canary-123456", "caf\u00e9-canary-123456")) {
@@ -619,6 +634,28 @@ test_that("a literal key is redacted from the first message on, a wrong provider
   expect_error(gptr_setup("opnai", key = key), "Unknown provider or model: opnai. Run gptr_setup()",
                fixed = TRUE)
   expect_false(grepl(key, redact(paste("x", key), "context"), fixed = TRUE))
+  # each value of a vector too, and a name that can be a key is hidden and not repeated
+  keys = paste0(c("vector-canary-", "/slash-canary-", "name-canary-"), strrep("u", 24))
+  expect_error(gptr_setup("openai", key = c(keys[1], NA, "b")), "single string")
+  expect_error(gptr_setup("openai", key = keys[2], ack = TRUE), "No file at the path given")
+  err = expect_error(gptr_setup(keys[3], key = "x"), class = "gptr_error_invalid_argument")
+  expect_identical(conditionMessage(err),
+                   "Unknown provider or model. Run gptr_setup() to choose one.")
+  expect_false(any(grepl("canary", redact(paste("x", keys), "context"), fixed = TRUE)))
+})
+
+test_that("the words of a line that can be a key are hidden, its names and addresses are not", {
+  local_setup()
+  key = paste0("word-canary-", strrep("w", 24))
+  keep = c("openrouter", "anthropic/claude-haiku-5-5:high", "emulate:anthropic/claude-haiku-5-5",
+           "azure/my-own-long-deployment", "https://lab.openai.azure.com", "AZURE_OPENAI_API_KEY")
+  expect_false(setup_hide_words(paste0("gptr::gptr_setup('", keep, "') # ", strrep("-", 40),
+                                       collapse = "\n")))
+  keep = c(keep, setup_file(key))
+  setup_hide_words(keep[7])
+  expect_identical(redact(keep, "context"), keep)
+  expect_true(setup_hide_words(paste0("gptr_setup('groq', key=", key, "')")))
+  expect_false(grepl(key, redact(key, "context"), fixed = TRUE))
 })
 
 test_that("a file's path answers the key prompt; a UI that shows typing takes only a file", {

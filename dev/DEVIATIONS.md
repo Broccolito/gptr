@@ -11758,12 +11758,17 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Rule: `gptr_setup()` (`auth-setup.R`, export 67) asks for or takes address, consent, key and default
   model, in that order, for every provider, the CLIs included, so the consent names the address that is
   used. `/setup` calls it. A key is text or the path of a file: a `.env` value of one of the provider's
-  variables, else the one line of a file without assignments. A line whose name part is over 64
-  characters is no assignment, so a base64 key with `=` padding is read.
+  variables, else the one line of a file, without its quotes, when that assigns nothing. `=` at the end
+  of a line is base64 padding, no assignment. A path that names no file (from its start, or `.txt`,
+  `.env` or `.key` at its end) and the name of a variable are refused as a key; an error repeats neither.
 - A call that stops before the key is stored (consent declined, cancelled, key refused, error) puts back
   the address and the key there were.
 - From model code only `provider` may be given, and a person must be present. This holds for
   `gptr_setup()`; in `yolo` mode model code can write the same settings with `gptr_config()`, as before.
+- Every value given as `key` is registered for redaction first. So is each word of a `!` line that names
+  `gptr_setup` when it can be a key (20 characters or more that are no variable, address, provider or
+  model), because R repeats a mistyped call in its error and a line that does not parse never runs. The
+  lines of a wrong key file are not registered.
 - Contract-visible: 04 `gptr_setup()`; message class `setup`; `TRUE` carries `model` when a chat model
   was saved, which `/setup` reads to switch the open session.
 - Tests: test-auth-setup, test-console-commands, test-console-repl (no key in the session file, the

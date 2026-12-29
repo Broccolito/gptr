@@ -669,6 +669,8 @@ console_blocks = function() {
 repl_passthrough = function(rs, text) {
   noted = !startsWith(text, "!!")
   code = substring(text, if (noted) 2L else 3L)
+  # R repeats a mistyped call in its error, and a line that does not parse never runs
+  if (grepl("gptr_setup", code, fixed = TRUE)) setup_hide_words(code)
   ev = ev_dispatch("input", ev_new("input", text = code, source = "passthrough"),
                    session = rs$session)
   if (identical(ev$action, "handled")) return(invisible(NULL))
@@ -685,8 +687,8 @@ repl_passthrough = function(rs, text) {
   margin = nzchar(console_pad())
   for (e in res$events) {
     if (identical(e$type, "error")) {
-      rows = strsplit(paste0("Error: ", console_escape(as.character(e$message %||% ""))),
-                      "\n", fixed = TRUE)[[1L]]
+      said = redact(as.character(e$message %||% ""), "context")
+      rows = strsplit(paste0("Error: ", console_escape(said)), "\n", fixed = TRUE)[[1L]]
       console_notice(paste(console_style()$red(paste0(if (margin) "  ", rows)), collapse = "\n"),
                      .error = TRUE)
     }
