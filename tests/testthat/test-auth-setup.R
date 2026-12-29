@@ -1131,6 +1131,11 @@ test_that("without arguments it shows what is set up and offers the providers, r
   withr::local_envvar(OPENAI_API_KEY = NA)
   gptr_setup()
   expect_identical(shown[[1L]], "Codex (installed)")
+  # nor does a default model stand for a key that is missing; one without a key is ready
+  withr::with_options(list(gptr.model = "openai/gpt-6.2-sol"), gptr_setup())
+  expect_true("OpenAI" %in% shown)
+  withr::with_options(list(gptr.model = "ollama/llama"), gptr_setup())
+  expect_true("Ollama (ready)" %in% shown)
   local_mocked_bindings(pcli_find = function(cli) cli,
                         pcli_login_status = function(cli) "signed in")
   gptr_setup("codex")

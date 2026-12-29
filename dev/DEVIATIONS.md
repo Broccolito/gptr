@@ -11763,6 +11763,7 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   `.env` or `.key` at its end) and the name of a variable are refused as a key; an error repeats neither.
 - A call that stops before the key is stored (consent declined, cancelled, key refused, error) puts back
   the address and the key there were.
+- `Set up:` names a provider with a key, and one that needs none when a default model names it.
 - From model code only `provider` may be given, and a person must be present. This holds for
   `gptr_setup()`; in `yolo` mode model code can write the same settings with `gptr_config()`, as before.
 - Every value given as `key` is registered for redaction first. So is each word of a `!` line that names

@@ -111,7 +111,8 @@ setup_vars = function(p) {
 }
 
 #' Shows what is set up; returns the providers, the ones that are there first. A command-line tool
-#' is only installed until setup_check() saw it signed in: asking it here would start a process.
+#' is only installed until setup_check() saw it signed in: asking it here would start a process. A
+#' default model makes its provider ready only when that needs no key.
 #' @noRd
 setup_status = function() {
   models = list(model_default("chat"), model_default("system1"))
@@ -120,9 +121,11 @@ setup_status = function() {
   ps = Filter(function(p) !isTRUE(p$offline) && !isFALSE(p$enabled), ps)
   state = vapply(ps, function(p) {
     cli = model_cli_available(p$id)
+    vars = setup_vars(p)
+    keyless = is.function(p$auth) || !length(vars)
     if (cli && !isTRUE(pcli_cache[[paste0("signed_in:", p$id)]])) {
       " (installed)"
-    } else if (cli || p$id %in% used || model_key_present(p$id, setup_vars(p))) {
+    } else if (cli || keyless && p$id %in% used || model_key_present(p$id, vars)) {
       " (ready)"
     } else {
       ""
