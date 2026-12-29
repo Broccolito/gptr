@@ -90,9 +90,8 @@ s1_ollama_ready = function(model) {
   fmt = s1_ollama_format(model)
   if (!is.null(fmt) && !identical(tolower(fmt), "gguf")) {
     ref = model[["ref"]] %||% paste0(model[["provider"]], "/", model[["id"]])
-    gptr_abort(paste0("Model ", ref, " cannot be used: Ollama serves native decisions from GGUF ",
-                      "weights, and this model's weights are ", fmt, ". Install a GGUF variant ",
-                      "yourself; gptr never downloads models."),
+    gptr_abort(paste0(ref, " cannot be used: Ollama's decision endpoint needs GGUF weights. These ",
+                      "are ", fmt, "."),
                "not_available", member = ref, provided_by = "a GGUF decision model")
   }
   model
@@ -113,6 +112,15 @@ s1_ollama_sniff = function(data) {
   NA_character_
 }
 
+#' Refuse images for the System 1 model `ref`, which takes none
+#' @noRd
+s1_no_images = function(ref) {
+  gptr_abort(paste0(ref, " does not take images. Drop .opts$system1_images or use a decision ",
+                    "model with vision."),
+             "invalid_argument", arg = ".opts$system1_images",
+             expected = "images only for a decision model that accepts them")
+}
+
 #' Check the call's images against the adapter and the model before any encoding (07 section 4);
 #' returns their base64 length, invisibly
 #' @noRd
@@ -122,12 +130,7 @@ s1_ollama_images_check = function(images, model) {
   if (!is.list(images) || is.object(images)) arg_abort(images, ".opts$system1_images", expected)
   d = model[["decision"]]
   if (length(images) && !(is.list(d) && isTRUE(d[["images"]]))) {
-    ref = model[["ref"]] %||% paste0(model[["provider"]], "/", model[["id"]])
-    gptr_abort(c(paste0("The System 1 model ", ref, " does not take images: its server reports ",
-                        "no vision support for it."),
-                 "Leave out .opts$system1_images, or use a decision model with vision weights."),
-               "invalid_argument", arg = ".opts$system1_images",
-               expected = "images only for a decision model that accepts them")
+    s1_no_images(model[["ref"]] %||% paste0(model[["provider"]], "/", model[["id"]]))
   }
   total = 0
   for (k in seq_along(images)) {
@@ -142,19 +145,18 @@ s1_ollama_images_check = function(images, model) {
     }
     seen = s1_ollama_sniff(im[["data"]])
     if (!identical(seen, im[["mime"]])) {
-      gptr_abort(paste0("The bytes of image ", k, " are not a ", im[["mime"]], " image",
-                        if (!is.na(seen)) paste0(" (they are ", seen, ")"), ". Give the image's ",
-                        "own bytes and their MIME type, never a path, a URL or a description."),
+      gptr_abort(paste0("Image ", k, " is not a ", im[["mime"]], " image",
+                        if (!is.na(seen)) paste0(" (it is ", seen, ")"), ". Pass the image's ",
+                        "bytes and their MIME type."),
                  "invalid_argument", arg = ".opts$system1_images", expected = expected)
     }
     total = total + 4 * ceiling(length(im[["data"]]) / 3)
   }
   limit = s1_ollama_body_limit(model, TRUE)
   if (total > limit) {
-    gptr_abort(paste0("The images take ", format(total, scientific = FALSE), " bytes as base64; ",
-                      "Ollama's decision endpoint accepts at most ",
-                      format(limit, scientific = FALSE), " bytes for a request with images. ",
-                      "Send fewer or smaller images."),
+    gptr_abort(paste0("The images take ", format(total, scientific = FALSE), " bytes as base64 ",
+                      "(limit ", format(limit, scientific = FALSE), "). Send fewer or smaller ",
+                      "images."),
                "invalid_argument", arg = ".opts$system1_images",
                expected = "images within the decision endpoint's body limit")
   }
@@ -299,10 +301,8 @@ s1_ollama_pin = function(pin_key, key, model) {
 #' Refuse a recorded answer under replay (gptr_error_not_recorded, contract IC-47)
 #' @noRd
 s1_ollama_unrecorded = function(target, why) {
-  gptr_abort(c(paste0("Replay mode: the recorded System 1 answers of ", target$ref,
-                      " cannot be used: ", why, "."),
-               paste0("Replay never asks the model, its server or its discovery endpoints; ",
-                      "record the answers again with replay = \"auto\".")),
+  gptr_abort(paste0("Replay mode: the recorded System 1 answers of ", target$ref, " cannot be ",
+                    "used: ", why, ". Record them again with replay = \"auto\"."),
              "not_recorded", document = NA_character_, prompt = NA_character_)
 }
 

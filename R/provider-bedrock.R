@@ -398,9 +398,8 @@ bedrock_thinking = function(model, params) {
   level = params$thinking
   if (!is.null(level) && !identical(level, "off")) {
     ref = paste0(model$provider, "/", model$id)
-    gptr_inform(paste0("Thinking level \"", level, "\" is not sent to ", ref, ": api = ",
-                       "\"bedrock-converse\" sends thinking only to a model whose record ",
-                       "declares owner = \"anthropic\"."),
+    gptr_inform(paste0("Thinking level \"", level, "\" is not sent to ", ref, ". For an ",
+                       "Anthropic model, set owner = \"anthropic\" in its record."),
                 "notice", .once = paste0("bedrock_thinking:", ref))
   }
   list()

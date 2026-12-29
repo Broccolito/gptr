@@ -384,7 +384,7 @@ test_that("a model of owner anthropic gets Anthropic's thinking fields; others n
   plain = model_resolve(spec)
   withr::local_options(gptr.quiet = FALSE)
   expect_message(expect_identical(names(body_of(plain, "high")), today),
-                 "declares owner = \"anthropic\"", fixed = TRUE,
+                 "set owner = \"anthropic\"", fixed = TRUE,
                  class = "gptr_message_notice")
   expect_no_message(expect_identical(names(body_of(plain, "max")), today))
   expect_no_message(expect_identical(names(body_of(plain, NULL)), today))

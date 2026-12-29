@@ -857,18 +857,14 @@ prompt_floor_check = function(frozen, project_tokens, skills_budget = 0) {
   offer = !identical(frozen$preset, "minimal")
   if (!length(window) || is.na(window) || thr == compact_threshold(NA_real_, NA_real_)) {
     gptr_abort(paste0("compact_at (", big(thr), " tokens) is too small for the ", frozen$preset,
-                      " preset: after a compaction the context (about ", big(floor),
-                      " tokens) would not be below it. Increase compact_at",
+                      " preset, which needs about ", big(floor), ". Raise it",
                       if (offer) " or use tools = \"minimal\"", "."),
                "invalid_argument", arg = "compact_at",
                expected = "a compact_at above the estimated post-compaction floor")
   }
-  gptr_abort(paste0("The model ", frozen$model, " has a context window of ", big(window),
-                    " tokens, too small for the ", frozen$preset, " preset: after a compaction ",
-                    "the context (about ", big(floor), " tokens) would not be below the ",
-                    "compaction threshold (", big(thr), "). Use ",
-                    if (offer) "tools = \"minimal\", or ",
-                    "a model with a larger context window."),
+  gptr_abort(paste0("The context window of ", frozen$model, " (", big(window), " tokens) is too ",
+                    "small for the ", frozen$preset, " preset. Use ",
+                    if (offer) "tools = \"minimal\" or ", "a model with a larger one."),
              "invalid_argument", arg = "model",
              expected = "a model whose context window leaves room after a compaction")
 }
@@ -1024,8 +1020,7 @@ prompt_session_register = function(sp, sid) {
   win = Filter(function(r) !(r$id %in% old), cand)
   if (!length(win) || !identical(win[[1L]]$id, id)) {
     registry_remove(id)
-    gptr_abort(paste0("Another record of the session provides '", key, "' (or a filter disables ",
-                      "it), so it would not be the tool that runs."), "invalid_argument",
+    gptr_abort("Another session record provides it, or a filter disables it.", "invalid_argument",
                arg = "specs", expected = "a tool the session resolves to")
   }
   for (i in old) registry_remove(i)
@@ -1049,9 +1044,7 @@ prompt_add_one = function(sp, sid, frozen, direct, ctx, input, known) {
   reg = if (declared || by_value || hidden || member || listed) sp else prompt_member_spec(sp)
   quiet = hidden || listed
   changed = function() {
-    gptr_abort(paste0("The model already has a different declaration of '", sp$name, "' (the ",
-                      "frozen tool array or an earlier addition), which cannot change in a ",
-                      "conversation; add the changed tool under a new name."),
+    gptr_abort("This conversation declares it differently. Add the changed tool under a new name.",
                "invalid_argument", arg = "specs", expected = "a tool the model does not have")
   }
   if (declared) {
