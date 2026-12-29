@@ -238,6 +238,7 @@ kind_check_provider = function(spec) {
   if (!grepl("^[a-z0-9][a-z0-9-]*\\z", spec[["name"]], perl = TRUE)) {
     spec_abort(spec, "id", "must match ^[a-z0-9][a-z0-9-]*$")
   }
+  if (is.null(spec[["label"]])) spec$label = spec[["id"]]
   for (i in seq_along(spec[["models"]])) {
     m = spec[["models"]][[i]]
     spec_field_check(spec, paste0("models[[", i, "]]"), m, kind_field("nlist"))
@@ -648,7 +649,7 @@ kinds_install = function(k) {
     type = f("enum", default = "chat", values = c("chat", "classifier", "cli")),
     headers = f("nlist", default = list()), discover = fn(), status = fn(),
     aliases = f("chr", default = character()), local = f("lgl1", default = FALSE),
-    offline = f("lgl1", default = FALSE), rate = f("nlist")
+    offline = f("lgl1", default = FALSE), rate = f("nlist"), label = f("chr1")
   ), kind_check_provider)
   def("adapter", list(
     api = f("chr1"), transport = f("enum", null = FALSE, values = transports),
@@ -1046,6 +1047,7 @@ gptr_tool = function(name, description, parameters = NULL, execute = NULL, fun =
 #'   to a remote model.
 #' @param offline `TRUE` when no remote model is called (test providers).
 #' @param rate `list(requests_per_s, tokens_per_s)` static limits, or `NULL`.
+#' @param label The name [gptr_setup()] and questions show to people; the `id` by default.
 #' @return A spec of class `c("gptr_provider", "gptr_spec")`.
 #' @examples
 #' gptr_provider("corp", api = "openai-completions", base_url = "https://llm.corp.example/v1",
@@ -1066,12 +1068,12 @@ gptr_tool = function(name, description, parameters = NULL, execute = NULL, fun =
 gptr_provider = function(id, api, base_url = NULL, auth = NULL, models = NULL, compat = list(),
                          type = c("chat", "classifier", "cli"), headers = list(), discover = NULL,
                          status = NULL, aliases = character(), local = FALSE, offline = FALSE,
-                         rate = NULL) {
+                         rate = NULL, label = NULL) {
   if (missing(api)) spec_missing("provider", id, "api")
   spec_new("provider", id, id = id, api = api, base_url = base_url, auth = auth, models = models,
            compat = compat, type = spec_arg_first(type, c("chat", "classifier", "cli")),
            headers = headers, discover = discover, status = status, aliases = aliases,
-           local = local, offline = offline, rate = rate)
+           local = local, offline = offline, rate = rate, label = label)
 }
 
 #' Define a wire adapter

@@ -18,7 +18,8 @@ gptr_provider(
   aliases = character(),
   local = FALSE,
   offline = FALSE,
-  rate = NULL
+  rate = NULL,
+  label = NULL
 )
 }
 \arguments{
@@ -65,6 +66,8 @@ to a remote model.}
 \item{offline}{\code{TRUE} when no remote model is called (test providers).}
 
 \item{rate}{\code{list(requests_per_s, tokens_per_s)} static limits, or \code{NULL}.}
+
+\item{label}{The name \code{\link[=gptr_setup]{gptr_setup()}} and questions show to people; the \code{id} by default.}
 }
 \value{
 A spec of class \code{c("gptr_provider", "gptr_spec")}.

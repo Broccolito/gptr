@@ -1445,13 +1445,13 @@ pcli_hook_forget = function(event, ctx) {
 #' @noRd
 builtin_cli = function(gptr) {
   # `default` is the model the user's CLI starts with; the CLI lists the others (D-390, D-391)
-  gptr$register(gptr_provider("claude-cli", api = "cli-claude", type = "cli",
+  gptr$register(gptr_provider("claude-cli", label = "Claude Code", api = "cli-claude", type = "cli",
                               models = list(list(id = "default", name = "default (claude CLI)",
                                                  input = c("text", "image"))),
                               discover = function() pcli_discover("claude"),
                               status = pcli_status("claude", "claude-cli", "cli-claude"),
                               aliases = "claude_code"))
-  gptr$register(gptr_provider("codex", api = "cli-codex", type = "cli",
+  gptr$register(gptr_provider("codex", label = "Codex", api = "cli-codex", type = "cli",
                               models = list(list(id = "default", name = "default (Codex CLI)")),
                               discover = function() pcli_discover("codex"),
                               status = pcli_status("codex", "codex", "cli-codex"),

@@ -23,6 +23,33 @@ test_that("builtin:providers registers the architecture section 8.1 providers as
   expect_error(provider_get(1), class = "gptr_error_invalid_argument")
 })
 
+test_that("a provider record says what people call it; the id is the default (D-437)", {
+  ids = setdiff(registry_names("provider"), provider_internal())
+  labels = vapply(ids, function(id) provider_get(id)$label, "")
+  expect_identical(labels[c("google", "azure", "claude-cli", "typesafe")],
+                   c(google = "Google Gemini", azure = "Azure OpenAI", `claude-cli` = "Claude Code",
+                     typesafe = "TypeSafe"))
+  expect_false(any(labels == ids))
+  expect_false(anyDuplicated(labels) > 0L)
+  expect_identical(gptr_provider("corp", "fake")$label, "corp")
+  expect_identical(gptr_provider("corp", "fake", label = "Corp LLM")$label, "Corp LLM")
+  asks = Filter(function(id) !is.null(provider_get(id)$compat$base_url_label), ids)
+  expect_setequal(asks, c("azure", "bedrock", "vllm"))
+})
+
+test_that("an address fills the provider's template unless it is complete", {
+  azure = provider_get("azure")$compat
+  bedrock = provider_get("bedrock")$compat
+  full = "https://lab.openai.azure.com/openai/v1"
+  expect_identical(provider_url_fill("https://lab.openai.azure.com", azure), full)
+  expect_identical(provider_url_fill(full, azure), full)
+  expect_identical(provider_url_fill("eu-west-1", bedrock),
+                   "https://bedrock-runtime.eu-west-1.amazonaws.com/openai/v1")
+  expect_identical(provider_url_fill("https://proxy.example/v1", bedrock),
+                   "https://proxy.example/v1")
+  expect_identical(provider_url_fill("http://gpu:8000/v1", list()), "http://gpu:8000/v1")
+})
+
 test_that("builtin:fake is declared here, and the fake provider passes gptr_check() (INFRA-17)", {
   expect_equal(adapter_get("fake")$transport, "inprocess")
   expect_false(is.null(registry_get("adapter", "fake-classifier")))
