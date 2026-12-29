@@ -93,8 +93,7 @@ A timeout does not stop the run. `gptr_on()` calls your function on session even
 
 `peter("...", background = TRUE)` returns at once and needs the `later` package. The run advances
 while the R console is idle, and the console is busy while its R code runs. A session with status
-`waiting` needs your approval or answer, which `gptr_wait(session)` asks for. See
-`help("gptr-background")`.
+`waiting` needs your approval or answer, which `gptr_wait(session)` asks for.
 
 ## Undo a turn
 

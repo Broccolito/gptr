@@ -22,6 +22,10 @@ session |> peter() # continue the chat
 
 Objects Peter creates stay in your R environment.
 
+To drive Peter from another program, run
+`peter(.stdin = TRUE, .opts = list(frontend = "jsonl"))` in a script. Each input line is a prompt,
+and events are printed as JSON lines.
+
 ## What you can type
 
 | Input | Effect |
@@ -115,8 +119,8 @@ answer.](figures/steer-next.svg){alt="Sequence diagram: steer and next messages 
 | Windows Rterm | sent after the answer | Ctrl-C |
 | Windows Rgui, Jupyter | read as the next input | none, the key stops the answer |
 
-In a terminal, Up on an empty line takes back the last message. With the `claude-cli` and `codex`
-models, Peter reads a steer only after the CLI's answer.
+In a terminal, Up on an empty line takes back the newest message Peter has not read. With the
+`claude-cli` and `codex` models, Peter reads a steer only after the CLI's answer.
 
 ## Pause
 

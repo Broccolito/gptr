@@ -114,7 +114,7 @@ gptr_artifacts("survey-view", version = 1L, open = TRUE) # open a version
 gptr_artifacts("survey-view", stop = TRUE)
 ```
 
-A check of `NA` was skipped, so it does not show that the app works. Browser checks need `chromote`
+`peter$app()` checks the app. A check marked `skipped` did not run. Browser checks need `chromote`
 and Chrome.
 
 An app runs in a separate R process, which is not a sandbox, so review its code. Keep its URL

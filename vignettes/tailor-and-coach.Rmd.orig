@@ -53,8 +53,8 @@ survey_peter
 - **`rules`** are yours, and coaching cannot change them. `never` refuses a matching call in every
   mode. `require` names something Peter must do before it finishes. Peter is reminded at most
   twice, and then the run ends with a notice.
-- **`coaching`** is guidance: a `note` for every call, `skills` Peter opens when needed, a `review`
-  sent before it stops, and `rules`.
+- **`coaching`** holds a `note` for every call, `skills` Peter opens when needed, a `review` sent
+  before it stops, and `rules` like yours that `gptr_coach()` can change.
 
 Rules read the code before it runs, so a path computed at run time can slip past a `never` rule. See
 `?gptr_tailor` for the syntax.

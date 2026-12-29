@@ -61,8 +61,9 @@ default, and `$ARGUMENTS` is everything you typed.
 
 ## Project instructions
 
-gptr reads `AGENTS.md`, or `CLAUDE.md` where there is none, in every folder from the project root to
-the current one. It also reads `CLAUDE.local.md` and `.gptr/vignette.Rmd`.
+In every folder from the project root to the current one, gptr reads the first of
+`AGENTS.override.md`, `AGENTS.md` and `CLAUDE.md` it finds. It also reads `CLAUDE.local.md` and
+`.gptr/vignette.Rmd`.
 
 ## Agents
 

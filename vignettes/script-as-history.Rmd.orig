@@ -57,7 +57,7 @@ GPTR_REPLAY=replay Rscript --vanilla analysis.R
 |---|---|
 | `"auto"` (default) | Fresh blocks replay. Missing and stale ones ask the model. |
 | `"replay"` | No model is called. A missing or stale block is an error. |
-| `"live"` | Every call asks the model again and its block is rewritten. |
+| `"live"` | Calls ask the model again and rewrite their blocks, except under `source()` and `Rscript`. |
 | `"record"` | Like `"auto"`, and undone blocks are recorded again. |
 
 `gptr_blocks()` lists each block as `fresh`, `stale` (its prompt changed), `user-edited` (you
@@ -71,8 +71,8 @@ again.](figures/block-status.svg){alt="Diagram: the replay status of three recor
   input data and package versions.
 - Asking one call again leaves later blocks as they are. Pass `replay = "live"` to a later call
   that depends on it.
-- `source()` and `Rscript` run a stale block's old code with a warning. Use `gptr_source()` to
-  update it.
+- `source()` and `Rscript` run the old code of a stale block, or of any block under `"live"`, with
+  a warning. Use `gptr_source()` to update it.
 - Run `gptr_init(".")` once so that the agent's answers (`$text`) also replay in a new R session.
 
 ## R Markdown, Quarto and Jupyter
@@ -106,9 +106,9 @@ Keep the data split and the evaluate chunk as they are.",
       until = auc >= 0.85, budget = list(runs = 4))
 ```
 
-In each round Peter edits the code above the call, and gptr runs it again. The left side of
-`until` is the score. A round that improves it is kept, and any other round is undone in the
-document. Other files the round changed stay changed.
+In each round Peter edits the code above the call, and gptr runs it again. In a comparison, put the
+score on the left, as in `auc >= 0.85`. A round that improves it is kept, and any other round is
+undone in the document. Other files the round changed stay changed.
 
 The loop stops when `until` is true, after `budget$runs` rounds (5 by default), after two rounds
 without improvement, or when a round changes nothing. It needs `auto` or `yolo` mode, and a script

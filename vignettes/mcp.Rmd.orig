@@ -84,7 +84,8 @@ In the default `"auto"` mode, the other agent can create and change objects. Wit
 runs code in your R process, and a separate `envir` is not a sandbox.
 
 The server listens only on this computer and answers only while R is at its own prompt, so leave
-Peter's chat first. `gptr_mcp_serve(stop = TRUE)` stops it.
+Peter's chat first. `gptr_mcp_serve(stop = TRUE)` stops it. A running server keeps its `envir`,
+`tools` and `mode`, so stop it before you change them.
 
 `advertise = TRUE` lets agents on this computer find the session. It writes the address and token to
 a file in your user cache folder until the server stops. Treat that file as a credential, because any
