@@ -1339,8 +1339,10 @@ Sets up one provider in one call (D-437), in this order: consent, address (`comp
 (the provider's model list), default model. What is not given is asked by `label` when a person can answer
 (`gptr_can_prompt()` and `has_ui()`), else `gptr_error_noninteractive` names it; missing consent is
 `gptr_error_egress`. `provider`: a provider id or alias, or a model reference (`"openai/gpt-6.2-sol"`, `"jev"`,
-`"emulate:<ref>"`), which becomes the default `model` or `system1` at user scope; `NULL` prints the providers that
-are set up, the chat model and the System 1 model, then offers a choice. `key`: the key, or the path of a file with
+`"emulate:<ref>"`), which becomes the default `model` or `system1` at user scope; a chat name without a slash
+(`"sonnet"`) sets up its provider and only proposes the model (D-444). `NULL` prints the providers that
+are set up, the chat model and the System 1 model, then offers a choice, as a name that resolves to nothing does
+when a person is present. `key`: the key, or the path of a file with
 one key of that provider, as a `.env` value or alone; a UI without hidden input takes only a path. `url` fills the
 provider's address template and is saved as `providers.<id>.base_url`. A key the check answers with 401 or 403 is not
 stored; a new key comes before every other one in this session (D-438). The CLI providers use their own sign-in.

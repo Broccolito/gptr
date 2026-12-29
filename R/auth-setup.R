@@ -22,7 +22,9 @@
 #'
 #' @param provider A provider such as `"openai"` ([gptr_providers()] lists them), or a model such
 #'   as `"openai/gpt-6.2-sol"`, `"jev"` or `"emulate:anthropic/claude-haiku-5-5"`, which becomes the
-#'   default chat or System 1 model. `NULL` shows the status and a choice of providers.
+#'   default chat or System 1 model. A short name such as `"sonnet"` sets up its provider, and you
+#'   are asked whether that model becomes the default. `NULL` shows the status and a choice of
+#'   providers.
 #' @param key The API key, or the path of a file that holds it.
 #' @param url The provider's address: an Azure OpenAI endpoint, an AWS region, or the base URL of
 #'   a server or proxy.
@@ -65,9 +67,18 @@ gptr_setup = function(provider = NULL, key = NULL, url = NULL, ack = FALSE, chec
     gptr_abort("gptr_setup() needs a person to answer; run it in an interactive R session.",
                "noninteractive", what = "gptr_setup()", questions = NULL)
   }
-  if (is.null(provider)) {
-    if (!is.null(key) || !is.null(url)) {
-      arg_abort(provider, "provider", "the provider that the key or address is for")
+  if (is.null(provider) && !(is.null(key) && is.null(url))) {
+    arg_abort(provider, "provider", "the provider that the key or address is for")
+  }
+  target = if (!is.null(provider)) setup_target(provider)
+  if (is.null(target)) {
+    if (!is.null(provider)) {
+      unknown = paste0("Unknown provider or model: ", provider, ".")
+      if (!person || !is.null(key) || !is.null(url)) {
+        gptr_abort(paste(unknown, "Run gptr_setup() to choose one."), "invalid_argument",
+                   arg = "provider", expected = "a provider or a model")
+      }
+      gptr_inform(unknown, "setup")
     }
     rows = setup_status()
     if (!person) return(invisible(TRUE))
@@ -75,10 +86,9 @@ gptr_setup = function(provider = NULL, key = NULL, url = NULL, ack = FALSE, chec
                              c(paste0(rows$label, ifelse(rows$ready, " (ready)", "")), "Cancel"),
                              default = nrow(rows) + 1L)
     if (!isTRUE(pick <= nrow(rows))) return(invisible(structure(FALSE, status = "cancelled")))
-    provider = rows$id[[pick]]
+    target = setup_target(rows$id[[pick]])
   }
-  target = setup_target(provider)
-  done = setup_provider(target$p, key, url, ack, check, scope, target$model)
+  done = setup_provider(target$p, key, url, ack, check, scope, if (!isTRUE(target$ask)) target$model)
   if (!done) return(invisible(done))
   invisible(setup_model(target, attr(done, "ids")))
 }
@@ -122,8 +132,9 @@ setup_status = function() {
   rows
 }
 
-#' What `x` names: the provider record `p`, and for a model its id, the reference to save and the
-#' setting that holds it
+#' What `x` names: the provider record `p`, and for a model its id, the reference to save, the
+#' setting that holds it and whether to `ask` before saving it, as for a chat alias; NULL for an
+#' unknown name
 #' @noRd
 setup_target = function(x) {
   prefix = if (startsWith(x, "emulate:")) "emulate:" else ""
@@ -132,13 +143,12 @@ setup_target = function(x) {
   if (!is.null(p)) return(list(p = p, setting = setting(p$type)))
   hit = model_lookup(substring(x, nchar(prefix) + 1L), catalog_get())
   p = if (!is.null(hit$entry)) provider_get(hit$entry$provider)
-  if (is.null(p)) {
-    gptr_abort(paste0("Unknown provider or model: ", x, ". gptr_setup() lists the providers."),
-               "invalid_argument", arg = "provider", expected = "a provider or a model")
-  }
-  list(p = p, setting = setting(hit$entry$type %||% p$type), model = hit$entry$id,
+  if (is.null(p)) return(NULL)
+  key = setting(hit$entry$type %||% p$type)
+  list(p = p, setting = key, model = hit$entry$id,
        ref = paste0(prefix, p$id, "/", hit$entry$id, if (!is.null(hit$thinking)) ":",
-                    hit$thinking))
+                    hit$thinking),
+       ask = key == "model" && !grepl("/", x, fixed = TRUE))
 }
 
 #' Consent, address, key and check of provider `p`: TRUE with the listed model `ids`, or FALSE with
@@ -351,10 +361,10 @@ setup_model = function(target, ids) {
   p = target$p
   deployment = isTRUE(p$compat$deployment_model)
   if (deployment) ids = NULL                      # a listing names models, not deployments
-  if (is.null(target$model)) {
-    model = if (setup_person()) setup_choose(p, target$setting, ids, deployment)
-    if (is.null(model)) return(TRUE)
-    target = setup_target(paste0(p$id, "/", model))
+  if (is.null(target$model) || target$ask) {
+    ref = if (setup_person()) setup_choose(target, ids, deployment)
+    if (is.null(ref)) return(TRUE)
+    target = setup_target(ref)
   }
   if (length(ids) && !target$model %in% ids) {
     gptr_abort(paste0(p$label, " does not list ", target$model, ". gptr_models(provider = \"", p$id,
@@ -367,25 +377,30 @@ setup_model = function(target, ids) {
   if (chat) structure(TRUE, model = target$ref) else TRUE
 }
 
-#' The id of the default model that the person chooses, or NULL: the reviewed one, else one of the
-#' listed `ids` when they fit a menu, else a typed name
+#' The default model that the person chooses, or NULL: the one `target` names, else the reviewed
+#' one, else one of the listed `ids` when they fit a menu, else a typed name
 #' @noRd
-setup_choose = function(p, setting, ids, deployment) {
+setup_choose = function(target, ids, deployment) {
+  p = target$p
+  setting = target$setting
+  ref = function(id) paste0(p$id, "/", id)
   kind = if (identical(setting, "model")) "chat" else "System 1"
   now = setting_get(setting)
-  best = catalog_get()$defaults[[p$id]][[setting]] %||% if (length(p$models)) p$models[[1L]]$id
+  best = target$model %||% catalog_get()$defaults[[p$id]][[setting]] %||%
+    if (length(p$models)) p$models[[1L]]$id
   if (!is.null(best) && (!length(ids) || best %in% ids)) {
-    ref = paste0(p$id, "/", best)
-    if (identical(now, ref)) return(NULL)
-    ok = gptr_confirm(paste0("Use ", ref, " as your default ", kind, " model?"), is.null(now))
+    best = target$ref %||% ref(best)
+    if (identical(now, best)) return(NULL)
+    ok = gptr_confirm(paste0("Use ", best, " as your default ", kind, " model?"), is.null(now))
     return(if (ok) best)
   }
   if (length(ids) && length(ids) <= 20L) {
-    pick = oauth_ui()$select(paste("Default", kind, "model"), c(ids, "Skip"))
-    return(if (isTRUE(pick <= length(ids))) ids[[pick]])
+    pick = oauth_ui()$select(paste("Default", kind, "model"), c(ids, "Skip"),
+                             default = length(ids) + 1L)
+    return(if (isTRUE(pick <= length(ids))) ref(ids[[pick]]))
   }
   name = oauth_ui()$input(paste(if (deployment) "Deployment name" else "Model name",
                                 "(blank skips)"))
   name = sub(paste0("^", p$id, "/"), "", trimws(name))
-  if (!is.na(name) && nzchar(name)) name
+  if (!is.na(name) && nzchar(name)) ref(name)
 }

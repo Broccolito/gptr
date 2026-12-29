@@ -11815,3 +11815,13 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   instead of "run it at the R prompt". The bridge's own instructions do not change.
 - Contract-visible: 04 `gptr_mcp_serve()`.
 - Tests: test-mcp-server.
+
+## D-444 - A short name sets up its provider (2026-12-28)
+- Rule: `gptr_setup("sonnet")`, a chat name without a slash, sets up the provider and proposes that model
+  in the yes/no question, so it replaces no default unasked; without a person none is saved. `jev`,
+  `emulate:<ref>` and `provider/model` name the model as before. A name that resolves to nothing, such as
+  `claude`, gives a person the choice of providers; otherwise, or with `key` or `url` given, it is an error
+  that ends "Run gptr_setup() to choose one."
+- Amends: D-437.
+- Contract-visible: 04 `gptr_setup()`.
+- Tests: test-auth-setup.

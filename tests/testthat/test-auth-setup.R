@@ -616,7 +616,8 @@ test_that("a file without one key of the provider, a missing file and a bad key 
 test_that("a literal key is redacted from the first message on, a wrong provider included", {
   local_setup()
   key = paste0("typo-canary-", strrep("t", 24))
-  expect_error(gptr_setup("opnai", key = key), "Unknown provider or model: opnai", fixed = TRUE)
+  expect_error(gptr_setup("opnai", key = key), "Unknown provider or model: opnai. Run gptr_setup()",
+               fixed = TRUE)
   expect_false(grepl(key, redact(paste("x", key), "context"), fixed = TRUE))
 })
 
@@ -790,6 +791,43 @@ test_that("a System 1 reference saves the System 1 model, a chat reference the c
   expect_null(settings_read("user")$model)
   expect_true(gptr_setup("anthropic/claude-haiku-5-5:high"))
   expect_identical(settings_read("user")$model, "anthropic/claude-haiku-5-5:high")
+})
+
+test_that("a chat alias sets up its provider and only proposes its model (D-444)", {
+  key = paste0("alias-canary-", strrep("a", 24))
+  ref = model_canonical("sonnet")$ref
+  ui = local_setup(list(key))
+  expect_true(gptr_setup("sonnet"))
+  expect_identical(ui$log$prompt, "Anthropic API key (or the path of a file that holds it)")
+  expect_identical(ui$asked[[2L]], paste0("Use ", ref, " as your default chat model?"))
+  expect_identical(settings_read("user")$model, ref)
+  gemini = model_canonical("gemini:high")$ref
+  local_setup(list(key))
+  expect_true(gptr_setup("gemini:high"))
+  expect_identical(settings_read("user")$model, paste0(gemini, ":high"))
+  # a no, or nobody to ask, leaves the default there is
+  gptr_config(model = "openai/gpt-6-luna", .scope = "user")
+  local_mocked_bindings(gptr_confirm = function(...) FALSE)
+  local_scripted_ui(list(""))
+  expect_true(gptr_setup("gemini"))
+  withr::local_options(gptr.interactive = FALSE)
+  expect_true(gptr_setup("sonnet", key = key, ack = TRUE))
+  expect_identical(settings_read("user")$model, "openai/gpt-6-luna")
+})
+
+test_that("an unknown name gives a person the choice, a script an error (D-444)", {
+  ui = local_setup()
+  withr::local_options(gptr.quiet = FALSE)
+  out = utils::capture.output({
+    res = gptr_setup("claude")
+  })
+  expect_identical(out[[1L]], "Unknown provider or model: claude.")
+  expect_identical(ui$log$prompt, "Set up a provider")
+  expect_identical(attr(res, "status"), "cancelled")
+  withr::local_options(gptr.interactive = FALSE)
+  err = expect_error(gptr_setup("claude"), class = "gptr_error_invalid_argument")
+  expect_identical(conditionMessage(err),
+                   "Unknown provider or model: claude. Run gptr_setup() to choose one.")
 })
 
 test_that("without a reviewed default the listed models are offered, else a name is asked", {

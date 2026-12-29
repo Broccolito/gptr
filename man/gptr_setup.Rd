@@ -16,7 +16,9 @@ gptr_setup(
 \arguments{
 \item{provider}{A provider such as \code{"openai"} (\code{\link[=gptr_providers]{gptr_providers()}} lists them), or a model such
 as \code{"openai/gpt-6.2-sol"}, \code{"jev"} or \code{"emulate:anthropic/claude-haiku-5-5"}, which becomes the
-default chat or System 1 model. \code{NULL} shows the status and a choice of providers.}
+default chat or System 1 model. A short name such as \code{"sonnet"} sets up its provider, and you
+are asked whether that model becomes the default. \code{NULL} shows the status and a choice of
+providers.}
 
 \item{key}{The API key, or the path of a file that holds it.}
 
