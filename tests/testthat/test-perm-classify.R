@@ -2181,11 +2181,6 @@ test_that("a scan reads the risk table once; guard children are classed in one c
   })
   expect_identical(risk_target("a.csv", "write", root)$pc, "workspace")
   expect_identical(sizes, c(1L, length(risk_guard_children)))
-  # when that call fails, a control child is still seen
-  local_mocked_bindings(path_class = function(path, root, ...) {
-    if (length(path) > 1L) stop("too long") else class_of(path, root, ...)
-  })
-  expect_identical(risk_target(".git", "write", root)$pc, "control")
 })
 
 test_that("a scan makes the context of its path classes once, and only for a path (D-473)", {

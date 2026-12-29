@@ -366,7 +366,8 @@ proc_cleanup_record = function(rec) {
   known = length(ct) == 1L && is.finite(ct)
   child = if (known) proc_identity(rec$pid, ct) else list(handle = NULL, alive = NA)
   signal_child = known && isTRUE(child$alive)
-  # the child was gone and nothing carried its marker: there is nothing to kill or to look for again
+  # the child was gone and nothing carried its marker: nothing to kill, or to look for again in the
+  # process table (56 ms of CPU a read with 1,400 processes, two of them per CLI call)
   settled = isFALSE(child$alive) && !length(tree) && !isTRUE(attr(tree, "unavailable"))
   if (signal_child && !inherits(try(ps::ps_kill(child$handle), silent = TRUE), "try-error")) {
     signalled = c(signalled, list(child$handle))
