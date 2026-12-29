@@ -136,7 +136,8 @@
 #'   keeps only the values it returned with [gptr_return()], so they must be self-contained.
 #' @param choices,levels,threshold System 1 answer shape, for a decision model (`"jev"`,
 #'   `"ollama/clef-flash"`; after `gptr_config(system1 = "emulate:<ref>")`, `model = "jev"` runs
-#'   it through a chat model). The default is a logical `gptr_decision`, TRUE when P(yes) is at
+#'   it through a chat model); a new call without `model` uses your default System 1 model
+#'   ([gptr_setup()]). The default is a logical `gptr_decision`, TRUE when P(yes) is at
 #'   least `threshold`; `choices` give a `gptr_choice` of labels; ordered `levels` give a
 #'   `gptr_score`, the expected 0-based level (0 to k - 1), whose level probabilities
 #'   `gptr_prob(x, "probabilities")` returns. A conversational model refuses them,
@@ -360,6 +361,9 @@ gateway_dispatch = function(call) {
   on.exit(call_release(call), add = TRUE)
   cur = run_current()
   if (!is.null(cur)) call$ids$mode = run_mode_tighter(call$ids$mode, cur$mode)
+  # a decision asked without a model goes to the System 1 default (D-442)
+  if (is.null(call$ids$model) && is.null(call$session) && !is.null(call$prompt) &&
+        length(gateway_s1_args(call$args))) call$ids$model = model_default("system1")
   for (r in registry_all("route")) {
     if (!route_matches(r, call)) next
     ev_dispatch("route", ev_new("route", route = r$name, router = NULL,
@@ -1372,30 +1376,34 @@ route_needs_subagents = function(call) {
   invisible(TRUE)
 }
 
+#' The System 1 arguments that a call gives; a `threshold` of 0.5, its default, is none
+#' @noRd
+gateway_s1_args = function(a) {
+  c(".opts$system1_images", "choices", "levels", "threshold", "min_confidence", "uncertain")[
+    c(length(a$opts$system1_images) > 0L, !is.null(a$choices), !is.null(a$levels),
+      !is.null(a$threshold) && !identical(a$threshold, 0.5), !is.null(a$min_confidence),
+      !is.null(a$uncertain))]
+}
+
 #' Refuses the System 1 arguments in the conversational routes and P19's team and fan-out, which
-#' would drop them silently (IC-74, 07 section 4; D-250): `.opts$system1_images`, `choices`,
-#' `levels`, `min_confidence`, `uncertain`, and a `threshold` other than its default 0.5
+#' would drop them silently (IC-74, 07 section 4; D-250)
 #' @noRd
 route_refuse_s1_args = function(call) {
-  a = call$args
-  if (length(a$opts$system1_images)) {
+  arg = gateway_s1_args(call$args)[1L]
+  if (is.na(arg)) return(invisible(TRUE))
+  if (identical(arg, ".opts$system1_images")) {
     gptr_abort(c(paste0("`.opts$system1_images` holds the images of System 1 decisions; this ",
                         "call starts a conversation, which would not send them."),
                  paste0("Use a decision model (a classifier) for them, or attach images to a ",
                         "conversation with .opts = list(images = ...).")),
-               "invalid_argument", arg = ".opts$system1_images",
+               "invalid_argument", arg = arg,
                expected = "a decision (classifier) model, or .opts$images")
   }
-  given = c(choices = !is.null(a$choices), levels = !is.null(a$levels),
-            threshold = !is.null(a$threshold) && !identical(a$threshold, 0.5),
-            min_confidence = !is.null(a$min_confidence), uncertain = !is.null(a$uncertain))
-  if (!any(given)) return(invisible(TRUE))
   # a model reference nothing resolves is named as unknown, with its suggestions (D-322)
   m = call$ids$model
   if (is.character(m) && is.na(gateway_model_type(m))) {
     run_model_resolve(m, if (!is.null(call$session)) session_data(call$session)$id)
   }
-  arg = names(given)[given][1L]
   label = gateway_model_label(call$ids$model)
   who = if (is.na(label)) "this call" else paste("model", label)
   gptr_abort(c(paste0("`", arg, "` shapes a System 1 decision; ", who, " is conversational, so ",

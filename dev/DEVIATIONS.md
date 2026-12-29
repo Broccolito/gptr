@@ -11797,3 +11797,12 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   the printed manual setup are gone. Enter still cancels the choice.
 - Contract-visible: 03 section 6.17, 04 sections 6.1.1 and 7.5.
 - Tests: test-console-setup.
+
+## D-442 - A decision asked without a model goes to the System 1 default (2026-12-28)
+- Rule: a `peter()` call with a prompt and `choices`, `levels`, `min_confidence`, `uncertain`, a
+  `threshold` other than 0.5 or `.opts$system1_images`, without `model =` and without a session, uses
+  `model_default("system1")` when there is one, an `emulate:` setting included. The provider's consent is
+  asked as before. Without a default, on a session or with a chat `model =`, the refusal of D-250 stays.
+- Amends: IC-74, D-250.
+- Contract-visible: 04 section 6.1.1.
+- Tests: test-gptr-gateway.
