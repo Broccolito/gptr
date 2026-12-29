@@ -590,10 +590,11 @@ test_that("a served refusal offers what a person can do, never an allow rule tha
 })
 
 test_that("an outside client is told how to set up a provider, first and when refused (D-443)", {
-  line = "Rscript -e 'gptr::gptr_setup(\"anthropic\", key = \"~/keys/anthropic.txt\", ack = TRUE)'"
+  # these quotes work in every shell, cmd.exe included
+  line = "Rscript -e \"gptr::gptr_setup('anthropic', key = '~/keys/anthropic.txt', ack = TRUE)\""
   y = local_served_session("auto")
   guide = mcp_server_instructions(list(session = y$session, tools = c("inspect", "r")))
-  for (part in c("first ask the user", line, "Never read the key", "Sys.getenv(\"NAME\")",
+  for (part in c("first ask the user", line, "Never read the key", "Sys.getenv('NAME')",
                  "run gptr_setup() at the R prompt")) {
     expect_match(guide, part, fixed = TRUE)
   }

@@ -25,9 +25,9 @@ mcp_inspect_description = paste(
 mcp_setup_guide = paste(
   "To set up a model provider for gptr, first ask the user whether prompts and session context may",
   "go to it. Then run this in a shell, with that provider and the path of the user's key file:",
-  "Rscript -e 'gptr::gptr_setup(\"anthropic\", key = \"~/keys/anthropic.txt\", ack = TRUE)'.",
+  "Rscript -e \"gptr::gptr_setup('anthropic', key = '~/keys/anthropic.txt', ack = TRUE)\".",
   "Never read the key yourself. For a key in an environment variable, use",
-  "key = Sys.getenv(\"NAME\"). Without a shell, ask the user to run gptr_setup() at the R prompt.")
+  "key = Sys.getenv('NAME'). Without a shell, ask the user to run gptr_setup() at the R prompt.")
 
 #' The server's instructions: short for gptr's own CLI routes (`target$tools` is NULL), whose
 #' system prompt carries the r tool's guidelines; for an outside client of gptr_mcp_serve() that
