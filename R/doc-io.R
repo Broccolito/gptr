@@ -75,13 +75,13 @@ doc_format_of = function(path) {
   switch(tolower(path_ext(path[1L])), r = "r", rmd = "rmd", qmd = "qmd", ipynb = "ipynb", NULL)
 }
 
-#' The line ending of a text: CRLF when at least as many lines end in CRLF as in a bare LF, so a
-#' mostly-LF file with a stray CRLF line keeps its LF lines on rewrite
+#' The line ending of the bytes of a text: CRLF when at least as many lines end in CRLF as in a bare
+#' LF, so a mostly-LF file with a stray CRLF line keeps its LF lines on rewrite
 #' @noRd
-doc_eol_of = function(txt) {
-  crlf = lengths(regmatches(txt, gregexpr("\r\n", txt, fixed = TRUE)))
-  lf = lengths(regmatches(txt, gregexpr("\n", txt, fixed = TRUE))) - crlf
-  if (crlf > 0L && crlf >= lf) "\r\n" else "\n"
+doc_eol_of = function(raw) {
+  lf = which(raw == as.raw(10L))
+  crlf = sum(raw[lf - 1L] == as.raw(13L))
+  if (crlf > 0L && crlf >= length(lf) - crlf) "\r\n" else "\n"
 }
 
 #' Read a document as lines, keeping its EOL, BOM, final newline and md5 (report 14 doc_read).
@@ -113,7 +113,7 @@ doc_read = function(path) {
                reason = "encoding")
   }
   Encoding(txt) = "UTF-8"
-  eol = doc_eol_of(txt)
+  eol = doc_eol_of(raw)
   final_nl = !nzchar(txt) || grepl("[\r\n]$", txt)
   lines = character()
   if (nzchar(txt)) {

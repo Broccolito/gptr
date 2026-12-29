@@ -189,6 +189,15 @@ test_that("mixed line endings keep the line ending most lines use", {
   expect_identical(readBin(f, "raw", 100), charToRaw("a\r\nb\r\nc\r\nd"))
 })
 
+test_that("the time to read a document grows with its size, not with its square", {
+  skip_on_cran()
+  local_project()
+  f = file.path(getwd(), "long.Rmd")
+  writeLines(rep("x = 1 # \u00e9", 5e4), f, useBytes = TRUE)
+  # CPU time: 0.1 s, and 14 s when each line end was cut out of the whole text
+  expect_lt(system.time(doc_read(f))[["user.self"]], 4)
+})
+
 test_that("a lone carriage return ends a line, as source() reads it (review round 6)", {
   local_project()
   f = file.path(getwd(), "cr.R")

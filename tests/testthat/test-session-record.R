@@ -290,6 +290,7 @@ test_that("gptr_source() runs a record in its session's folder and names the fil
   e = new.env()
   said = NULL
   local_gptr_options(quiet = FALSE)
+  read = local_calls("doc_read")
   withr::with_dir(tempdir(), {
     here = getwd()
     withCallingHandlers(
@@ -297,6 +298,7 @@ test_that("gptr_source() runs a record in its session's folder and names the fil
       gptr_message_notice = function(m) said <<- c(said, trimws(conditionMessage(m))))
     expect_identical(getwd(), here)
   })
+  expect_identical(read(), c(doc_read = 1L))
   expect_identical(said, paste("Files the agent wrote with its file tools are not rebuilt:",
                                "out/notes.txt, d.csv."))
   expect_identical(e$here, basename(root))

@@ -530,7 +530,7 @@ doc_record_child = function(call, mode) {
   child = record_child(record, call$prompt, k, call$envir,
                        overlay = !isTRUE(call$args$envir_given)) %||% doc_record_miss(call)
   if (!is.null(child$run)) {
-    doc_source_record(child$run, session_home(child$session))
+    doc_source_record(child$run, doc_read(child$run)$lines, session_home(child$session))
     # the values it returned are not stored: they are the objects its code made again
     d = session_data(child$session)
     d$values = lapply(d$values, utils::modifyList, list(mode = "name", address = NA_character_))
@@ -538,12 +538,11 @@ doc_record_child = function(call, mode) {
   child$session
 }
 
-#' Run the text of a session record as knitting it does: in the folder its first chunk names,
+#' Run the `lines` of a session record as knitting it does: in the folder its first chunk names,
 #' passing over `eval=FALSE` chunks; a chunk with `error=` stops where it fails, any other failure
 #' ends the run and names the chunk
 #' @noRd
-doc_source_record = function(path, envir, model = NULL, echo = FALSE) {
-  lines = doc_read(path)$lines
+doc_source_record = function(path, lines, envir, model = NULL, echo = FALSE) {
   root = grep("^knitr::opts_knit[$]set[(]root[.]dir = ", lines)
   if (length(root)) {
     dir = str2lang(lines[root[1L]])$root.dir
@@ -2157,7 +2156,7 @@ gptr_source = function(file, replay = getOption("gptr.replay", "auto"), envir = 
       gptr_abort(paste0("Not a session record: ", path, ". Render other .Rmd documents."),
                  "invalid_argument", arg = "file", expected = "an .R file or a session record")
     }
-    return(doc_source_record(path, envir, model, echo))
+    return(doc_source_record(path, doc$lines, envir, model, echo))
   }
   srcfile = srcfilecopy(path, doc$lines, file.mtime(path), isFile = TRUE)
   # The lines are marked UTF-8; `encoding = "UTF-8"` keeps the parser from translating them to
