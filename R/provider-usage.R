@@ -149,29 +149,28 @@ price_threshold = function(tier) {
 prices_df = function(x) {
   cols = c("input", "output", "cache_read", "cache_write_5m", "cache_write_1h")
   rows = if (is.data.frame(x)) {
-    lapply(seq_len(nrow(x)), function(i) as.list(x[i, , drop = FALSE]))
+    lapply(seq_len(nrow(x)), function(i) lapply(x, `[`, i))
   } else {
     x %||% list()
   }
   if (!is.list(rows)) usage_invalid("prices", "a list of price records or a data frame")
-  out = data.frame(from = structure(numeric(), class = "Date"), tier = character(),
-    stringsAsFactors = FALSE)
-  for (k in cols) out[[k]] = numeric()
-  for (row in rows) {
+  rows = lapply(unname(rows), function(row) {
     usage_record_check(row, "price")
     date = price_date(if ("from" %in% names(row)) row[["from"]] else "2000-01-01")
     tier = if ("tier" %in% names(row)) row[["tier"]] else "default"
     if (length(tier) != 1L) usage_invalid("tier", "one price tier label")
     price_threshold(tier)
-    entry = data.frame(from = date, tier = tier, stringsAsFactors = FALSE)
-    for (k in cols) entry[[k]] = usage_num(row[[k]], default = NA_real_, arg = paste0("price.", k))
-    out = rbind(out, entry)
+    rate = function(k) usage_num(row[[k]], default = NA_real_, arg = paste0("price.", k))
+    c(list(from = as.numeric(date), tier = tier), lapply(stats::setNames(cols, cols), rate))
+  })
+  num = function(k) vapply(rows, function(r) r[[k]], 0)
+  out = c(list(from = num("from"), tier = vapply(rows, function(r) r$tier, "")), lapply(cols, num))
+  names(out) = c("from", "tier", cols)
+  if (anyDuplicated(paste(floor(out$from), price_threshold(out$tier)))) {
+    usage_invalid("prices", "unique date/tier thresholds")
   }
-  threshold = price_threshold(out$tier)
-  identity = paste(out$from, ifelse(is.na(threshold), "base", threshold))
-  if (anyDuplicated(identity)) usage_invalid("prices", "unique date/tier thresholds")
-  rownames(out) = NULL
-  out
+  class(out$from) = "Date"
+  list2DF(out)
 }
 
 on_load(ext_service_set("prices.table", prices_df, provided_by = "P05"))
