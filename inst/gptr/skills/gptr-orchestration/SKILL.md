@@ -23,21 +23,8 @@ res$status    # "idle" when it finished; check it before using the text
 Give the sub-agent a self-contained task and the objects it needs as arguments. It reads them in
 place (no copy) and its own objects stay in its own environment.
 
-Omit `model` to use the running session's model, including its provider configuration. This is
-also the default for team members and fan-out children. Choose a different model deliberately:
-`gptr_providers()` shows configured providers and their cached status, and
-`gptr_models(provider = "claude-cli")` or `gptr_models("sonnet")` lists catalog references. A
-listing does not guarantee that the account can use a model. Pass a returned `ref` as `model =`
-or `agent(model = ...)`.
-
-Provider prefixes choose the route: `anthropic/...` uses the API, `claude-cli/...` uses Claude
-Code and `codex/...` uses Codex. The built-in `opus`, `sonnet` and `haiku` aliases select
-Anthropic API models; user aliases may override them.
-For an Opus Claude Code parent to delegate to Sonnet through Claude Code, use
-`model = "claude-cli/sonnet"`. Either CLI can delegate to the other with an explicit reference,
-such as `model = "codex/default"` (the model that Codex starts with) or
-`model = "claude-cli/sonnet"`. A CLI route lists the ids its CLI reports; an id it does not list
-is passed to the CLI as written.
+Omit `model` to use the running session's model, for team members and fan-out children too.
+`gptr_models()` lists others; pass a `ref` as `model =` or `agent(model = ...)`.
 
 ## A team: several agents on one task
 
@@ -87,24 +74,16 @@ keep = peter("Is this abstract about a randomised trial?", abstracts, model = "j
 trials = abstracts[keep]
 ```
 
-Pass all items at once; System 1 calls are vectorised and return typed vectors with
-probabilities in `attr(, "prob")`. They are typed leaf decisions inside an ordinary agent's R
-workflow; a decision-only model cannot serve as a conversational team member. Leave out
-`agents =` and `parallel =`: the decision scheduler already bounds requests (eight by default;
-`gptr.s1_max_active` set to one is sequential). Chunk inputs above `gptr.s1_max_elements`
-(10,000 by default). Use the vector in the next step or in `if`, `for` and `while`; inspect
-uncertain answers before escalating to a conversational model. Decisions made inside a run
-keep their provenance and usage in that session and its ancestors, including completed work
-if a batch stops at its budget.
+Pass all items at once, without `agents =` or `parallel =`. They return typed vectors with
+probabilities in `attr(, "prob")`. A decision-only model cannot be a team member.
 
 ## Harnesses: suggest them to the person
 
-A harness is a function called exactly like `peter()`, so any step above can use one. When the
-person repeats one kind of task, suggest `gptr_tailor(peter, mode = "auto", ...)` to fix
-arguments and add their own rules and coaching (a note, skills, a review), or
-`gptr_coach(task, objects, harness = h, check = ...)` to improve the coaching by running the task
-in separate R processes. Coaching takes minutes and tokens: 4 runs and 3 coach sessions by
-default. Both are the person's to run: from your code they need the person's approval.
+A harness is a function called exactly like `peter()`. When the person repeats one kind of task,
+suggest `gptr_tailor(peter, mode = "auto", ...)` to fix arguments and add their rules and
+coaching, or `gptr_coach(task, objects, harness = h, check = ...)` to improve the coaching by
+running the task in separate R processes, which takes minutes and tokens. Both are the person's to
+run.
 
 ## Limits and costs
 
@@ -115,4 +94,3 @@ default. Both are the person's to run: from your code they need the person's app
   instead.
 - `gptr_usage(reviews)` sums the members' tokens and cost; budgets are charged to the session
   that started them.
-- Look at objects with `peter$describe(x)`, `dim()` and `head()`.
