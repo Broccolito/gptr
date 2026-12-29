@@ -3,7 +3,7 @@
 \name{gptr_rewind}
 \alias{gptr_rewind}
 \alias{gptr_checkpoints}
-\title{Rewind a session: undo turns, restore objects and files, move the conversation}
+\title{Undo turns: restore objects, files and the conversation}
 \usage{
 gptr_rewind(
   s,
@@ -31,123 +31,55 @@ state; the conversation stays where it is).}
 
 \item{force}{Also restore items that changed after the checkpoint (3-way conflicts).}
 
-\item{preview}{Return the plan instead: a data frame with one row per item (\code{record}, \code{turn},
-\code{action}, \code{checkpointer}, \code{item}, \code{restore}, \code{reason}); nothing changes.}
+\item{preview}{Return the plan instead, a data frame with one row per item; nothing changes.}
 
 \item{all}{Also list the turns of abandoned branches.}
 }
 \value{
-\code{gptr_rewind()} returns \code{s}, invisibly (the plan when \code{preview = TRUE});
-\code{s$last_rewind} holds the report and \code{s$editor_text} the undone prompt, whose preloaded
-skills are \code{s$last_rewind$skills}.
-\code{gptr_checkpoints()} returns a \code{gptr_checkpoints} data frame (it prints at most 20 rows).
+\code{gptr_rewind()} returns \code{s}, invisibly, or the plan when \code{preview = TRUE}.
+\code{s$last_rewind} holds the report and \code{s$editor_text} the undone prompt.
+\code{gptr_checkpoints()} returns a data frame with columns \code{turn}, \code{id} (pass it as \code{to}), \code{time},
+\code{prompt}, \code{objects} and \code{files} (changed/restorable counts), \code{held_mb} and \code{disk_mb} (object
+copies in memory and on disk) and \code{branch}.
 }
 \description{
-\code{gptr_rewind()} is a branch-in-place on the one session object: it undoes the checkpoint
-records of the turns being left (newest first), redoes the records of a target on another
-branch (oldest first) and appends one \code{gptr.rewind} entry parented at the target (the session
-file stays append-only and the rewind survives a reload). It hands back the undone prompt in
-\code{s$editor_text} and returns \code{s} invisibly, so it pipes:
-\code{session |> gptr_rewind() |> peter("Try another way")}. Use \code{\link[=gptr_fork]{gptr_fork()}} for a second
-session.
+\code{gptr_rewind()} undoes turns of a session: it restores the objects and files they changed, moves
+the conversation back and returns the session, so it pipes:
+\code{session |> gptr_rewind() |> peter("Try another way")}. Use \code{\link[=gptr_fork]{gptr_fork()}} for a second session.
 
-\code{gptr_checkpoints()} lists one row per turn of the active path (\code{all = TRUE} adds the turns of
-abandoned branches): \code{turn}; \code{id}, the last entry of the turn (pass it as \code{to} to
-\code{gptr_rewind()}); \code{time}, when the prompt was sent (local time); \code{prompt} (its first 60
-characters); \code{objects} and \code{files}, \code{"changed/restorable"} counts (a changed object is
-restorable while its image is kept); \code{held_mb} and \code{disk_mb}, megabytes (2^20 bytes) of object
-images held in memory and on disk (in memory, for an object with more than 12.5 million
-strings an estimate, at or above the truth on average; on disk, the files' sizes); and
-\code{branch} (\code{"active"} or \code{"abandoned"}).
+\code{gptr_checkpoints()} lists the turns you can go back to.
 }
 \details{
-Restores are 3-way: an object or file that changed after the turn (by you or another session)
-is kept and reported, unless \code{force = TRUE}. Reference objects (environments, R6, external
-pointers), objects too large for the undo limits (see Objects below), environment variables,
-loaded namespaces, the random-number state and effects outside R (network, databases,
-processes) are not restored.
-\code{s$last_rewind$report} lists each object, file and state item once, by its outcome after the
-whole rewind; items that were not restored raise the warning \code{gptr_warning_rewind_partial}.
-Protected files and files that configure R or gptr (\code{.env}, \code{.Renviron}, \code{.Rprofile},
-\code{renv.lock}, keys under \verb{.ssh/}; see \link{gptr_security}) are never copied to the checkpoint store,
-so a turn's edit or deletion of one is not undone. Directories are not tracked: an empty
-directory a turn created stays. Files outside the project and \code{tempdir()} are restored only
-after you confirm each path. Automatic file scans are bounded by time, entry and capture
-limits (see \link{gptr_options}); a scan that stops early is reported as incomplete coverage of the
-calls and turns that could write files (R code that only reads and assigns objects cannot).
-The files gptr's tools name (write and edit targets, literal paths in R code) are backed up
-before the call; other changes to unvisited files (computed paths in R code, shell commands, a
-CLI's own edits) have no automatic backup. After a full restore the model is told nothing (the
-next request's prefix is byte-identical to the earlier request at the target); after a partial
-one the next prompt carries a short \verb{<rewind>} block listing what was not restored. Model code
-may rewind another session only when you approve that call.
+An object or file that changed after the turn is kept, unless \code{force = TRUE}. An edit of a few
+values in a large vector (\code{x[37] = 0}) can go unnoticed, and an undo then overwrites it.
+
+Never restored: environments, R6 objects and external pointers, also inside a list; objects over
+the undo limits; environment variables, loaded namespaces and the random-number state; effects
+outside R (network, databases, processes); and protected files (\code{.env}, \code{.Renviron},
+\code{.Rprofile}, \code{renv.lock}, keys under \verb{.ssh/}), which are never copied. In a large project a file
+changed by a shell command or a computed path can be missed. Files outside the project and
+\code{tempdir()} are restored only after you confirm each one.
+
+Items that were not restored raise the warning \code{gptr_warning_rewind_partial}, and
+\code{s$last_rewind$report} lists them.
 }
-\section{Objects}{
+\section{Undo limits}{
 
-Before a call that runs R code, gptr keeps a reference to every object up to
-\code{undo.capture_max} bytes and to every object the code is predicted to change up to
-\code{undo.memory} bytes. Nothing is copied or written to disk then: a kept object costs memory
-only when it is edited in place, and the edit then copies what it touches: all of a vector or
-matrix, one column of a data frame, one element of a list. A \code{data.table} the code changes by
-reference (\verb{:=}, \code{set()}) is copied with \code{data.table::copy()} first. After every call and at
-the end of each request the images in memory are held to \code{undo.memory} bytes: the largest is
-spilled to the checkpoint store while it fits \code{undo.disk}, else the oldest is dropped (a
-non-interactive run without a \verb{.gptr/} workspace writes no image). Spilled images are held to
-\code{undo.disk} bytes per session, the oldest dropped first, and images older than \code{undo.turns}
-turns are dropped. An image is counted for what it does not share with the object when it is
-kept, and again when another image of the object leaves memory; an edit you make at the
-console between requests can make it hold more meanwhile. An object that cannot be undone is
-named with the reason (for its size, the limit to raise) when you are asked to approve the
-call, and in what the model is told after it.
-
-The limits are the fields of the setting \code{undo}:
+The setting \code{undo} limits the objects kept for undo. Keeping an object takes no extra memory
+until it is edited, except a \code{data.table} changed by reference, which is copied first.
 \itemize{
-\item \code{capture_max} (\code{1e8}): bytes; every object up to this size is kept.
-\item \code{memory} (\code{1e9}): bytes; the largest object kept that the code is predicted to change, and
-the images held in memory per session.
-\item \code{disk} (\code{2e9}): bytes of images spilled to disk per session.
-\item \code{turns} (\code{20}): images older than this many turns are dropped.
+\item \code{capture_max} (\code{1e8} bytes): every object up to this size is kept.
+\item \code{memory} (\code{1e9} bytes): an object the code is predicted to change is kept up to this size. It
+also caps the memory of a session's kept objects.
+\item \code{disk} (\code{2e9} bytes): kept objects over the memory cap go to disk, up to this size per session.
+A non-interactive run without \verb{.gptr/} writes none.
+\item \code{turns} (\code{20}): objects kept for older turns are dropped.
 }
 
-Read them with \code{gptr_config()$undo}. Change them with
-\code{gptr_config(undo = list(memory = 4e9), .scope = "user")} or, for this R process,
-\code{options(gptr.undo.memory = 4e9)}. A field you leave out comes from the layers below; a
-second call at the same scope replaces the first, so name there every field you set.
-
-A change made after the turn is kept and reported as a conflict when it rebinds or removes the
-object, replaces a list element, a column or an attribute, or changes one of the values gptr
-samples (at most 64 a vector). An in-place edit of other values (\code{x[37] = 0} of a million) is
-not seen, and an undo or redo overwrites it. Environments, R6 objects and external pointers
-inside a restored list, data frame or S4 object are shared, not copied, so they keep their
-current state. Images in memory do not outlive the R process; an image spilled to disk is
-restored in a later R process only with \code{force = TRUE}.
-}
-
-\section{Options}{
-
-Options of checkpoints and rewind (\code{?gptr_options} collects every option):
-\itemize{
-\item \code{gptr.checkpoint} (\code{"on"}): \code{"files"} checkpoints files only, \code{"off"} nothing (also the
-settings key \code{checkpoint}).
-\item \code{gptr.undo.capture_max}, \code{gptr.undo.memory}, \code{gptr.undo.disk} and \code{gptr.undo.turns}: the
-option layer of the setting \code{undo} (see Objects).
-\item \code{gptr.checkpoint_disk_bytes} (\code{2e9}): bytes of the checkpoint store (file blobs and the
-spilled images of every session) before a notice; it deletes nothing, while \code{undo.disk}
-holds one session's spilled images.
-\item \code{gptr.checkpoint_days} (\code{30}): unreferenced blobs older than this many days are deleted.
-\item \code{gptr.checkpoint_turns} (\code{100}): file checkpoints older than this many turns are not
-restored.
-\item \code{gptr.checkpoint_track_file_max} (\code{1e6}): bytes; the largest file the first scan stores.
-\item \code{gptr.checkpoint_track_total} (\code{1e8}): bytes one automatic scan stores in all.
-\item \code{gptr.checkpoint_capture_max} (\code{5e7}): bytes; a larger changed file gets no stored copy.
-\item \code{gptr.checkpoint_scan_budget} (\code{0.25}): seconds of project scans per request; past them,
-its calls back up the files they name and one scan at its end records the rest, edits you
-made to the project meanwhile included.
-\item \code{gptr.checkpoint_scan_timeout} (\code{2}): seconds; the longest an automatic scan runs. An
-incomplete scan also spends its request's scan budget.
-\item \code{gptr.checkpoint_rng} (\code{TRUE}): report changes of the random-number state.
-\item \code{gptr.checkpoint_close_devices} (\code{FALSE}): close graphics devices an undone turn opened.
-}
+Change them with \code{gptr_config(undo = list(memory = 4e9), .scope = "user")}, naming every field
+you set, as a second call replaces the first. For this R process use
+\code{options(gptr.undo.memory = 4e9)}. After R restarts, only objects on disk can be restored, with
+\code{force = TRUE}.
 }
 
 \examples{

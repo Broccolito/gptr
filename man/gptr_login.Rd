@@ -3,7 +3,7 @@
 \name{gptr_login}
 \alias{gptr_login}
 \alias{gptr_logout}
-\title{Sign in to a model provider or an MCP server}
+\title{Sign in to an MCP server or a model provider}
 \usage{
 gptr_login(
   provider,
@@ -17,54 +17,43 @@ gptr_logout(provider)
 \arguments{
 \item{provider}{A provider id such as \code{"openrouter"}, or \code{"mcp:<server>"} for an MCP server.}
 
-\item{method}{\code{"auto"} (default), \code{"oauth"} (the browser flow only) or \code{"key"} (key entry).}
+\item{method}{\code{"auto"}, \code{"oauth"} for the browser only, or \code{"key"} for typing a key only.}
 
-\item{scope}{\code{"user"} (default) to remember, \code{"session"} for this R process only, or
-\code{"keyring"} to remember through a native OS credential backend.}
+\item{scope}{Where the credential is kept: \code{"user"}, in \code{auth.json} in
+\code{tools::R_user_dir("gptr", "config")}, which only your account can read; \code{"session"}, in this R
+session only; or \code{"keyring"}, in the system's credential store through the 'keyring' package.}
 
-\item{slot}{For a stdio MCP server, the name of a declared secret environment entry such as
-\code{"SERVICE_API_TOKEN"}. The credential is passed only to that server's child environment,
-bound to its configuration as written and its resolved executable (an edit of either or an
-update of the executable asks for login again; changing R's working directory or an
-environment variable does not).
-Leave \code{NULL} for providers and HTTP MCP servers.}
+\item{slot}{For an MCP server that runs as a local program, the name of its environment entry
+that takes the credential, such as \code{"SERVICE_API_TOKEN"}. Only that program receives it.}
 }
 \value{
-\code{gptr_login()} returns \code{TRUE} invisibly on success, or \code{FALSE} invisibly with a
-\code{status} attribute of \code{"skipped"} or \code{"cancelled"}, and says which in a message that names
-the store used; no credential value is returned or shown.
-\code{gptr_logout()} removes the stored
-credential and forgets the access token held in memory, and returns \code{TRUE} invisibly when
-it removed something, else \code{FALSE}.
+\code{gptr_login()} returns \code{TRUE} invisibly, or \code{FALSE} with the attribute \code{status},
+\code{"skipped"} or \code{"cancelled"}. \code{gptr_logout()} returns \code{TRUE} invisibly when it removed
+something, else \code{FALSE}.
 }
 \description{
-Stores a credential for a model provider (for example \code{"openrouter"}) or for an MCP server
-(\code{"mcp:<server>"}). With \code{method = "auto"}, providers and MCP servers that support OAuth
-get the authorization-code flow with PKCE (S256): a page on 127.0.0.1 receives the redirect
-when 'httpuv' and 'later' are installed; otherwise you paste the address your browser ends
-on. A login inside a tool also uses hidden paste entry because loopback callbacks cannot run
-recursively. Key entry requires a UI with hidden input; it never falls back to visible typing.
-Hidden entry works in RStudio and Positron (through 'rstudioapi') and in terminal R on Unix;
-where the UI has none (Windows Rgui or Rterm, R.app, Jupyter, Emacs ESS), load keys with
-\code{\link[=gptr_env]{gptr_env()}} instead, or log in once elsewhere with a remembering \code{scope}.
-The host prompt shows the destination and storage before entry. For key entry, leave it blank
-(in a terminal, Ctrl-D counts as blank) or type \verb{/skip} to skip; type \verb{/cancel}, dismiss or
-interrupt (Ctrl-C) it to cancel. The initial OAuth review offers Skip and Cancel.
-Secret answers are not returned to the model.
-\code{scope = "session"} keeps credentials in this R process until logout or exit; it does not
-export an environment variable or create a credential file. For assisted setup, use this scope.
-The default \code{scope = "user"} remembers credentials in \code{auth.json} (mode 0600 on Unix; on
-Windows, protected by your user profile's access control list), or its existing keyring
-reference. \code{scope = "keyring"} explicitly uses the native OS credential backend through the
-optional 'keyring' package, and writes only a reference to \code{auth.json}. File and environment
-keyring backends are refused for this scope. Hidden input is not encryption.
-Provider credentials are bound to the configured endpoint; MCP credentials are bound to the
-reviewed server. Changed destinations require login again. An MCP tool that needs sign-in
-fails with an error naming this function; it never opens a browser by itself.
+Stores a credential for an MCP server or a model provider. For a provider, use \code{\link[=gptr_setup]{gptr_setup()}},
+which also checks the key and sets your default model. \code{gptr_logout()} removes a credential.
+}
+\details{
+You sign in with the browser where the server or provider supports it. Otherwise you type the
+credential, which is hidden and never reaches the model. Leave it blank to keep what is stored,
+or type \verb{/cancel}. Without the packages 'httpuv' and 'later', paste the address the browser ends
+on.
+
+Rgui, Rterm on Windows, R.app, Jupyter and Emacs cannot hide typing. There a provider's key is
+read from a file whose path you give, and an MCP sign-in is refused: sign in once in RStudio,
+Positron or a terminal, and gptr remembers it.
+
+A credential works only for the address or server it was stored for. If that changes, sign in
+again.
 }
 \examples{
 if (interactive()) {
   gptr_login("openrouter")
   gptr_logout("openrouter")
 }
+}
+\seealso{
+\code{\link[=gptr_setup]{gptr_setup()}} for providers, \code{\link[=gptr_mcp_add]{gptr_mcp_add()}}.
 }

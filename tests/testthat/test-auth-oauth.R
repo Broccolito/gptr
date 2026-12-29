@@ -260,10 +260,11 @@ test_that("protected-resource metadata naming another resource is refused (RFC 9
 
 test_that("key entry stores an API key; gptr_logout() removes it; no person means no login", {
   local_user_dirs()
+  local_mocked_bindings(gptr_confirm = function(...) TRUE)
   key = paste0("sk-or-v1-", "testkeyabcdefghijklmnopqrstuv")
   ui = local_scripted_ui(list(key))
   gptr_login("openrouter", method = "key")
-  expect_match(ui$log$prompt, "^API key for openrouter\\nDestination: ")
+  expect_identical(ui$log$prompt, "OpenRouter API key (or the path of a file that holds it)")
   expect_identical(ui$log$answer, "[hidden]")
   rec = auth_store_get("openrouter")
   expect_identical(rec$type, "api_key")
@@ -285,7 +286,7 @@ test_that("the OpenRouter-style PKCE key exchange stores the returned key", {
   local_mocked_bindings(oauth_builtin_flows = function() {
     list(openrouter = list(authorize = paste0(mock$base, "/auth"),
                            token = paste0(mock$base, "/api/v1/auth/keys"), origin = mock$base))
-  })
+  }, gptr_confirm = function(...) TRUE)
   local_browser()
   local_scripted_ui(list(1L))
   gptr_login("openrouter")

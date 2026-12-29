@@ -56,7 +56,7 @@ test_that("every command of architecture 6.17 that P14 owns is a command spec", 
   nms = vapply(console_commands(), function(x) x$name, "")
   expect_true(all(c("help", "exit", "model", "mode", "plan", "tools", "env", "compact", "cost",
                     "context", "status", "clear", "resume", "fork", "doc", "skills", "skill",
-                    "mcp", "retry", "permissions", "calls") %in% nms))
+                    "mcp", "retry", "permissions", "calls", "setup") %in% nms))
   expect_true(all(vapply(console_commands(), function(x) inherits(x, "gptr_command"), NA)))
 })
 
@@ -171,9 +171,7 @@ test_that("/help's keys follow the console, as the banner does (review of Tasks 
   # completion, P28 Task 91), a typed line the next prompt
   rstudio = words("L", "rstudio")
   expect_false(any(grepl("^  (enter|up) ", help_text("L", "rstudio"))))
-  for (w in c("@, !, !!", "In other consoles")) {
-    expect_false(grepl(w, rstudio, fixed = TRUE), info = w)
-  }
+  expect_false(grepl("@, !, !!", rstudio, fixed = TRUE))
   for (w in c("tab after ! or /, complete the word", "esc pause the answer",
               "Lines typed while peter works run after its answer; esc, then s, to steer.")) {
     expect_true(grepl(w, rstudio, fixed = TRUE), info = w)
@@ -184,7 +182,7 @@ test_that("/help's keys follow the console, as the banner does (review of Tasks 
   expect_true(grepl("Text typed while peter works waits as R code; ctrl-c, then s, to steer.",
                     positron, fixed = TRUE))
   # TERM=dumb: each line is queued as type_ahead says
-  expect_true(grepl("A line typed while peter works is queued as type_ahead says",
+  expect_true(grepl("A line typed while peter works steers it (setting type_ahead).",
                     words("D", complete = FALSE), fixed = TRUE))
 })
 
@@ -315,6 +313,25 @@ test_that("/model and /mode before the first prompt set the first prompt's argum
   expect_identical(rs$mode, "yolo")
 })
 
+test_that("/setup runs gptr_setup(); the console goes on with a chat model it saved (D-437)", {
+  local_user_dirs()
+  local_console_commands()
+  withr::local_envvar(ANTHROPIC_API_KEY = "ambient-canary-123456")
+  gptr_config(egress = list(anthropic = "ack"), .scope = "user")
+  local_mocked_bindings(setup_check = function(...) NULL)
+  withr::local_options(gptr.quiet = FALSE)
+  rs = repl_state(NULL, new.env())
+  expect_true(any(grepl("Set up: Anthropic", run_command(rs, "/setup")$out, fixed = TRUE)))
+  expect_null(rs$model)
+  expect_identical(run_command(rs, "/setup anthropic/claude-haiku-5-5")$out,
+                   c("Default chat model: anthropic/claude-haiku-5-5",
+                     "Model: anthropic/claude-haiku-5-5 (used from the first prompt)"))
+  expect_identical(rs$model, "anthropic/claude-haiku-5-5")
+  expect_length(run_command(rs, "/setup emulate:anthropic/claude-sonnet-5-5")$out, 1L)
+  expect_identical(rs$model, "anthropic/claude-haiku-5-5")
+  expect_match(run_command(rs, "/setup opnai")$err[[1L]], "Unknown provider or model: opnai")
+})
+
 test_that("/model checks a reference before the first prompt; provider names resolve", {
   local_console_commands()
   local_mocked_bindings(pcli_default_model = function(api) paste0(api, "-id"))
@@ -376,8 +393,7 @@ test_that("/model on a CLI route lists the models its CLI reports and names the 
   run_command(rs, "/model claude-cli")
   out = run_command(rs, "/model")$out
   expect_identical(out[[1L]], "Model: claude-cli (vendor-large-3)")
-  expect_identical(out[[2L]],
-                   "The claude-cli route lists (any other id: /model claude-cli/<id>):")
+  expect_identical(out[[2L]], "Models of claude-cli (any other id: /model claude-cli/<id>):")
   expect_true(any(grepl("^  claude-cli/vendor-mid-3 +Mid 3$", out)))
   expect_true(any(grepl("^  claude-cli/default +default [(]vendor-large-3[)]$", out)))
   # the CLI is asked once in this R session, and not for another route
@@ -470,31 +486,6 @@ test_that("/doc and /status name a gptr_doc() binding before the first prompt", 
   status = run_command(rs, "/status")$out
   expect_match(status[[1L]], "session   (none yet", fixed = TRUE)
   expect_true(paste0("document  ", log) %in% status)
-})
-
-test_that("/doc and /status name the console transcript the project remembers", {
-  local_console_commands()
-  root = local_project()
-  old = the$doc_binding
-  withr::defer(assign("doc_binding", old, envir = the))
-  the$doc_binding = NULL
-  s = peter("hi", model = gptr_fake_provider(list("ok")), .run = FALSE, envir = new.env())
-  local_gptr_options(interactive = TRUE)
-  rs = repl_state(NULL, new.env())
-  expect_identical(run_command(rs, "/doc")$out, "No document is bound.")
-  target = file.path(root, ".gptr", "transcripts", "t.R")
-  doc_project_transcript(doc_rel(target))
-  expect_identical(run_command(rs, "/doc")$out, paste0("Document: ", target, " (transcript)"))
-  expect_true(paste0("document  ", target) %in% run_command(rs, "/status")$out)
-  expect_true(paste0("document  ", target) %in%
-                run_command(repl_state(s, new.env()), "/status")$out)
-  # a console call records nothing where nobody can answer, and nothing after "Nowhere"
-  local_gptr_options(interactive = FALSE)
-  expect_identical(run_command(rs, "/doc")$out, "No document is bound.")
-  local_gptr_options(interactive = TRUE)
-  doc_project_transcript("off")
-  expect_identical(run_command(rs, "/doc")$out, "No document is bound.")
-  expect_true("document  (none)" %in% run_command(rs, "/status")$out)
 })
 
 test_that("/clear starts a new conversation and keeps model and mode", {
@@ -632,7 +623,8 @@ test_that("commands of later plans answer when their plan is absent", {
   expect_identical(run_command(rs, "/doc analysis.R")$out,
                    "Binding a document needs gptr_doc(), which is not available.")
   local_mocked_bindings(ns_fun = function(name) function(path) invisible(NULL))
-  expect_match(run_command(rs, "/doc nb.ipynb")$out, "console turns are not recorded into it")
+  expect_match(run_command(rs, "/doc nb.ipynb")$out,
+               "console turns are not recorded into a notebook")
   expect_identical(run_command(rs, "/retry")$out, "There is no answer to retry.")
 })
 

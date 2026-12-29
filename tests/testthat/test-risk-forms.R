@@ -1,5 +1,5 @@
 # tests/testthat/test-risk-forms.R -- forms gptr_risk() reads since review round 5 (FIX-27,
-# FIX-36): each is read, or the limit ?gptr_security names stays as it was
+# FIX-36): each is read, or stays a known limit of the classifier
 
 test_that("a variable a registered provider reads is control (review round 5)", {
   root = local_project()
@@ -270,11 +270,11 @@ test_that("auto and yolo run the setwd() save-and-restore idiom unasked (review 
   expect_identical(path_norm(getwd()), root)
 })
 
-test_that("the yolo notice names moving the working directory out of the project (round 5)", {
+test_that("the yolo notice points to the page that lists what still asks (round 5)", {
   local_gptr_options(quiet = FALSE)
   rm(list = intersect("message:mode_yolo", ls(the$once)), envir = the$once)
   withr::defer(rm(list = intersect("message:mode_yolo", ls(the$once)), envir = the$once))
-  expect_message(mode_notice("yolo"), "moving the working directory out of the project",
+  expect_message(mode_notice("yolo"), "?gptr_security", fixed = TRUE,
                  class = "gptr_message_notice")
 })
 

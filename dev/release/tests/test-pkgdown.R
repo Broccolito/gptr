@@ -6,10 +6,14 @@ test_that("pkgdown_yaml() lists every page once, secondary group members never",
   expect_false(anyDuplicated(listed) > 0L)
   expect_false(any(c("gptr_logout", "gptr_agents", "gptr_mcp_remove", "gptr_resume",
                      "gptr_last", "gptr_checkpoints") %in% listed))
-  expect_length(listed, 66L - 6L + 4L)
+  expect_length(listed, 67L - 6L + 4L)
   expect_true(all(c("peter", "gptr_login", "gptr_sessions", "gptr_export",
                     "gptr_security") %in% listed))
   expect_setequal(unlist(lapply(parsed$articles, `[[`, "contents")), rel_vignettes())
+  # a removed page redirects to a page of the site
+  expect_true(all(lengths(parsed$redirects) == 2L))
+  to = sub("#.*", "", vapply(parsed$redirects, `[[`, "", 2L))
+  expect_true(all(to %in% c("index.html", sprintf("articles/%s.html", rel_vignettes()))))
   expect_identical(parsed$navbar$components$cheatsheet,
                    list(text = "Cheatsheet", href = "cheatsheet.html"))
   # the Authors page links the three authors to their emails and carries no other text

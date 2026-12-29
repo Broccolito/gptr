@@ -1,6 +1,6 @@
 ---
 title: "Execution model"
-description: "What one model turn does, and where objects live."
+description: "What runs where, what the model sees and what a run costs."
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Execution model}
@@ -13,36 +13,18 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", error = FALSE)
 old_options = options(gptr.quiet = TRUE, cli.unicode = FALSE, cli.num_colors = 1, width = 80)
 ```
 
-Peter combines a model with your current R workspace. A language model requests tools and
-returns a session; a decision model returns a typed vector. `peter()` handles both. An inline
-agent can compute on a multi-GB object already loaded in R, keep intermediate variables, and
-reuse them across turns. This guide explains where that computation happens, what the model
-receives, and where memory or file transfers still occur.
+## One turn
 
-## One language model turn
+1. `peter()` captures your prompt and the objects you attach.
+2. It describes the workspace and those objects within a token budget and sends the request.
+3. The model replies. Each tool request goes through the permission check.
+4. R code runs in your session, on the full objects.
+5. The result returns to the model, until it finishes, is interrupted or reaches a limit.
+6. The session keeps the conversation, status, usage and result.
 
-1. `peter()` captures the prompt and context expressions and selects the model and permission mode.
-2. It describes the workspace and attached objects within a token budget, then builds the request.
-3. The provider streams a reply. Each gptr tool request passes through the permission gate.
-4. R code runs in the selected environment; file and external tools use their own documented paths.
-5. Tool results return to the model until it finishes, is interrupted, or reaches a limit.
-6. The session retains the conversation, status, usage and a designated result, if there is one.
+![One turn, read from the top.](figures/one-turn.svg){alt="Sequence diagram: one model turn between the R session and the model"}
 
-![One turn, read from the top. The model receives a description of your objects and requests
-tools; each request passes the permission gate, its R code runs on the objects in your session,
-and the result returns to the model until it answers.](figures/one-turn.svg){alt="Sequence diagram: one model turn between the R session and the model"}
-
-For an ordinary interactive call, start with a prompt and the data:
-
-```{r, eval = FALSE}
-library(gptr)
-
-session = peter("Fit fuel economy against weight.", mtcars)
-session |> peter("Plot the fitted relationship.")
-```
-
-The executed example below uses a scripted `fake` provider. It runs offline and requests the
-same R code each time; its setup is hidden. An explicit environment keeps the fitted object.
+This example uses a scripted model, so it runs offline:
 
 ```{r fake-agent, include = FALSE}
 library(gptr)
@@ -60,151 +42,100 @@ session = peter("Fit fuel economy against weight.", d = work$d, model = fake,
                 envir = work, mode = auto)
 
 session$text
-session$status
 coef(session$value)
-```
-
-`gptr_return(fit)` designates `fit` as the result. The final model text is `session$text`; it does
-not automatically become the fitted object. The result also remains available as `work$fit`.
-
-## Where objects live
-
-The default `envir` is the calling frame. At the console that is usually the global workspace;
-inside a function it is that function's frame. Supply an environment when you want the work to
-persist in a particular place. Named context such as `d = work$d` labels an attachment;
-it does not create a binding called `d` in a different evaluation environment.
-
-```{r}
-gptr_describe(work$d, budget = 60)
 ls(work)
-identical(session$value, work$fit)
 ```
 
-The inline `r` tool evaluates against those actual bindings. It does not need to write a
-dataset to a file or reload it before the next tool call. Attach a large object as a plain name
-visible in that environment; gptr captures that name without retaining another copy of the
-object in the conversation. An expression such as `subset(d, ...)` still performs ordinary R
-work when evaluated, and may allocate a new object.
+`gptr_return(fit)` in the model's code sets `session$value`.
 
-Workspace context lists names, classes, shapes and sizes within a budget. Attached objects get
-compact descriptions that can include schema, sample values and summaries. The full local
-object remains available to R code. Printed tool output is bounded, with an output handle for
-long results, and captured plots can be sent as images. Those previews and results may contain
-data values; the permission and egress controls still apply. System 1 decisions instead send
-encoded input states under their own size rules; see [Typed decisions](system-one.html).
+## Where code runs
 
-`context = "names"` reduces workspace context to names and attachments to headers;
-`context = "none"` omits both built-in workspace and attached-object descriptions. These settings
-leave R objects available to the tools and do not suppress prompt text, tool results or every
-other context block. Project instructions and environment details remain even with
-`context = "none"`, so remote routes still require provider acknowledgment. In unattended runs,
-save that consent before calling the model; offline providers and local loopback routes are
-exempt (Ollama only while local-only inference is on). See [Configuration](configuration.html) and
-[Token efficiency](token-efficiency.html).
+Code runs in `envir`, by default the frame that calls `peter()`: your workspace at the console, or
+the function's own frame inside a function. Attaching an object describes it to the model and
+creates no new variable, so attach objects that already exist in `envir`.
 
-Ordinary R copy-on-modify rules still apply. Modifying an object, keeping aliases, fitting a
-model or calling a package can allocate substantial memory. Workers, bridges and artifact
-snapshots have their own transfer or copy costs. An overlay lets reads find the parent object's
-binding while keeping ordinary assignments local; it does not isolate changes to reference
-objects or external resources.
+R's usual copy rules apply, and the code draws from your random-number stream. Members of a team,
+a fan-out or `gptr_parallel()` draw from their own. Workers are separate R processes and receive
+copies of the objects you pass; see [Teams and background work](teams-and-background.html).
 
-Undo writes nothing before a call and keeps old values by reference; only a data.table the code
-changes by reference is copied. Before a call that runs R code it keeps every object up to
-`undo.capture_max` (100 MB) and each object the code is predicted to change up to `undo.memory`
-(1 GB). A kept value shares memory with the object until the object changes: a new assignment
-keeps the old value alive, and an in-place edit copies what it touches, a whole vector or matrix
-or one column of a data frame. After every call the kept images stay within `undo.memory` in
-memory and `undo.disk` (2 GB) on disk. Over `undo.memory`, the largest image moves to disk when
-it fits and a `.gptr/` workspace exists or a person is present; otherwise the oldest is dropped.
-Images older than `undo.turns` (20) turns are dropped too. An object over these limits is not
-kept, so a turn that changes an object of several GB cannot be undone unless `undo.memory` is
-raised; the approval question and the undo report name the limit. An object you change after a
-turn is a conflict, kept unless `force = TRUE` (`?gptr_rewind` lists the edits it cannot see).
-[Configuration](configuration.html) shows how to change these limits.
+## What the model sees
 
-A continued session reuses its kept home environment unless you explicitly supply a new `envir`.
-When the default environment is a function call frame, gptr uses it during the active run and
-does not retain it as the session's home afterward. An explicit working environment can retain
-named results.
-An explicit `gptr_fork(session)` branches the conversation and uses a workspace overlay. Restoring a
-session from disk restores its conversation; it does not restore all of your R objects.
-
-Each model request has provider and transport latency. R evaluation takes the time and memory
-its code needs; memory pressure can slow work or make an allocation fail. A file-backed matrix,
-Arrow dataset or database connection may read from disk through its package even when its R
-handle is already loaded. Use those packages' normal subset and compute operations rather
-than assuming every object is a fully resident data frame.
-
-## What the session retains
+The model receives your prompt, a short description of the workspace and attached objects, project
+instructions, and the output and plots of the code it runs. Any of these can contain data values.
+`gptr_describe()` shows what an object looks like to the model:
 
 ```{r}
-session$id
-session$model
-session$turns
+writeLines(gptr_describe(work$d, budget = 60))
+```
+
+To send less, use `context`:
+
+```{r, eval = FALSE}
+peter("Summarize the model fit.", fit, .opts = list(context = "names"))
+peter("Find the mean of x. Return one number.", .opts = list(context = "none"))
+```
+
+`"names"` sends object names and headers. `"none"` sends no object descriptions. The model's code
+can still use the objects, and its output still goes to the model. `?gptr_egress` lists everything
+a request contains.
+
+[Typed decisions](system-one.html) send the inputs themselves.
+
+## Inspect a session
+
+| Use | To |
+|---|---|
+| `session$text`, `session$value`, `session$status` | Read the answer, R result and state |
+| `session$messages`, `session$history`, `session$usage` | Read the conversation and usage |
+| `session |> peter("next question")` | Add a turn |
+| `gptr_step()`, `gptr_wait()`, `gptr_steer()`, `gptr_cancel()` | Control a running session |
+| `gptr_sessions()`, `gptr_resume()`, `gptr_last()` | Find an earlier session |
+| `gptr_on()` | Handle a session's events |
+| `gptr_fork()`, `gptr_checkpoints()`, `gptr_rewind()` | Branch or undo |
+
+Resuming a saved session restores its conversation. Your R objects are not saved with it;
+[run the session's record](script-as-history.html) to make the agent's objects again.
+
+## Tokens and cost
+
+`gptr_prompt()` shows the system prompt and tools a new session would send, with token estimates.
+`gptr_usage()` shows what a session used. Counts and prices the provider did not report are `NA`.
+
+```{r}
+gptr_prompt(preset = "minimal")$total_tokens
 gptr_usage(session)
 ```
 
-| Interface | Use |
-|---|---|
-| `session$text`, `session$value`, `session$status` | Inspect the answer, R result and state |
-| `session$messages`, `session$history`, `session$usage` | Inspect conversation, history and usage |
-| `session |> peter("next question")` | Add a turn to the same conversation |
-| `gptr_step()`, `gptr_wait()`, `gptr_steer()`, `gptr_cancel()` | Drive or control a session |
-| `gptr_sessions()`, `gptr_resume()`, `gptr_last()` | Find stored or live sessions |
-| `gptr_on()` | Attach a session event handler |
-| `gptr_fork()`, `gptr_checkpoints()`, `gptr_rewind()` | Branch or recover supported state |
+By default a call stops after 50 turns and has no limit on tokens or cost. Set one with `budget`,
+for a call or in `gptr_config()`:
 
-Printing `session$history` or `summary(session)` shows eight recent messages and session details
-without a model request. The underlying table keeps every message; unknown token counts stay
-unknown.
-
-```{r history-display}
-session$history
-as.data.frame(session$history)[, c("turn", "role", "tools", "tokens")]
+```{r fake-budget, include = FALSE}
+small = gptr_fake_provider(list("Done."))
 ```
 
-Without an initialized project workspace, session files use a temporary directory.
-`gptr_init()` creates `.gptr/` for project storage. Recording an R document is a separate choice;
-see [Record, replay and export](script-as-history.html).
+```{r}
+stopped = tryCatch(
+  peter("Summarize mpg.", model = small, budget = list(tokens = 500)),
+  gptr_error_budget = function(e) e$session
+)
+stopped$status
+```
 
-A history document records executed code, decisions and bounded output. It does not
-automatically archive the full input dataset. Replay runs the recorded R procedure again;
-provide its input objects, packages and required files in a fresh session. Answer caches,
-checkpoints and artifact data snapshots are separate storage mechanisms. File checkpoints back
-up the files Peter's tools name before they run, plus what a bounded scan of the working
-directory finds; other changed files have no automatic backup. See
-[Teams and background work](teams-and-background.html) for the limits and for rewinding.
+gptr checks the budget before each request, using estimated tokens and recorded cost. The last
+reply can exceed it, and an unknown price does not count, so set a hard spending cap with your
+provider. Sub-agents share the budget of the call that starts them.
 
-## Permissions and concurrency
+## Three caches
 
-`auto` is the default: ordinary tool work runs without prompting, while critical actions and
-reads of registered secrets ask. `manual` runs actions classified as read-only and asks before
-changes; `plan` is for inspection and proposals; `edits` allows approved classes of project file
-edits. The plan a `plan` run proposes goes once, as a `<plan>` block, to the next top-level
-`peter()` call from the same environment, within an hour and in another mode, whatever that call
-asks: a script runs the plan with `peter("Go ahead.", mode = auto)`. Another `peter()` call
-first discards it, and `options(gptr.plan_handoff = FALSE)` turns the hand-off off. Critical,
-secret and control guards remain separate. `yolo`, which only you can select, also runs gptr's own
-configuration functions and secret reads; deleting protected files, files outside the project or
-the project itself, moving the working directory out of the project, `rm(list = ls())`,
-`options(gptr.*)` and sending a secret over the network still ask.
-In `auto` and `yolo`, a `system()` or `system2()` call whose command the code computes is refused:
-the model is told to run the command with `peter$sh()`, whose command the permission rules check
-when it runs.
-A permission gate is not an isolation boundary. External CLIs also have their own sandbox
-and tool controls; live R requests still pass through gptr's MCP gate. Use [Configuration](configuration.html)
-and `?gptr_security` to choose a mode and understand its limits.
+| Cache | Reuses | Inspect with |
+|---|---|---|
+| Provider's prompt cache | The repeated start of each request | `gptr_usage(session)` |
+| Typed decisions | The answer to the same input, question and model | `gptr_cache()` |
+| Replay | Recorded code and answers | `gptr_blocks(path)`, `gptr_cache()` |
 
-HTTP requests, CLI processes, MCP connections and workers share one event loop. Multiple
-requests can wait for I/O together. Inline R code runs serially in the owning R process and
-pauses event-loop callbacks until evaluation returns. A worker is a separate R process and
-receives serializable context; it does not share the parent workspace. See
-[Teams and background work](teams-and-background.html).
-
-Model code in a top-level run, and in a plain `peter()` sub-agent it starts, draws from your
-random-number stream, as your own code would. Members of a team, a fan-out or `gptr_parallel()`
-draw from their own stream, so your `.Random.seed` is preserved around them, except after a
-deliberate `RNGkind()` change or a callback R runs while idle.
+Continuing one session keeps the start of each request the same, so the provider can read it from
+its cache. Changing the model, compacting or rewinding starts it again. Prompt caching depends on
+the provider.
 
 ```{r cleanup, include = FALSE}
 options(old_options)

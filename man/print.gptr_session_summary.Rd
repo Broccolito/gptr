@@ -17,7 +17,5 @@
 \code{x}, invisibly.
 }
 \description{
-Display the latest recorded messages at the current console width. This changes neither
-the complete history table nor the session, and makes no model request. Unknown token
-counts remain unknown. Previews are single lines; the underlying table retains its text.
+Shows the latest messages of the session.
 }

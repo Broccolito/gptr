@@ -1,7 +1,7 @@
 # test-gptr-capture.R -- dot facts, call sites, prompt selection, identifier resolution,
 # interpolation and the gptr_call record (plan P08).
 
-test_that("dot_facts() reads class, shape, size and small text only [leaf]", {
+test_that("dot_facts() reads class, shape and small text only [leaf]", {
   skip_on_cran()
   f = dot_facts(mtcars)
   expect_identical(f$class, "data.frame")
@@ -13,9 +13,6 @@ test_that("dot_facts() reads class, shape, size and small text only [leaf]", {
   expect_identical(g$text, "hello")
   expect_false(dot_facts(NA_character_)$is_chr1)
   expect_null(dot_facts(strrep("a", 70000))$text)
-  expect_identical(f$bytes, env_snap_size(mtcars))
-  plt = structure(1L, class = c("pkg::plot", "S7_object"), S7_class = function() NULL)
-  expect_identical(dot_facts(plt)$bytes, env_snap_size(plt))
 })
 
 test_that("dot_sites() marks call-site symbols and leaves forwarded dots to ...elt() (IC-41)", {
@@ -1074,7 +1071,7 @@ test_that("a plugin model switch requires the destination provider's consent", {
   s = peter("allowed", model = initial, envir = new.env(), .opts = list(context = "none"))
   expect_identical(s$text, "allowed")
   expect_length(questions, 1L)
-  expect_match(questions, "^gptr sends your prompts to remote")
+  expect_match(questions, "will go to remote. Allow this", fixed = TRUE)
   expect_match(questions, 'context = "none"', fixed = TRUE)
   expect_identical(settings_read("user")$egress$remote, "ack")
   expect_length(fake_requests(remote), 1L)
@@ -1113,4 +1110,33 @@ test_that("a remote native decision endpoint requires consent before model prepa
   expect_error(peter("Is this positive?", x, model = "ollama/clef-flash",
                      .opts = list(context = "none")), class = "gptr_error_egress")
   expect_false(prepared)
+})
+
+test_that("a continued session is not sized as a dot; the workspace view sizes it anew (D-470)", {
+  local_project()
+  walks = 0L
+  size = env_snap_size
+  local_mocked_bindings(env_snap_size = function(x, ...) {
+    if (inherits(x, "gptr_session")) walks <<- walks + 1L
+    size(x, ...)
+  })
+  e = new.env()
+  turn = function(..., .ask = peter) {
+    steps = c(rep(list(list(tool = "r", input = list(code = "x = 1"))), 3L), "Done.")
+    .ask(..., model = gptr_fake_provider(steps), envir = e, mode = "auto")
+  }
+  s = turn("Begin.")
+  turn(s, "Again.")
+  # nor by a harness that writes out the dots a wrapper forwards (harness_expand())
+  h = gptr_tailor(peter, extensions = function(gptr) NULL)
+  turn(s, "Again.", extensions = function(gptr) NULL, .ask = h)
+  expect_identical(walks, 0L)
+  # in the workspace itself, each turn's view holds the history up to that turn
+  e$s = s
+  for (k in 1:3) {
+    before = as.numeric(size(s, e))
+    turn(s, "More.")
+    view = env_view_snapshot(e)
+    expect_gte(view$bytes[view$name == "s"], before)
+  }
 })

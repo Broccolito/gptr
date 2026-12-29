@@ -329,13 +329,9 @@ ext_watch_unload = function(pkg, source = paste0("plugin:", pkg)) {
 
 #' Reload extensions
 #'
-#' Bumps the registry generation, so that extension API objects captured by old code signal
-#' `gptr_error_stale_api`, and re-declares lazily activated plugins from their manifests (their
-#' factories run again on first use). Extension files that failed to load are loaded again at
-#' the next session start. Discovery of declarative resources (skills, prompts, agents,
-#' MCP configurations, plugin manifests) is keyed on the generation, so it runs again on next
-#' use. Sessions whose prompt is already frozen are not changed. Refused from model code while a
-#' run executes a tool, unless the user approved that call.
+#' Reads skills, prompts, agents, MCP configurations and plugins again on their next use, and
+#' retries extension files that failed to load at the next session start. Sessions that already
+#' started are not changed.
 #'
 #' @return The new registry generation (an integer), invisibly.
 #' @examples

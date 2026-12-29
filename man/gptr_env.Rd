@@ -13,37 +13,45 @@ gptr_env(
 )
 }
 \arguments{
-\item{path}{Path of an existing \code{.env} file.}
+\item{path}{Path of the file.}
 
-\item{aliases}{\code{NULL}, or a named list of extra aliases, \code{canonical = c("alias", ...)},
-added to the built-in table and to the registered \code{env_alias} specs.}
+\item{aliases}{\code{NULL}, or a named list of other names your file uses,
+\code{list(OPENAI_API_KEY = "my-openai-key")}. A line with the variable's own name wins.}
 
-\item{set_env}{If \code{TRUE}, export the canonical names to the environment of this R process;
-if \code{FALSE}, keep the values in the vault only. Defaults to \code{getOption("gptr.env_export", TRUE)}.}
+\item{set_env}{\code{FALSE} keeps the values inside gptr and sets no environment variable. The default
+is \code{getOption("gptr.env_export", TRUE)}.}
 
 \item{override}{If \code{TRUE}, overwrite variables that are already set.}
 
 \item{quiet}{If \code{TRUE}, do not report what was loaded.}
 }
 \value{
-Invisibly, a \code{gptr_env_report} data frame with columns \code{name} (as spelled in the
-file), \code{variable} (the canonical name), \code{secret}, \code{fingerprint} and \code{action} (\code{"set"},
-\code{"registered"}, \code{"skipped"} or \code{"duplicate"}), and the attribute \code{bad_lines} (the numbers
-of malformed lines). It holds names and fingerprints, never values.
+Invisibly, a \code{gptr_env_report} data frame with columns \code{name} (as spelled in the file),
+\code{variable}, \code{secret} (\code{FALSE} for a name such as \code{..._URL} or \code{..._REGION}), \code{fingerprint} and
+\code{action} (\code{"set"}, \code{"registered"}, \code{"skipped"} or \code{"duplicate"}), and the attribute
+\code{bad_lines}, the numbers of malformed lines.
 }
 \description{
-Reads a \code{.env} file with gptr's own parser (a UTF-8 byte-order mark, CRLF line ends,
-\code{export} prefixes, single and double quotes, multi-line quoted values, \verb{ #} comments and
-hyphenated names such as \code{jev-key} are understood), maps aliases onto canonical variable
-names (\code{jev-key}, \code{JEV_KEY}, \code{JEV_API_KEY} and \code{TYPESAFE_KEY} become \code{TYPESAFE_API_KEY}; a
-line spelled exactly as the canonical name wins over an alias), registers secret values
-in gptr's vault for redaction, and exports the canonical names with \code{\link[=Sys.setenv]{Sys.setenv()}}. Plain
-configuration fields with suffixes such as \verb{_URL} or \verb{_PATH} are not registered as
-secrets. It never prints, logs or returns a value.
+For people who already keep their keys in a \code{.env} file. To set up a provider without one, use
+\code{\link[=gptr_setup]{gptr_setup()}}.
+}
+\details{
+\code{gptr_env()} loads the file for this R session, by default as environment variables. It never
+prints, logs or returns a value, and what gptr sends to a model has markers in place of the keys.
+A key saved with \code{\link[=gptr_setup]{gptr_setup()}} is used instead of one in this file; \code{\link[=gptr_logout]{gptr_logout()}} removes the
+saved key.
+
+Each line is \code{NAME=value}, with or without quotes or \code{export}. Most providers use their own name,
+as in \code{OPENAI_API_KEY} or \code{GROQ_API_KEY}. The others are \code{GEMINI_API_KEY}; \code{TYPESAFE_API_KEY} or
+\code{jev-key} for Jev; \code{AZURE_OPENAI_API_KEY} and \code{AZURE_OPENAI_ENDPOINT}; and
+\code{AWS_BEARER_TOKEN_BEDROCK} and \code{AWS_REGION} for Amazon Bedrock.
 }
 \examples{
 f = tempfile(fileext = ".env")
 writeLines("example-token=example-not-a-real-token-123", f)
 gptr_env(f, set_env = FALSE)$variable
 unlink(f)
+}
+\seealso{
+\code{\link[=gptr_setup]{gptr_setup()}}.
 }

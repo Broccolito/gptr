@@ -156,6 +156,19 @@ test_that("unknown prompt size does not silently select a cheaper threshold tier
   expect_null(price_select(no_base, 1))
 })
 
+test_that("prices_df() gives one plain table for records and for a data frame", {
+  day = as.Date("2026-10-01")
+  want = data.frame(from = c(as.Date("2000-01-01"), day), tier = c("default", ">200k"),
+                    input = c(1, 2), output = c(NA, 4), cache_read = NA_real_,
+                    cache_write_5m = c(0.5, NA), cache_write_1h = NA_real_)
+  got = prices_df(list(a = list(output = NA, input = 1L, cache_write_5m = 0.5, note = "x"),
+                       b = list(tier = ">200k", from = day, output = 4L, input = c(i = 2))))
+  expect_identical(got, want)
+  expect_identical(prices_df(want), want)
+  expect_identical(prices_df(want[2:1, 7:1]), data.frame(want[2:1, ], row.names = NULL))
+  expect_identical(prices_df(list()), want[0L, ])
+})
+
 test_that("price dates and tiers are validated and future rates are not borrowed", {
   prices = price_rows(list(from = "2026-10-01", input = 1, output = 2),
                       list(from = "2026-11-01", input = 2, output = 4))

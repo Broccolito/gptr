@@ -1142,7 +1142,8 @@ console_render_custom = function(s, n0) {
 #' model it calls (a worker proxy's session model is `worker/worker`, D-188). A foreground run's
 #' live row shows from here at verbosity 2+, before its model is prepared (a CLI's model listing,
 #' checkpoints), its clock from the console prompt's Enter (`rs$started`, console_send()), as the
-#' person waits from then (#98 review: nothing on screen for 10 s, then `thinking 0s`)
+#' person waits from then (#98 review: nothing on screen for 10 s, then `thinking 0s`). The `!code`
+#' lines typed before the session existed enter it here, before the prompt (repl_passthrough())
 #' @noRd
 console_on_agent_start = function(event, ctx) {
   s = ctx$session
@@ -1151,7 +1152,11 @@ console_on_agent_start = function(event, ctx) {
   if (console_foreground(rec)) {
     rs = console_repl_find()
     rec$t0 = rs$started %||% rec$t0
-    if (!is.null(rs)) rs$started = NULL
+    if (!is.null(rs)) {
+      rs$started = NULL
+      for (e in rs$direct) session_append(s, e)
+      rs$direct = list()
+    }
     if (verbosity() >= 2L) console_live_start(rec)
   }
   live = session_live(s)

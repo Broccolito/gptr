@@ -43,6 +43,13 @@ gptr_abort = function(message, class, ..., .data = NULL, call = NULL) {
   stop(gptr_condition(message, class, "error", c(list(...), .data), call))
 }
 
+#' What an untrusted project kept out (`what`), why it lapsed (`why`) and the call that trusts it
+#' @noRd
+untrusted_text = function(what, why = "") {
+  paste0(what, " not loaded: the project is not trusted", why, ". Trust it with ",
+         "gptr_trust(\".\", trust = TRUE).")
+}
+
 #' Signal a gptr warning (at most once per process for a given `.once` key)
 #' @noRd
 gptr_warn = function(message, class, ..., .data = NULL, .once = NULL) {

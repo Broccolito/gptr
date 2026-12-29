@@ -253,8 +253,8 @@ child_job_check = function(job) {
   check_list(job$args, "args", named = TRUE, null = TRUE)
   bad = names(Filter(worker_unserialisable, c(job$objects, job$args, list(model = job$model))))
   if (length(bad)) {
-    gptr_abort(paste0("`", bad[[1L]], "` cannot be sent to a coaching run: it holds an external ",
-                      "pointer or a connection."),
+    gptr_abort(paste0("`", bad[[1L]], "` holds a pointer or connection and cannot be sent to ",
+                      "another process."),
                "invalid_argument", arg = bad[[1L]], expected = "objects that can cross processes")
   }
   invisible(job)
@@ -581,6 +581,7 @@ child_main = function(spec_path, result_path, out = NULL) {
   the$coach_role = if (run) "run" else "coach"
   the$model_gate = coach_model_kind
   for (sec in p$secrets) secret_register(sec$value, sec$name, source = "parent", active = FALSE)
+  child_env_keys()
   cs = new.env(parent = emptyenv())
   cs$out = out %||% tryCatch(processx::conn_create_fd(1L, close = FALSE),
                              error = function(e) stdout())

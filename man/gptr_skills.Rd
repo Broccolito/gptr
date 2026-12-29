@@ -19,20 +19,15 @@ data frame with columns \code{name}, \code{description}, \code{model}, \code{bac
 }
 \description{
 \code{gptr_skills()} lists the Agent Skills gptr can see: the project's \code{.gptr/skills},
-\code{.agents/skills} and \code{.claude/skills}, the user's skill directories, the skills of gptr and of
-attached packages, and those of enabled plugins. Project skills are listed even when the
-project is not trusted (their source reads \code{project (untrusted)}), but only trusted skills
-enter the catalog the model sees. \code{gptr_agents()} lists agent definition files the same way.
-Both only read files.
+\code{.agents/skills} and \code{.claude/skills}, your own skill directories, and the skills of gptr,
+attached packages and enabled plugins. \code{gptr_agents()} lists agent definition files the same way.
+The skills of an untrusted project are listed, but the model does not see them.
 }
 \details{
-A skill is a directory containing \code{SKILL.md} with a YAML \code{description} and optional \code{name}.
-Its body is read on demand, or preloaded with \code{peter(skills = "name")}.
-\code{disable-model-invocation: true} hides it from automatic catalog selection, while explicit
-preloading remains available. \code{allowed-tools} is metadata, not a permission rule. An extension
-or a harness can also register a skill with
-\code{gptr_spec("skill", name, description = "...", text = "...")}; such a skill has no files, so
-\code{gptr_skills()}, which reads skill files, does not list it.
+A skill is a directory containing \code{SKILL.md} with a YAML \code{description} and optional \code{name}. The
+model reads its body when it needs it, or you preload it with \code{peter(skills = "name")}.
+\code{disable-model-invocation: true} hides a skill from the model; you can still preload it.
+\code{allowed-tools} grants no permission.
 }
 \examples{
 gptr_skills("packages")
@@ -40,5 +35,5 @@ gptr_agents()
 }
 \seealso{
 \link{gptr_agent}, \link{gptr_plugins}, \link{gptr_trust};
-\code{vignette("skills-and-plugins", package = "gptr")} for skills, templates and agent files.
+\code{vignette("extending-gptr", package = "gptr")} for skills, templates and agent files.
 }

@@ -20,6 +20,15 @@ mcp_inspect_description = paste(
   "peter$describe(x), in the live session. Runs only code gptr classifies as read-only (risk",
   "level 0) and refuses anything else without running it; use r for that.")
 
+#' How an outside client sets up a model provider without seeing the key (D-443)
+#' @noRd
+mcp_setup_guide = paste(
+  "To set up a model provider for gptr, first ask the user whether prompts and session context may",
+  "go to it. Then run this in a shell, with that provider and the path of the user's key file:",
+  "Rscript -e \"gptr::gptr_setup('anthropic', key = '~/keys/anthropic.txt', ack = TRUE)\".",
+  "Never read the key yourself. For a key in an environment variable, use",
+  "key = Sys.getenv('NAME'). Without a shell, ask the user to run gptr_setup() at the R prompt.")
+
 #' The server's instructions: short for gptr's own CLI routes (`target$tools` is NULL), whose
 #' system prompt carries the r tool's guidelines; for an outside client of gptr_mcp_serve() that
 #' is served `r` or `inspect`, those guidelines and how to work in the user's session
@@ -42,7 +51,8 @@ mcp_server_instructions = function(target) {
                   "from a shell, does not have them.")
           },
           "Every call passes the user's permission settings: when one is refused, tell the user",
-          "what the refusal says they can do, and do not reword the code to get around it."),
+          "what the refusal says they can do, and do not reword the code to get around it.",
+          mcp_setup_guide),
         collapse = " ")
 }
 
@@ -186,35 +196,41 @@ mcp_serve_envir = function(target, run, mode) {
 #' needs approval is denied with what a person can do about it and, with `notice`, a console
 #' notice, never prompted from a callback (IC-57). An allow rule never pre-approves a call a
 #' policy leaves to a person (`ask_human`, level 4 included), so it is not offered for one (D-352).
+#' Code that sets up a provider or its key variable is answered with mcp_setup_guide.
 #' @noRd
 mcp_gate_idle = function(call, ctx, sid = NULL, notice = TRUE) {
   if (isTRUE(gptr_opt("unsafe_no_permissions"))) {
     return(list(decision = "allow", reason = "gptr.unsafe_no_permissions is set"))
   }
-  pols = registry_all("policy", session = sid)
-  ask = if (!"mode" %in% names(pols)) list(reason = "no permission mode policy is active")
+  recs = registry_all_recs("policy", session = sid)
+  has_mode = "mode" %in% vapply(recs, function(r) r$name, "")
+  ask = if (!has_mode) list(reason = "no permission mode policy is active")
   person = FALSE
-  for (p in pols) {
-    d = ext_policy_decide(p, call, ctx)
+  for (r in recs) {
+    # with its own extension's state, as perm_strictest() calls it
+    d = ctx_with_source(ctx, r$source, function() ext_policy_decide(r$spec, call, ctx))
     if (identical(d$decision, "deny")) return(d)
     if (!is.null(d) && !identical(d$decision, "allow")) ask = ask %||% d
     person = person || identical(d$decision, "ask_human")
   }
   if (is.null(ask)) return(list(decision = "allow", reason = ""))
   rule = "gptr_permissions(allow = ...)"
+  fl = call$risk$flagged
+  setup = any(fl$category == "control" & (fl$fn %in% c("gptr_setup", "gptr_login", "gptr_env") |
+                                            fl$fn == "Sys.setenv" & grepl("_KEY|_TOKEN", fl$call)))
   if (notice) {
-    message_row(gptr_inform(paste0("An MCP client asked for ", call$name, ", which needs your ",
-                                   "approval; it was refused. ",
-                                   if (person) "Run it yourself if you want it." else
-                                     paste0("Allow it with ", rule, " or run it yourself.")),
+    message_row(gptr_inform(paste0("Refused an MCP client's ", call$name, " call: it needs ",
+                                   "approval. ", if (person) "Run it yourself." else
+                                     paste0("Allow it with ", rule, ".")),
                             "notice"),
                 row = reactor_depth() == 0L)
   }
   list(decision = "deny",
        reason = paste0(if (nzchar(ask$reason)) ask$reason else "this needs approval",
                        "; nobody can approve it while gptr serves requests in the background"),
-       how = paste0("Ask the user to run it at the R prompt",
-                    if (!person) paste0(" or to allow it with ", rule), "."))
+       how = if (setup) mcp_setup_guide else
+         paste0("Ask the user to run it at the R prompt",
+                if (!person) paste0(" or to allow it with ", rule), "."))
 }
 
 #' The gate of a served call on its final risk (IC-57): perm_check() with the session's run only
@@ -269,8 +285,9 @@ mcp_serve_call = function(target, name, args, id, schema) {
 #' A tool other than `r` runs as the agent loop runs it (tool_run(): its record's source, the
 #' result check), a reported one (`st`, which marks the start of its execution) in the run's tool
 #' frame (tool_execute_frame()). A reported call runs between the checkpointers' before and after,
-#' as dispatch_steps() runs one. Its child waits cannot reenter later callbacks or sibling tools,
-#' even when entered at idle.
+#' as dispatch_steps() runs one. The result of any call that ran, also without a run, passes the
+#' session's tool_result hooks (D-471). Its child waits cannot reenter later callbacks or sibling
+#' tools, even when entered at idle.
 #' @noRd
 mcp_serve_exec = function(target, name, args, id, schema, st = NULL) {
   s = target$session
@@ -332,6 +349,8 @@ mcp_serve_exec = function(target, name, args, id, schema, st = NULL) {
   call$risk = d$risk %||% call$risk
   refused = mcp_inspect_refusal(name, call$risk, target$tools, st)
   if (!is.null(refused)) return(refused)
+  # once, before the code runs, as dispatch_steps() predicts them (D-470)
+  if (identical(tool, "r")) call$targets = ns_fun("ckpt_predict")(call$input$code)
   tokens = NULL
   if (!is.null(st)) {
     tokens = checkpoint_before(run, call, ctx)
@@ -352,7 +371,7 @@ mcp_serve_exec = function(target, name, args, id, schema, st = NULL) {
   } else {
     tool_execute_frame(run, call, ctx)
   }
-  checkpoint_after(run, call, ctx, tokens, res)
+  tool_result_hooks(run, call, checkpoint_after(run, call, ctx, tokens, res), s)
 }
 
 #' The refusal of a served `inspect` call whose risk is above level 0 (marking a reported call's
@@ -376,10 +395,10 @@ mcp_inspect_refusal = function(name, risk, tools, st = NULL) {
 #' dispatch_nested() as the loop's `r` calls do; with no pump the idle gate
 #' decides each first (the marker's `gate`, mcp_nested_gate()). During a run its plots are drawn
 #' and its printed output shown as the loop's `r` tool does ("auto", tee for a depth-0 run with a
-#' human; P28 Task 31), else offscreen and silent (#42). A call that ran records a `gptr.mcp_r`
-#' entry where mcp_r_recording() says so; `inspect` is history but not code unless it changed
-#' objects, as the r tool's `record = false` (IC-48). With no run, a gptr_doc() binding gets it as
-#' the console's direct R line (console:direct, D-373).
+#' human; P28 Task 31), else offscreen and silent (#42). A call records a `gptr.mcp_r` entry, with
+#' its `text` before the hooks, where mcp_r_recording() says so; `inspect` is history but not code
+#' unless it changed objects, as the r tool's `record = false` (IC-48). With no run, a gptr_doc()
+#' binding gets what ran as the console's direct R line (console:direct, D-373).
 #' @noRd
 mcp_serve_r = function(call, env, run, session = NULL, ctx = NULL, inspect = FALSE) {
   input = call$input
@@ -410,22 +429,23 @@ mcp_serve_r = function(call, env, run, session = NULL, ctx = NULL, inspect = FAL
   # images attached by peter$plot() and peter$read(), as in the r tool (IC-67)
   res$images = c(res$images, gptr_r_call$images)
   ok = identical(res$status, "ok")
-  if (record && (ok || isTRUE(res$n_done > 0L)) && mcp_r_recording(run, session)) {
+  out = format_eval_result(res, budget)
+  if (record && mcp_r_recording(run, session)) {
     data = list(code = input$code, record = !inspect || length(unlist(res$changes$objects)) > 0L,
-                status = res$status, outputs = r_doc_outputs(res))
+                status = res$status, text = out$text, outputs = r_doc_outputs(res))
     # a call that stopped part-way records what ran (doc_ran_part())
     if (!ok) data$n_done = as.integer(res$n_done)
     # what gptr_return() designated, as the r tool's details$value (doc_turn_r())
     data$value = r_new_value_name(session, n_values)
     session_append(session, list(type = "custom", custom_type = "gptr.mcp_r", data = data))
-    if (is.null(run) && data$record && !is.null(the$doc_binding$path)) {
+    if (is.null(run) && data$record && !is.null(the$doc_binding$path) &&
+        (ok || isTRUE(res$n_done > 0L))) {
       ev_dispatch("console:direct", list(data = list(
         code = input$code, status = res$status, n_done = data$n_done,
         output = as.character(unlist(utils::head(res$outputs, res$n_done))),
         created = as.character(res$changes$objects$added))), session = session)
     }
   }
-  out = format_eval_result(res, budget)
   err = Filter(function(e) identical(e$type, "error"), res$events %||% list())
   gptr_tool_result(out$text, images = out$images, is_error = !identical(res$status, "ok"),
                    details = list(objects = res$changes$objects, plots = length(out$images),
@@ -469,15 +489,14 @@ mcp_nested_gate = function(name, input, ctx, sid = NULL, outer = NULL) {
 }
 
 #' Does a served r call record on `session`? With no run, outside plan mode (D-373); in a run, only
-#' the exact active token-owned run that records into a document and is not in plan mode, aborted
-#' or settled
+#' the exact active token-owned run that is not in plan mode, aborted or settled
 #' @noRd
 mcp_r_recording = function(run, session) {
   if (is.null(run)) return(!is.null(session) && !identical(session_data(session)$mode, "plan"))
   inherits(run, "gptr_run") && !is.null(session) && identical(run$shell, session) &&
     identical(run$session, session_data(session)$id) &&
-    identical(session_live(session)$run, run) && !is.null(run$opts$doc$path) &&
-    !identical(run$mode, "plan") && !isTRUE(run$settled) && !isTRUE(run$signal$aborted)
+    identical(session_live(session)$run, run) && !identical(run$mode, "plan") &&
+    !isTRUE(run$settled) && !isTRUE(run$signal$aborted)
 }
 
 on_load(ext_service_set("mcp.dispatch_local", mcp_dispatch_local, provided_by = "P18",
@@ -505,6 +524,15 @@ mcp_token_lookup = function(authorization) {
   rec
 }
 
+#' Refuse new work while the server's stop is unconfirmed
+#' @noRd
+mcp_stopping_check = function() {
+  if (isTRUE(the$mcp_server$stopping)) {
+    gptr_abort("The MCP server is stopping. Run gptr_mcp_serve(stop = TRUE) again first.",
+               "not_available", member = "mcp_serve")
+  }
+}
+
 #' The bearer token bound to `session` on the running server (contract 7.18): `the$mcp_tokens`
 #' maps its sha256 to list(id, ref (a weak reference to the session), handle, tools), never its
 #' value. The value (openssl::rand_bytes(24), hex) is a secret bound to the server's origin and
@@ -512,10 +540,7 @@ mcp_token_lookup = function(authorization) {
 #' session's shutdown.
 #' @noRd
 mcp_serve_token = function(session, tools = mcp_default_tools()) {
-  if (isTRUE(the$mcp_server$stopping)) {
-    gptr_abort("The MCP server is stopping; retry its stop before serving new requests.",
-               "not_available", member = "mcp_serve")
-  }
+  mcp_stopping_check()
   url = the$mcp_server$url
   sid = session_data(session)$id
   value = rand_hex(24L)
@@ -537,10 +562,7 @@ mcp_serve_token = function(session, tools = mcp_default_tools()) {
 mcp_serve_start = function(port = NULL) {
   st = the$mcp_server
   if (!is.null(st)) {
-    if (isTRUE(st$stopping)) {
-      gptr_abort("The MCP server is stopping; retry its stop before serving new requests.",
-                 "not_available", member = "mcp_serve")
-    }
+    mcp_stopping_check()
     if (!is.null(port) && port != st$port) {
       arg_abort(port, "port", paste0("NULL or ", st$port, ", the port the MCP server listens on"))
     }
@@ -729,10 +751,9 @@ mcp_advertise = function(st, label) {
     }
   }, error = function(e) conditionMessage(e))
   if (!is.null(why)) {
-    gptr_abort(paste0("The MCP server runs at ", st$url, ", but local clients cannot find it: ",
-                      "its discovery record was not written (", redact(why, "context"), "). ",
-                      "Retry with gptr_mcp_serve(advertise = TRUE), or stop the server with ",
-                      "gptr_mcp_serve(stop = TRUE)."), "io", path = path)
+    gptr_abort(paste0("The MCP server runs at ", st$url, " but could not advertise itself (",
+                      redact(why, "context"), "). Retry with gptr_mcp_serve(advertise = TRUE)."),
+               "io", path = path)
   }
   st$record = path
   invisible(path)
@@ -806,61 +827,37 @@ mcp_handle_new = function(st, tok, stop) {
 #'
 #' Starts an MCP server inside this R session that offers `inspect`, `r`, `read`, `edit` and
 #' `write` to agents such as Codex, Claude Code, Claude Desktop, Cursor or Biorouter. It listens
-#' only on 127.0.0.1, requires a 192-bit bearer token, rejects foreign browser origins, and runs
-#' every call through your permission settings; R code evaluates in `envir`, where its objects
-#' persist. `inspect` runs R code only when gptr classifies it as read-only (risk level 0, see
-#' [gptr_risk()]) and refuses anything else without running it, so a client may run it without
-#' asking you; `r` runs whatever your permission settings allow. The calls belong to a dedicated
-#' gptr session whose permission mode is `mode`, or the configured default when the server
-#' starts, independently of a chat's explicit mode; like any new session, it becomes
-#' [gptr_last()]. A running server keeps its original workspace and mode until stopped.
-#' An `r` or `inspect` call that ran is recorded on that session (of a call that stopped part-way,
-#' the expressions that ran; nothing in plan mode), so it persists with the session and
-#' `gptr_last() |> peter()` continues after it. While [gptr_doc()] binds a document, the call is
-#' also written there as a direct R line (`# direct R (no model)`), which [gptr_export()] keeps as
-#' runnable R; an `inspect` call that changed no object is inspection and is left out.
-#' Requests are answered at R's top-level idle prompt or during an outermost gptr wait. Serving
-#' pauses while Peter's own prompt waits (in every console), while other R code runs and during a
-#' nested tool wait. Where R has no idle prompt (Rscript, knitr, Quarto, or a Jupyter kernel
-#' between cells), a request waits for the next gptr wait, such as `peter$sh()` or
-#' [gptr_wait()], and a client may time out (a server started there says so); serve from an
-#' interactive R console instead.
-#' In Peter, `/mcp serve` starts or reuses the server and returns to R's prompt; a new server
-#' uses that chat's workspace and mode. Resume the chat with `gptr_last() |> peter()`. Calls that
-#' need approval are refused with a note on what a person can do, because gptr never asks from a
-#' background callback. In plan mode, `r` calls that only read run in a scratch environment above
-#' the workspace (what they create is not kept) and every call that changes something is
-#' refused. The token appears only in the snippets of `$config`, which show it
-#' redacted, in notebooks and documents too (`as.character()` gives the text to paste;
-#' `$config$codex` holds the `codex` options in `$args` and the environment to start Codex with
-#' in `$env`). One server runs per R process. Needs 'httpuv', 'later' and 'openssl'; gptr's own
-#' codex route does not use this server.
+#' only on 127.0.0.1, requires a bearer token and runs every call through your permission settings.
+#' R code runs in `envir`, where its objects persist. `inspect` runs only code that gptr rates as
+#' read-only (see [gptr_risk()]). A call that needs your approval is refused.
 #'
-#' With `advertise = TRUE`, or a label, the server also writes a discovery record so local clients
-#' (Biorouter's gptr extension, for example) find this session without your copying its address
-#' and token: `serve-<pid>.json` in `file.path(tools::R_user_dir("gptr", "cache"), "mcp-serve")`. It
-#' holds the address, the token, R's process id, the working folder, the label (by default the
-#' folder's name), the mode, the served tools and the R, gptr and front-end versions. On Unix it
-#' is readable only by you (mode 0600 in a folder of mode 0700); on Windows your user profile's
-#' permissions protect it. gptr removes it when the server stops, when gptr is unloaded and when
-#' R exits, and removes the records of R processes that are gone when it next loads. Any program
-#' running as you can read the record, as it can your other credential files: its path always
-#' ends in `R/gptr/mcp-serve/serve-<pid>.json`, which a tool that keeps credential files from
-#' agents can match, and gptr's permission gate treats reading it as reading a secret.
+#' With `h = gptr_mcp_serve()`, `h$config` holds the snippet for each client: `codex`,
+#' `claude_code`, `claude_desktop` and `cursor`. Printing hides the token;
+#' `as.character(h$config$claude_code)` gives the text to paste.
+#' `h$config$codex` holds the options (`$args`) and the environment (`$env`) to start Codex with.
 #'
-#' If shutdown cannot be confirmed, access is revoked and the server is retained for retry.
-#' Call `gptr_mcp_serve(stop = TRUE)` again; new requests are refused until shutdown completes.
+#' Serve from an interactive R console and leave R at its prompt. Under Rscript or knitr, and
+#' between Jupyter cells, a request waits for the next gptr call that waits, such as [gptr_wait()].
+#' In a chat, `/mcp serve` serves the chat's workspace in its mode. One server runs per R process;
+#' its calls form a session of their own, which becomes [gptr_last()]. Needs 'httpuv', 'later' and
+#' 'openssl'.
+#'
+#' With `advertise`, gptr also writes the address and the token to a file in
+#' `tools::R_user_dir("gptr", "cache")`, where local clients such as Biorouter's gptr extension find
+#' the session. Any program running as you can read it. gptr removes it when the server stops.
+#'
+#' If the server cannot be stopped at once, it refuses new requests; call
+#' `gptr_mcp_serve(stop = TRUE)` again.
 #'
 #' @param tools The tools to serve: a subset of `c("inspect", "r", "read", "edit", "write")`.
 #' @param envir Where served R code evaluates and its objects persist.
 #' @param port A port, or `NULL` for a free one.
 #' @param stop `TRUE` to stop the server.
 #' @param mode The permission mode of the server's session: `"plan"`, `"manual"`, `"edits"` or
-#'   `"auto"`; `NULL` for the configured default, `"auto"` unless you set another, in which a
-#'   client can create and change objects (`"manual"` lets it only read). A running server keeps
-#'   its mode: another one is an error until the server is stopped.
-#' @param advertise `TRUE` to write the discovery record for local clients, or a label (a string)
-#'   to show them; `FALSE` writes none. Advertising a running server writes its record.
+#'   `"auto"`; `NULL` for the configured default (`"auto"` unless you set another). In `"auto"` a
+#'   client can create and change objects; in `"manual"` it can only read. A running server keeps
+#'   its mode until you stop it.
+#' @param advertise `TRUE` to let local clients find the session, or a label to show them.
 #' @return A `gptr_mcp_handle` with `$url`, `$port`, `$token_env`, `$config` and `$stop()`;
 #'   calling again returns the running handle; with `stop = TRUE`, `invisible(NULL)`.
 #' @examples
@@ -908,10 +905,7 @@ gptr_mcp_serve = function(tools = c("inspect", "r", "read", "edit", "write"),
 mcp_serve_open = function(envir, mode, tools = mcp_default_tools(), port = NULL,
                           advertise = FALSE) {
   ext_control_guard("gptr_mcp_serve")
-  if (isTRUE(the$mcp_server$stopping)) {
-    gptr_abort("The MCP server is stopping; retry its stop before serving new requests.",
-               "not_available", member = "mcp_serve")
-  }
+  mcp_stopping_check()
   st = the$mcp_server
   if (is.null(st$handle)) {
     st = mcp_serve_start(port)
@@ -924,9 +918,8 @@ mcp_serve_open = function(envir, mode, tools = mcp_default_tools(), port = NULL,
     st$user = list(key = tok$key, session = s, tools = tools)
     st$handle = mcp_handle_new(st, tok, mcp_serve_stop)
     if (!gptr_is_interactive()) {
-      gptr_inform(paste("R has no idle prompt in a script, document or Jupyter kernel: the MCP",
-                        "server answers only during gptr waits such as peter$sh() or",
-                        "gptr_wait(), not between them or between Jupyter cells."), "notice")
+      gptr_inform(paste("No idle R prompt here: the MCP server answers only while gptr waits",
+                        "(gptr_wait(), peter$sh())."), "notice")
     }
   }
   if (!isFALSE(advertise)) mcp_advertise(st, advertise)
@@ -944,12 +937,10 @@ mcp_serve_open = function(envir, mode, tools = mcp_default_tools(), port = NULL,
 print.gptr_mcp_handle = function(x, ...) {
   st = if (identical(the$mcp_server$handle, x)) the$mcp_server
   mode = if (!is.null(st$user$session)) {
-    paste0("mode: ", session_data(st$user$session)$mode, "; calls that need approval are ",
-           "refused (stop the server and start it with gptr_mcp_serve(mode = ) to change it)")
+    paste0("mode: ", session_data(st$user$session)$mode, "; calls that need approval are refused")
   }
   msg_verbatim(c(paste0("<gptr MCP server> ", x$url),
-                 paste0("token: inside the $config snippets, printed redacted (as.character() ",
-                        "gives the text; $config$codex passes it as ", x$token_env, ")"),
+                 "token: hidden; as.character(x$config$<client>) shows it",
                  mode,
                  if (!is.null(st$record)) paste0("advertised to local clients: ", st$record),
                  paste0("config: ", paste(names(x$config), collapse = ", ")),
@@ -984,9 +975,9 @@ format.gptr_mcp_snippet = function(x, ...) {
 #' @noRd
 print.gptr_mcp_snippet = function(x, ...) {
   note = if (is.list(x)) {
-    "(the token is hidden; $args are the codex options, $env the child's environment)"
+    "(token hidden; $args: the codex options, $env: its environment)"
   } else {
-    "(the token is hidden; as.character() gives the text to paste)"
+    "(token hidden; as.character() shows it)"
   }
   msg_verbatim(c(format(x), note))
   invisible(x)

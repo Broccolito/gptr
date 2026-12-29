@@ -17,53 +17,17 @@ gptr_export(file, to, format = c("r", "peter"))
 Invisibly, the normalized destination path.
 }
 \description{
-Reads a synchronized \code{.R} history without executing it, asking a model or recovering
-pending writes. In \code{"r"} format the original Peter statements become comments and their
-recorded R stays executable. In \code{"peter"} format calls stay active and recorded R becomes
-comments, so it is not executed a second time. User R and comments keep their source order.
+Writes a recorded \code{.R} document to a new file without running it or asking a model. In \code{"r"}
+format the \code{peter()} calls become comments and their recorded R stays executable. In \code{"peter"}
+format the calls stay active and the recorded R becomes comments. Your own R code and comments
+keep their order.
 }
 \details{
-Only bare or symbol-assigned literal Peter calls and Peter-only native pipelines
-are admitted; a pipeline may start from a session handle an earlier Peter statement assigned,
-as the later turns of a console transcript do, and after its prompt a call may name objects
-without argument names, as a console turn's \verb{@objects} are written. Every named argument must
-be one literal (a string, number, logical or \code{NULL}), so a call with \code{agents = list(...)},
-\code{budget = list()} or \code{envir = new.env()} is refused, and the refusal names that argument.
-A harness definition, \verb{<name> = gptr_tailor(...)}, is ordinary code. Distinct statements sharing
-a line (including semicolon-separated statements), mixed pipelines, nested or computed calls,
-pending writes, missing or edited blocks, secret markers and interpolated-input hashes are
-refused. An undone block that no statement owns, a console turn that \verb{/undo} or \verb{/retry} undid
-under its \verb{#~ } statement, is left out. Code that calls a \verb{peter$} member, such as
-\code{peter$sh()}, exports as ordinary R; code that calls \code{peter()} is refused.
-Raw exports also refuse ordinary code that reads a session handle after its Peter statement
-and before ordinary code assigns that name again, and a function that names any session handle
-of the document, wherever it is defined, as it reads the name when called. The Peter format
-retains such ordinary references, since its calls remain active.
-A top-level \code{gptr_doc()} whose string literal names the source (relative to the source's
-directory or the working directory) becomes a comment in raw R and binds the destination in
-the Peter format, so its calls record there: in the source's directory only the file name
-changes, elsewhere the literal becomes the destination's full path. It must be alone on its
-lines. Other \code{gptr_doc()} calls are kept.
-Feedback follows each pipeline operand when calls end on separate lines and only its
-pipe operator or a comment follows the closing call. Feedback follows the next operand's
-indentation (at most 74 characters); other layouts keep feedback after the complete
-statement. Peter calls already show their prompts, so only raw R adds prompt comments.
-Long raw prompt comments wrap at eighty characters. Strip the recorded-prompt prefix from
-the first line and the two-character comment prefix from continuations, then join without
-separators to recover the complete escaped R string literal.
-A Peter-only pipeline on one line keeps grouped feedback after the statement.
-Call source is never reformatted.
-
-A completed-turn identity and matching source hashes establish a recorded snapshot, not
-verified execution or a complete session. Ordinary console input and \code{record = FALSE}
-effects cannot be reconstructed. External files, objects and package versions must still
-be supplied. Remaining user code may use gptr or perform network and filesystem operations.
-Captured \verb{#>} output is limited to twelve lines per block and eighty characters per line;
-outputs are comments. Neither format keeps a console turn's \verb{#< } lines (what the console sent
-with its prompt, see \code{\link[=gptr_doc]{gptr_doc()}}), so an exported call is asked without them. Encoding, line
-endings and the final newline follow the input file.
-A UTF-8 byte order mark is preserved; source that exported file with
-\code{source(to, encoding = "UTF-8-BOM")}.
+Only top-level \code{peter()} calls and pipelines can be exported, with object names and
+plain literals as arguments: a call with \code{budget = list(...)} is refused. gptr also refuses an
+interpolated prompt and a missing, stale or edited block, and says why. The export does not
+include external files, objects or package versions, or R code you ran at the console without
+recording it, so check that it runs before you share it.
 }
 \examples{
 input = tempfile(fileext = ".R")

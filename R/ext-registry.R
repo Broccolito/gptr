@@ -58,8 +58,8 @@ registry_leave = function(reg) {
   invisible(NULL)
 }
 
-#' Note a change that can alter gptr_registry() (records, filters, kinds); the cached listing
-#' is rebuilt on its next call
+#' Note a change that can alter gptr_registry() (process-level records, filters, kinds); the
+#' caches keyed on the version are rebuilt on their next call. They read no session's record
 #' @noRd
 registry_touch = function(reg = registry_env()) {
   reg$version = reg$version + 1L
@@ -267,8 +267,8 @@ spec_tokens = function(spec) {
 #' Member and namespace names reserved for built-ins and MCP (IC-37, contract 9.4)
 #' @noRd
 ext_reserved_members = c("read", "write", "edit", "grep", "find", "ls", "help", "search",
-                         "describe", "plot", "out", "sh", "script", "bg", "jobs", "py", "sql",
-                         "knit", "app", "mcp")
+                         "describe", "plot", "out", "compact", "sh", "script", "bg", "jobs",
+                         "py", "sql", "knit", "app", "mcp")
 
 #' Names of un-namespaced, non-hidden tool records with a `fun` (the peter$ members, IC-37)
 #' @noRd
@@ -379,7 +379,7 @@ registry_add = function(spec, source, rank, session = NULL, state = "active") {
   registry_index_push(reg$by_kind, spec$kind, id)
   registry_index_push(reg$by_key, paste(spec$kind, key, sep = "\r"), id)
   if (identical(spec$kind, "hook")) registry_index_push(reg$hooks, spec[["event"]] %||% key, id)
-  registry_touch(reg)
+  if (is.null(sid)) registry_touch(reg)
   registry_collision(rec, reg)
   id
 }
@@ -398,7 +398,7 @@ registry_remove = function(id) {
     registry_index_drop(reg$hooks, rec$hook_event %||% rec$spec[["event"]] %||% rec$name, id)
   }
   if (identical(rec$kind, "kind")) kind_undefine(rec$name, id)
-  registry_touch(reg)
+  if (is.null(rec$session)) registry_touch(reg)
   invisible(TRUE)
 }
 
@@ -609,8 +609,8 @@ ext_control_guard = function(what) {
       return(invisible(TRUE))
     }
   }
-  gptr_abort(paste0(what, "() changes gptr's configuration and cannot be called from model code ",
-                    "while a run executes a tool, unless the user approved that call."),
+  gptr_abort(paste0(what, "() changes gptr's configuration, so model code cannot call it without ",
+                    "your approval."),
              "permission", action = what, tool = "r", risk = 4L,
              how_to_allow = paste0("run ", what, "() yourself at the R console"), session = NULL)
 }
@@ -642,16 +642,9 @@ registry_unregister_fn = function(id) {
 
 #' Register a capability spec
 #'
-#' Registers a spec made by [gptr_spec()] or one of the spec constructors at top level: rank 3,
-#' source `"user"`, for the lifetime of the R process. Sessions frozen before the call are not
-#' changed; the next session sees the record. A user record overrides a built-in record of the same
-#' kind and name only (the built-in's other records keep working). Registering the same kind and
-#' name again replaces your earlier record, with a notice, and the function the earlier call
-#' returned then removes nothing (it returns `FALSE`); kinds that keep every record, such as hooks
-#' and policies, keep both.
-#'
-#' Called from model code while a run executes a tool, `gptr_register()` and the function it
-#' returns signal `gptr_error_permission` unless the user approved that call.
+#' Registers a spec made by [gptr_spec()] or one of the spec constructors until R exits. Sessions
+#' that already started are not changed. The spec replaces an earlier or built-in one of the same
+#' kind and name; hooks and policies are added to the others.
 #'
 #' @param spec A spec (class `gptr_spec`).
 #' @return A function that removes the record again, invisibly.
@@ -717,7 +710,7 @@ gptr_registry = function(kind = NULL, diagnostics = FALSE) {
   if (diagnostics) return(registry_diag_df(reg))
   registry_enter(reg)
   on.exit(registry_leave(reg), add = TRUE)
-  key = list(reg$version, registry_protected_builtins())
+  key = list(reg$version, the$builtins)
   if (is.null(kind) && identical(reg$listing_key, key)) return(reg$listing)
   kinds = kind %||% kind_names()
   rows = list()

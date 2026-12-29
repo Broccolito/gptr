@@ -112,6 +112,26 @@ test_that("res_cached parses a file again only after it changes", {
   expect_identical(count$n, 2L)
 })
 
+test_that("a file signature follows time and size, without a calendar conversion", {
+  dir = withr::local_tempdir()
+  f = file.path(dir, c("a.md", "b.md"))
+  for (p in f) writeLines("one", p)
+  Sys.setFileTime(f, as.POSIXct(1.7e9, origin = "1970-01-01"))
+  local_mocked_bindings(with_calendar_preserved = function(expr) stop("a calendar conversion"))
+  sig = res_file_sig(f)
+  expect_identical(res_file_sig(f), sig)
+  expect_match(sig, paste0(f[1L], ":1700000000.000000:", file.size(f[1L]), "|"), fixed = TRUE)
+  Sys.setFileTime(f[2L], as.POSIXct(1.7e9 + 1, origin = "1970-01-01"))
+  later = res_file_sig(f)
+  expect_false(identical(later, sig))
+  writeLines("other", f[2L])
+  Sys.setFileTime(f[2L], as.POSIXct(1.7e9 + 1, origin = "1970-01-01"))
+  expect_false(identical(res_file_sig(f), later))
+  expect_identical(res_file_sig(file.path(dir, "none.md")),
+                   paste0(file.path(dir, "none.md"), ":NA:NA"))
+  expect_identical(res_file_sig(character()), "")
+})
+
 test_that("res_project_dirs walks from the working directory up to the project root", {
   skip_on_cran()
   p = local_project()
@@ -879,6 +899,7 @@ test_that("after gptr_reload() declarative records are rebuilt once and code is 
           "  gptr$register(gptr::gptr_command(\"p17-reload-cmd\", function(args, ctx) \"r\"))",
           "}")
   write_file(file.path(d, "extensions", "r.R"), ext)
+  withr::defer(for (r in registry_candidates("command", "p17-reload-cmd", NULL)) registry_remove(r$id))
   write_file(file.path(d, "skills", "reload-skill", "SKILL.md"),
              c("---", "name: reload-skill", "description: Rebuilt after a reload.", "---", "x"))
   withr::defer(plugin_forget(d))
@@ -982,6 +1003,7 @@ test_that("an activated lazy plugin is lazy again when enabled after gptr_reload
   write_file(file.path(d, "plugin.json"),
              '{"name": "relazy-plug", "extension": {"provides": {"command": ["p17-relazy"]}}}')
   write_file(file.path(d, "extensions", "z.R"), command_ext("p17-relazy", "\"z\""))
+  withr::defer(for (r in registry_candidates("command", "p17-relazy", NULL)) registry_remove(r$id))
   withr::defer(plugin_forget(d))
   key = paste("directory", path_norm(d), 3L, "", sep = "|")
   expect_true(plugin_enable(d, 3L))
@@ -1179,7 +1201,7 @@ test_that("configured marketplace paths explain their omission before plugin act
   expect_identical(tail(diag$source, 1L), "user")
   msg = paste(tail(diag$message, 1L), collapse = "")
   expect_match(msg, "downloads/posit-skills", fixed = TRUE)
-  expect_match(msg, "Choose an individual plugin directory", fixed = TRUE)
+  expect_match(msg, "Name one plugin directory", fixed = TRUE)
   out = paste(utils::capture.output(print(pl)), collapse = "\n")
   expect_match(out, "gptr_registry(diagnostics = TRUE)", fixed = TRUE)
   expect_identical(attr(gptr_plugins(), "footer"), attr(pl, "footer"))
@@ -1284,6 +1306,7 @@ test_that("a project's extension files load at rank 1 only when it is trusted", 
   local_project(trust = TRUE, files = files)
   plugins_sync()
   reg = gptr_registry("command")
+  withr::defer(for (r in registry_candidates("command", "p17-tp-ext", NULL)) registry_remove(r$id))
   expect_identical(as.list(reg[reg$name == "p17-tp-ext", c("source", "rank")]),
                    list(source = "project", rank = 1L))
 })

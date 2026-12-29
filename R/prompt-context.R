@@ -273,7 +273,7 @@ context_vignette_includes = function(text, root, loaded = character()) {
 context_file_guarded = function(p, root, rel = path_rel(p, root)) {
   if (path_class(p, root) %in% c("control", "critical", "protected")) return(TRUE)
   rels = unique(c(rel, path_rel(p, root)))
-  any(grepl(scan_secret_path_re, rels, perl = TRUE, ignore.case = TRUE))
+  any(grepl(scan_secret_path_re, rels, perl = TRUE))
 }
 
 #' Cap a file's text at 64 KiB of UTF-8 bytes, at a line boundary (architecture 12.2)
@@ -296,10 +296,8 @@ context_instruction_items = function(inp, notify = TRUE) {
   withhold = !trusted && !isTRUE(inp$human) && isTRUE(inp$mode %in% c("auto", "edits", "yolo"))
   if (withhold && any(!vapply(files, function(f) isTRUE(f$user), NA))) {
     if (notify) {
-      gptr_inform(paste0("Project instructions were not sent: the project is not trusted and ",
-                         "no one can confirm in mode '", inp$mode, "'. Trust it with ",
-                         "gptr_trust(\".\", trust = TRUE)."),
-                  "notice", .once = paste0("gptr_untrusted_instructions:", root))
+      gptr_inform(untrusted_text("Project instructions"), "notice",
+                  .once = paste0("gptr_untrusted_instructions:", root))
     }
     files = Filter(function(f) isTRUE(f$user), files)
   }
@@ -428,10 +426,12 @@ context_provide_environment = function(ctx, budget) {
                    "when R exits; cite this full path; gptr_init() keeps artifacts)")
     }
   }
+  history = if (!is.null(ctx$session)) record_of(ctx$session)
   lines = c(paste0("Date: ", with_calendar_preserved(format(Sys.Date(), "%Y-%m-%d"))),
             paste0("Working directory: ", wd),
             if (!is.null(doc$path)) paste0("Document: ", path_rel(doc$path, root)),
             if (!is.null(art)) paste0("Artifacts: ", art),
+            if (!is.null(history)) paste0("History: ", history, " (earlier sessions beside it)"),
             paste0("Front end: ", prompt_front_end_label(front_end())),
             context_r_line())
   paste(lines, collapse = "\n")
@@ -489,7 +489,7 @@ builtin_context = function(gptr) {
   gptr$register(gptr_context_block("project_instructions_update", context_provide_update,
                                    placement = "turn", budget = 16000L, order = 150L))
   gptr$register(gptr_context_block("environment", context_provide_environment,
-                                   placement = "first", budget = 100L, order = 200L))
+                                   placement = "first", budget = 250L, order = 200L))
   gptr$register(gptr_context_block("mode", context_provide_mode, placement = "both",
                                    budget = 150L, order = 300L))
   gptr$register(gptr_context_block("plan", context_provide_plan, placement = "both",

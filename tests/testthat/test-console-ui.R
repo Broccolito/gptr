@@ -500,7 +500,7 @@ test_that("the detail view's keys read as the question's; it skips a fence shown
   # the console's interrupt key as its banner and live row name it, the words in one column
   keys = c("    y       yes", "    a       always in this session: r(fn:write.csv)",
            "    p       always in this project: r(fn:write.csv)",
-           "    n       no (type n <what to do instead> to tell peter)",
+           "    n       no; n <text> tells peter what to do instead",
            "    ctrl-c  abort the run")
   expect_identical(utils::tail(ui_permission_detail(req), 5L), keys)
   # the console printed this call's line with its code: ? leaves the fence out
@@ -522,7 +522,7 @@ test_that("the detail view's keys read as the question's; it skips a fence shown
                    "    \033[1mctrl-c\033[22m  \033[38;5;244mabort the run\033[39m")
   local_mocked_bindings(front_end = function() "rstudio")
   expect_identical(utils::tail(cli::ansi_strip(ui_permission_detail(req)), 2L),
-                   c("    n    no (type n <what to do instead> to tell peter)",
+                   c("    n    no; n <text> tells peter what to do instead",
                      "    esc  abort the run"))
   skip_if_not_installed("rstudioapi")
   shown = NULL
@@ -859,7 +859,7 @@ test_that("secret reads refuse consoles without hidden input before reading", {
   rl = local_readline(rep("ordinary-answer", 4L))
   refused = function(cls) {
     local_live_console(cls)
-    expect_error(ui_console_read("Key: ", secret = TRUE), "hidden",
+    expect_error(ui_console_read("Key: ", secret = TRUE), "cannot hide typing",
                  class = "gptr_error_not_available")
     expect_identical(rl$i, 0L)
   }
@@ -886,7 +886,10 @@ test_that("a terminal: gptr_login() reads a key without showing it (cheat-sheet 
     "auth = readLines(file.path(tools::R_user_dir('gptr', 'config'), 'auth.json'))",
     "cat('STORED', any(grepl(paste0('sk-', 'pty', 'hidden'), auth, fixed = TRUE)), '\\n')"
   ), term = "xterm")
-  expect_true(pty$wait("API key for openai", timeout = 120))
+  expect_true(pty$wait("will go to OpenAI", timeout = 120))
+  expect_true(endsWith(pty$pending(), pty_asked()))
+  pty$send("y\r")
+  expect_true(pty$wait("OpenAI API key"))
   expect_true(endsWith(pty$pending(), pty_asked()))
   pty$send("sk-ptyhidden\r")
   expect_true(pty$wait("STORED TRUE"))

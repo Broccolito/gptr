@@ -15,12 +15,17 @@ env_fmt_bytes = function(b, about = isTRUE(attr(b, "about"))) {
 }
 
 #' Format whole counts with thousands separators, whatever `OutDec` says; every snapshot formats
-#' each binding's shape, where format(big.mark) cost 20-70 us
+#' each binding's shape, where format(big.mark) cost 20-70 us and a look-around gsub() 7 us
 #' @noRd
 env_fmt_n = function(n) {
   s = sprintf("%.0f", n)
-  big = nchar(s) > 3L
-  if (any(big)) s[big] = gsub("(?<=[0-9])(?=([0-9]{3})+$)", ",", s[big], perl = TRUE)
+  at = nchar(s) - 3L
+  sign = startsWith(s, "-")
+  while (any(at > sign)) {
+    big = at > sign
+    s[big] = paste0(substr(s[big], 1L, at[big]), ",", substring(s[big], at[big] + 1L))
+    at = at - 3L
+  }
   s
 }
 
@@ -168,8 +173,8 @@ env_snap_rows = function(box, sizes) {
     bytes[i] = b
     about[i] = isTRUE(attr(b, "about"))
   }
-  data.frame(name = nms, kind = kind, address = address, class = cls, bytes = bytes,
-             about = about, shape = shape, fp = fp, stringsAsFactors = FALSE)
+  list2DF(list(name = nms, kind = kind, address = address, class = cls, bytes = bytes,
+               about = about, shape = shape, fp = fp))
 }
 
 #' Copy-safe snapshot of an environment, forcing no promise and calling no active binding (R4)

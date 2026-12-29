@@ -7,9 +7,9 @@ rel_export_groups = function() {
   list(
     "Ask Peter" = "peter",
     "Harnesses and coaching" = c("gptr_tailor", "gptr_coach"),
-    "Setup and status" = c("gptr_init", "gptr_config", "gptr_env", "gptr_trust", "gptr_login",
-                           "gptr_logout", "gptr_providers", "gptr_models", "gptr_permissions",
-                           "gptr_scrub"),
+    "Setup and status" = c("gptr_setup", "gptr_init", "gptr_config", "gptr_env", "gptr_trust",
+                           "gptr_login", "gptr_logout", "gptr_providers", "gptr_models",
+                           "gptr_permissions", "gptr_scrub"),
     "Discovery and MCP" = c("gptr_skills", "gptr_agents", "gptr_plugins", "gptr_mcp",
                             "gptr_mcp_add", "gptr_mcp_remove", "gptr_mcp_serve"),
     "Documents and artifacts" = c("gptr_doc", "gptr_source", "gptr_blocks", "gptr_export",
@@ -62,7 +62,7 @@ rel_options = function() {
     "gptr.r_output_tokens", "gptr.r_max_images", "gptr.helper_output_tokens",
     "gptr.read_max_tokens", "gptr.plot_width", "gptr.plot_height", "gptr.plot_res",
     "gptr.protect_size", "gptr.noninteractive_ask", "gptr.critical_guard", "gptr.secret_guard",
-    "gptr.plan_handoff", "gptr.background_tools", "gptr.compact_at", "gptr.compact_cold_min",
+    "gptr.plan_handoff", "gptr.background_tools", "gptr.compact_at",
     "gptr.cache_ttl", "gptr.cache_gap", "gptr.check_prefix", "gptr.artifact_max_bytes",
     "gptr.undo.capture_max", "gptr.undo.memory", "gptr.undo.disk", "gptr.undo.turns",
     "gptr.checkpoint", "gptr.checkpoint_disk_bytes", "gptr.checkpoint_days",
@@ -83,7 +83,7 @@ rel_topics = function() {
     gptr_security = c("not a security boundary", "worker backend is not an isolation boundary",
                       "protected health information (PHI)", ".gptr/cache/s1/", "transcripts/",
                       "gptr_scrub()", "gptr_trust()", "manual", "gptr.unsafe_no_permissions"),
-    gptr_egress = c("gptr_error_egress", "egress = list(", "context = \"none\"", "no telemetry",
+    gptr_egress = c("gptr_error_egress", "gptr_setup(", "context = \"none\"", "no telemetry",
                     "gptr_models(refresh = TRUE)", "System 1 question"),
     gptr_options = c(rel_options(), "GPTR_REPLAY", "GPTR_PROJECT_ROOT", "GPTR_LIVE_TESTS",
                      "GPTR_WORKER", "GPTR_SUBAGENT_DEPTH", "GPTR_MCP_TOKEN", "ANTHROPIC_API_KEY",
@@ -93,14 +93,17 @@ rel_topics = function() {
 
 rel_article_groups = function() {
   list(
-    "Get started" = c("getting-started", "why-peter"),
-    "Ask Peter" = c("language-models", "system-one", "interactive-console", "configuration"),
-    "Build workflows" = c("script-as-history", "teams-and-background", "tailor-and-coach",
-                          "tools-and-artifacts"),
-    "Extend gptr" = c("skills-and-plugins", "mcp", "extending-gptr"),
-    "Understand execution" = c("execution-model", "token-efficiency")
+    "Start" = c("getting-started", "language-models", "interactive-console", "configuration"),
+    "Work" = c("system-one", "script-as-history", "tailor-and-coach", "teams-and-background",
+               "tools-and-artifacts", "mcp"),
+    "Extend and understand" = c("extending-gptr", "execution-model")
   )
 }
+
+# Removed pages and the pages that took their content.
+rel_redirects = c("articles/why-peter.html" = "index.html#why-peter",
+                  "articles/skills-and-plugins.html" = "articles/extending-gptr.html",
+                  "articles/token-efficiency.html" = "articles/execution-model.html")
 
 rel_vignettes = function() unlist(rel_article_groups(), use.names = FALSE)
 
@@ -807,7 +810,8 @@ pkgdown_yaml = function(extra = character(), root = ".") {
     "      text: Cheatsheet", "      href: cheatsheet.html",
     "", "authors:", authors, "", "reference:",
     unlist(Map(section, names(ref), ref), use.names = FALSE), "", "articles:",
-    unlist(Map(section, names(articles), articles), use.names = FALSE))
+    unlist(Map(section, names(articles), articles), use.names = FALSE), "", "redirects:",
+    sprintf('- ["%s", "%s"]', names(rel_redirects), rel_redirects))
 }
 
 # Public Rd pages that are neither an export's page nor a help topic (the methods).

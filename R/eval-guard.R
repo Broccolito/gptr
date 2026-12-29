@@ -187,17 +187,12 @@ eval_guard_fun_defs = function(exprs) {
 }
 
 #' Walk parsed code collecting called names, `pkg::name` references, function-name strings,
-#' q/quit values, secret markers and stdin readers; `scope` holds the formals and local
+#' q/quit given another name, secret markers and stdin readers; `scope` holds the formals and local
 #' variables of the enclosing functions
 #' @noRd
 eval_guard_walk = function(e, acc, scope = character()) {
   if (is.character(e)) {
     acc$secrets = c(acc$secrets, eval_guard_secrets(e))
-    return(invisible())
-  }
-  if (is.symbol(e)) {
-    nm = as.character(e)
-    if (nm %in% c("q", "quit") && !(nm %in% scope)) acc$values = c(acc$values, nm)
     return(invisible())
   }
   if (!is.call(e)) return(invisible())
@@ -213,6 +208,10 @@ eval_guard_walk = function(e, acc, scope = character()) {
     acc$ns = c(acc$ns, fname)
   } else {
     eval_guard_walk(head, acc, scope)
+  }
+  # a bare q is a column or variable unless the code gives the function another name
+  if (fname %in% eval_guard_assign_ops && length(e) == 3L && is.symbol(e[[3L]])) {
+    acc$values = c(acc$values, setdiff(intersect(as.character(e[[3L]]), c("q", "quit")), scope))
   }
   # quoted code is data; bquote()'s `.()` and a one-sided formula (a lambda) are code
   if (fname %in% c("quote", "expression") || (fname == "~" && length(e) != 2L)) {
@@ -286,8 +285,8 @@ eval_guard_is_data = function(name, envir) {
 
 #' Static guard over parsed code (04 section 7.9): list(blocked, reason = model text or NULL)
 #' A blocked name is refused when called or passed by name (unless the code defines that function),
-#' always through `pkg::`, and for q and quit as a value (unless the code assigns it or, seen from
-#' `envir`, it is bound to data).
+#' always through `pkg::`, and for q and quit when assigned to another name (unless the code
+#' assigns it or, seen from `envir`, it is bound to data).
 #' @noRd
 eval_guard = function(exprs, envir = NULL) {
   acc = new.env(parent = emptyenv())

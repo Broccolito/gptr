@@ -15,7 +15,7 @@ test_that("session-ending and interactive calls are blocked before evaluation", 
   expect_equal(guard("x = 1; mean(1:3)")$blocked, character())
 })
 
-test_that("q and quit are flagged in any value position (IC-67)", {
+test_that("q and quit are flagged where the function gets a name or is looked up (IC-67)", {
   skip_on_cran()
   expect_equal(guard("g = q; g()")$blocked, "q")
   expect_equal(guard("f = quit; f()")$blocked, "quit")
@@ -26,8 +26,13 @@ test_that("q and quit are flagged in any value position (IC-67)", {
   expect_equal(guard("h = base::quit")$blocked, "quit")
 })
 
-test_that("local variables named q, member names and formulas are not flagged", {
+test_that("columns and variables named q, member names and formulas are not flagged", {
   skip_on_cran()
+  for (code in c("subset(df, q < 0.05)", "dplyr::filter(df, q < 0.05)", "with(df, sum(q))",
+                 "ggplot2::aes(p, -log10(q))", "df |> dplyr::arrange(q)", "dt[q < 0.05, .N]",
+                 "df[order(df$q), ]", "summary(q); q[2]")) {
+    expect_identical(guard(code)$blocked, character(), label = code)
+  }
   expect_equal(guard("q = quantile(1:10); q[2]")$blocked, character())
   expect_equal(guard("f = function(q) q + 1; f(2)")$blocked, character())
   expect_equal(guard("x = list(q = 1); x$q")$blocked, character())
@@ -142,21 +147,21 @@ test_that("q or quit as the function argument is flagged unless the code defines
   expect_equal(guard("f = function(q) sapply(1:3, q)")$blocked, character())
 })
 
-test_that("q bound to data where the code runs is not refused as a value; calls still are", {
+test_that("q bound to data where the code runs can be given another name, not called", {
   skip_on_cran()
   ex = function(code) parse(text = code, keep.source = FALSE)
   e = new.env()
   e$q = stats::quantile(1:10)
-  expect_null(eval_guard(ex("summary(q); q[2]"), e)$reason)
-  expect_equal(eval_guard(ex("summary(q); q[2]"), new.env())$blocked, "q")
+  expect_null(eval_guard(ex("g = q"), e)$reason)
+  expect_equal(eval_guard(ex("g = q"), new.env())$blocked, "q")
   expect_equal(eval_guard(ex("q('no')"), e)$blocked, "q")
   expect_equal(eval_guard(ex("sapply(1, q)"), e)$blocked, "q")
   # a nearer binding wins, as in R's lookup; a promise is not forced and counts as unknown
-  expect_null(eval_guard(ex("q[2]"), new.env(parent = e))$reason)
+  expect_null(eval_guard(ex("g = q"), new.env(parent = e))$reason)
   delayedAssign("q", stop("forced"), assign.env = e)
-  expect_equal(eval_guard(ex("summary(q)"), e)$blocked, "q")
+  expect_equal(eval_guard(ex("g = q"), e)$blocked, "q")
   e$q = function(...) 1
-  expect_equal(eval_guard(ex("summary(q)"), e)$blocked, "q")
+  expect_equal(eval_guard(ex("g = q"), e)$blocked, "q")
 })
 
 test_that("q bound to data is refused where a base function looks it up as a function", {
@@ -202,11 +207,11 @@ test_that("the function-argument table names every base function that match.fun(
   expect_identical(eval_guard_fun_arg[names(found)], found)
 })
 
-test_that("model code reads a q bound to data in the session's workspace", {
+test_that("model code reads a column named q", {
   skip_on_cran()
   e = new.env()
-  e$q = stats::quantile(1:10)
-  fake = local_fake_provider(list(fake_tool("r", code = "summary(q)"), "Done."))
+  e$df = data.frame(q = c(0.01, 0.2))
+  fake = local_fake_provider(list(fake_tool("r", code = "summary(with(df, q))"), "Done."))
   s = peter("Summarise q", model = fake, envir = e, mode = "auto")
   res = Filter(function(m) identical(m$role, "tool_result"), s$messages)[[1L]]
   expect_identical(res$details$status, "ok")

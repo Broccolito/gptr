@@ -1643,7 +1643,7 @@ test_that("a terminal: a paste during a run is one draft; Enter sends it as one 
     "options(gptr.interactive = TRUE, gptr.verbose = 2L, gptr.record = 'off',",
     "        gptr.history = FALSE, cli.num_colors = 1L, cli.width = 60L)",
     "fake = gptr_fake_provider(function(req) {",
-    "  if (req$n == 1L) return(list(text = 'first', delay = 4))",
+    "  if (req$n == 1L) return(list(text = 'first', delay = 10))",
     "  ops = Filter(function(m) identical(m$kind, 'steer_relay'), req$messages)",
     "  text = sub('^.*working: ', '', gptr:::msg_text(ops[[1L]]))",
     "  paste0('REQ ', length(ops), ' [', gsub('\\n', '/', text), ']')",

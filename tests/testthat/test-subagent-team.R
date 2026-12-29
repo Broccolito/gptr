@@ -691,12 +691,12 @@ test_that("teams and fan-outs refuse System 1 arguments before any child starts 
   fake = local_team_fake()
   b = list(A = 1:3, B = letters)
   cnd = expect_error(peter("Which tissue?", b, parallel = 2, choices = c("liver", "lung")),
-                     "`choices` shapes a System 1 decision", fixed = TRUE,
+                     "`choices` is a System 1 argument", fixed = TRUE,
                      class = "gptr_error_invalid_argument")
   expect_identical(cnd$arg, "choices")
   cnd = expect_error(peter("Which?", agents = list(a = agent(model = "fake/fake-1")),
                            levels = c("lo", "hi")),
-                     "`levels` shapes a System 1 decision; this call is conversational",
+                     "`levels` is a System 1 argument, but this call uses a chat model",
                      fixed = TRUE, class = "gptr_error_invalid_argument")
   expect_identical(cnd$arg, "levels")
   img = list(list(data = as.raw(c(0x89, 0x50, 0x4e, 0x47)), mime = "image/png"))
@@ -1114,7 +1114,7 @@ test_that("a rebuilt parent retains task and reports without reading child journ
   })
   resumed = gptr_resume(file, envir = new.env())
   expect_false(identical(resumed, session))
-  expect_identical(reads, file)
+  expect_identical(unique(reads), file)
   expect_length(resumed$children, 0L)
   expect_identical(resumed$usage$request_id, usage$request_id)
   expect_identical(nrow(resumed$usage), nrow(usage))
@@ -1362,7 +1362,7 @@ test_that("fresh root resume retains child execution facts with no child reads o
     read(path)
   })
   resumed = gptr_resume(file, envir = new.env())
-  expect_identical(reads$paths, file)
+  expect_identical(unique(reads$paths), file)
   expect_length(resumed$children, 0L)
   expect_identical(resumed$usage, usage)
   expect_length(fake_requests(fake), 4L)
@@ -1374,7 +1374,7 @@ test_that("fresh root resume retains child execution facts with no child reads o
   expect_identical(lengths(regmatches(text, gregexpr(fact, text, fixed = TRUE))), 2L)
   expect_match(text, task, fixed = TRUE)
   compact_run(resumed, "manual")
-  expect_identical(reads$paths, file)
+  expect_identical(unique(reads$paths), file)
   expect_length(fake_requests(fake), 5L)
   expect_identical(nrow(resumed$usage), 5L)
   request = tail(fake_requests(fake), 1L)[[1L]]

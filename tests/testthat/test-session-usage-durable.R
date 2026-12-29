@@ -64,6 +64,20 @@ test_that("ordinary child charges recover their exact row and originating agent"
   expect_null(charged[[1L]]$message$gptr)
 })
 
+test_that("a response's usage row is canonicalised once and stored in full (D-470)", {
+  local_store()
+  local_permissive()
+  local_fake_provider(list(fake_text("answer", usage = usage_new(input = 3, output = 7))))
+  s = test_session()
+  n = local_calls("usage_row_canonical")
+  run_text(s, "question")
+  expect_identical(n(), c(usage_row_canonical = 1L))
+  row = du_rows(s)
+  stored = utils::tail(session_data(s)$entries, 1L)[[1L]]$gptr$usage
+  expect_identical(stored, usage_row_store(row))
+  expect_identical(usage_row_restore(stored), row)
+})
+
 test_that("a fresh root retains nested team and fanout charges without child files", {
   skip_on_cran()
   local_store()

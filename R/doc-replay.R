@@ -6,8 +6,8 @@
 # P08's replay_mode(). Layer L4.
 
 #' Write consent for a document (IC-45): the gptr_doc() binding of this process, `record =
-#' "auto"` (option or user setting; `record` only tightens in a project), a remembered answer or
-#' transcript target in the user-level project file, or an interactive yes (remembered)
+#' "auto"` (option or user setting; `record` only tightens in a project), a remembered answer in
+#' the user-level project file, or an interactive yes (remembered)
 #' @noRd
 doc_consent = function(path, ask = TRUE) {
   key = path_key(path)
@@ -16,16 +16,13 @@ doc_consent = function(path, ask = TRUE) {
   rec = doc_setting("record", "ask")
   if (identical(rec, "off")) return(FALSE)
   if (identical(rec, "auto")) return(TRUE)
-  pf = doc_project_get()
   rel = doc_rel(path)
-  remembered = doc_project_entry(pf, "record", rel)
+  remembered = doc_project_entry(rel)
   if (identical(remembered, "auto")) return(TRUE)
   if (identical(remembered, "off")) return(FALSE)
-  target = doc_remembered_target(pf)
-  if (!is.null(target) && identical(path_key(target), key)) return(TRUE)
   if (!ask || !gptr_can_prompt()) return(FALSE)
   yes = isTRUE(gptr_confirm(paste0("Record gptr blocks into ", rel, "?")))
-  doc_project_update("record", rel, if (yes) "auto" else "off")
+  doc_project_update(rel, if (yes) "auto" else "off")
   yes
 }
 
@@ -46,31 +43,15 @@ doc_consent_possible = function(path) {
   if (doc_consent(path, ask = FALSE)) return(TRUE)
   rec = doc_setting("record", "ask")
   if (identical(rec, "off") || !gptr_can_prompt()) return(FALSE)
-  remembered = doc_project_entry(doc_project_get(), "record", doc_rel(path))
-  !identical(remembered, "off")
+  !identical(doc_project_entry(doc_rel(path)), "off")
 }
 
-#' One entry of a top-level object (`record` or `transcript`) of the user-level project file
-#' `pf`; NULL when that key is absent or is not a JSON object (doc_project_update() replaces
-#' such a value, so a reader ignores it)
+#' The remembered write consent of document `rel`; NULL for none, also when `record` in the
+#' user-level project file is not a JSON object (doc_project_update() replaces such a value)
 #' @noRd
-doc_project_entry = function(pf, key, name) {
-  obj = if (is.list(pf)) pf[[key]] else NULL
-  if (!is.list(obj) || is.null(names(obj)) || !rlang::is_string(name)) return(NULL)
-  obj[[name]]
-}
-
-#' The remembered console transcript target of the user-level project file `pf` as an absolute
-#' path; NULL for none, `"off"`, or a target IC-52 does not allow (doc_target_valid(): one
-#' outside the project root, without a document extension, or on a control, protected, critical
-#' or instructions path)
-#' @noRd
-doc_remembered_target = function(pf = doc_project_get()) {
-  target = doc_project_entry(pf, "transcript", "target")
-  if (!rlang::is_string(target) || !nzchar(target) || identical(target, "off")) return(NULL)
-  full = tryCatch(doc_abs(target), error = function(e) NULL)
-  if (is.null(full) || !doc_target_valid(full)) return(NULL)
-  full
+doc_project_entry = function(rel) {
+  obj = doc_project_get()[["record"]]
+  if (is.list(obj) && !is.null(names(obj))) obj[[rel]]
 }
 
 #' Refuse a control-category export called from model code during a run unless the dispatcher
@@ -88,9 +69,8 @@ doc_control_guard = function(what) {
     sig$control = ok[-i]
     return(invisible(TRUE))
   }
-  gptr_abort(c(paste0(what, "() changes what gptr records and was called from model code ",
-                      "during a run."),
-               "Only you can make this change: call it yourself outside the run."),
+  gptr_abort(paste0(what, "() was called from model code. Only you can change what gptr records: ",
+                    "call it outside the run."),
              "permission", action = what, tool = run$tool_call[["name"]] %||% "r", risk = 4L,
              how_to_allow = "call it yourself outside peter(), or approve the r call when asked",
              session = run$session)
@@ -181,24 +161,20 @@ doc_decide = function(site, prompt_hash, args_hash, mode) {
   can_regen = !identical(site$driver %||% "base", "base")
   regen = function() {
     if (can_regen) return("regenerate")
-    gptr_warn(paste0("Block ", b$id, " of ", rel, " was not regenerated: under source() or ",
-                     "Rscript the recorded code runs anyway, so it was replayed. Use ",
-                     "gptr_source() or run the call interactively to regenerate it."),
-              "replay_downgraded")
+    gptr_warn(paste0("Block ", b$id, " of ", rel, " was replayed: source() and Rscript run the ",
+                     "recorded code. Use gptr_source() to regenerate it."), "replay_downgraded")
     "replay"
   }
   stale_error = function() {
-    gptr_abort(c(paste0("Block ", b$id, " of ", rel, " is stale: its prompt or interpolated ",
-                        "values changed since it was recorded."),
-                 "Run with replay = \"auto\" or \"record\" to regenerate it."),
+    gptr_abort(paste0("Block ", b$id, " of ", rel, " is stale: its prompt or values changed. Run ",
+                      "with replay = \"auto\"."),
                c("stale_block", "not_recorded"), document = site$path, block = b$id)
   }
   switch(state,
     none = {
       if (identical(mode, "replay")) {
-        gptr_abort(c(paste0("The ", if (isTRUE(site$coach)) "gptr_coach" else "peter",
-                            "() call in ", rel, " has no recorded block and replay mode is on."),
-                     "Run it once with replay = \"auto\" to record it."),
+        gptr_abort(paste0("The ", if (isTRUE(site$coach)) "gptr_coach" else "peter", "() call in ",
+                          rel, " has no recorded block. Run it once with replay = \"auto\"."),
                    "not_recorded", document = site$path,
                    prompt = substr(site$template %||% "", 1L, 60L))
       }
@@ -226,9 +202,8 @@ doc_decide = function(site, prompt_hash, args_hash, mode) {
       if (isTRUE(site$coach) && identical(mode, "auto")) {
         if (!can_regen) return(regen())
         if (gptr_can_prompt()) return("ask")
-        gptr_warn(paste0("Block ", b$id, " of ", rel, " is stale; it was replayed, because no ",
-                         "one can confirm coaching again. Run with replay = \"record\" to coach ",
-                         "again."), "replay_downgraded")
+        gptr_warn(paste0("Block ", b$id, " of ", rel, " is stale and was replayed. Run with ",
+                         "replay = \"record\" to coach again."), "replay_downgraded")
         return("replay")
       }
       regen()
@@ -295,9 +270,8 @@ doc_replay_no_value = function(site, block, code, s) {
   }
   ex = tryCatch(doc_parse_text(code, keep_source = FALSE), error = function(e) NULL)
   if (!"gptr_return" %in% all.names(ex)) return(invisible(NULL))
-  gptr_inform(paste0("No recorded value for block ", block$id, " of ", doc_rel(site$path), ": a ",
-                     "document records gptr_return() only as a top-level call, so $value is not ",
-                     "replayed."), "notice",
+  gptr_inform(paste0("No recorded value for block ", block$id, " of ", doc_rel(site$path),
+                     ": only a top-level gptr_return() is recorded."), "notice",
               .once = paste0("doc_no_value:", path_key(site$path), ":", block$id))
 }
 
@@ -330,10 +304,8 @@ doc_used_early = function(site, id, body, created, replay = FALSE) {
   where = if (identical(site$format, "ipynb")) "cell" else "chunk"
   withCallingHandlers(
     gptr_inform(paste0("Block ", id, " of ", doc_rel(site$path), " makes ",
-                       paste(used, collapse = ", "), ", which its calling ", where, " uses after ",
-                       "the call. The block's code is in the ", where, " after that one, so when ",
-                       "the document runs again those lines run before it: use what it makes ",
-                       "from a later ", where, "."), "notice",
+                       paste(used, collapse = ", "), ", which this ", where, " uses. A rerun ",
+                       "makes it after this ", where, ", so use it from a later one."), "notice",
                 .once = paste0("doc_used_early:", path_key(site$path), ":", id)),
     gptr_message_notice = function(m) {
       if (replay && is_knitting()) cat(conditionMessage(m), file = stderr())
@@ -407,7 +379,8 @@ doc_replay_header = function(header, site, mode) {
 #' document gains the block's turn; the block's steers become notes), else a replayed session
 #' (the live one holding the header's id, the JSONL cut at the recorded turn, or the history
 #' reconstructed from the document); a fork block is bound to its id for gptr_resume(block =).
-#' No provider is called and no model is discovered (IC-74).
+#' No provider is called and no model is discovered (IC-74). The files that `write` and `edit` made
+#' are named.
 #' @noRd
 doc_replay_call = function(call, site, mode = "replay") {
   b = site$block
@@ -425,6 +398,9 @@ doc_replay_call = function(call, site, mode = "replay") {
   if (!is.null(h$fork)) session_replay_bind(b$id, s)
   doc_replay_no_answer(site, s)
   doc_replay_no_value(site, b, doc$code, s)
+  if (!is.null(h$files)) {
+    gptr_inform(paste0("Not rebuilt: ", h$files), "notice", .once = paste0("doc_files:", b$id))
+  }
   doc_used_early(site, b$id, doc$code, doc_created(h$created), replay = TRUE)
   doc_source_log(site$path, b$id, "replayed")
   assign("doc", NULL, envir = call)
@@ -451,9 +427,8 @@ doc_run_block_nested = function(call, site, mode) {
   }
   if (is.null(rec)) {
     if (identical(mode, "replay")) {
-      gptr_abort(c(paste0("The peter() call inside block ", site$in_block, " of ", rel,
-                          " has no cached answer and replay mode is on."),
-                   "Run the document once with replay = \"auto\" to cache it."), "not_recorded",
+      gptr_abort(paste0("The peter() call in block ", site$in_block, " of ", rel, " has no cached ",
+                        "answer. Run the document once with replay = \"auto\"."), "not_recorded",
                  document = site$path, prompt = substr(site$template %||% "", 1L, 60L))
     }
     return(route_pass())
@@ -508,12 +483,106 @@ doc_replay_team = function(call, site, mode) {
   team
 }
 
+# ---- session records (session-record.R; D-455) -------------------------------------------------
+
+#' The session id of the record whose code makes a call: of the innermost gptr_source() frame, else
+#' of the document knitr runs; NULL elsewhere
+#' @noRd
+doc_record_of = function() {
+  frame = utils::tail(doc_state()$sources, 1L)
+  if (length(frame)) return(frame[[1L]]$record)
+  path = doc_site_knitr()$path
+  if (!is.null(path)) record_id(readLines(path, n = 5L, encoding = "UTF-8", warn = FALSE))
+}
+
+#' Refuse a peter() call of a record that no stored session answers
+#' @noRd
+doc_record_miss = function(call) {
+  gptr_abort(c("This peter() call has no recorded answer, and running a record asks no model.",
+               "Run gptr_source() with replay = \"live\" to ask one."),
+             "not_recorded", document = NULL, prompt = substr(call$prompt, 1L, 60L))
+}
+
+#' A peter() call in the code of a session record (IC-47): the session it had started
+#' (record_child()), whose own record runs in its workspace first. Only `replay = "live"` asks a
+#' model.
+#' @noRd
+doc_record_child = function(call, mode) {
+  if (identical(mode, "live")) {
+    for (frame in utils::tail(doc_state()$sources, 1L)) {
+      call$ids$model = frame$model %||% call$ids$model
+    }
+    return(route_pass())
+  }
+  if (!is.null(call$session)) return(call$session)
+  record = doc_record_of()
+  k = doc_counter_next(record, prompt_hash(call$prompt))
+  child = record_child(record, call$prompt, k, call$envir,
+                       overlay = !isTRUE(call$args$envir_given)) %||% doc_record_miss(call)
+  if (!is.null(child$run)) {
+    doc_source_record(child$run, doc_read(child$run)$lines, session_home(child$session))
+    # the values it returned are not stored: they are the objects its code made again
+    d = session_data(child$session)
+    d$values = lapply(d$values, utils::modifyList, list(mode = "name", address = NA_character_))
+  }
+  child$session
+}
+
+#' Run the `lines` of a session record as knitting it does: in the folder its first chunk names,
+#' passing over `eval=FALSE` chunks; a chunk with `error=` stops where it fails, any other failure
+#' ends the run and names the chunk
+#' @noRd
+doc_source_record = function(path, lines, envir, model = NULL, echo = FALSE) {
+  id = record_id(lines)
+  # code of a record that runs the record itself: the chunks before it have just run
+  running = c(doc_record_of(), unlist(lapply(doc_state()$sources, `[[`, "record")))
+  if (id %in% running) return(invisible(NULL))
+  root = grep("^knitr::opts_knit[$]set[(]root[.]dir = ", lines)
+  if (length(root)) {
+    dir = str2lang(lines[root[1L]])$root.dir
+    if (!dir.exists(dir)) {
+      gptr_inform(paste0("The folder this session ran in is gone: ", dir, ". Its code runs in ",
+                         project_root(), "."), "notice")
+      dir = project_root()
+    }
+    old = setwd(dir)
+    on.exit(setwd(old), add = TRUE)
+    # this line and the one above it are for knitr
+    lines[root[1L] - 0:1] = ""
+  }
+  made = unique(sub("^(write|edit): ", "", grep("^(write|edit): ", lines, value = TRUE)))
+  made = made[!grepl(" [(](failed|undone)[)]$", made)]
+  if (length(made)) {
+    gptr_inform(paste0("Files the agent wrote with its file tools are not rebuilt: ",
+                       paste(made, collapse = ", "), "."), "notice")
+  }
+  depth = doc_source_push(path, model, id)
+  on.exit(doc_source_pop(depth), add = TRUE)
+  ch = doc_rmd_chunks(lines)
+  for (k in seq_len(nrow(ch))) {
+    opts = str2lang(paste0("list(", ch$params[k], ")"))
+    if (isFALSE(opts$eval) || !ch$engine[k] %in% c("r", "R")) next
+    code = lines[seq_len(ch$end[k] - ch$start[k] - 1L) + ch$start[k]]
+    tryCatch({
+      exprs = parse(text = code, keep.source = echo, encoding = "UTF-8")
+      for (i in seq_along(exprs)) {
+        if (echo) msg_verbatim(paste0("> ", as.character(attr(exprs, "srcref")[[i]])))
+        eval(exprs[i], envir)
+      }
+    }, error = function(e) {
+      if (isTRUE(opts$error > 0)) return(NULL)
+      gptr_abort(paste0("The chunk at line ", ch$start[k], " of ", doc_rel(path), " failed: ",
+                        conditionMessage(e)), "record_chunk", path = path, line = ch$start[k],
+                 parent = e)
+    })
+  }
+  invisible(NULL)
+}
+
 # ---- the `document` route (IC-45..IC-47) --------------------------------------------------------
 
 #' Could a console call be recorded at all? Not with `.opts$record = FALSE`, in replay mode or
-#' under `record = "off"`;
-#' the route asks the transcript question only then (an answer that cannot take effect would
-#' still be remembered)
+#' under `record = "off"`
 #' @noRd
 doc_console_may_record = function(call) {
   if (isFALSE(call$args$opts$record)) return(FALSE)
@@ -543,14 +612,14 @@ doc_touch = function(call, site, where, keep) {
 }
 
 #' The route's match(): a call located in a document (top-level, or directly inside an agent
-#' block), or a console call with a transcript target (asked once per project when a human can
-#' answer and the call could be recorded); never a call made from model code. Recovers a dead
-#' process's deferred writes for that document first (doc_touch()) and keeps the site in
+#' block), or a console call with a transcript target; never a call made from model code. Recovers a
+#' dead process's deferred writes for that document first (doc_touch()) and keeps the site in
 #' `call$doc` for run(); a console site gets `default_model`, TRUE when the call starts a session
 #' naming no model by name (D-265). Outside a Jupyter kernel, a call in no document while
 #' gptr_doc() binds a notebook, which takes only its own cells' calls (IC-49), says so once.
 #' @noRd
 doc_route_match = function(call) {
+  if (!is.null(doc_record_of())) return(TRUE)
   if (!is.null(run_current())) return(FALSE)
   site = doc_locate(call)
   if (is.null(site) && gptr_can_prompt()) {
@@ -558,16 +627,14 @@ doc_route_match = function(call) {
     site = doc_console_site(session_id = if (is.null(s)) NULL else session_data(s)$id,
                             template = call$template %||% call$prompt,
                             context_labels = doc_context_labels(call$context),
-                            ask = doc_console_may_record(call),
                             harness = doc_console_harness(call), args = args_hash(call$interp))
     if (!is.null(site)) assign("top_level", TRUE, envir = call)
   }
   b = the$doc_binding$path
   if (is.null(site) && identical(doc_format_of(b), "ipynb") &&
         !isTRUE(getOption("jupyter.in_kernel"))) {
-    gptr_inform(paste0("gptr did not record this call: console calls are not recorded into a ",
-                       "notebook (", doc_rel(b), "). Bind an .R, .Rmd or .qmd file with ",
-                       "gptr_doc() for a transcript."), "notice",
+    gptr_inform(paste0("Not recorded: console calls do not go into a notebook (", doc_rel(b),
+                       "). Bind an .R, .Rmd or .qmd file with gptr_doc()."), "notice",
                 .once = paste0("doc_console_notebook:", path_key(b)))
   }
   if (is.null(site) || is.null(site$path)) return(FALSE)
@@ -587,8 +654,7 @@ doc_route_match = function(call) {
 #' @noRd
 doc_skip_undone = function(site) {
   gptr_inform(paste0("Block ", site$block$id, " of ", doc_rel(site$path), " was undone by ",
-                     "/rewind; edit or delete the prompt, or run it with replay = \"record\" ",
-                     "to regenerate it."), "notice")
+                     "/rewind. Edit its prompt, or run with replay = \"record\"."), "notice")
   doc_source_log(site$path, site$block$id, "skipped")
   invisible(NULL)
 }
@@ -604,10 +670,9 @@ doc_keep = function(call, site, mode) {
   ok = may && doc_consent_possible(site$path)
   b = the$doc_binding$path
   if (may && !ok && rlang::is_string(b)) {
-    gptr_inform(paste0("gptr did not record this call: it is in ", doc_rel(site$path), ", but ",
-                       "gptr_doc() bound ", doc_rel(b), ". Calls are recorded into the document ",
-                       "that holds them; run gptr_doc(",
-                       doc_str_literal(path_rel(site$path, getwd())), ") to record them there."),
+    gptr_inform(paste0("Not recorded: this call is in ", doc_rel(site$path), ", but gptr_doc() ",
+                       "bound ", doc_rel(b), ". Run gptr_doc(",
+                       doc_str_literal(path_rel(site$path, getwd())), ") to record it."),
                 "notice", .once = paste0("doc_other_binding:", path_key(site$path)))
   } else if (may && !ok && identical(mode, "record")) {
     doc_no_consent(site$path)
@@ -624,14 +689,26 @@ doc_keep = function(call, site, mode) {
 doc_route_run = function(call) {
   site = call$doc
   mode = replay_mode(call$args$replay)
+  if (is.null(site)) return(doc_record_child(call, mode))
   if (!is.null(site$in_block)) return(doc_run_block_nested(call, site, mode))
   decision = if (is.null(site$block)) "record" else
     doc_decide(site, site$prompt_hash, site$args_hash, mode)
-  if (identical(decision, "replay")) return(doc_replay_call(call, site, mode))
+  if (identical(decision, "replay")) {
+    # a System 1 block, which names no session: its own route takes the call only of a known model
+    if (is.null(site$block$header$session) &&
+        any(grepl("^#> gptr_(decision|choice|score): ", doc_site_block(site)$body))) {
+      assign("doc", NULL, envir = call)
+      return(route_pass())
+    }
+    return(doc_replay_call(call, site, mode))
+  }
   if (identical(decision, "skip")) {
     doc_skip_undone(site)
     assign("doc", NULL, envir = call)
-    return(invisible(call$session))
+    b = site$block
+    header = doc_replay_header(b$header, site, mode)
+    return(invisible(session_replay_skip(call$session, b$id, header, call$envir,
+                                         doc_replay_doc(site, call, b$id))))
   }
   if (identical(decision, "regenerate")) site = doc_skip_old(site)
   assign("sent", doc_site_block(site)$sent, envir = call)
@@ -655,9 +732,8 @@ doc_names_head = function(expr, envir) {
 
 #' doc.site: the document a session records into (its replayed block's document, the site of
 #' its current run; without a session, as P10's peter$edit() member calls it, the site of the
-#' innermost running call), else the process binding of gptr_doc() while its directory exists,
-#' else, outside a run where a person can answer, the transcript the project remembers, which the
-#' next console call records into (never a new one), as list(path, format), or NULL
+#' innermost running call), else the process binding of gptr_doc() while its directory exists, as
+#' list(path, format), or NULL
 #' @noRd
 doc_site_service = function(session) {
   d = if (is.null(session)) NULL else session_data(session)$doc
@@ -666,9 +742,6 @@ doc_site_service = function(session) {
   if (is.null(d$path)) {
     d = the$doc_binding
     if (!is.null(d$path) && !dir.exists(dirname(d$path))) return(NULL)
-  }
-  if (is.null(d$path) && is.null(run) && gptr_can_prompt() && !is.null(doc_remembered_target())) {
-    d = doc_console_site()
   }
   if (is.null(d$path)) NULL else list(path = d$path, format = d$format)
 }
@@ -872,9 +945,13 @@ doc_s1_block_service = function(call, summary) {
 #' for the document first, as the route does: doc_touch(), IC-51). An undone block is skipped as
 #' the route skips one (the notice, zero requests, logged "skipped"); its zero-request replayed
 #' session is still returned, because NULL would make the team or fan-out route run the
-#' statement live.
+#' statement live. In the code of a session record a team or fan-out has no answer.
 #' @noRd
 doc_replay_service = function(call) {
+  if (!is.null(doc_record_of())) {
+    if (identical(replay_mode(call$args$replay), "live")) return(NULL)
+    doc_record_miss(call)
+  }
   if (!is.null(run_current())) return(NULL)
   top = function(s) {
     !is.null(s) && !is.null(s$path) && isTRUE(s$top_level) && !is.null(s$stmt) &&
@@ -1117,9 +1194,9 @@ doc_coach_service = function(call) {
   site = doc_touch(call, site, "doc.coach", top)
   site$name = doc_coach_target(site, call)
   if (is.null(site$name) || is.null(start)) {
-    gptr_inform(paste0("gptr did not record a gptr_coach() call in ", doc_rel(site$path), ": a ",
-                       "coaching call is recorded only as `<name> = gptr_coach(...)`, with ",
-                       "`harness` missing or a name."), "notice",
+    gptr_inform(paste0("Not recorded: write the coaching call in ", doc_rel(site$path),
+                       " as `<name> = gptr_coach(...)`, with `harness` omitted or a variable ",
+                       "name."), "notice",
                 .once = paste0("doc_coach_shape:", path_key(site$path)))
     return(out("none"))
   }
@@ -1299,7 +1376,8 @@ doc_ancestors = function(ents, id) {
 
 #' session_tree: the blocks of turns a rewind abandoned become inert, the blocks of turns a redo
 #' brings back become live again, and console transcripts get a `# /rewind` line (G7 3.8, 4.4)
-#' and switch their direct R lines off or back on (doc_transcript_rescan()).
+#' and switch their direct R lines off or back on (doc_transcript_rescan()). A replayed session
+#' changes no document in replay mode (D-457).
 #' Only records that wrote a live block choose blocks: the hook's own `undone` entries sit under
 #' the rewind target (P16 appends there), so a later branch from that target holds them, and
 #' entering that branch must not revive the block its turn never wrote. A block that such a record
@@ -1314,7 +1392,9 @@ doc_ancestors = function(ents, id) {
 #' @noRd
 doc_on_session_tree = function(event, ctx) {
   s = ctx$session
-  if (is.null(s)) return(NULL)
+  if (is.null(s) || (isTRUE(session_data(s)$replayed) && identical(replay_mode(), "replay"))) {
+    return(NULL)
+  }
   ents = session_data(s)$entries
   from = doc_ancestors(ents, event$from)
   to = doc_ancestors(ents, event$to)
@@ -1556,7 +1636,7 @@ doc_console_append = function(lines, session = NULL, out = NULL) {
     live$held = c(live$held, list(list(lines, out)))
     return(NULL)
   }
-  target = doc_transcript_target(ask = FALSE)
+  target = doc_transcript_target()
   fmt = doc_format_of(target)
   if (identical(fmt, "r")) {
     doc_transcript_append(target, c(lines, out), session = session)
@@ -1583,87 +1663,26 @@ doc_console_held = function(s) {
 
 #' Bind this R process to a history document
 #'
-#' `gptr_doc(path)` binds a history document to this R process and is your explicit consent that
-#' gptr writes agent blocks into it. Calls written in that document (run with `source()`,
-#' [gptr_source()], `Rscript`, knitr or Jupyter) get their blocks below them. Calls in no
-#' document (the console, `Rscript -e`, standard input) are appended to it, except to a notebook,
-#' as `s_<id> = peter("prompt", <context names>)` (later turns of that session as
-#' `s_<id> |> peter(...)`). The statement ends with `model = "<provider/model>"` or
-#' `mode = "<mode>"` when its turn ran with a model or mode the statement would not get without
-#' them, as after `/model`, `/mode`, the plan menu or in a console started as `peter(mode = plan)`:
-#' for `=`, one other than the `model` and `mode` settings (the model is left out when the call
-#' started the session without naming one); for `|>`, one other than the session's previous turn
-#' in the transcript. A model is written as its full reference (`model = opus` is recorded as
-#' `"anthropic/..."`). A model given as a provider object is not recorded on a session's first
-#' statement. Your variable name and the other arguments are not recorded. A call in
-#' another document is recorded only into that document, with its own consent; a run that cannot
-#' ask for it records nothing and says so once per document.
-#' Nothing is written until a block is recorded. `gptr_doc(FALSE)` removes the binding and
-#' `gptr_doc()` shows it. `sync = TRUE` writes the blocks that were recorded while the document
-#' could not be written, and says how many: a Jupyter notebook that was open (run it from another
-#' R session after closing the notebook), or the deferred writes of an `Rscript` run that was
-#' killed. Such blocks wait in the `.gptr/` of the document's project, else in
-#' `tools::R_user_dir("gptr", "cache")`, so any R process of the same user can apply them.
+#' `gptr_doc(path)` is your consent that gptr writes into that document the R code the agent ran and
+#' its printed output. A call written in the document gets this block below it. A call at the
+#' console is appended to the document, unless it is a notebook. `gptr_doc(FALSE)` removes the
+#' binding and `gptr_doc()` shows it.
 #'
-#' Eligible top-level calls and pipe chains own document blocks; calls nested inside loops or
-#' functions do not. In R Markdown, Quarto and notebooks a call's blocks are a chunk or cell after
-#' its calling one, so when the document runs again, code after the call in that chunk or cell runs
-#' before them: use what the agent made from a later chunk or cell (gptr says so once when a calling
-#' chunk or cell does). Only blank lines may separate a call's statement from its blocks: after a
-#' comment or code line between them the blocks belong to no call, so the call is asked again and
-#' gets a new block while the old block's code still runs. A block records the R code the agent ran:
-#' of a call that stopped part-way,
-#' the expressions that ran, and code that changed your objects even where the model passed
-#' `record = false`, which leaves out only inspection. Binding supplies recording consent even
-#' when automatic recording is off, but `.opts = list(record = FALSE)` suppresses recording for
-#' that call. Binding does not reconstruct earlier unrecorded turns. A narrative summary or
-#' model-generated script draft needs review and execution checks before it can serve as a
-#' reproducible workflow.
-#'
-#' In a console transcript (an `.R` file) a turn's block opens with `#< ` comment lines holding what
-#' the console sent with the prompt: the head of each `@file` (at most 40 lines, redacted) and the
-#' notes of earlier `!` lines. Only that run, under the turn's `s_<hex>` statement, is sent again,
-#' and none from a transcript whose gptr markers are malformed; a line of recorded code that would
-#' continue the run gets one more `#` (`##< `). In every format a whole comment line of recorded
-#' code that reads as a `## Steer:` or `## Follow-up:` line or as a block marker gets one more `#`
-#' too, so code the model wrote is never sent as your context or your steer and never ends its
-#' block. The block's header names the objects the turn created (`created=`), as the header of
-#' each direct R line does (`# direct R (no model) created=p`), and a comment line of `!` code that
-#' reads as a console line, such as `# /tmp is scratch`, or as a block marker gets one more `#`. A
-#' block whose code holds a marker line inside a string is not written, and gptr says so. After
-#' each `/undo`, `/redo`, `/retry` and `!` line the transcript is read again from the top: a direct
-#' R line that uses an object last created above it by an undone turn or by a line that is off is
-#' turned off (`#~ ` before each line, `# direct R (no model; uses undone fit)`) and back on when
-#' that turn returns, so `source()` does not stop there; a whole `fit = <value>` makes `fit` and
-#' uses only what `<value>` names. The console names the lines it turned off. Your own objects
-#' stay in your session: an undo removes what the turn created and restores what it changed. So a
-#' later turn that uses an object of a line that is off still stops `source()`, as turn blocks are
-#' never turned off, and a direct R line that read an object the turn changed, such as
-#' `n = nrow(dat)` after the turn cut `dat`, stays on and replays with the restored value. Names
-#' are found with [all.names()]: a column or formula term with the same name can turn a line off,
-#' and a name reached through a string, as in `get("fit")`, is not seen.
+#' Only top-level calls and pipe chains get a block; calls inside loops or functions do not. Only
+#' blank lines may separate a call from its block, otherwise the call is asked again. In R
+#' Markdown, Quarto and notebooks the block is the chunk or cell after the calling one, so use what
+#' the agent made from a later chunk or cell. `.opts = list(record = FALSE)` keeps one call out of
+#' the document. See `vignette("script-as-history", package = "gptr")`.
 #'
 #' @param path `NULL` to return the current binding, `FALSE` to remove it, or the path of an
 #'   `.R`, `.Rmd`, `.qmd` or `.ipynb` document.
 #' @param format `NULL` (from the file extension) or the format of that extension: `"r"`,
 #'   `"rmd"`, `"qmd"` or `"ipynb"`; `"transcript"` records console turns into an `.R` file as
 #'   one steered session.
-#' @param sync `TRUE` applies the pending blocks of the document now and reports how many it
-#'   wrote.
+#' @param sync `TRUE` writes the blocks that were held back because the document could not be
+#'   written, such as a notebook that was open, and reports how many.
 #' @return With `path = NULL`, the binding `list(path, format)` or `NULL`, visibly. Otherwise the
 #'   previous binding, invisibly.
-#' @section Options:
-#' Options of history documents (`?gptr_options` collects every option):
-#' `gptr.record` (settings, `"ask"`): `"auto"` records into documents without asking, `"off"`
-#' prevents automatic recording; an explicit binding supplies consent. Also the settings key
-#' `record`, which a project can only tighten. A call's `.opts = list(record = FALSE)` opts out
-#' even when bound; `.opts = list(record = TRUE)` retains the usual consent checks.
-#' `gptr.replay` (settings, `"auto"`): the replay mode `"auto"`, `"replay"`, `"live"` or
-#' `"record"` (also the `GPTR_REPLAY` environment variable); a call's `replay =` argument wins.
-#' `gptr.doc_output_lines` (`12`): `#>` output lines recorded per execution.
-#' `gptr.doc_source_frames` (`TRUE`): `FALSE` stops gptr from reading `source()` frames to find
-#' calls in scripts sourced without srcrefs.
-#' `gptr.spill_days` (`7`): `gptr_cache("prune")` removes temporary files older than this.
 #' @export
 #' @examples
 #' f = tempfile(fileext = ".R")
@@ -1722,19 +1741,14 @@ doc_bind_format = function(full, format) {
 
 #' List the agent blocks of a document
 #'
-#' Reads an `.R`, `.Rmd`, `.qmd` or `.ipynb` document and lists its gptr blocks with their
-#' status: `fresh` (the owning call's prompt matches), `stale` (the prompt changed, or no call
-#' owns the block), `user-edited` (the body no longer matches its `sha`) or `undone` (made inert
-#' by a rewind). Interpolated values are only known when the call runs, so they are not checked
-#' here, nor are the answer caches: a fresh System 1 block replays from its cached answers, which
-#' outside a `.gptr/` workspace last only for the R session that made them ([gptr_init()] keeps
-#' them). It reads the document; the only write is that blocks an `Rscript` run queued before it
-#' was killed are applied first (never over your edits).
+#' Lists the gptr blocks of a document with their status: `fresh` (the call's prompt matches),
+#' `stale` (the prompt changed, or no call owns the block), `user-edited` (the code in the block was
+#' changed) or `undone` (made inert by a rewind). Blocks that a killed `Rscript` run had queued are
+#' written to the file first.
 #'
-#' @param file Path of the document.
+#' @param file Path of an `.R`, `.Rmd`, `.qmd` or `.ipynb` document.
 #' @return A `gptr_blocks` data frame with columns `id`, `lines`, `prompt`, `status`, `model`,
-#'   `date`, `tokens`, `cost`, `session`. `cost` is in USD: `0` for a known free route (a local
-#'   model), `NA` when unknown or not recorded.
+#'   `date`, `tokens`, `cost` (USD, `NA` when unknown) and `session`.
 #' @export
 #' @examples
 #' f = tempfile(fileext = ".R")
@@ -1874,24 +1888,20 @@ doc_blocks_ipynb = function(text) {
 
 #' Inspect, prune or clear gptr's caches
 #'
-#' `info` lists the System 1 answer cache (held in memory for the R session while there is no
-#' `.gptr/`), the System 2 answer cache used for replay, temporary files (spill files and the
-#' records of finished `until` loops, also those of documents outside any `.gptr/`) and unapplied
-#' document sidecars (deferred or pending blocks; a second row lists
-#' those of documents outside any `.gptr/`, kept in the user cache; they are never removed here:
-#' apply them with `gptr_doc(path, sync = TRUE)`). `prune` removes System 2 answers
-#' whose block is neither in its document nor queued for it in a sidecar, System 1 answers unused
-#' for 90 days, temporary files older than `getOption("gptr.spill_days", 7)` days and older
-#' refreshed model catalogs; `clear` removes a kind entirely.
+#' gptr keeps System 1 answers, the answers it replays documents from, and temporary files.
+#' - `"info"` lists them, with the document blocks that are not written yet.
+#' - `"prune"` removes replay answers whose block is gone, System 1 answers unused for 90 days and
+#'   temporary files older than `gptr.spill_days` days (see [gptr_options]).
+#' - `"clear"` removes everything of a `kind`. Documents keep their R code but lose the saved
+#'   answers that replay uses.
 #'
-#' Clearing the System 2 answer cache does not remove the R code of document blocks, but
-#' saved answers needed to reconstruct a replayed call may no longer be available.
+#' Blocks not written yet are never removed; write them with `gptr_doc(path, sync = TRUE)`.
 #'
 #' @param action `"info"`, `"prune"` or `"clear"`.
-#' @param kind `"all"`, `"s1"`, `"s2"` or `"tmp"`.
-#' @return `info`: a `gptr_cache_info` data frame with columns `kind`, `entries`, `bytes`,
-#'   `oldest`, `path` (`"memory"` for System 1 answers held without a `.gptr/` workspace).
-#'   `prune` and `clear`: the number of entries removed, invisibly.
+#' @param kind `"s1"` (System 1 answers), `"s2"` (replay answers), `"tmp"` (temporary files) or
+#'   `"all"`.
+#' @return `info`: a `gptr_cache_info` data frame with columns `kind`, `entries`, `bytes`, `oldest`
+#'   and `path`. `prune` and `clear`: the number of entries removed, invisibly.
 #' @export
 #' @examples
 #' proj = tempfile("proj")
@@ -2066,54 +2076,42 @@ doc_catalog_prune = function() {
 
 # ---- gptr_source() (contract 6.4; report 14 section 4.4.2) -------------------------------------
 
-#' Source a history document, regenerating stale blocks without running the old code
+#' Source a history document, asking again only where it changed
 #'
-#' Evaluates `file` top-level expression by expression in `envir`, like [source()]. An expression
-#' that names `peter()` or `gptr_coach()`, or calls a harness bound in `envir`, keeps its source
-#' references, which locate the call; the others run without them, so the functions and calls
-#' they make hold no part of the document, as at the console. A
-#' `peter()` call whose block is fresh replays without calling a model and the block's code then
-#' runs as ordinary R. A call whose block is stale (its prompt or the values interpolated into it
-#' changed), or every call under `replay = "live"` (an undone block runs without being rewritten;
-#' `replay = "record"` regenerates it), asks the model again and rewrites its block in place, and
-#' the old block is skipped, which base `source()` cannot do. Only that block is regenerated: a
-#' later turn of the same session keeps its block, answered in the old turn's context, so re-ask
-#' it with `replay = "live"` on that call when it depends on the turn that changed. Only blank
-#' lines may separate a call from its blocks (see [gptr_doc()]). A console turn is asked again with
-#' what the console sent with it, from its block's `#< ` lines (the `@file` heads and `!` notes;
-#' see [gptr_doc()]): the request is the same even when the file changed or is gone. It is asked
-#' with the model and in the mode its statement names, else those its session has from the turns
-#' before, else the `model` and `mode` settings of the session that re-asks: a statement names
-#' them only where they differed from what it gets without them (see [gptr_doc()]). A named model
-#' must be available there; `model` asks a `peter()` or harness call with another one. A re-ask
-#' does not send the `## Steer:` and `## Follow-up:` lines of a turn or the text of an approval
-#' answered `n <text>`, and the new block does not keep them. Direct R lines a transcript turned
-#' off are comments and do not run. A block is written only with write consent (see
-#' [gptr_doc()]); a call that cannot be recorded still runs, and under `replay = "record"` a
-#' notice says that gptr did not record it.
+#' Runs `file` like [source()]. A `peter()` call whose block is fresh replays without a model. A
+#' call whose block is stale, because its prompt or the values interpolated into it changed, asks
+#' the model again and rewrites its block. Only that block is regenerated: when a later turn of the
+#' session depends on it, ask that turn again with `replay = "live"`.
 #'
-#' Replay executes the recorded R code, including its ordinary side effects. It does not
-#' freeze package versions, supply external inputs or validate the analysis. This function
-#' accepts `.R` scripts; render `.Rmd` and `.qmd` with their report tools, and execute
-#' `.ipynb` through its R kernel. Use [gptr_blocks()] to inspect any supported format.
+#' Replay runs the recorded R code, with its side effects. Blocks are written only with your
+#' consent (see [gptr_doc()]).
 #'
-#' @param file Path of an `.R` document.
-#' @param replay Replay mode for the calls in the file: `"auto"`, `"replay"`, `"live"` or
-#'   `"record"`. A call's own `replay =` argument wins. Left missing, each call resolves its
-#'   mode as `peter()` does: the `gptr.replay` option, then the `GPTR_REPLAY` environment
-#'   variable, then the `replay` setting, then `"auto"`.
+#' `file` may also be the R Markdown record of a session in `.gptr/transcripts/`. Its chunks run in
+#' order in the folder the session ran in, which makes the session's objects again without a model.
+#' Code that failed stops where it did, and a sub-agent gives its recorded answer. Code that was
+#' undone, that changed gptr's settings or that held a secret does not run. The first other chunk
+#' that fails ends the run and is named. Objects you made yourself are not rebuilt, so create them
+#' first; files the agent wrote with its file tools are not rebuilt either, and are named. Knitting
+#' the record runs the same code and makes a report, but there `setwd()` lasts for one chunk. Do not
+#' render a record with Quarto, which also runs the chunks of a file that the text names in an
+#' include.
+#'
+#' @param file Path of an `.R` document or of a session record. Render other `.Rmd` and `.qmd` files
+#'   with their report tools and run `.ipynb` files in Jupyter.
+#' @param replay `"auto"` replays fresh blocks and asks a model where a block is missing or stale.
+#'   `"replay"` never asks a model and stops there. `"live"` asks every call again. `"record"` works
+#'   like `"auto"` and also regenerates undone blocks. A call's own `replay =` argument wins. Left
+#'   out, each call uses the option `gptr.replay` (see [gptr_options]). A session record asks no
+#'   model unless this is `"live"`, which asks its sub-agents and System 1 calls again.
 #' @param envir Environment in which the expressions are evaluated.
 #' @param echo `TRUE` prints each expression before it is evaluated.
-#' @param model `NULL`, or a model name or reference string (`"sonnet"`,
-#'   `"anthropic/claude-sonnet-5-5"`, or one of a provider you registered), not a provider spec
-#'   object: every `peter()` or harness call the file asks again (each one under
-#'   `replay = "live"`) uses it instead of the model it names or its session has, so a recorded
-#'   analysis can be re-asked with your own model. A `gptr_coach()` call and a team or fan-out call
-#'   (`agents =`, `parallel =`) keep the models they name. A block that replays asks no model.
+#' @param model `NULL`, or the name of a model (`"anthropic/claude-sonnet-5-5"`) that every call
+#'   asked again uses instead of its own. A block that replays asks no model, and [gptr_coach()],
+#'   `agents =` and `parallel =` calls keep the models they name.
 #' @return Invisibly, the `gptr_blocks` listing of the file after the run with an extra column
 #'   `action`: `replayed`, `regenerated`, `ran`, `skipped`, or `NA` for blocks no call touched.
 #'   A stale block whose call ran but could not be rewritten (for example without write consent)
-#'   is `ran` and keeps its status.
+#'   is `ran` and keeps its status. `NULL` for a session record.
 #' @export
 #' @examples
 #' f = tempfile(fileext = ".R")
@@ -2121,19 +2119,36 @@ doc_catalog_prune = function() {
 #' gptr_source(f, replay = "replay", envir = new.env())
 gptr_source = function(file, replay = getOption("gptr.replay", "auto"), envir = parent.frame(),
                        echo = FALSE, model = NULL) {
-  scoped = !missing(replay)
-  path = doc_file_arg(file, "r", "an .R file (render .Rmd and .qmd documents)")
+  path = doc_file_arg(file, c("r", "rmd"),
+                      "an .R file or a session record (render other documents)")
+  record = identical(doc_format_of(path), "rmd")
+  scoped = record || !missing(replay)
+  if (record && missing(replay)) replay = "replay"
   replay = check_choice(replay, c("auto", "replay", "live", "record"), "replay")
   check_env(envir, "envir")
   check_flag(echo, "echo")
   check_string(model, "model", null = TRUE)
-  doc_recover(path)
+  if (!record) doc_recover(path)
   # A file that cannot be read, or is not valid UTF-8, is a bad `file` argument, not a failed
   # document write (contract 6.4 lists no doc_write here)
   doc = tryCatch(doc_read(path), gptr_error_doc_write = function(e) {
     gptr_abort(conditionMessage(e), "invalid_argument", arg = "file",
-               expected = "a readable UTF-8 .R file")
+               expected = "a readable UTF-8 file")
   })
+  # Only a given `replay` is scoped over the file: left missing, each call resolves its mode
+  # through replay_mode() (gptr.replay > GPTR_REPLAY > settings > "auto"), so GPTR_REPLAY=replay
+  # still proves the file makes no model call (contract 7.8); a record asks a model only when told
+  if (scoped) {
+    old = options(gptr.replay = replay)
+    on.exit(options(old), add = TRUE)
+  }
+  if (record) {
+    if (is.null(record_id(doc$lines))) {
+      gptr_abort(paste0("Not a session record: ", path, ". Render other .Rmd documents."),
+                 "invalid_argument", arg = "file", expected = "an .R file or a session record")
+    }
+    return(doc_source_record(path, doc$lines, envir, model, echo))
+  }
   srcfile = srcfilecopy(path, doc$lines, file.mtime(path), isFile = TRUE)
   # The lines are marked UTF-8; `encoding = "UTF-8"` keeps the parser from translating them to
   # the native encoding, which in a non-UTF-8 locale turns every non-ASCII character of a
@@ -2155,13 +2170,6 @@ gptr_source = function(file, replay = getOption("gptr.replay", "auto"), envir = 
   st = doc_state()
   depth = doc_source_push(path, model)
   on.exit(doc_source_pop(depth), add = TRUE)
-  # Only a given `replay` is scoped over the file: left missing, each call resolves its mode
-  # through replay_mode() (gptr.replay > GPTR_REPLAY > settings > "auto"), so GPTR_REPLAY=replay
-  # still proves the file makes no model call (contract 7.8)
-  if (scoped) {
-    old = options(gptr.replay = replay)
-    on.exit(options(old), add = TRUE)
-  }
   for (i in seq_along(exprs)) {
     if (!is.na(owner[i]) && owner[i] %in% st$sources[[depth]]$skip) next
     if (echo) msg_verbatim(paste0("> ", as.character(srcs[[i]])))

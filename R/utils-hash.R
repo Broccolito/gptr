@@ -57,13 +57,10 @@ id_new = function(prefix = "", n = 10L) {
 #' Capture precedes lazy input evaluation; local dates, timezone arguments and dispatch stay intact.
 #' @noRd
 with_calendar_preserved = function(expr) {
-  windows = is_windows()
-  before = Sys.getenv()
-  key = if (windows) toupper else identity
-  before = before[key(names(before)) == "TZDIR"]
+  before = Sys.getenv("TZDIR", unset = NA)
   result = NULL
   on.exit({
-    restored = isTRUE(tryCatch(env_restore_python(before, "TZDIR", windows),
+    restored = isTRUE(tryCatch(env_restore_one("TZDIR", before, is_windows()),
       error = function(error) FALSE, interrupt = function(interrupt) FALSE))
     if (!restored) {
       if (!inherits(result, "condition")) {
@@ -177,11 +174,12 @@ fingerprint = function(x) {
   cli::hash_sha256(paste(parts, collapse = "|"))
 }
 
-#' Up to 64 evenly spaced values of an atomic vector, as text (a leaf function)
+#' Up to 64 evenly spaced values of an atomic vector: strings as text, which reads latin1 and UTF-8
+#' alike, others as a hash of their bits (a leaf function)
 #' @noRd
 fingerprint_sample = function(x) {
   n = length(x)
   if (!n) return(character())
-  idx = if (n <= 64) seq_len(n) else unique(as.integer(round(seq(1, n, length.out = 64))))
-  paste(as.character(.subset(x, idx)), collapse = ",")
+  s = .subset(x, if (n <= 64) seq_len(n) else round(seq.int(1, n, length.out = 64)))
+  if (is.character(s)) paste(s, collapse = ",") else hash_xxh128(s)
 }

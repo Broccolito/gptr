@@ -10,20 +10,22 @@
 console_commands = function() {
   list(
     gptr_command("help", cmd_help, "Show the commands and the input syntax: /help [command]"),
-    gptr_command("exit", cmd_exit, "Leave the console; the session is returned invisibly"),
+    gptr_command("exit", cmd_exit, "Leave the console (also /quit and /q)"),
     gptr_command("quit", cmd_exit, "Leave the console (same as /exit)"),
     gptr_command("q", cmd_exit, "Leave the console (same as /exit)"),
     gptr_command("model", cmd_model, "Show or switch the model: /model [provider/model or alias]"),
+    gptr_command("setup", cmd_setup,
+                 "Set up a provider or a default model: /setup [provider or model]"),
     gptr_command("mode", cmd_mode,
                  "Show or switch the permission mode: /mode [plan|manual|edits|auto|yolo]"),
-    gptr_command("plan", cmd_plan, "Switch to plan mode (read-only exploration, then a plan)"),
+    gptr_command("plan", cmd_plan, "Plan mode: read-only, then a plan"),
     gptr_command("tools", cmd_tools, "List the direct tools and the peter$ members"),
-    gptr_command("calls", cmd_calls, "Show the last n tool calls in full (default 1): /calls [n]"),
+    gptr_command("calls", cmd_calls, "Show the last tool calls in full: /calls [n]"),
     gptr_command("env", cmd_env,
-                 "List the objects, or those whose names contain text: /env [text]"),
+                 "List objects, or those whose names contain text: /env [text]"),
     gptr_command("compact", cmd_compact, "Compact the conversation now: /compact [focus]"),
     gptr_command("cost", cmd_cost, "Tokens and cost of this session"),
-    gptr_command("context", cmd_context, "Token ledger of the last request"),
+    gptr_command("context", cmd_context, "What filled the last request"),
     gptr_command("status", cmd_status, "Session, model, mode, document and queued messages"),
     gptr_command("clear", cmd_clear, "Start a new conversation; objects are kept"),
     gptr_command("resume", cmd_resume, "List stored sessions, or continue one: /resume [id]"),
@@ -33,11 +35,11 @@ console_commands = function() {
     gptr_command("skill", cmd_skill, "Use a skill for the next prompt: /skill:<name> [request]"),
     gptr_command("mcp", cmd_mcp, "List MCP servers, or return to R to serve: /mcp [serve]"),
     gptr_command("permissions", cmd_permissions,
-                 paste("Show or change the rules of this R session:",
-                       "/permissions [<verb> <rule>] (allow, ask, deny or remove)")),
+                 paste("Permission rules (allow, ask, deny or remove):",
+                       "/permissions [<verb> <rule>]")),
     gptr_command("retry", cmd_retry, "Undo the last turn and send its prompt again"),
     gptr_command("goal", cmd_rounds("goal"),
-                 "Work in rounds until the judge finds the condition met: /goal <condition>"),
+                 "Work in rounds until a condition is met: /goal <condition>"),
     gptr_command("loop", cmd_rounds("loop"), "Repeat the prompt in rounds: /loop <prompt>")
   )
 }
@@ -143,19 +145,19 @@ console_templates_sync = function() {
 }
 
 #' The history document `s` records into, or before the console's first prompt (`s` NULL) the
-#' gptr_doc() binding or the transcript the project remembers (the `doc.site` service, P15), or
-#' NULL
+#' gptr_doc() binding (the `doc.site` service, P15), or NULL
 #' @noRd
 cmd_doc_site = function(s) {
   if (!ext_service_has("doc.site")) return(NULL)
   tryCatch(ext_service_get("doc.site")(s), error = function(e) NULL)
 }
 
-#' `/help [command]`: the commands, the input syntax and the keys, which follow the console as the
-#' banner's do (repl_banner()): enter, tab's follow-up and up where a composer reads keys (class T),
-#' tab's completion where the REPL completes (after `! /` in RStudio), and what a line typed while
-#' peter works does there; in the banner's type, names bold and keys lower case, every description
-#' starting lower case, in one column, wrapped between a usage's, a key's and the last two words
+#' `/help [command]`: the commands (not /exit's aliases), the input syntax and the keys, which
+#' follow the console as the banner's do (repl_banner()): enter, tab's follow-up and up where a
+#' composer reads keys (class T), tab's completion where the REPL completes (after `! /` in
+#' RStudio), and elsewhere what a line typed while peter works does; in the banner's type, names
+#' bold and keys lower case, every description starting lower case, in one column, wrapped between
+#' a usage's, a key's and the last two words
 #' @noRd
 cmd_help = function(args, ctx) {
   s = ctx$session
@@ -168,7 +170,7 @@ cmd_help = function(args, ctx) {
     if (is.null(spec)) return(paste0("No command /", nm, "."))
     return(paste0("/", nm, "  ", lower(spec$description %||% "")))
   }
-  nms = sort(registry_names("command", session = s), method = "radix")
+  nms = sort(setdiff(registry_names("command", session = s), c("quit", "q")), method = "radix")
   desc = vapply(nms, function(nm) registry_get("command", nm, session = s)$description %||% "",
                 "", USE.NAMES = FALSE)
   # styled rows (cli_ansi_string, console_command()): a spec's name and description escaped
@@ -200,13 +202,11 @@ cmd_help = function(args, ctx) {
     "stop the answer"
   }, "; twice at the prompt leaves")
   fate = console_typed_fate()
-  typed = if (keys) {
-    "In other consoles a line typed while peter works is the next prompt."
-  } else if (!is.null(fate)) {
+  typed = if (keys) NULL else if (!is.null(fate)) {
     paste0(toupper(substr(fate, 1L, 1L)), substring(fate, 2L), "; ",
            tolower(console_interrupt_key()), ", then s, to steer.")
   } else if (console_class() == "D") {
-    "A line typed while peter works is queued as type_ahead says: a steer, unless follow_up."
+    "A line typed while peter works steers it (setting type_ahead)."
   } else {
     "A line typed while peter works is the next prompt."
   }
@@ -214,22 +214,19 @@ cmd_help = function(args, ctx) {
     "Input:",
     dl(c("text", "!code", "!!code", "```r ... ```", "\"\"\" ... \"\"\""),
        c("a prompt; @file adds a file, @object attaches an object",
-         "run R code here; the code and its output go with the next prompt",
-         "run R code here; omit the code/output note for the next prompt",
+         "run R code; it and its output go with the next prompt",
+         "run R code; nothing goes with the next prompt",
          "a block of R code (like !)",
          "a multi-line prompt; a trailing \\ also continues a line")),
     "Keys:",
     dl(c(if (keys) "enter", if (keys || !is.null(done)) "tab", if (keys) "up",
          tolower(console_interrupt_key())),
-       c(if (keys) {
-         paste("send what you typed while peter works as a steer: the agent reads it at its next",
-               "step")
-       }, if (keys) {
-         paste(c(paste("send it as a follow-up instead: the next prompt, once the answer ends",
-                       "(type_ahead swaps the two)"), done), collapse = "; ")
+       c(if (keys) "steer: peter reads what you typed at its next step", if (keys) {
+         paste(c("follow-up: sent once the answer ends (type_ahead swaps the two)", done),
+               collapse = "; ")
        } else {
          done
-       }, if (keys) "on an empty draft, take back the newest message not yet delivered", pause)),
+       }, if (keys) "on an empty draft, take back the last undelivered message", pause)),
     typed))
 }
 
@@ -286,7 +283,7 @@ cmd_model_list = function(ref) {
     rows
   }, error = function(e) NULL)
   if (!NROW(rows)) return(character())
-  c(paste0("The ", pid, " route lists (any other id: /model ", pid, "/<id>):"),
+  c(paste0("Models of ", pid, " (any other id: /model ", pid, "/<id>):"),
     paste0("  ", format(rows$ref), "  ", console_escape(rows$name, newlines = FALSE)))
 }
 
@@ -313,6 +310,14 @@ cmd_model = function(args, ctx) {
   if (is.null(registry_get("router", args))) kernel_model_ref(args)
   rs$model = args
   paste0("Model: ", cmd_model_label(args), " (used from the first prompt)")
+}
+
+#' `/setup [provider or model]`: gptr_setup(); the session goes on with a chat model it saved
+#' @noRd
+cmd_setup = function(args, ctx) {
+  done = gptr::gptr_setup(if (nzchar(args)) args)
+  model = attr(done, "model")
+  if (!is.null(model)) cmd_model(model, ctx)
 }
 
 #' `/mode [mode]`: on a session from the next turn; before the first prompt for that prompt
@@ -580,8 +585,7 @@ cmd_doc = function(args, ctx) {
   if (is.null(f)) return("Binding a document needs gptr_doc(), which is not available.")
   f(args)
   if (grepl("[.]ipynb$", args, ignore.case = TRUE)) {
-    return(paste0("Bound ", args, "; console turns are not recorded into it, only the calls in ",
-                  "its cells when it runs in a Jupyter kernel."))
+    return(paste0("Bound ", args, "; console turns are not recorded into a notebook."))
   }
   paste0("Recording into ", args, ".")
 }

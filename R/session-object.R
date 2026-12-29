@@ -220,20 +220,7 @@ entries_push = function(d, e) {
 
 #' Entries on the path root -> leaf (`d` is a `.d` environment or a list with the same fields)
 #' @noRd
-entries_path = function(d, leaf = d$leaf) {
-  out = list()
-  id = leaf
-  guard = length(d$entries) + 1L
-  while (!is.null(id) && guard > 0L) {
-    i = get0(id, envir = d$index, inherits = FALSE)
-    if (is.null(i)) break
-    e = d$entries[[i]]
-    out[[length(out) + 1L]] = e
-    id = e$parent_id
-    guard = guard - 1L
-  }
-  rev(out)
-}
+entries_path = function(d, leaf = d$leaf) entry_path(d$entries, leaf)
 
 #' Messages (R shape, unprojected) of the entries of a path
 #' @noRd
@@ -272,23 +259,14 @@ final_text = function(path) {
 
 #' Session accessors
 #'
-#' `$` and `[[` read a session: `text`, `value`, `values`, `usage`, `cost`, `history`,
-#' `messages`, `model`, `mode`, `status`, `reason`, `id`, `kind`, `file`, `turns`, `envir`,
-#' `children`, `ext`, `plan`, `last_rewind`, `editor_text`, and the names of child sessions.
-#' Sessions are changed only through `peter()` and the `gptr_*()` verbs, so `$<-` and `[[<-`
-#' signal `gptr_error_readonly`. A team's `text` joins its members' reports under
-#' `### <name> (<model>)` headings, where a member that did not finish says
-#' `(ended with status <status>)`; a fan-out's is a named vector of its children's texts, printed
-#' under the same headings; and `value` is the named list of their values, until the team or
-#' fan-out is continued with [peter()]: then `text` is its own answer and `value` its own value
-#' once a turn designates one, while each member's stay at `x$<name>$text` and
-#' `x$<name>$value`. Usage a provider did not report stays unknown: `cost` is `NA` when the cost
-#' of any request is unknown, as for a model without prices. `envir` is the session's kept
-#' workspace: `NULL` for a session started inside a function without `envir =` (a function
-#' frame is never kept), whose later turns evaluate in their caller's frame.
-#' `history` is the complete recorded-message table with a concise display, like
-#' `summary(x)`. Use `print(x$history, n = Inf)` to show all rows or `as.data.frame(x$history)`
-#' to obtain an ordinary data frame.
+#' `$` and `[[` read a session: `text`, `value`, `values`, `usage`, `cost`, `history`, `messages`,
+#' `model`, `mode`, `status`, `reason`, `id`, `kind`, `file`, `turns`, `envir`, `children`, `ext`,
+#' `plan`, `last_rewind`, `editor_text`, and the names of child sessions. Members are read-only: a
+#' session changes only through [peter()] and the `gptr_*()` functions.
+#'
+#' `envir` is `NULL` for a session started inside a function without `envir =`. `text` of a fan-out
+#' is a named vector with one answer per element; [gptr_parallel()] describes a team's `text` and
+#' `value`.
 #'
 #' @param x A `gptr_session`.
 #' @param name,i A member name; `[[` also takes an integer index into `children`.
@@ -463,13 +441,7 @@ session_history = function(s) {
 
 #' Print a session
 #'
-#' The footer is `status . model . turns . tokens . cost . id`. A token count or cost that a
-#' provider did not report is printed as unknown, never as zero. A session replayed from a
-#' document shows the status `replayed` until it makes a request; rebuilt from its saved
-#' transcript it shows the recorded usage, reconstructed from the document alone unknown usage.
-#' A team or fan-out without an answer of its own prints each child's answer under a
-#' `### <name> (<model>)` heading, with `(ended with status <status>)` for a child that did not
-#' finish.
+#' Prints the answer and a footer with the status, model, turns, tokens, cost and id.
 #'
 #' @param x A `gptr_session`.
 #' @param ... Unused.
@@ -534,13 +506,8 @@ as.character.gptr_session = function(x, ...) session_text(x)
 
 #' Summarize a session as its history
 #'
-#' Reads a table of recorded turns without a model request. It does not generate a narrative
-#' workflow summary or export an executable script. To request prose, continue the session
-#' with [peter()] and verify the model-generated answer against the recorded work.
-#' Both `summary(session)` and `session$history` retain every recorded message. Printing shows
-#' the latest eight messages and a snapshot of session metadata. Notebook, R Markdown and
-#' Quarto displays use the same compact preview by default. Use `print(x, n = Inf)` to display
-#' every row, or `as.data.frame(x)` for an ordinary data frame without the display metadata.
+#' Returns the recorded messages as a table, without a model request. Printing it shows the latest
+#' eight; `print(x, n = Inf)` shows all.
 #'
 #' @param object A `gptr_session`.
 #' @param ... Unused.
@@ -553,9 +520,7 @@ summary.gptr_session = function(object, ...) {
 
 #' Print a session summary
 #'
-#' Display the latest recorded messages at the current console width. This changes neither
-#' the complete history table nor the session, and makes no model request. Unknown token
-#' counts remain unknown. Previews are single lines; the underlying table retains its text.
+#' Shows the latest messages of the session.
 #'
 #' @param x A `gptr_session_summary`.
 #' @param n Maximum number of recent messages to display; `Inf` displays every row.
@@ -1015,20 +980,17 @@ session_root_id = function(s) {
 
 #' Fork a session
 #'
-#' Creates a new idle session whose transcript is the source path up to a cut, with the same entry
-#' ids. Nothing live is shared (listeners, queue, run, lock, usage); the fork's file is written
-#' lazily at its first own message, with `parentSession` and `gptr.forkOf` in its header. The
-#' fork's workspace is an overlay of the source's kept home: it reads every object of the source
-#' at zero cost, and its ordinary assignments stay in the overlay, but code that modifies an
-#' object by reference (data.table `:=` and `set*()`, environments and R6 objects, `<<-`,
-#' `assign(envir =)`) changes the source's object too; copy such objects first, for example with
-#' `data.table::copy()`, when a branch must not touch them.
+#' Creates a new idle session that continues the conversation of `s` from a chosen point, so you can
+#' try another direction. The fork reads every object of the source without copying it, and its own
+#' assignments stay in the fork. Code that modifies an object by reference (data.table `:=` and
+#' `set*()`, environments and R6 objects, `<<-`, `assign(envir =)`) still changes the source's
+#' object; copy such objects first, for example with `data.table::copy()`.
 #'
 #' @param s A `gptr_session`: the source.
-#' @param at `NULL` (the last closed boundary; a running source is cut there), an integer `k >= 0`
-#'   (the end of turn `k`; `0` is an empty conversation) or an entry id.
-#' @param envir `"overlay"`: the fork evaluates in `new.env(parent = <source home>)`;
-#'   `"shared"`: the same home.
+#' @param at `NULL` (the last completed step), an integer `k >= 0` (the end of turn `k`; `0` is an
+#'   empty conversation) or an entry id.
+#' @param envir `"overlay"` keeps the fork's assignments out of the source's workspace; `"shared"`
+#'   uses that workspace itself.
 #' @return A new idle `gptr_session`.
 #' @examples
 #' fake = gptr_fake_provider(list("A", "B"))
@@ -1309,6 +1271,27 @@ session_replay_new = function(block, header, envir, doc = NULL) {
   replay_reconstruct(s, header, doc)
   replay_adopt(s, block, header, doc)
   done = TRUE
+  s
+}
+
+#' Pass over an undone block: its turn is not in the session, and counts for a gptr_rewind() that
+#' the script runs before the session goes on (ckpt_rewind_skipped()). Without a piped session that
+#' statement needs one: the recorded session, before its first turn. NULL for a block of no session.
+#' @noRd
+session_replay_skip = function(s, block, header, envir, doc) {
+  if (is.null(s) && is.null(header$session)) return(NULL)
+  s = s %||% session_by_id(header$session)
+  if (is.null(s)) {
+    s = session_replay_new(block, header, envir, doc)
+    d = session_data(s)
+    d$leaf = NULL
+    d$turns = 0L
+    d$last_text = NA_character_
+    d$values = list()
+  }
+  d = session_data(s)
+  n = if (identical(d$skipped$leaf, d$leaf)) d$skipped$n else 0L
+  d$skipped = list(leaf = d$leaf, n = n + 1L)
   s
 }
 

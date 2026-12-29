@@ -53,8 +53,9 @@ store_persist = function(s, entries) {
 }
 
 #' Open the file of a session: create it with the header and every entry in memory, or open an
-#' existing file (lock, torn-line recovery)
-#' @return A `gptr_store` environment (`path`, `lock`, `fresh`); no connection is kept.
+#' existing file (lock, torn-line recovery); then write its record (session-record.R)
+#' @return A `gptr_store` environment (`path`, `lock`, `fresh`, `record`, `seen`); no connection is
+#'   kept.
 #' @noRd
 store_open = function(s) {
   d = session_data(s)
@@ -76,14 +77,16 @@ store_open = function(s) {
     store_write_lines(path, lines, append = FALSE)
     d$file = path
   }
+  record_open(st)
   st
 }
 
-#' Append entries: one JSON line each (open, append, flush, close)
+#' Append entries: one JSON line each (open, append, flush, close), then to the record
 #' @noRd
 store_append = function(store, entries) {
   if (!length(entries)) return(invisible(store))
   store_write_lines(store$path, vapply(entries, entry_json_line, ""), append = TRUE)
+  record_append(store, entries)
   invisible(store)
 }
 
@@ -98,7 +101,8 @@ store_heartbeat = function(store) {
 #' The path of a new session file under the workspace root
 #' @noRd
 store_new_path = function(d) {
-  stamp = format(.POSIXct(d$created, tz = "UTC"), "%Y%m%dT%H%M%S", tz = "UTC")
+  stamp = with_calendar_preserved(format(.POSIXct(d$created, tz = "UTC"), "%Y%m%dT%H%M%S",
+                                         tz = "UTC"))
   ws_path("sessions", paste0(stamp, "_", d$id, ".jsonl"))
 }
 
@@ -642,17 +646,17 @@ sessions_dir = function() file.path(workspace_root(create = FALSE), "sessions")
 
 #' Stored and live sessions
 #'
-#' `gptr_sessions()` lists the sessions of the workspace store (`.gptr/sessions/`, or
-#' `tempdir()/gptr/sessions/` without a workspace), newest first. It reads only the header and
-#' the last lines of each file.
+#' `gptr_sessions()` lists the sessions stored in the project's `.gptr/sessions/`, newest first.
+#' Without a `.gptr/` folder, sessions are stored only until R exits.
 #'
-#' @param project `TRUE`: the stored sessions; `FALSE`: also the live sessions of this process
-#'   that are not in that store.
-#' @return `gptr_sessions()` returns a `gptr_sessions` data frame: `id`, `file`, `created`,
-#'   `updated`, `turns`, `model`, `status`, `title` (the first prompt, 60 characters), `live`.
-#'   `gptr_resume()` returns a `gptr_session`: the live object when one exists in this process,
-#'   otherwise one rebuilt from its session file. `gptr_last()` returns the most recently active
-#'   session of this process, or `NULL` when no session was created in this process.
+#' Each session is also kept as an R Markdown file, `.gptr/transcripts/<date>_<id>.Rmd`: your
+#' prompts, the R code that ran with its output, and the answers. gptr rewrites the file when you
+#' resume or rewind the session, so edit a copy. `gptr_config(transcript = "off")` keeps none.
+#'
+#' @param project `FALSE` also lists the live sessions of this process that are not stored there.
+#' @return `gptr_sessions()` returns a data frame with `id`, `file`, `created`, `updated`, `turns`,
+#'   `model`, `status`, `title` and `live`. `gptr_resume()` and `gptr_last()` return a
+#'   `gptr_session`; `gptr_last()` returns `NULL` when this process has none.
 #' @order 1
 #' @examples
 #' session = peter("hi", model = gptr_fake_provider(list("hello")))
@@ -797,23 +801,14 @@ file_chunk_lines = function(path, from_end, n) {
 # ---------------------------------------------------------------------------- resume (gptr_resume)
 
 #' @description
-#' `gptr_resume()` returns the live object when one exists in this process; otherwise it rebuilds
-#' the session from its JSONL file (leaf = the last entry; the mode it last ran with, or the `mode`
-#' setting for a file that records none; status `idle` when the tail is a final answer or, for a
-#' team or fan-out, an idle settlement, else `interrupted`) with home `envir`. A rebuilt fork
-#' always gets a fresh overlay of `envir`. A detached copy (from `saveRDS()`, a knitr cache or
-#' callr) is attached under the split-brain rules. `block =` returns the session that a document
-#' replay bound to that block. Resuming restores conversation state, not a complete analysis
-#' workspace, and does not rerun the R tool code. Make required objects available in `envir`; use
-#' document replay when the intention is to execute the recorded analysis again.
-#' From model code during a run, `gptr_resume()` needs an allowing permission decision (a person's,
-#' in every mode but `yolo`; see [gptr_security]); otherwise it signals
-#' `gptr_error_permission`.
+#' `gptr_resume()` returns a session of this process, or rebuilds one from its file. Resuming
+#' restores the conversation, not the workspace, and runs no code: [gptr_source()] on the session's
+#' record in `.gptr/transcripts/` makes its objects again.
 #' @param x `NULL` (the most recently updated stored session), a session id, a file path, or a
-#'   detached `gptr_session`.
-#' @param envir The home of a rebuilt session.
-#' @param block,child A document block id (and a team member name): the session replay bound to
-#'   that block in this process, or `gptr_error_replay_unbound`; never a fallback to `envir`.
+#'   `gptr_session` read back with `readRDS()`.
+#' @param envir The workspace of a rebuilt session.
+#' @param block,child A document block id, and a team member's name, to get the session that a
+#'   replay in this process made for that block.
 #' @rdname gptr_sessions
 #' @order 2
 #' @export
@@ -835,8 +830,9 @@ gptr_resume = function(x = NULL, envir = parent.frame(), block = NULL, child = N
   check_env(envir, "envir")
   if (inherits(x, "gptr_session")) {
     session_control_check("gptr_resume", x)
+    live = session_live(x)
     session_attach(x, envir)
-    return(x)
+    return(if (is.null(live)) resume_note(x) else x)
   }
   if (rlang::is_string(x) && grepl("^s[0-9a-f]{10}$", x)) {
     live_s = session_by_id(x)
@@ -847,7 +843,24 @@ gptr_resume = function(x = NULL, envir = parent.frame(), block = NULL, child = N
   }
   path = resume_path(x)
   session_control_check("gptr_resume", NULL)
-  store_rebuild(path, envir)
+  live = names(live_all())
+  s = store_rebuild(path, envir)
+  if (session_data(s)$id %in% live) s else resume_note(s)
+}
+
+#' Say what a restart of R took from a session that ran R code: to the person how its objects come
+#' back, to the model with its next request; returns the session
+#' @noRd
+resume_note = function(s) {
+  if (!any(vapply(session_data(s)$entries, record_ran, NA))) return(s)
+  record = record_of(s)
+  note = c(prompt_text("restarted"),
+           if (!is.null(record)) sprintf(prompt_text("restarted_history"), record))
+  prompt_pending_add(s, msg_operator("reminder", paste(note, collapse = " ")))
+  gptr_inform(paste0("Objects are not restored.", if (!is.null(record)) {
+    paste0(" gptr_source(\"", record, "\") rebuilds them.")
+  }), "notice")
+  s
 }
 
 #' The file gptr_resume() rebuilds from; a miss outside a `.gptr/` workspace says why the store is
@@ -855,7 +868,7 @@ gptr_resume = function(x = NULL, envir = parent.frame(), block = NULL, child = N
 #' @noRd
 resume_path = function(x) {
   hint = if (is.null(workspace_dir())) {
-    "Without a .gptr/ workspace, sessions last until R exits; gptr_init(\".\") keeps them."
+    "Without a .gptr/ folder, sessions last until R exits; gptr_init(\".\") keeps them."
   }
   if (is.null(x)) {
     dir = sessions_dir()

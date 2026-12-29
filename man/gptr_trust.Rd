@@ -12,22 +12,15 @@ gptr_trust(path = ".", trust = NULL)
 \item{trust}{\code{NULL} to read the decision, \code{TRUE} or \code{FALSE} to record one.}
 }
 \value{
-With \code{trust = NULL}, the recorded decision: \code{TRUE}, \code{FALSE} or \code{NA} (undecided, also
-when a trust-gated file changed since the project was trusted). Otherwise the previous
-recorded decision, invisibly.
+With \code{trust = NULL}, the recorded decision: \code{TRUE}, \code{FALSE} or \code{NA} (undecided, or the
+files changed since). Otherwise the previous recorded decision, invisibly.
 }
 \description{
-Trust decides whether gptr applies or runs what a project directory contains: project
-settings beyond tightening, \verb{.gptr/extensions/} and project plugins, project MCP servers
-(\code{.gptr/mcp.json} and the \code{.mcp.json}, \code{.codex/config.toml}, \code{.cursor/mcp.json},
-\code{.vscode/mcp.json} and \code{.pi/mcp.json} of other harnesses), \code{SYSTEM.md} and
-\code{APPEND_SYSTEM.md}, project \code{.env} discovery, provider base-URL overrides, project skills
-(\verb{.gptr/skills/}, \verb{.agents/skills/}, \verb{.claude/skills/} and relative \code{skills.paths} entries),
-prompt templates (\verb{.gptr/prompts/}), the tool and model fields of project agent files, and
-the authority of project instructions. The decision is kept in
-\code{tools::R_user_dir("gptr", "config")/trust.json} with a fingerprint of the trust-gated files;
-when they change, the project counts as untrusted again until you confirm. Called from model
-code during a run, recording a decision is refused.
+Trust decides whether gptr applies what a project directory contains: its settings, extensions,
+plugins, MCP servers, skills, prompts, agent files, instruction files and \code{.env} file. Some of
+these run code. An untrusted project can only tighten your settings. The decision is stored in
+your user directory, and when one of the files it covers changes, the project counts as
+untrusted until you confirm again.
 }
 \examples{
 d = tempfile("proj")

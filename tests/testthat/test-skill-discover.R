@@ -100,6 +100,35 @@ test_that("skill_walk skips dot-directories, node_modules and files inside a ski
   expect_setequal(basename(dirname(skill_walk(root))), c("a", "d"))
 })
 
+test_that("skill_collect() gives one typed row per skill, and typed columns for none", {
+  dir = withr::local_tempdir()
+  write_skill(dir, "a/one", skill_md("one", "First."))
+  write_skill(dir, "a/two", skill_md("two", "Second.", "disable-model-invocation: true"))
+  write_skill(dir, "b/one", skill_md("one", "Shadowed."))
+  write_skill(dir, "b/none", c("---", "name: none", "---", "x"))
+  write_skill(dir, "c/three", skill_md("three", "Untrusted."))
+  roots = data.frame(dir = file.path(dir, c("a", "b", "c")), label = c("la", "lb", "lc"),
+                     origin = c("user", "user", "project"), rank = c(2L, 3L, 1L),
+                     reg = c("ra", "rb", "rc"), trusted = c(TRUE, TRUE, FALSE))
+  got = skill_collect(roots)
+  file = function(x) path_norm(file.path(dir, x, "SKILL.md"))
+  expect_identical(got$rows, data.frame(
+    name = c("one", "two", "one", "three"),
+    description = c("First.", "Second.", "Shadowed.", "Untrusted."),
+    source = c("la", "la", "lb", "lc"), path = file(c("a/one", "a/two", "b/one", "c/three")),
+    tokens = vapply(got$specs, function(s) as.numeric(s$tokens), 0),
+    origin = c("user", "user", "user", "project"), rank = c(2L, 2L, 3L, 1L),
+    reg = c("ra", "ra", "rb", "rc"), trusted = c(TRUE, TRUE, TRUE, FALSE),
+    dmi = c(FALSE, TRUE, FALSE, FALSE), visible = c(TRUE, FALSE, FALSE, FALSE)))
+  expect_identical(vapply(got$specs, function(s) s$source, ""), c("la", "la", "lb", "lc"))
+  expect_identical(unname(got$skipped), "user")
+  one = skill_collect(roots[3L, ])
+  expect_identical(one$rows, structure(got$rows[4L, ], row.names = 1L))
+  none = skill_collect(roots[0L, ])
+  expect_identical(none$rows, got$rows[0L, ])
+  expect_identical(none$specs, list())
+})
+
 test_that("gptr_skills lists project and user skills; the project wins a name", {
   p = local_project(trust = TRUE)
   write_skill(file.path(p, ".gptr", "skills"), "shared", skill_md("shared", "Project version."))

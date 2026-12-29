@@ -384,7 +384,7 @@ test_that("a model of owner anthropic gets Anthropic's thinking fields; others n
   plain = model_resolve(spec)
   withr::local_options(gptr.quiet = FALSE)
   expect_message(expect_identical(names(body_of(plain, "high")), today),
-                 "declares owner = \"anthropic\"", fixed = TRUE,
+                 "set owner = \"anthropic\"", fixed = TRUE,
                  class = "gptr_message_notice")
   expect_no_message(expect_identical(names(body_of(plain, "max")), today))
   expect_no_message(expect_identical(names(body_of(plain, NULL)), today))
@@ -503,6 +503,12 @@ test_that("a worker sub-agent gets the key id and session token with the secret 
   withr::local_envvar(AWS_SESSION_TOKEN = "")
   local_vault()
   expect_false("AWS_SESSION_TOKEN" %in% names(child_env("worker", provider = "versa-test")))
+  # a saved secret key stays in auth.json; its key id is only in the environment
+  local_user_dirs()
+  auth_store_set("versa-test", list(type = "api_key", key = "saved-secret-canary-123456"))
+  expect_identical(intersect(c(keys, "GPTR_WORKER_KEYS"),
+                             names(child_env("worker", provider = "versa-test"))),
+                   "AWS_ACCESS_KEY_ID")
 })
 
 test_that("http_handle() calls spec$sign per attempt with values for the URL's own origin only", {

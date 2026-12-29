@@ -38,9 +38,9 @@ settings_core = function() {
   }
   list(
     rec("version", 1L, "int", "Settings file format version."),
-    rec("model", NULL, "ident", "Default model reference (null: the first available route)."),
+    rec("model", NULL, "ident", "Default chat model (null: the first one found)."),
     rec("small_model", NULL, "ident", "Small model (null: the small sibling of model)."),
-    rec("system1", NULL, "ident", "System 1 model (null: typesafe/jev-latest when a key exists)."),
+    rec("system1", NULL, "ident", "System 1 model (null: the first one found)."),
     rec("mode", "auto", "choice", "Permission mode.", choices = session_modes,
         tighten = session_modes),
     rec("preset", "standard", "chr", "Tool and prompt preset."),
@@ -52,7 +52,7 @@ settings_core = function() {
         choices = c("off", "ask", "auto"), tighten = c("off", "ask", "auto")),
     rec("replay", "auto", "choice", "Document replay mode.",
         choices = c("auto", "replay", "live", "record")),
-    rec("transcript", "ask", "choice", "Console transcript target.",
+    rec("transcript", "file", "choice", "The R Markdown record of each session.",
         choices = c("ask", "file", "active-document", "off")),
     rec("plugins", character(), "chrs", "Plugins enabled for every session."),
     rec("filters", character(), "chrs", "Registry filters such as -builtin:mcp."),
@@ -71,13 +71,14 @@ settings_core = function() {
     rec("plot", list(width = 768L, height = 512L, res = 120L), "object",
         "Size of plots sent to the model.",
         fields = list(width = "int", height = "int", res = "int")),
-    rec("budget", list(tokens = 2000000, cost = 5, turns = NULL), "object",
-        "Budget per top-level call; null disables a limit.",
+    rec("budget", list(tokens = NULL, cost = NULL, turns = NULL), "object",
+        "Limits per top-level call; null is no limit.",
         fields = list(tokens = "num_or_null", cost = "num_or_null", turns = "int")),
     rec("cache", list(ttl = "gap"), "object", "Prompt-cache tail TTL policy.",
         fields = list(ttl = c("choice", "gap", "5m", "1h"))),
     rec("compactor", "checkpoint", "chr", "Compactor used at the threshold."),
-    rec("compact_at", 200000, "num_or_null", "Compaction soft cap in tokens."),
+    rec("compact_at", gptr_option_defaults$compact_at, "nums_or_null",
+        "When to compact: up to 1 a share of the context window, else tokens; null is never."),
     rec("checkpoint", "on", "choice", "Checkpoints for undo.", choices = c("on", "files", "off")),
     rec("undo", list(capture_max = 1e8, memory = 1e9, disk = 2e9, turns = 20L), "object",
         "Undo limits for objects: bytes kept by reference, in memory and on disk; turns kept.",
@@ -98,7 +99,7 @@ settings_core = function() {
     rec("evaluator", "r", "chr", "R evaluator."),
     rec("providers", json_obj(), "providers",
         "Provider overrides: base_url, models, headers, enabled, local_only."),
-    rec("egress", json_obj(), "object", "Providers acknowledged for automatic context.",
+    rec("egress", json_obj(), "object", "Providers that may receive prompts and session context.",
         scope = "user"))
 }
 
@@ -115,6 +116,7 @@ setting_validator = function(name, type, choices = NULL, fields = NULL) {
       int_or_null = if (is.null(value)) NULL else
         as.integer(check_number(value, name, min = 0, int = TRUE)),
       num_or_null = if (is.null(value)) NULL else check_number(value, name, min = 0),
+      nums_or_null = if (is.null(value)) NULL else vapply(value, check_number, 1, name, min = 0),
       chr = check_string(value, name),
       chr_or_null = check_string(value, name, null = TRUE),
       ident = check_string(value, name, null = TRUE),
@@ -149,11 +151,11 @@ settings_check_object = function(value, name, fields = NULL) {
 }
 
 #' Checks the `providers` setting: an object of provider objects whose `local_only`, when given,
-#' is TRUE or FALSE (07 section 5)
+#' is TRUE or FALSE (07 section 5); a NULL one is removed
 #' @noRd
 settings_check_providers = function(value, name) {
   settings_check_object(value, name)
-  for (id in names(value)) {
+  for (id in names(Filter(Negate(is.null), value))) {
     arg = paste0(name, ".", id)
     entry = settings_check_object(value[[id]], arg)
     check_flag(entry[["local_only"]], paste0(arg, ".local_only"), null = TRUE)
@@ -217,7 +219,7 @@ settings_path = function(scope, create = FALSE) {
     project = {
       ws = workspace_dir()
       if (is.null(ws)) {
-        gptr_abort(c("No gptr workspace (.gptr/) exists in this project.",
+        gptr_abort(c("This project has no .gptr/ folder.",
                      "Create one with gptr_init(path)."), "workspace", path = project_root())
       }
       file.path(ws, "settings.json")
@@ -236,7 +238,7 @@ json_simplify = function(x) {
   if (!is.list(x) || !length(x)) return(x)
   if (is.null(names(x))) {
     scalar = vapply(x, function(e) is.atomic(e) && length(e) == 1L, NA)
-    if (all(scalar) && length(unique(vapply(x, typeof, ""))) == 1L) {
+    if (all(scalar) && length(unique(vapply(x, mode, ""))) == 1L) {
       return(unlist(x, use.names = FALSE))
     }
   }
@@ -297,9 +299,8 @@ settings_decode = function(path, strict = FALSE) {
   }
   if (is.null(bad)) return(value)
   if (isTRUE(strict)) {
-    gptr_abort(c(paste0("The settings file ", path, " is not a JSON object, so gptr will not ",
-                        "rewrite it."),
-                 "Fix the file or remove it, then try again."), "workspace", path = path)
+    gptr_abort(paste0("The settings file ", path, " is not a JSON object. Fix or remove it."),
+               "workspace", path = path)
   }
   registry_diagnostic("builtin:gateway", "settings", "parse_error", bad)
   list()
@@ -347,13 +348,23 @@ settings_file_update = function(path, fun) {
   })
 }
 
-#' Merges a patch at top level; a NULL value removes the key
+#' Merges a patch at top level, and `providers` by provider id (D-445); a NULL value removes the key
 #' @noRd
 settings_merge_top = function(cur, patch) {
   for (k in names(patch)) {
-    if (is.null(patch[[k]])) cur[[k]] = NULL else cur[k] = list(patch[[k]])
+    v = patch[[k]]
+    if (identical(k, "providers") && !is.null(v)) v = settings_merge_top(cur[[k]], v)
+    if (is.null(v)) cur[[k]] = NULL else cur[k] = list(v)
   }
   cur
+}
+
+#' Merges `patch` into the user settings file, inside its objects too, so what others hold stays
+#' @noRd
+settings_user_merge = function(patch) {
+  path = settings_path("user", create = TRUE)
+  settings_file_update(path, function(cur) utils::modifyList(cur, patch))
+  invisible(path)
 }
 
 # ------------------------------------------------------------------ settings I/O (contract 7.8)
@@ -412,9 +423,8 @@ trust_read = function(x = settings_file_read(trust_file()), strict = FALSE) {
   if (settings_is_object(p)) return(x)
   if (strict && !is.null(p)) {
     path = trust_file()
-    gptr_abort(c(paste0("The trust store ", path, " has no `projects` object, so gptr will not ",
-                        "rewrite it."),
-                 "Fix the file or remove it, then try again."), "workspace", path = path)
+    gptr_abort(paste0("The trust store ", path, " has no `projects` object. Fix or remove it."),
+               "workspace", path = path)
   }
   x$projects = list()
   x
@@ -633,9 +643,7 @@ trust_resolve = function(root) {
     trust_store(root, decision, fp)
   } else {
     why = if (is.null(since)) "" else paste0(" (changed since you trusted it: ", since, ")")
-    gptr_inform(paste0("Project resources in ", root, " were not loaded because the project is ",
-                       "not trusted", why, ". Use gptr_trust(\".\", trust = TRUE) to trust it."),
-                "notice",
+    gptr_inform(untrusted_text(paste("Project resources in", root), why), "notice",
                 .once = paste0("trust:", key, ":", fp$fp))
     decision = FALSE
   }
@@ -645,23 +653,16 @@ trust_resolve = function(root) {
 
 #' Record or read whether a project is trusted
 #'
-#' Trust decides whether gptr applies or runs what a project directory contains: project
-#' settings beyond tightening, `.gptr/extensions/` and project plugins, project MCP servers
-#' (`.gptr/mcp.json` and the `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`,
-#' `.vscode/mcp.json` and `.pi/mcp.json` of other harnesses), `SYSTEM.md` and
-#' `APPEND_SYSTEM.md`, project `.env` discovery, provider base-URL overrides, project skills
-#' (`.gptr/skills/`, `.agents/skills/`, `.claude/skills/` and relative `skills.paths` entries),
-#' prompt templates (`.gptr/prompts/`), the tool and model fields of project agent files, and
-#' the authority of project instructions. The decision is kept in
-#' `tools::R_user_dir("gptr", "config")/trust.json` with a fingerprint of the trust-gated files;
-#' when they change, the project counts as untrusted again until you confirm. Called from model
-#' code during a run, recording a decision is refused.
+#' Trust decides whether gptr applies what a project directory contains: its settings, extensions,
+#' plugins, MCP servers, skills, prompts, agent files, instruction files and `.env` file. Some of
+#' these run code. An untrusted project can only tighten your settings. The decision is stored in
+#' your user directory, and when one of the files it covers changes, the project counts as
+#' untrusted until you confirm again.
 #'
 #' @param path A directory inside the project; its project root is used.
 #' @param trust `NULL` to read the decision, `TRUE` or `FALSE` to record one.
-#' @return With `trust = NULL`, the recorded decision: `TRUE`, `FALSE` or `NA` (undecided, also
-#'   when a trust-gated file changed since the project was trusted). Otherwise the previous
-#'   recorded decision, invisibly.
+#' @return With `trust = NULL`, the recorded decision: `TRUE`, `FALSE` or `NA` (undecided, or the
+#'   files changed since). Otherwise the previous recorded decision, invisibly.
 #' @examples
 #' d = tempfile("proj")
 #' dir.create(d)
@@ -932,9 +933,9 @@ settings_layered = function(key, path = character()) {
   u = settings_lookup(settings_file_read(settings_path("user")), key)
   if (u$found) st = settings_apply(st, key, u$value, "user", human = TRUE)
   if (identical(spec$scope, "user")) return(done(st))
-  ws = workspace_dir()
-  if (!is.null(ws)) {
-    root = project_root()
+  root = project_root()
+  ws = file.path(root, ".gptr")
+  if (dir.exists(ws)) {
     p = settings_lookup(settings_file_read(file.path(ws, "settings.json")), key)
     perms = identical(key, "permissions")
     trusted = (p$found || perms) && isTRUE(trust_get(root))
@@ -1064,10 +1065,18 @@ on_load(ext_service_set("settings.get", settings_get, provided_by = "P08", built
 #' @noRd
 replay_modes = function() c("auto", "replay", "live", "record")
 
-#' The replay mode: `arg` > gptr.replay > GPTR_REPLAY > settings > "auto"; "replay" is forced when
-#' R CMD check runs outside testthat (examples), unless `arg` is given (IC-45)
+#' The replay mode: the one that is set, but in the code of a session record, which asks no model
+#' unless told "live", also when knitr runs it, "replay" (D-455)
 #' @noRd
 replay_mode = function(arg = NULL) {
+  mode = replay_mode_set(arg)
+  if (identical(mode, "live") || is.null(doc_record_of())) mode else "replay"
+}
+
+#' The replay mode that is set: `arg` > gptr.replay > GPTR_REPLAY > settings > "auto"; "replay" is
+#' forced when R CMD check runs outside testthat (examples), unless `arg` is given (IC-45)
+#' @noRd
+replay_mode_set = function(arg = NULL) {
   if (!is.null(arg)) {
     mode = check_choice(arg, replay_modes(), "replay")
     return(mode)
@@ -1109,9 +1118,7 @@ replay_provider_id = function(model) {
 
 #' In replay `mode` (a call's `replay =` overrides the process mode, contract 3.1), refuses a
 #' request to a provider whose record is not `offline = TRUE` (a local server is not); never
-#' contacts a provider (07 sections 2.1 and 4). Outside a `.gptr/` workspace the answer caches
-#' live in this process only, so the refusal says so and how to keep them, as
-#' doc_replay_no_answer() does
+#' contacts a provider (07 sections 2.1 and 4)
 #' @noRd
 replay_guard = function(model, what = "model call", mode = replay_mode()) {
   check_string(what, "what")
@@ -1119,13 +1126,9 @@ replay_guard = function(model, what = "model call", mode = replay_mode()) {
   pid = replay_provider_id(model)
   rec = if (inherits(model, "gptr_provider")) model else provider_get(pid)
   if (isTRUE(rec[["offline"]])) return(invisible(TRUE))
-  gptr_abort(c(paste0("Replay mode: gptr may not make a ", what, " to ", pid,
-                      " because nothing is recorded for it."),
-               if (is.null(workspace_dir())) {
-                 paste0("Outside a .gptr/ workspace, recorded answers last only for the R ",
-                        "session that made them; gptr_init(\".\") keeps them for later sessions.")
-               },
-               "Unset GPTR_REPLAY or pass replay = \"auto\" to call the model."),
+  gptr_abort(paste0("Replay mode: nothing is recorded for this ", what, " to ", pid, ". ",
+                    if (is.null(doc_record_of())) "Unset GPTR_REPLAY or pass replay = \"auto\"" else
+                      "Run gptr_source() with replay = \"live\"", " to call the model."),
              "not_recorded", document = NA_character_, prompt = NA_character_)
 }
 
@@ -1168,7 +1171,8 @@ egress_state = function(p, safety = egress_safety()) {
     out$why = if (is.null(ep)) {
       "It names no HTTP endpoint that shows it runs on this machine."
     } else if (!isTRUE(ep[["loopback"]])) {
-      "Its endpoint is not a loopback address, so requests leave this machine."
+      paste0("Its endpoint ", out$origin, " is not a loopback address, so requests leave this ",
+             "machine.")
     } else if (egress_ollama(p) && !egress_local_only(safety)) {
       paste0("Ollama's local-only inference is turned off, so a request through this server ",
              "may reach a cloud model.")
@@ -1194,49 +1198,25 @@ egress_can_ask = function(safety = egress_safety()) {
 }
 
 #' The question shown before the first automatic context or System 1 input goes to a provider
-#' (gptr_confirm() adds how to answer); it names the effective endpoint when there is one, and the
-#' model `asker` of a sub-agent that model code starts. `context = "listing"`, a model listing, says
-#' that no prompt is sent and that the answer also covers prompts.
+#' (gptr_confirm() adds how to answer): what will go, to its label and effective endpoint. It names
+#' the model `asker` of a sub-agent that model code starts. `context` is "none" (no workspace
+#' listing), "listing" (a model listing, which sends no prompt) or "system1" (a System 1 provider).
 #' @noRd
-egress_question = function(id, origin = NULL, asker = NULL, context = NULL) {
-  to = if (is.null(origin)) id else paste0(id, " (", origin, ")")
-  lead = if (identical(context, "listing")) {
-    paste0("Listing models asks ", to, " for its model list; no prompt is sent. Allowing it ",
-           "also lets gptr send your prompts to ", id)
-  } else if (is.null(asker)) {
-    paste0("gptr sends your prompts to ", to)
-  } else {
-    paste0("The agent's code starts a sub-agent on ", asker, ", which sends its prompt to ", to)
-  }
-  if (identical(context, "none")) {
-    return(paste0(lead, ' with context = "none": prompts, tool results, a description of the ',
-                  "R environment and project instructions still go to this provider. ",
-                  "The workspace ",
-                  "listing, workspace changes and attached-object descriptions are omitted. Other ",
-                  "context settings can include these, and System 1 questions send their inputs. ",
-                  "Allow this for ", id, " from now on?"))
-  }
-  paste0(lead, " together with automatic context: the workspace listing (object names, classes ",
-         "and sizes), the objects you added, changed or removed and the R expressions you ran ",
-         "since the previous prompt (with the output of !code lines in peter()'s console), a ",
-         "description of the R environment, project instructions and descriptions of the objects ",
-         "you attach, and the inputs of System 1 questions (each vector element or data frame ",
-         "row). Allow this for ", id, " from now on?")
+egress_question = function(label, origin = NULL, asker = NULL, context = "auto") {
+  paste0(if (!is.null(asker)) paste0("The agent's code starts a sub-agent on ", asker, ". "),
+         if (context == "listing") "Listing models sends no prompt, but a yes also covers these. ",
+         switch(context, system1 = "The questions and inputs of System 1 calls",
+                none = paste0("Prompts, tool results, project instructions and R environment ",
+                              "facts, without the workspace listing (context = \"none\"),"),
+                "Prompts and session context (object names, code you ran, project instructions)"),
+         " will go to ", label, if (!is.null(origin)) paste0(" (", origin, ")"),
+         ". Allow this from now on?")
 }
 
-#' Records `egress.<id> = "ack"` in the user settings file by one read-modify-write under its
-#' short lock (IC-71); returns the file path, invisibly
+#' Records `egress.<id> = "ack"` in the user settings file (IC-71); returns its path, invisibly
 #' @noRd
 egress_record = function(id) {
-  path = settings_path("user", create = TRUE)
-  settings_file_update(path, function(cur) {
-    acks = cur[["egress"]]
-    if (!settings_is_object(acks)) acks = list()
-    acks[[id]] = "ack"
-    cur[["egress"]] = acks
-    cur
-  })
-  invisible(path)
+  settings_user_merge(list(egress = stats::setNames(list("ack"), id)))
 }
 
 #' `invisible(TRUE)` when automatic context may go to `provider_id` (acknowledged, offline or a
@@ -1259,27 +1239,21 @@ egress_check = function(provider_id, provider = provider_get(provider_id),
   if (isTRUE(st$exempt)) return(invisible(TRUE))
   acks = settings_get("egress")
   if (is.list(acks) && identical(acks[[pid]], "ack")) return(invisible(TRUE))
-  # gptr_config() merges top-level keys only, so the hint keeps the acknowledgements already given
-  how = paste0("gptr_config(egress = utils::modifyList(gptr_config()$egress, list(`", pid,
-               "` = \"ack\")), .scope = \"user\")")
+  label = provider[["label"]] %||% pid
+  how = paste0("gptr_setup(\"", pid, "\", ack = TRUE)")
   if (is.null(run_current())) asker = NULL
-  asked = egress_can_ask(safety)
-  if (asked && isTRUE(gptr_confirm(egress_question(pid, st$origin, asker, context)))) {
-    path = egress_record(pid)
-    gptr_inform(paste0("Recorded that automatic context may go to ", pid, " (", path, ")."),
-                "egress_ack")
-    return(invisible(TRUE))
-  }
-  where = if (is.null(st$origin)) "" else paste0(" at ", st$origin)
-  if (asked) {
-    gptr_abort(c(paste0("Not sent: sending session context to ", pid, where, " was declined."),
+  if (identical(provider[["type"]], "classifier")) context = "system1"
+  if (egress_can_ask(safety)) {
+    if (isTRUE(gptr_confirm(egress_question(label, st$origin, asker, context %||% "auto")))) {
+      egress_record(pid)
+      return(invisible(TRUE))
+    }
+    gptr_abort(c(paste0("Not sent: sending session context to ", label, " was declined."),
                  "Answer y when asked again to allow it, or choose another model."),
                "egress", provider = pid, how_to_ack = how, declined = TRUE)
   }
-  gptr_abort(c(paste0("gptr has not been told that it may send session context to ", pid, where,
-                      "."),
-               st$why,
-               paste0("Acknowledge it once with ", how, ".")),
+  first = if (is.null(provider_get(pid))) "Register it with gptr_register(), then run " else "Run "
+  gptr_abort(c(paste0(label, " may not receive session context yet. ", first, how, "."), st$why),
              "egress", provider = pid, how_to_ack = how)
 }
 
@@ -1310,8 +1284,8 @@ settings_ident = function(expr, key, envir) {
 settings_config_key = function(key, scope) {
   top = strsplit(key, ".", fixed = TRUE)[[1L]][1L]
   if (!identical(top, key) && settings_protected(top)) {
-    gptr_abort(paste0("`", key, "` is part of the protected setting `", top, "`, which is set ",
-                      "as a whole object: gptr_config(", top, " = list(...), .scope = \"user\")."),
+    gptr_abort(paste0("`", key, "` is part of `", top, "`, which is set whole: gptr_config(", top,
+                      " = list(...), .scope = \"user\")."),
                "invalid_argument", arg = key, expected = paste0("the whole `", top, "` object"))
   }
   spec = settings_spec(key)
@@ -1418,57 +1392,43 @@ settings_model_warn = function(patch, scope) {
 
 #' Show or change gptr's settings
 #'
-#' With no arguments, returns the effective settings with the layer each value came from:
-#' package defaults < user `settings.json` < project `.gptr/settings.json` (an untrusted project
-#' only tightens `mode`, `context`, `record`, permission rules and local-only inference; a trusted
-#' one also sets `mode`, while `context` and `record` still only tighten) < the user-level project
-#' file < `options(gptr.*)` < this R session. With named arguments, sets those keys in one scope.
+#' Without arguments, returns the settings in effect. With named arguments, sets them in one scope.
+#' [gptr_setup()] sets up providers and the default model.
 #'
-#' `model`, `small_model`, `system1`, `mode` and `preset` take bare names (`mode = plan`); `NULL`
-#' removes a key from the scope. Unset, `model` and `system1` come from the catalog's reviewed
-#' defaults of the first ready route: Anthropic, OpenAI, Google, then a detected command-line
-#' tool (System 1: TypeSafe, else an installed local classifier); `small_model` is that route's
-#' small default, else `model`. `model = openai`, a provider with a reviewed default named alone,
-#' means that default; any `provider/id` is accepted ([gptr_models()]).
+#' This R session wins over `options(gptr.*)`, then the project, your user settings and the package
+#' defaults. `attr(gptr_config(), "sources")` shows where each value came from. The files are
+#' `settings.json` in the project's `.gptr/` folder and in `tools::R_user_dir("gptr", "config")`. A
+#' project you have not trusted can only make settings stricter, and no project can loosen `context`
+#' or `record`.
 #'
-#' `egress` (the providers you allow automatic context to go to) is accepted only at user scope.
-#' `mode = yolo` and turning off local-only Ollama inference
-#' (`providers = list(ollama = list(local_only = FALSE))`) are accepted only at user or session
-#' scope; a project can only keep local-only inference on. A change called from model code
-#' during a run needs an allowing permission decision (a person's, in every mode but `yolo`; see
-#' [gptr_security]); otherwise it signals `gptr_error_permission`.
+#' `model`, `small_model`, `system1`, `mode` and `preset` take bare names, as in `mode = plan`.
+#' `NULL` removes a setting. `providers` changes only the providers it names, and
+#' `list(vllm = NULL)` removes one. Any other list replaces the whole list in that scope, and fields
+#' you leave out come from the scopes below it. Unset, `small_model` is a smaller model of the
+#' default provider. Relative paths in `plugins` and `skills` start at the project root.
 #'
-#' The `"session"` scope means this R process, not one conversation. User settings live at
-#' `tools::R_user_dir("gptr", "config")/settings.json`; project settings live in `.gptr/`.
-#' A no-argument call always reads effective values, even when `.scope` is supplied. Inspect
-#' `attr(gptr_config(), "sources")` to see their origins. Named lists merge with lower layers;
-#' protected objects such as `providers` must be set as a whole named list. A `plugins` entry
-#' starting with `./` or `../`, like a relative `skills.paths` entry, is found from the project
-#' root, not from R's working directory.
+#' `egress`, the providers you allow data to go to, can be set only at user scope. `mode = yolo` and
+#' `providers = list(ollama = list(local_only = FALSE))`, which allows Ollama's cloud models, can be
+#' set only at user or session scope. When model code changes a setting, a person must approve it,
+#' except in `yolo` (see [gptr_security]).
 #'
-#' @section Choosing controls:
-#' Use settings for defaults such as `model`, `mode`, `context`, `budget`, `record`, `replay`, the
-#' `undo` limits ([gptr_rewind()]), `compact_calls` (`TRUE`: one console row per tool call, the
-#' `/calls` command of [peter()] showing calls in full) and registered extension selections. Use
-#' [gptr_options] for transport timeouts, output caps, file checkpoint retention and concurrency.
-#' Arguments to [peter()] choose values for one call, within inherited safety restrictions.
-#' `vignette("configuration", package = "gptr")` groups all core settings and options and explains
-#' trust and scope.
+#' `vignette("configuration", package = "gptr")` lists the settings. Timeouts, output limits and
+#' similar values are R options, listed in [gptr_options].
 #'
-#' @param ... Named settings, e.g. `mode = manual`, `model = sonnet`, `budget = list(cost = 2)`.
-#' @param .scope `NULL` (the project when a `.gptr/` workspace exists, else this session), or
-#'   `"session"`, `"project"` or `"user"`.
+#' @param ... Named settings, e.g. `mode = manual`, `budget = list(cost = 2)`.
+#' @param .scope `NULL` (the project when it has a `.gptr/` folder and you trust it, else this R
+#'   session), or `"session"`, `"project"` or `"user"`.
 #' @return Without arguments, a `gptr_config` list. Otherwise the previous values in that scope,
-#'   invisibly (a named list; `NULL` where the key was unset).
+#'   invisibly (a named list; `NULL` where the setting was unset).
 #' @examples
 #' old = gptr_config(mode = plan, .scope = "session")
 #' gptr_config()$mode
 #' gptr_config(mode = old$mode, .scope = "session")
-#' @seealso [gptr_init()], [gptr_trust()], [gptr_permissions()] and [gptr_options].
+#' @seealso [gptr_setup()], [gptr_init()], [gptr_trust()], [gptr_permissions()] and [gptr_options].
 #' @export
 gptr_config = function(..., .scope = NULL) {
   scope = if (is.null(.scope)) {
-    if (is.null(workspace_dir())) "session" else "project"
+    if (!is.null(workspace_dir()) && trust_get(project_root())) "project" else "session"
   } else {
     gateway_choice(.scope, c("session", "project", "user"), ".scope")
   }
@@ -1508,6 +1468,9 @@ gptr_config = function(..., .scope = NULL) {
     if (!is.null(cur[[keys[i]]])) prev[keys[i]] = list(cur[[keys[i]]])
     i = i + 1L
   }
+  # NULL for a provider that is new in the scope, so the previous value removes it again
+  new = setdiff(names(patch$providers), names(prev$providers))
+  if (!is.null(prev$providers)) prev$providers[new] = list(NULL)
   settings_write(scope, patch)
   # 04 10.1: a filter path (P02 refuses per IC-53); files go through gateway_filters_sync()
   if ("filters" %in% keys) {
@@ -1588,39 +1551,70 @@ init_settings = function(root, dest) {
   })
 }
 
-#' Offers `^\.gptr$` for .Rbuildignore in a package source; never writes it silently (13 2.3)
+#' Does a package source at `root` lack the `.Rbuildignore` line that keeps `.gptr/` out of its
+#' build?
 #' @noRd
-init_rbuildignore = function(dir) {
-  desc = file.path(dir, "DESCRIPTION")
-  if (!file.exists(desc)) return(invisible(FALSE))
-  if (!any(grepl("^Package:", readLines(desc, warn = FALSE, encoding = "UTF-8")))) {
-    return(invisible(FALSE))
+workspace_in_build = function(root) {
+  lines = function(name) {
+    f = file.path(root, name)
+    if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8")
   }
-  rb = file.path(dir, ".Rbuildignore")
-  lines = if (file.exists(rb)) readLines(rb, warn = FALSE, encoding = "UTF-8") else character()
-  line = "^\\.gptr$"
-  if (line %in% trimws(lines)) return(invisible(FALSE))
-  ask = paste0("Add ", line, " to .Rbuildignore?")
-  if (gptr_can_prompt() && isTRUE(gptr_confirm(ask))) {
-    write_atomic(rb, c(lines, line))
-    return(invisible(TRUE))
-  }
-  gptr_inform(paste0("This is a package source: add the line ", line, " to ", rb,
-                     " so that R CMD build skips the workspace."), "notice")
-  invisible(FALSE)
+  any(startsWith(as.character(lines("DESCRIPTION")), "Package:")) &&
+    !"^\\.gptr$" %in% trimws(lines(".Rbuildignore"))
 }
 
-#' Create the project workspace `.gptr/`
+#' Creates `.gptr/` in `root`, with its `.gitignore` and a package source's `.Rbuildignore` line
+#' @return The normalised path of `.gptr/`.
+#' @noRd
+workspace_create = function(root, gitignore = TRUE) {
+  ws = file.path(root, ".gptr")
+  if (file.exists(ws) && !dir.exists(ws)) {
+    gptr_abort(paste0(ws, " exists and is not a directory."), "workspace", path = ws)
+  }
+  if (!dir.exists(ws) && !dir.create(ws, showWarnings = FALSE)) {
+    gptr_abort(paste0("Could not create ", ws, "."), "workspace", path = ws)
+  }
+  if (gitignore) template_copy("gitignore", file.path(ws, ".gitignore"))
+  if (workspace_in_build(root)) {
+    rb = file.path(root, ".Rbuildignore")
+    write_atomic(rb, c(if (file.exists(rb)) readLines(rb, warn = FALSE, encoding = "UTF-8"),
+                       "^\\.gptr$"))
+    gptr_inform("Added ^\\.gptr$ to .Rbuildignore, so R CMD build skips .gptr/.", "notice")
+  }
+  path_norm(ws)
+}
+
+#' Asks once per project whether its sessions are kept in `.gptr/`, before the first run (D-451):
+#' never without a person, in the home folder, at a file system root or in tempdir(); a no is
+#' remembered in the user-level project file
+#' @noRd
+workspace_ask = function() {
+  root = project_root()
+  if (!gptr_can_prompt() || !is.null(workspace_dir()) || identical(dirname(root), root) ||
+      identical(path_key(root), path_key(user_home())) || path_inside(root, tempdir()) ||
+      isFALSE(settings_read("user_project")$workspace)) return(invisible(NULL))
+  question = paste0("Keep this project's sessions (prompts, code, output) in .gptr/",
+                    if (workspace_in_build(root)) " and add it to .Rbuildignore", "?")
+  if (gptr_confirm(question, default = TRUE)) {
+    workspace_create(root)
+  } else {
+    settings_write("user_project", list(workspace = FALSE))
+  }
+  invisible(NULL)
+}
+
+#' Create the project's `.gptr/` folder
 #'
-#' Creates `.gptr/` with `settings.json`, `skills/`, `agents/`, `prompts/`, and (by default) the
-#' project-instructions file `vignette.Rmd` and `.gitignore`. Existing files are never
-#' overwritten, so calling it again is safe. There is no default path: without `path` gptr asks
-#' whether to create `.gptr/` in the project when you can answer, and signals an error otherwise.
-#' Creating the workspace is consent to write there; it is not trust: gptr then asks separately
-#' whether to trust the project, unless it is trusted already (see [gptr_trust()]). In a package
-#' source it offers the `^\.gptr$` line for `.Rbuildignore` and never writes it silently.
+#' Creates `.gptr/` with `settings.json`, `skills/`, `agents/`, `prompts/`, the project-instructions
+#' file `vignette.Rmd` and `.gitignore`. Existing files are never overwritten. A package source
+#' also gets the line `^\.gptr$` in `.Rbuildignore`. gptr then asks whether to trust the project
+#' (see [gptr_trust()]).
 #'
-#' @param path The project directory (it must exist).
+#' You rarely need it to keep sessions: before the first run in a project, [peter()] asks whether to
+#' keep them in `.gptr/`, and creates the folder with its `.gitignore` when you agree.
+#'
+#' @param path The project directory (it must exist). Without it, gptr asks whether to use the
+#'   current project, and signals an error when nobody can answer.
 #' @param instructions Write `vignette.Rmd` from the template when it is absent.
 #' @param gitignore Write `.gptr/.gitignore` from the template when it is absent.
 #' @return The absolute path of `.gptr/`, invisibly (`NULL` when you declined).
@@ -1638,8 +1632,7 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
   if (missing(path)) {
     root = project_root()
     if (!gptr_can_prompt()) {
-      gptr_abort(c("gptr_init() needs `path` when nobody can answer a question.",
-                   "gptr only writes to directories that you name: gptr_init(\"<project dir>\")."),
+      gptr_abort("gptr_init() needs `path` here: gptr_init(\"<project dir>\").",
                  "noninteractive", what = "gptr_init", questions = character())
     }
     if (!isTRUE(gptr_confirm(paste0("Create .gptr/ in ", root, "?")))) {
@@ -1654,20 +1647,12 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
                arg = "path", expected = "an existing directory")
   }
   proj = path_norm(proj)
-  ws = file.path(proj, ".gptr")
-  if (file.exists(ws) && !dir.exists(ws)) {
-    gptr_abort(paste0(ws, " exists and is not a directory."), "workspace", path = ws)
-  }
-  if (!dir.exists(ws) && !dir.create(ws, showWarnings = FALSE)) {
-    gptr_abort(paste0("Could not create ", ws, "."), "workspace", path = ws)
-  }
+  ws = workspace_create(proj, gitignore)
   for (sub in c("skills", "agents", "prompts")) {
     dir.create(file.path(ws, sub), showWarnings = FALSE)
   }
   init_settings(proj, file.path(ws, "settings.json"))
   if (instructions) template_copy("vignette.Rmd", file.path(ws, "vignette.Rmd"))
-  if (gitignore) template_copy("gitignore", file.path(ws, ".gitignore"))
-  init_rbuildignore(proj)
   # `proj` itself: project_root() may return an IC-63 override, not the directory initialised
   held = trust_holds(proj)
   if (gptr_can_prompt() && !held$record && !held$live) {
@@ -1675,370 +1660,155 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
                                         "templates, agent files, extensions and MCP servers)?")))
     trust_store(proj, answer)
   }
-  invisible(path_norm(ws))
+  invisible(ws)
 }
 
 #' Security considerations
 #'
-#' gptr runs language model agents in your current R session. An agent reads files, writes
-#' files, evaluates R code written by the model in the environment you give it and starts
-#' processes on your behalf. This page describes what gptr does to keep those actions under your
-#' control and where its protections end. [gptr_egress] describes what is sent to model providers.
-#'
-#' @section Everything happens because you asked:
-#' When the package is loaded, it only stops the child processes that an earlier gptr session
-#' left running after it was killed or crashed, and removes their records in
-#' `tools::R_user_dir("gptr", "cache")`. A model is contacted only when you call [peter()] (or a
-#' function that you give a prompt), and model-written code is evaluated only in the
-#' environment you pass as `envir` (by default the frame that called [peter()]); gptr never
-#' assigns into the global environment by itself. Files are written only into paths you pass to
-#' a gptr function (for example `to` in [gptr_export()] or `paths` in [gptr_scrub()] with
-#' `dry_run = FALSE`), inside the project's `.gptr/` directory once it exists (see
-#' [gptr_init()]), inside `tools::R_user_dir("gptr")`, inside the session temporary directory,
-#' into files you bound with [gptr_doc()] or confirmed, and by tool calls that the permission
-#' mode allowed.
+#' gptr evaluates model-written R code in your own R session, with your files and your
+#' permissions. A permission gate asks before the riskiest actions. The gate is advisory. It is
+#' not a security boundary and gptr is not a sandbox, so run untrusted prompts or projects in a
+#' disposable container or virtual machine. [gptr_egress] covers what is sent to model providers.
 #'
 #' @section Permission modes:
-#' Every tool call passes a permission gate. The default mode is `auto`: the agent runs R code and
-#' changes files and objects without asking, and gptr asks only for level-4 actions (for example
-#' deleting the project directory or a file outside the project, where a system temporary
-#' directory such as `/tmp` counts as outside, moving R's working directory out of the project, or
-#' changing gptr's own configuration) and for reads of registered secrets. The static classifier
-#' that sets these levels is advisory, not a security boundary (see below). In `manual`, actions
-#' that the classifier labels read-only run without asking; every other action it recognizes,
-#' including a change to a file or an object, asks first with a one-line prompt. `edits` also
-#' allows file edits inside the project and still asks before R code that is not known to be
-#' read-only. Choose another default with `gptr_config(mode = "manual", .scope = "user")`, one
-#' call's mode with `peter(mode = )`, and switch in the console with `/mode`. `yolo`, which only
-#' you can select (a project setting or model code in another mode
-#' cannot), also runs gptr's own configuration functions, writes to R startup files such as
-#' `~/.Rprofile` (which can change gptr's options in the next R process) and secret reads without
-#' asking, and still asks before deleting protected files, files outside the project or the
-#' project itself, moving the working directory out of the project, `rm(list = ls())`,
-#' `options(gptr.*)` and sending a secret over the network (see Secrets below); `plan` changes
-#' nothing, though a call it reads as read-only can still use the network or start a process:
-#' `gptr_models(refresh = TRUE)` downloads the model catalog or, with `provider =`, asks that
-#' provider for its models with its credential (starting the `claude` or `codex` tool for those),
-#' and `gptr_providers()` with
-#' `check = TRUE` or `check_login = TRUE` contacts the providers or starts the `claude` and
-#' `codex` status commands. In every mode
-#' `r` code that calls `q()`, `readline()` or another function that would end, pause or hang your R
-#' session is refused without a question. In `auto` and `yolo` mode a `system()`, `system2()`,
-#' `pipe()`, `processx::run()` or `data.table::fread(cmd =)` call (on Windows also `shell()` or
-#' `shell.exec()`) whose command the code computes is refused (see below). When nobody can answer a
-#' question (Rscript, knitr, a scheduled job) the run stops with status `blocked` and a
-#' `gptr_error_permission` condition that says how to allow the action, unless you set
-#' `options(gptr.noninteractive_ask = "deny")`. Model code cannot switch the gate
-#' off or loosen it during a run: the safety options are copied when the run starts. Only the option
-#' `gptr.unsafe_no_permissions`, set by you outside a run, removes the gate, and it is meant for
-#' disposable sandboxes.
 #'
-#' Changing gptr's own configuration includes model code that sets or unsets an environment
-#' variable gptr reads as configuration: a key or base-URL variable of a provider gptr has
-#' registered (such as `AWS_REGION`, which places Bedrock's endpoint), a variable gptr keeps for
-#' the `claude` or `codex` command-line tool (its login, its folder or the path of Git Bash, such
-#' as `CODEX_HOME`), or one that moves its configuration folder or your home directory, such as
-#' `HOME`; [gptr_options] lists them. The
-#' classifier reads such a change in `Sys.setenv()`, `Sys.unsetenv()`, `withr::local_envvar()` and
-#' `withr::with_envvar()`, where a name it cannot read counts as one (also one built with `paste0()`
-#' or another helper of base R whose bare name the code binds with `=`, `<-` or `<<-`, as a
-#' function's argument or as a `for` variable, or that your session holds as other than base
-#' R's, and the names passed to a setter handed to `lapply()`, `Map()`, `do.call()` or another
-#' function the classifier knows calls it, such as `sapply()` or `purrr::map()`;
-#' `do.call()` of a `list()` or `c()` written out and `rlang::exec()` are read as the call they
-#' make, so `do.call(Sys.setenv, list(TZ = "UTC"))` is `Sys.setenv(TZ = "UTC")`), in
-#' `readRenviron()` and `dotenv::load_dot_env()`, and in an
-#' `os.environ` write in the code of `peter$py()` or `peter$knit("python", code)` that names one in
-#' a string or an upper-case word, or whose name (a subscript, or the first argument of
-#' `putenv()`, `unsetenv()` or `pop()`) is not a plain string literal. It does not read code in a
-#' file R runs (`source()`, `sys.source()`, `eval(parse(file = ))`); `Sys.setenv()`,
-#' `Sys.unsetenv()`, `withr::local_envvar()` or `withr::with_envvar()` reached by a computed name,
-#' through a list or an environment, or handed to a function the classifier does not know calls it
-#' (`get("Sys.unsetenv")`, `baseenv()$Sys.setenv`, `asNamespace("withr")$local_envvar`,
-#' `with(list(f = withr::with_envvar), ...)`, `assign("f", Sys.unsetenv)`,
-#' `identity(withr::local_envvar)`); a name built with a helper the code binds otherwise (with
-#' `assign()`, `delayedAssign()`, `makeActiveBinding()`, `list2env()` or `attach()`, in a list
-#' given to `with()` or `within()`, or into an environment, `e$paste0 = f` or
-#' `.GlobalEnv[["paste0"]] = f`), which is read as base R's helper builds it; a Python write that
-#' reaches `os.environ` by another name (`e = os.environ`, `getattr(os, "environ")`) or through
-#' `ctypes`, or that passes `os.environ.update()` a mapping the code computes, a mapping whose names
-#' are not plain string literals (`{'\x48OME': d}`, `{'H' 'OME': d}`) or keyword names not all in
-#' upper case (on Windows `os.environ.update(home = d)` sets `HOME`); or Python run through
-#' 'reticulate': such code is level 3 or lower, which `auto` runs without asking.
+#' | Mode | Runs without asking |
+#' |---|---|
+#' | `plan` | reads; changes to your objects and files are refused |
+#' | `manual` | reads inside the project |
+#' | `edits` | as `manual`, and edits of project files (R code that writes a file still asks) |
+#' | `auto` (default) | everything except critical actions and reads of registered secrets |
+#' | `yolo` | as `auto`, and reads of secrets and changes to gptr's own configuration |
 #'
-#' @section What the gate cannot do:
-#' The risk levels come from a static classifier ([gptr_risk()]). It is advisory and it is not a
-#' security boundary: R code can compute function names, call compiled code or load packages
-#' whose effects the classifier cannot see, and R has no sandbox for code that runs inside your
-#' session. The classifier reads code as written and does not run it, so code that builds a call,
-#' a name, a path or a command at run time, or reaches a function by another name, is read only
-#' as far as the classifier can see. Each form this page names as not read is of that kind, or is
-#' code in a file or a package, code another interpreter runs, or a call or argument the
-#' classifier has no rule for. A function it has no row for, such as `gptr_step()` or
-#' `gptr_wait()`, reads level 1, which `manual` asks about and `auto` runs (`gptr_export()` called
-#' from model code is refused when it runs). The code in the braces of a 'glue' or 'cli' template
-#' (`glue::glue("{unlink(d)}")`, `stringr::str_glue()`, `cli::cli_text()`) runs when the text is
-#' formatted and is not read. Deny and ask `sh:` rules see a command computed at run time only in
-#' a `peter$sh()` or `peter$bg()` call, which checks the command when it runs. So in `auto` and
-#' `yolo` mode a `system()`, `system2()`, `shell()`, `shell.exec()`, `pipe()`, `processx::run()`
-#' or `data.table::fread(cmd =)` call whose command (for `system2()` also its arguments and `env`)
-#' is not a string the classifier can read, such as
-#' `cmd = paste("rm", "-rf", "build"); system(cmd)`, is refused, and the model is told to run the
-#' command with `peter$sh()`; `manual` and `edits` ask. An allow rule such as `r(fn:system)` lets
-#' such calls run, unchecked by `sh:` rules. Neither the rules nor the refusal read what a shell
-#' reads when it runs: its standard input (`system("sh", input = cmd)`,
-#' `peter$sh("sh", input = cmd)`), variables it expands (`sh -c "$X"`, `eval $X`) or a script file.
-#' The refusal covers only calls the classifier resolves to these functions: a function reached by
-#' a computed name or through a list or an environment (`get("system")(cmd)`,
-#' `baseenv()$system(cmd)`) or handed to a function of your own (`g(system)`), `eval(parse())`, a
-#' sourced file, package code and other command runners such as `processx::process$new()` or
-#' `sys::exec_wait()` still run a computed command unchecked. A literal command is read when it is
-#' given to `system()`, `system2()`, `peter$sh()`, `processx::run()` (also as `callr::run()`),
-#' `sys::exec_wait()`, `sys::exec_internal()` or `sys::exec_background()`, not when it is given to
-#' `processx::process$new()`, which is level 3. A command line in a quoted string is read as one
-#' the code runs, so `system("echo 'rm -rf /'")` reads level 4, as `system("ssh host 'rm -rf ~'")`
-#' does.
+#' A call that `plan` reads as harmless can still use the network or start a process:
+#' `gptr_models(provider = "openai", refresh = TRUE)` sends OpenAI your key.
 #'
-#' Paths are placed in the project: a relative path in R code is read in the project directory, and
-#' a command in the directory it runs in (after a `cd` or `env -C`, or the `wd` of `peter$sh()` or
-#' `processx::run()`), the code a shell or Python runs there (`sh -c`, `cmd /c`, `pwsh -Command`,
-#' `python3 -c`) included; running a command in a directory outside the project reads that
-#' directory, so `manual` asks. `setwd()`, `withr::local_dir()`, `withr::with_dir()` and
-#' `xfun::in_dir()` to a directory outside the project and R's session temporary directory (which
-#' `tempdir()`, `tempfile()`, `withr::local_tempdir()` and `withr::local_tempfile()` name), and
-#' `setwd()` and `withr::local_dir()` to one the code computes (such as `here::here(d)`;
-#' `here::here()` of literal parts is read in the project), are level 4, because a relative path
-#' would then name a file outside the project, and so are `file.symlink()`, `file.link()`,
-#' `Sys.junction()` and `fs::link_create()` of a path outside the project, as `ln` of one is;
-#' `chdir()` in the code of `peter$py()` or
-#' `peter$knit("python", code)` (`os.chdir()`, `os.fchdir()`, `contextlib.chdir()`), which moves
-#' R's working directory too, is read as `setwd()` is. After the code has moved R, a relative
-#' directory given to these functions is read in the directory R is in, so
-#' `setwd("data"); ...; setwd("..")` returns to the project, as do `os.chdir("data")` and
-#' `os.chdir("..")` in Python when each is a statement of its own on a line with no indentation, no
-#' `:` and no bracket left open, in code with no triple-quoted string (after any other `chdir()` a
-#' relative directory is read both in the directory R was in and in the one that `chdir()` names);
-#' before any move it is read in the project. Python comments are not read as code, except in
-#' code with a triple-quoted string, which is read with its comments. Python's restore idiom
-#' `cwd = os.getcwd(); os.chdir("data"); os.chdir(cwd)` returns to a directory the code computes,
-#' so it asks even in `auto` and `yolo`.
-#' `getwd()` and the directory `setwd()` returns are read
-#' as the one the code has moved R to, starting from R's working directory when the classifier reads
-#' the code. A function body and the code of `local()` are read as code of their own: the names they
-#' assign are followed (a name assigned with `<<-` or `assign()` counts, outside them, as one the
-#' code computes), a function's other names count as ones the code computes, and R starts where
-#' the code started or has moved it to. So `owd = setwd("data"); ...; setwd(owd)` stays in the
-#' project at the top level of the code, in a function (with `on.exit(setwd(owd))`), in `local()`
-#' and in `tryCatch(finally = setwd(owd))`. A directory the code computes that R moves back from
-#' is level 3: that of `withr::with_dir()` or `xfun::in_dir()`, and one saved with a plain
-#' `owd = setwd()` or `owd = getwd()` in a branch or a loop (`if (p) owd = setwd("data")`), but only
-#' for `setwd(owd)` in the scope that saved it and only when the code binds that name no other way
-#' anywhere (to another value, as a loop variable or a function's argument, with `<<-`,
-#' `assign()` or `list2env()`, or by an assignment in `eval()` or `with()`); otherwise
-#' `setwd(owd)` to a directory the code computes stays level 4. A relative directory after
-#' `withr::with_dir()` or `xfun::in_dir()` counts as one the code computes. A drive-relative path
-#' such as `D:data` counts as outside on every OS.
-#' The classifier does not follow the working directory changed in other ways (such as
-#' `usethis::local_project()`, `get("setwd")`, the `wd` of `callr::r()`, or `env` given `-C` among
-#' other short options, `env -iC DIR`, or as an abbreviated `--chdir`, `env --chd=DIR`), nor read
-#' the code another interpreter runs (`Rscript -e`, `perl -e`, `node -e`, `pwsh -CommandWithArgs` or
-#' `-cwa`), a path the shell computes (`rm "$f"` in a loop, `xargs rm`) or code handed to `sh -c` or
-#' `bash -c` as one word whose spaces are escaped with a backslash or written `$IFS`
-#' (`sh -c rm\ -f\ file`): such a command is level 3, which `auto` and `yolo` run without a question
-#' whatever it deletes. The `wd` of `processx::run()` is read when the call, or a name the code
-#' assigns, holds it as a string; a `wd` the code computes is read as the project directory. A
-#' delete function handed to `lapply()`, `Map()` or `purrr::walk()` reads its paths as ones the
-#' code computes, level 3, so `auto` runs `lapply("~/notes", unlink)` without a question.
+#' Critical actions include deleting the project, protected files (`.git`, `.env`, keys) or files
+#' outside the project, `rm(list = ls())`, moving the working directory out of the project, and
+#' changing gptr's own configuration: its settings, rules, hooks, other sessions, or an environment
+#' variable it reads. `yolo` still asks before `options(gptr.*)`. Writing into a folder (`unzip()`,
+#' `file.copy()`) has the level of the files written there.
 #'
-#' In `auto`, the default, and in `yolo` a model can delete or overwrite files and objects without
-#' asking. Use them in projects you can restore (version control, backups, [gptr_rewind()] for
-#' recent turns), choose `manual` elsewhere, and run untrusted prompts or untrusted projects in a
-#' disposable container or virtual machine.
+#' In every mode, code that would end or pause R (`q()`, `readline()`) is refused, and sending a
+#' registered secret over the network asks, where the gate can see it. In `auto` and `yolo`, a
+#' command that the code computes for `system()` or a similar function is refused unless an `fn:`
+#' rule allows it (see [gptr_permissions()]).
 #'
-#' @section Sub-agents, workers and child processes:
-#' Inline sub-agents run in your session and see its objects. The worker backend runs a
-#' sub-agent in a separate R process that starts from gptr's reduced child environment (it does
-#' not read your `~/.Renviron`), but that process runs under your user account with your file
-#' permissions: the worker backend is not an isolation boundary. Its permission requests are
-#' sent to your session and classified again there. Your session reads a worker's result file
-#' with `readRDS()`: on R before 4.4 a crafted result file can run code in your session, and the
-#' objects a worker returns are R objects by design. [gptr_coach()] runs every run and every coach
-#' as an unattended session in its own R process under your account, which is not a sandbox
-#' either; a fence keeps a coaching run's writes in its own folder as far as the classifier sees
-#' them, and Codex's own shell is off in coaching sessions. Elsewhere, on the `codex` route Codex's
-#' own shell runs commands in every mode without passing gptr's gate, rules or secret guard: in
-#' `plan`, `manual` and `edits` its sandbox is read-only, so it can still read any file your
-#' account can read, and in `auto` and `yolo` it also changes and deletes files inside the project
-#' within its sandbox.
-#' MCP servers, the `claude` and `codex` command-line tools, shell
-#' commands started with `peter$sh()` and Shiny artifacts are ordinary processes of your account
-#' as well; artifacts start without any registered secret and listen
-#' on the loopback interface, and each launch gets an access token in its address (on Windows
-#' only when 'openssl' is installed; otherwise gptr says that the artifact has no token).
+#' In `auto` and `yolo` a model can overwrite or delete your objects and project files, and write
+#' files outside the project. Use them where you can restore your work (version control, backups,
+#' [gptr_rewind()]) and `manual` elsewhere.
+#'
+#' Set the mode with `gptr_config(mode = "manual", .scope = "user")`, `peter(mode = )` or `/mode`.
+#' Only you can choose `yolo`, and model code cannot loosen the gate during a run. Where nobody
+#' can answer (Rscript, knitr), a question stops the run with a `gptr_error_permission` condition;
+#' with `options(gptr.noninteractive_ask = "deny")` the model is told no instead.
+#' `options(gptr.unsafe_no_permissions = TRUE)`, set outside a run, removes the gate. Use it only in
+#' a disposable sandbox.
+#'
+#' @section What the gate cannot see:
+#' Risk levels come from [gptr_risk()], which reads code as written and does not run it. It cannot
+#' see what a computed name, path or command will be, or what a sourced file, a package or another
+#' interpreter does. Most such code is rated below critical, so `auto` runs it:
+#' `lapply("~/notes", unlink)` deletes without a question.
+#'
+#' @section Other processes:
+#' Workers, coaching runs, MCP servers, shell commands, Shiny artifacts and the `claude` and
+#' `codex` tools run as ordinary processes of your account, with your file permissions. The worker
+#' backend is not an isolation boundary, and on R before 4.4 a crafted worker result file can run
+#' code in your session. Codex's own shell does not pass gptr's gate: it can read any file you can
+#' and, in `auto` and `yolo`, change files in the project.
 #'
 #' @section Untrusted content:
-#' Model replies, tool results, file contents, MCP results and project instruction files
-#' (`AGENTS.md`, `CLAUDE.md`, `.gptr/vignette.Rmd`) are treated as data. Text from these sources
-#' is never used as a formatting template, so braces in a reply cannot run R code. A project you
-#' cloned is untrusted until you trust it with `gptr_trust(trust = TRUE)` (see [gptr_trust()]),
-#' or answer yes when [gptr_init()] asks: until then its settings can only tighten
-#' permissions, its extensions, plugins and MCP servers do not run, and its instruction files
-#' are shown to the model as information rather than commands. When trusted files change after a
-#' pull, gptr asks again.
+#' Replies, tool results and file contents are treated as data. Until you trust a project with
+#' [gptr_trust()], its settings can only tighten permissions, its extensions, plugins and MCP
+#' servers do not run, and its instruction files (listed in [gptr_egress]) are shown to the model
+#' as information. gptr asks again when trusted files change.
 #'
 #' @section Secrets:
-#' Keys are held in a private vault and appear in sessions, logs, errors and permission questions
-#' only as markers such as `[secret:ANTHROPIC_API_KEY]`. Values are redacted before anything is
-#' written or sent: the session files, documents, caches, spill files, wire logs and the output of
-#' child processes.
-#' Their URL-encoded, JSON-escaped and base64 forms are redacted too; a copy the code changes in
-#' another way, such as reversed or cut, is no longer recognized and is not redacted. The console
-#' shows what model code prints with registered secrets redacted where it indents that output under
-#' the call, and so are the warnings it shows; where it does not indent it (a console that cannot
-#' redraw a line, or `gptr.verbose` below 2), R prints the output itself, a registered secret
-#' included, on your screen only.
-#' gptr never reads the credential files of other tools. Reading a registered secret from model
-#' code asks even in `auto` mode: `Sys.getenv()` of its name in any letter case, or of a variable
-#' the code only ever sets to strings one of which is its name; `$NAME` or `${NAME}` in a command
-#' line (`system()`, `processx::run()`, `peter$sh()` and the others above) and `os.environ` or
-#' `getenv()` in Python; an environment dump (`Sys.getenv()`, `ps::ps_environ()`); and a read of a
-#' `.env` or `.Renviron` file (`.env`, `.env.local` or `name.env`), of a file named `auth.json`
-#' (gptr's credential store), of a discovery record of [gptr_mcp_serve()]
-#' (`mcp-serve/serve-<pid>.json`) or of a file [gptr_env()] loaded, by a function that reads its
-#' text such as `readLines()`, or in a command line or Python. So does handing one to a child
-#' process through the `env` of `peter$sh()` or `peter$script()`, by its name or in a value, unless
-#' the same code reads that secret by name: the question for that read, or an `r(secret:NAME)` rule
-#' allowing it, covers the hand-over too. A name the code computes when it runs (with `paste0()`,
-#' through `get()` or `do.call()`, as a function's argument, or in a variable it sets otherwise or
-#' only to strings naming no secret) is read at level 3, which `auto` runs without asking. Such a
-#' file read through `lapply()` or another function that calls the reader
-#' (`lapply(".env", readLines)`), or read from a copy (`file.copy(".env", "k.txt")`, then
-#' `readLines("k.txt")`), is not read as a secret read either. Sending
-#' a secret over the network asks in every mode, `yolo` included: code that reads a secret, here
-#' or in an earlier call, or hands one to a child through `env`, and calls an R network function
-#' such as `download.file()` or `httr2::req_perform()`, or holds a string naming a network program
-#' such as `curl`, `wget` or `ssh` and starts a process with `system()`, `system2()`,
-#' `processx::run()`, `peter$sh()`, `peter$bg()` or `peter$script()`; a program name the code
-#' builds from pieces is not read. A key registered after it already appeared in a file (for
-#' example pasted into a prompt) can be removed from the files with [gptr_scrub()]; run
-#' `gptr_scrub(error = TRUE)` before committing to fail when any registered secret remains.
+#' Sessions, logs, documents, errors and everything sent to a model show a marker such as
+#' `[secret:ANTHROPIC_API_KEY]` in place of a registered key, also of its URL-encoded, JSON-escaped
+#' and base64 forms. A copy changed in another way is not recognized.
 #'
-#' @section Data at rest and protected health information (PHI):
-#' gptr keeps what it needs to resume and replay work. Review what you commit when the data are
-#' personal or clinical:
-#' - `.gptr/sessions/` (full conversations, including printed results) is excluded from git by
-#'   the `.gptr/.gitignore` that [gptr_init()] writes.
-#' - `.gptr/cache/s1/` holds System 1 answers and is committed by default so that a script
-#'   replays without model calls. It stores a salted hash of each input and a hash of each
-#'   question, never their text, but the answers themselves (a label and its probability)
-#'   remain, and the salt is committed with the cache, so anyone with the repository can test
-#'   guesses of short inputs. For PHI, stop committing it with
-#'   `gptr_config(cache_commit = list(s1 = FALSE, s2 = FALSE), .scope = "project")` (gptr then
-#'   keeps a `.gitignore` in `cache/s1/`), or clear it with `gptr_cache("clear", "s1")` before
-#'   committing.
-#' - `.gptr/cache/s2/` (answer text for replay), `.gptr/transcripts/` (console transcripts),
-#'   `.gptr/checkpoints/` (pre-images of objects and files) and the data snapshots of artifacts
-#'   (`.gptr/artifacts/<id>/v<n>/data/`) are excluded from git by default. The checkpoints never
-#'   hold a copy of a protected file or one that configures R or gptr (`.env`, `.Renviron`, keys
-#'   under `.ssh/`). Object images, kept by reference in memory or spilled to the checkpoints as
-#'   files, hold workspace objects' values with nothing redacted ([gptr_rewind()] says which are
-#'   kept).
-#' - `.gptr/plans/` (plans proposed in `plan` mode) and the `app.R` of each artifact are
-#'   committed by default; they can quote data values the model saw.
-#' - Documents you record into keep the model's code and up to `gptr.doc_output_lines` lines of
-#'   printed output per step, which can contain data values. A console turn's block also keeps,
-#'   as `#< ` lines, what its prompt was sent with, whatever that option says: the head of each
-#'   `@file` (up to 40 lines) and the `!` code notes with their printed output. Review them before
-#'   sharing.
-#' - The block of a recorded [gptr_coach()] call keeps the coaching it chose (its note, skills,
-#'   review and rules), which coaches write from your runs and which can quote data values they
-#'   saw.
+#' Reading a registered secret, a `.env` or `.Renviron` file, or gptr's credential store asks even
+#' in `auto`, where the gate can see the read. [gptr_scrub()] finds keys that reached a file before
+#' gptr knew them, and `gptr_scrub(dry_run = FALSE)` removes them. Before a commit, run
+#' `gptr_scrub(error = TRUE)`, which fails when it finds one.
+#'
+#' @section Data at rest:
+#' gptr writes files only to paths you name, `.gptr/` once it exists, `tools::R_user_dir("gptr")`
+#' and the session's temporary directory; tool calls write where the mode allows. Review what you
+#' commit when your data are personal or protected health information (PHI). The `.gitignore` that
+#' [gptr_init()] writes keeps part of `.gptr/` out of git:
+#'
+#' | Path | Holds | In git |
+#' |---|---|---|
+#' | `sessions/`, `transcripts/` | conversations and printed results | no |
+#' | `checkpoints/` | copies of objects and files for undo, not redacted | no |
+#' | `artifacts/<id>/v<n>/data/` | data snapshots | no |
+#' | `cache/s2/` | replies, for replay | no |
+#' | `cache/s1/` | System 1 answers, salted hashes of the inputs, and the salt | yes |
+#' | `plans/`, each artifact's `app.R` | text that can quote your data | yes |
+#'
+#' Anyone with the repository can test guesses of short inputs against `.gptr/cache/s1/`. For PHI,
+#' keep it out of git with
+#' `gptr_config(cache_commit = list(s1 = FALSE, s2 = FALSE), .scope = "project")`.
+#' Documents that record a session also hold printed output and the first lines of files attached
+#' with `@file`, and a recorded [gptr_coach()] block holds the coaching it kept.
 #'
 #' @section Local servers:
-#' [gptr_mcp_serve()] exposes the live session to other agents over HTTP on `127.0.0.1` only,
-#' with a random bearer token and an `Origin` check, and every call passes the permission gate.
-#' Any local process that learns the token can call the served tools while the server runs; stop
-#' it with `gptr_mcp_serve(stop = TRUE)` when you are done. With `advertise = TRUE` the token is
-#' also written to a discovery record that only you can read (on Unix), so that local clients find
-#' the session; any program running as you can read it while the server runs.
+#' [gptr_mcp_serve()] listens on `127.0.0.1` only, with a random token, and every call passes the
+#' gate. Any program that learns the token can use the server until you stop it with
+#' `gptr_mcp_serve(stop = TRUE)`. With `advertise = TRUE` the token is in a file that programs
+#' running as you can read.
 #'
-#' @seealso [gptr_egress], [gptr_options], [gptr_permissions()], [gptr_trust()],
-#'   [gptr_scrub()], [gptr_risk()].
+#' @seealso [gptr_permissions()], [gptr_trust()], [gptr_scrub()], [gptr_risk()], [gptr_options].
 #' @name gptr_security
 NULL
 
 #' Data egress: what gptr sends to model providers
 #'
 #' gptr sends data to a model provider only when you run a prompt with that provider's model, or
-#' when model code that the permission mode allowed starts a sub-agent with that model. The package
-#' itself collects nothing: there is no telemetry, no usage reporting and no network
-#' access when the package loads. This page lists what a request contains so that you can decide
-#' what may leave your machine.
-#'
-#' R tools compute on objects already in memory; a large dataset does not need to be uploaded
-#' in full for a conversational agent to analyze it. Descriptions and tool results can still
-#' contain data values. Native typed decision inputs use the separate encoding described below.
+#' when model code that the permission mode allowed starts a sub-agent with that model. It has no
+#' telemetry, and loading the package uses no network.
 #'
 #' @section What a request contains:
 #' - Your prompt and the conversation so far.
-#' - With summary context, a budgeted description of each attached object (its class,
-#'   dimensions, column names and types and a few values); a small object can appear in full.
-#' - Automatic context: a short listing of the objects in the evaluation environment (names,
-#'   classes and sizes); the objects you added, changed or removed and the top-level R
-#'   expressions you ran since the previous prompt (with the output of `!code` lines in the
-#'   [peter()] console); the R version, platform and available packages; and the project
-#'   instruction files (`AGENTS.md`, `CLAUDE.md`, `.gptr/vignette.Rmd`).
-#' - Tool results: the printed output of R code the model ran, the parts of files it read, and
-#'   images of plots it made. In `auto`, the default, only the actions it asks about need your
-#'   approval before their results can be sent; in `manual` every action that is not known to be
-#'   read-only does.
-#' - With [gptr_coach()], each coach gets the task, the current coaching and, for each run, its
-#'   answer, a summary of its value and objects, the text of the files it wrote and its
-#'   transcript, up to 50,000 characters each; the judge gets the task and what each final run
-#'   delivered. The coach model can differ from the runs' model.
+#' - A description of each attached object: its class, dimensions, column names and types and a
+#'   few values. A small object can appear in full.
+#' - Automatic context: the names, classes and sizes of the objects in the evaluation environment;
+#'   the objects you changed and the top-level R expressions you ran since the previous prompt
+#'   (with the output of `!code` lines in the [peter()] console); the R version, platform and
+#'   available packages; and the project instruction files (`AGENTS.override.md`, `AGENTS.md`,
+#'   `CLAUDE.md`, `CLAUDE.local.md`, `.gptr/vignette.Rmd`).
+#' - Tool results: the printed output of the model's R code, the parts of files it read and images
+#'   of its plots. Results of read-only calls are sent without asking in every mode, and in
+#'   `auto`, the default, so are most others.
+#' - With [gptr_coach()], each coach gets the task, the coaching and each run's answer, files,
+#'   transcript and a summary of its value and objects.
 #'
-#' A System 1 question (a classifier model such as Jev) sends the inputs themselves: each
-#' element of a vector (text up to 100,000 characters), each row of a data frame as a record, a
-#' description of larger objects, and for a piped session its last answer (at most
-#' `gptr.s1_state_max` characters). Do not ask System 1 questions about data that may not leave
-#' your machine.
+#' A System 1 question (a decision model such as Jev) sends the inputs themselves: each element of
+#' a vector, each row of a data frame, a description of larger objects, and for a piped session
+#' its last answer. Do not ask System 1 questions about data that may not leave your machine.
 #'
-#' Registered secrets, and their URL-encoded, JSON-escaped and base64 forms, are replaced by
-#' markers before anything is sent; a copy the code changes in another way, such as reversed or
-#' cut, is not recognized.
+#' Registered secrets are replaced by markers before anything is sent (see [gptr_security]).
 #'
 #' @section Limiting automatic context:
-#' `.opts = list(context = "names")` sends workspace object names, the workspace changes and
-#' attached-object headers, and `.opts = list(context = "none")` suppresses the workspace
-#' listing, the workspace changes and attached-object descriptions.
-#' Prompts, tool results and native typed decision inputs have their own paths. Attach only the
-#' objects the task needs. The `plan` mode permits actions classified as read-only so you can
-#' inspect a proposed workflow before allowing changes to your workspace.
+#' `.opts = list(context = "names")` sends the names of your objects, one header per attached
+#' object and the R expressions you ran. `.opts = list(context = "none")` leaves these out. Prompts,
+#' tool results, the R version and platform, and project instructions are still sent.
 #'
 #' @section Acknowledgment:
-#' The first time you use a provider (or a command-line route such as `claude_code` or `codex`)
-#' in an interactive session, gptr shows what is sent and records your
-#' acknowledgment in your user settings. A non-interactive run with a provider that was never
-#' acknowledged stops with a `gptr_error_egress` condition. Record the acknowledgment once with
-#' `gptr_config(egress = list(anthropic = "ack"), .scope = "user")` (this replaces the stored
-#' list, so name every provider you use). Acknowledgment is required even with
-#' `.opts = list(context = "none")`: prompts, tool results, R-session information and project
-#' instructions can still leave the machine. Offline
-#' providers such as [gptr_fake_provider()] and local providers on a loopback address need no
-#' acknowledgment. An Ollama server can forward requests to cloud models, so Ollama is exempt only
-#' while its local-only inference is on (the default; see `providers` in [gptr_config()]).
+#' The first time you use a provider, gptr shows what is sent and records your acknowledgment in
+#' your user settings. An unattended run without one stops with a `gptr_error_egress` condition.
+#' Record it beforehand with `gptr_setup("anthropic", ack = TRUE)`. Providers on a loopback address
+#' need none. For Ollama this holds while its local-only inference is on (the default).
 #'
 #' @section Other network use:
-#' After the acknowledgment above, gptr asks a provider for its model list on
-#' `gptr_models(provider = , refresh = TRUE)`, and before the first request to a provider with a
-#' native model-list API (at most once per five minutes in an R process). The listing carries only
-#' that provider's credential, never a prompt or session context. gptr asks the `claude` and
-#' `codex` tools for their models without a prompt on that refresh, and once per R session and
-#' tool version when a run starts or at `/model`. The
-#' models.dev catalog is refreshed only by `gptr_models(refresh = TRUE)`, reachability checks run
-#' only with `gptr_providers(check = TRUE)`, and MCP servers, sub-agents and command-line tools
-#' are otherwise contacted only when a session uses them. The `claude` and `codex` command-line
-#' routes send the conversation through those vendors' tools under their own terms.
+#' Before the first request to a provider that lists its models, in `gptr_setup()` and on
+#' `gptr_models(provider = , refresh = TRUE)`, gptr asks for that list. This sends only your
+#' credential. The models.dev catalog is downloaded only by `gptr_models(refresh = TRUE)`, and
+#' providers are checked only by `gptr_providers(check = TRUE)`. With Claude Code and Codex, the
+#' conversation goes through the vendor's tool, under its own terms.
 #'
 #' @seealso [gptr_security], [gptr_options], [gptr_providers()], [gptr_config()].
 #' @name gptr_egress

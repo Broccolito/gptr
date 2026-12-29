@@ -376,9 +376,8 @@ s1_inputs = function(call) {
 #' @noRd
 s1_zip = function(parts) {
   if (!length(parts)) {
-    gptr_abort(c("A System 1 call needs an input to judge.",
-                 paste0("Pass it after the question, for example ",
-                        "peter(\"Is it urgent?\", ticket, model = \"jev\").")),
+    gptr_abort(paste0("A System 1 call needs an input: ",
+                      "peter(\"Is it urgent?\", ticket, model = \"jev\")."),
                "invalid_argument", arg = "...", expected = "an input to judge")
   }
   ns = vapply(parts, function(p) length(p$states), 1L)
@@ -486,9 +485,8 @@ s1_target = function(model) {
   if (identical(ref, "jev") && !is.null(emu)) ref = emu
   if (startsWith(ref, "emulate:")) {
     if (is.null(emu)) {
-      gptr_abort(c("System 1 emulation through a chat model is opt-in and is not enabled.",
-                   paste0("Enable it with gptr_config(system1 = \"emulate:<provider>/<model>\"); ",
-                          "its answers are not calibrated.")),
+      gptr_abort(c("System 1 emulation is off. Its answers are not calibrated.",
+                   "Enable it with gptr_config(system1 = \"emulate:<provider>/<model>\")."),
                  "invalid_argument", arg = "model",
                  expected = "a classifier model, or emulation enabled with gptr_config(system1 =)")
     }
@@ -548,13 +546,7 @@ s1_images = function(images, target) {
   if (!length(images)) return(NULL)
   d = target$model[["decision"]]
   native = !identical(target$engine, "emulated:structured")
-  if (!native || !is.list(d) || !isTRUE(d[["images"]])) {
-    gptr_abort(c(paste0("The System 1 model ", target$ref, " does not take images."),
-                 paste0("Leave out .opts$system1_images, or ask a decision model whose record ",
-                        "says it accepts images.")),
-               "invalid_argument", arg = ".opts$system1_images",
-               expected = "images only for a decision model that accepts them")
-  }
+  if (!native || !is.list(d) || !isTRUE(d[["images"]])) s1_no_images(target$ref)
   # Ollama's endpoint: PNG, JPEG or WebP bytes within its image body limit, before any request
   if (s1_ollama_native(target$model)) s1_ollama_images_check(images, target$model)
   unname(images)
@@ -675,10 +667,9 @@ s1_abstain = function(out, q, a, states) {
     who = if (is.null(nm)) as.character(idx) else ifelse(nzchar(nm), nm, idx)
     shown = paste(who[seq_len(min(10L, length(who)))], collapse = ", ")
     if (length(who) > 10L) shown = paste(shown, "and", length(who) - 10L, "more")
-    gptr_abort(c(paste0(length(idx), " System 1 answer(s) fall inside the uncertain band ",
-                        "(confidence below ", mc, if (any(unknown)) " or unknown", "): ", shown,
-                        "."),
-                 "The error's $value holds every answer; uncertain = NA keeps the others."),
+    gptr_abort(c(paste0(length(idx), " System 1 answer(s) are uncertain (confidence below ", mc,
+                        if (any(unknown)) " or unknown", "): ", shown, "."),
+                 "The error's $value holds every answer. uncertain = NA keeps the others."),
                c("s1_uncertain", "s1"), index = idx, names = nm,
                confidence = unname(conf[idx]), prob = unname(gptr_prob(out)[unsure]),
                min_confidence = mc, value = out)
@@ -896,7 +887,9 @@ s1_answers = function(states, q, target, session, started, live = FALSE, images 
                       replay = NULL) {
   n = length(states)
   questions = list(answer = q$wire)
-  salt = s1_cache_salt()
+  ws = workspace_dir()
+  today = with_calendar_preserved(format(Sys.Date()))
+  salt = s1_cache_salt(ws)
   keys = s1_cache_keys(salt, target$endpoint, target$ref, q$wire, states,
                        s1_cache_identity(target$model, images))
   native = s1_ollama_native(target$model) && !identical(target$engine, "emulated:structured")
@@ -914,7 +907,7 @@ s1_answers = function(states, q, target, session, started, live = FALSE, images 
     identity = fz$identity
   } else if (!live) {
     for (i in seq_len(n)) {
-      rec = s1_cache_get(keys[i])
+      rec = s1_cache_get(keys[i], ws)
       a = if (is.null(rec)) NULL else s1_cache_answer(rec, q$wire)
       if (is.null(a)) next
       answers[i] = list(a)
@@ -953,9 +946,9 @@ s1_answers = function(states, q, target, session, started, live = FALSE, images 
       s1_cache_put(keys[i], s1_cache_record(keys[i], checked[["answer"]],
                                             value[["model_version"]] %||% target$model[["id"]],
                                             target$alias, q$wire, states[[i]], salt,
-                                            value[["usage"]]))
+                                            value[["usage"]], today), ws)
       if (native && !is.na(keys[i])) {
-        s1_cache_put(pins[i], s1_ollama_pin(pins[i], keys[i], target$model))
+        s1_cache_put(pins[i], s1_ollama_pin(pins[i], keys[i], target$model), ws)
       }
       invisible(NULL)
     }
@@ -1035,8 +1028,8 @@ s1_call = function(call) {
   given = c(agents = length(call$ids$agents) > 0L, parallel = !is.null(call$args$parallel))
   if (any(given)) {
     arg = names(given)[given][1L]
-    gptr_abort(paste0("`", arg, " =` starts sub-agents, but a decision model answers in one call ",
-                      "(an answer per input element); drop `", arg, " =`."),
+    gptr_abort(paste0("`", arg, " =` starts sub-agents, which a System 1 model does not use. ",
+                      "Drop it."),
                "invalid_argument", arg = arg, expected = "no agents = or parallel =")
   }
   target = s1_ready(s1_target(call$ids$model), replay = call$args$replay)
@@ -1060,9 +1053,7 @@ s1_decide = function(question, x, ..., .session = NULL) {
   .session = s1_session(.session)
   ref = s1_default_ref()
   if (is.null(ref)) {
-    gptr_abort(c("No System 1 model is configured.",
-                 paste0("Set TYPESAFE_API_KEY (for example with gptr_env()), prepare a local ",
-                        "decision model, or choose one with gptr_config(system1 = ...).")),
+    gptr_abort("No System 1 model is set up. Run gptr_setup(\"jev\").",
                "no_key", provider = "typesafe", variables = "TYPESAFE_API_KEY")
   }
   safety = if (!is.null(.session)) session_live(.session)$run$opts$safety

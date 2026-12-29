@@ -18,7 +18,8 @@ gptr_provider(
   aliases = character(),
   local = FALSE,
   offline = FALSE,
-  rate = NULL
+  rate = NULL,
+  label = NULL
 )
 }
 \arguments{
@@ -28,7 +29,8 @@ gptr_provider(
 
 \item{base_url}{Endpoint base URL.}
 
-\item{auth}{Character vector of environment-variable names, a function, or \code{NULL}.}
+\item{auth}{The variable name of its key, or several to look up in turn; a function that returns
+a secret handle; or \code{NULL} when it takes no key. The key is looked up for each request.}
 
 \item{models}{List of model records (each with at least \code{id}). A reasoning model
 (\code{reasoning = TRUE}) lists the levels it accepts in \code{thinking_levels}, a subset of \code{"off"},
@@ -65,25 +67,26 @@ to a remote model.}
 \item{offline}{\code{TRUE} when no remote model is called (test providers).}
 
 \item{rate}{\code{list(requests_per_s, tokens_per_s)} static limits, or \code{NULL}.}
+
+\item{label}{The name \code{\link[=gptr_setup]{gptr_setup()}} and questions show to people; the \code{id} by default.}
 }
 \value{
 A spec of class \code{c("gptr_provider", "gptr_spec")}.
 }
 \description{
-A provider is data: an id, the wire \code{api} its adapter implements, a base URL, how to find a
-credential and its models. \code{auth} names environment variables (or is a function returning a
-secret handle) and is resolved per request.
+A provider is an id, the \code{api} its adapter speaks, an address, where its key comes from and its
+models. After \code{\link[=gptr_register]{gptr_register()}}, \code{gptr_setup("<id>")} asks for its key.
 }
 \examples{
 gptr_provider("corp", api = "openai-completions", base_url = "https://llm.corp.example/v1",
               auth = "CORP_LLM_KEY", models = list(list(id = "corp-large", context = 128000)))
 # Amazon Bedrock's Converse API through a SigV4 gateway (region and endpoint are record data):
 # the IAM key pair is read from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY (and
-# AWS_SESSION_TOKEN when set); gptr_env(aliases = ...) maps other names onto them. Thinking
-# levels are sent only to a model whose record declares `owner = "anthropic"`: as adaptive
-# thinking with an effort, or as a token budget when the record gives a `thinking_budget`;
-# other models get no thinking, with a message. The bedrock-converse adapter does not request
-# prompt caching, so each request sends the full prompt at the uncached rate.
+# AWS_SESSION_TOKEN when set). Thinking levels are sent only to a model whose record declares
+# `owner = "anthropic"`: as adaptive thinking with an effort, or as a token budget when the
+# record gives a `thinking_budget`; other models get no thinking, with a message. The
+# bedrock-converse adapter does not request prompt caching, so each request sends the full
+# prompt at the uncached rate.
 gptr_provider("gateway", api = "bedrock-converse", base_url = "https://ai.corp.example/awsai",
               auth = "AWS_SECRET_ACCESS_KEY", compat = list(region = "us-west-2"),
               models = list(list(id = "us.anthropic.claude-opus-4-8", tool_call = TRUE,

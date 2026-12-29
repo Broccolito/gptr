@@ -896,7 +896,7 @@ transcripts check the requirements end to end. INFRA-01..28 map to plans and tes
   `qmd`, `ipynb` with gptr's serializer, `transcript`; `builtin:documents` with the `document_write` event and
   the gateway's "document" route); `doc-replay.R` (replay decisions per mode (the mode itself comes from P08's
   `replay_mode()`, which also forces replay under check), the S2 cache,
-  `gptr_doc()`, `gptr_source()`, `gptr_blocks()`, `gptr_cache()`, the console-transcript target question);
+  `gptr_doc()`, `gptr_source()`, `gptr_blocks()`, `gptr_cache()`);
   `doc-knitr.R` (`knit_print` methods for sessions and System 1 vectors registered lazily, the scoped label
   hook for regeneration).
 - **Review amendments (contract §15).** The route matches a top-level call located in a document that holds a block
@@ -908,7 +908,7 @@ transcripts check the requirements end to end. INFRA-01..28 map to plans and tes
   calls, the best-effort `<-` rewrite, no recording in plan mode (IC-48); console transcripts as pipe chains and
   `## Steer:`/`## Follow-up:` lines (IC-49); Jupyter pending blocks and `gptr_doc(sync = TRUE)` (IC-50); the
   sidecar of block upserts with recovery, rename retries with an in-place fallback, `path_key()` matching (IC-51);
-  transcript targets validated and stored in the user-level project file (IC-52); forced replay only outside
+  transcript targets validated (IC-52); forced replay only outside
   testthat (IC-45); the `documents` prompt section and services owned by `builtin:documents`, including
   `doc.replay` for the team and fan-out routes (IC-68, IC-34, IC-47).
 - **Owns.** The six R files and tests; `fixtures/docs/`.
@@ -1302,7 +1302,7 @@ transcripts check the requirements end to end. INFRA-01..28 map to plans and tes
 - **Goal.** gptr 1.0.0 on CRAN.
 - **Scope.** Roxygen documentation review for all 63 exports (`@return`, offline examples, "Security
   considerations" and data-egress help pages); precomputed vignettes from `.Rmd.orig` (getting-started,
-  system-one, script-as-history, extending-gptr, token-efficiency); `README.Rmd`/`README.md`; `NEWS.md` with a
+  system-one, script-as-history, extending-gptr); `README.Rmd`/`README.md`; `NEWS.md` with a
   "Breaking changes" section for the removal of `get_response()` and `dataframe_to_text()` (S-7, no shims);
   `cran-comments.md` citing the consent design and precedents and recording
   `tools::package_dependencies("gptr", reverse = TRUE, which = "all")` run on submission day; `_pkgdown.yml`;

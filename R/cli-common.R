@@ -146,8 +146,7 @@ pcli_native = function(cli, path) {
 #' @noRd
 pcli_refuse_shim = function(cli, shim) {
   pcli_record(cli, path = NA_character_, error = "shim refused")
-  gptr_abort(paste0("gptr does not run ", shim, ": cmd.exe re-parses the arguments of a ",
-                    ".cmd or .bat shim, and gptr runs only native executables. ",
+  gptr_abort(paste0("gptr runs only native executables, and ", shim, " is a .cmd or .bat shim. ",
                     pcli_install_hint[[cli]]),
              "cli_missing", cli = cli)
 }
@@ -417,15 +416,13 @@ pcli_probe = function(path) {
 #' @noRd
 pcli_notice = function(cli) {
   text = if (identical(cli, "claude")) {
-    paste0("The claude-cli route is experimental: gptr drives your own claude CLI with your ",
-           "own sign-in and is intended for your Claude plan. Check your CLI account and ",
-           "billing; login status alone does not establish subscription access. ",
-           "Anthropic's terms apply. gptr never reads or stores Claude credentials.")
+    paste0("gptr runs your own Claude Code with your own sign-in. This is experimental and meant ",
+           "for your Claude plan. Check the account and billing of the CLI: being signed in does ",
+           "not mean the plan pays. Anthropic's terms apply. gptr never reads or stores Claude ",
+           "credentials.")
   } else {
-    paste0("The codex route uses your own Codex CLI and its active authentication. A signed-in ",
-           "status can include an API-key login and does not establish subscription billing. ",
-           "Check your CLI account and billing. Codex runs its own shell inside its sandbox, ",
-           "and each ",
+    paste0("gptr runs your own Codex with the sign-in it has, which can be an API key. Check the ",
+           "account and billing of the CLI. Codex runs its own shell inside its sandbox, and each ",
            "turn adds about 19-38K input tokens of Codex's own instructions.")
   }
   gptr_inform(text, "notice", .once = paste0("cli_notice:", cli))
@@ -538,8 +535,7 @@ pcli_coach_preflight = function(cli, refuse) {
     }
     if (v > least) {
       gptr_inform(paste0("Coaching was tested with the ", cli, " CLI ", least, "; yours is ",
-                         version, ". gptr checks every session and stops one that fails a ",
-                         "check."), "notice", .once = paste0("coach_cli:", cli, ":", version))
+                         version, "."), "notice", .once = paste0("coach_cli:", cli, ":", version))
     }
     cli
   }, gptr_error = fail)
@@ -1002,7 +998,7 @@ pcli_mcp = function(msg, s, answer) {
 #' process tree) and the removal of its `cli` job row. kill_all() under the living watcher would
 #' leave the watcher polling the closed pipes and the job row `running` (D-018); a child without
 #' a watcher is killed directly. Called by builtin:cli's `agent_end` hook for a run that ended
-#' during a turn (Ctrl-C, gptr_cancel()) or that leaves a budgeted claude child behind, by its
+#' during a turn (Ctrl-C, gptr_cancel()) or that leaves a claude child behind, by its
 #' `session_shutdown` hook, and without the wait by its `session_tree` and `session_compact`
 #' hooks and by the adapters themselves (billing stop, turn cap, wall-clock limit, a claude child
 #' replaced at a new run).
@@ -1325,50 +1321,13 @@ pcli_capabilities = function() {
        tool_shape = "anthropic")
 }
 
-#' Cost and request count of the session's current run, kept in its plugin state inside an
-#' environment, so P06 never persists them as a gptr.ext entry
-#' @noRd
-pcli_used = function(ctx) {
-  st = tryCatch(ctx$state(), error = function(e) NULL)
-  if (!is.environment(st)) return(NULL)
-  run = tryCatch(ctx$run, error = function(e) NULL)
-  u = st$used
-  if (!is.environment(u) || !identical(u$run, run)) {
-    u = new.env(parent = emptyenv())
-    u$run = run
-    u$cost = 0
-    u$turns = 0
-    st$used = u
-  }
-  u
-}
-
-#' `usage` hook: count each request of the run (contract 10.4 payload `row`)
-#' @noRd
-pcli_hook_usage = function(event, ctx) {
-  row = event[["row"]]
-  u = pcli_used(ctx)
-  if (is.null(u) || !is.data.frame(row)) return(invisible(NULL))
-  u$cost = u$cost + sum(row[["cost"]], na.rm = TRUE)
-  u$turns = u$turns + nrow(row)
-  invisible(NULL)
-}
-
-#' `request_params` hook: the run's mode and the settings budget less this run's requests for the
-#' plan routes (IC-65; per-call and root budgets do not reach it, D-149)
+#' `request_params` hook: the run's mode and what is left of its turns and cost (run_left()), for
+#' the plan routes (IC-65)
 #' @noRd
 pcli_hook_params = function(event, ctx) {
   p = tryCatch(ctx$get("provider", event[["provider"]]), error = function(e) NULL)
-  api = p[["api"]] %||% ""
-  if (!(api %in% c("cli-claude", "cli-codex"))) return(NULL)
-  lim = setting_get("budget", session = ctx$session,
-                    default = list(tokens = 2e6, cost = 5, turns = NULL))
-  u = pcli_used(ctx)
-  turns = pcli_scalar_num(lim[["turns"]])
-  cost = pcli_scalar_num(lim[["cost"]])
-  if (!is.null(turns)) turns = max(1, turns - (u$turns %||% 0))
-  if (!is.null(cost)) cost = max(0.01, cost - (u$cost %||% 0))
-  list(params = list(cli_mode = ctx$mode(), cli_budget = list(turns = turns, cost = cost)))
+  if (!isTRUE(p[["api"]] %in% c("cli-claude", "cli-codex"))) return(NULL)
+  list(params = list(cli_mode = ctx$mode(), cli_budget = event[["budget"]]))
 }
 
 #' `agent_start` hook: probe the CLI of a session on a plan route, and once it passes ask it for
@@ -1396,18 +1355,13 @@ pcli_hook_start = function(event, ctx) {
 pcli_ctx_session = function(ctx) pcli_sid(tryCatch(ctx$session$id, error = function(e) NULL))
 
 #' `agent_end` hook: a run that ended mid-turn (Ctrl-C, gptr_cancel(), a budget stop) stops its
-#' child: claude interrupt, then kill_all() (03 8.3; INFRA-19); a budgeted claude child is retired
-#' (Task 5). A stopped codex exec has its control files checked (D-106)
+#' child: claude interrupt, then kill_all() (03 8.3; INFRA-19); an idle claude child is stopped too
+#' (D-461). A stopped codex exec has its control files checked (D-106)
 #' @noRd
 pcli_hook_end = function(event, ctx) {
   state = pcli_tracked(pcli_ctx_session(ctx))
   if (is.null(state)) return(invisible(NULL))
-  if (isTRUE(state$turn_open)) {
-    pcli_stop_child(state, wait_ack = TRUE)
-  } else if (identical(state$cli_api, "cli-claude") &&
-             pcli_claude_budgeted(state$claude_flags)) {
-    pcli_stop_child(state, wait_ack = FALSE)
-  }
+  if (isTRUE(state$turn_open) || identical(state$cli_api, "cli-claude")) pcli_stop_child(state)
   pcli_codex_settle(state)
   invisible(NULL)
 }
@@ -1445,13 +1399,13 @@ pcli_hook_forget = function(event, ctx) {
 #' @noRd
 builtin_cli = function(gptr) {
   # `default` is the model the user's CLI starts with; the CLI lists the others (D-390, D-391)
-  gptr$register(gptr_provider("claude-cli", api = "cli-claude", type = "cli",
+  gptr$register(gptr_provider("claude-cli", label = "Claude Code", api = "cli-claude", type = "cli",
                               models = list(list(id = "default", name = "default (claude CLI)",
                                                  input = c("text", "image"))),
                               discover = function() pcli_discover("claude"),
                               status = pcli_status("claude", "claude-cli", "cli-claude"),
                               aliases = "claude_code"))
-  gptr$register(gptr_provider("codex", api = "cli-codex", type = "cli",
+  gptr$register(gptr_provider("codex", label = "Codex", api = "cli-codex", type = "cli",
                               models = list(list(id = "default", name = "default (Codex CLI)")),
                               discover = function() pcli_discover("codex"),
                               status = pcli_status("codex", "codex", "cli-codex"),
@@ -1462,7 +1416,6 @@ builtin_cli = function(gptr) {
                              parse = pcli_codex_parse, capabilities = pcli_capabilities()))
   gptr$on("agent_start", pcli_hook_start)
   gptr$on("request_params", pcli_hook_params)
-  gptr$on("usage", pcli_hook_usage)
   gptr$on("agent_end", pcli_hook_end)
   gptr$on("session_shutdown", pcli_hook_shutdown)
   gptr$on("session_tree", pcli_hook_forget)

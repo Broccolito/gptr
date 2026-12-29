@@ -1,4 +1,4 @@
-# Compaction: the threshold and cold rule, the in-conversation checkpoint request, harness state
+# Compaction: the threshold, the in-conversation checkpoint request, harness state
 # extraction and the compaction entry (P07; G4 5.5, checkpoint prompt G4 3.6). The harness, not
 # the model, writes the user's messages, objects with their code, decisions, files, skills and
 # the plan. keep_recent = 0: the compaction entry replaces everything before it.
@@ -19,18 +19,25 @@ model_request_max_tokens = function(target) {
   if (is.finite(mo)) as.integer(mo) else 16384L
 }
 
-#' Compaction threshold (contract section 7.7; architecture section 6.11)
-#' The cap is setting `compact_at` (process-wide, contract 5: no session); null, `NA` or `Inf`
-#' disables it (contract 11.2). An unknown window gives the cap alone.
+#' Setting `compact_at` in tokens (process-wide, contract 5: no session; D-462)
+#' A number up to 1 is a share of the window, a larger one is tokens, and the earliest counts;
+#' null, `NA` or `Inf` is never. An unknown window counts as 200,000 tokens.
+#' @noRd
+compact_at = function(window) {
+  at = suppressWarnings(as.numeric(unlist(setting_get("compact_at"))))
+  if (!length(window) || is.na(window)) window = 200000
+  min(ifelse(at <= 1, at * window, at), Inf, na.rm = TRUE)
+}
+
+#' Compaction threshold (contract section 7.7; architecture section 6.11): `compact_at`, or earlier
+#' where a known window needs the room for the model's answer
 #' @noRd
 compact_threshold = function(window, max_output, r_cap = 4000) {
-  cap = setting_get("compact_at")
-  cap = if (!length(cap) || is.na(cap[[1]])) Inf else as.numeric(cap[[1]])
-  if (!length(window) || is.na(window)) return(cap)
+  at = compact_at(window)
+  if (!length(window) || is.na(window)) return(at)
   mo = model_output_cap(window, max_output)
   if (is.na(mo)) mo = 0
-  min(window - min(max(30000, 0.10 * window), 0.25 * window),
-      window - max(16384, mo + 2 * r_cap), cap)
+  min(at, window - max(16384, mo + 2 * r_cap))
 }
 
 # ---- harness state (G4 sections 4.4.2-4.4.3) ----------------------------------------------------
@@ -304,12 +311,14 @@ compact_objects = function(objs, shapes = list(), budget = 800) {
 
 #' The body of the <checkpoint> block (G4 section 3.6)
 #' @noRd
-compact_checkpoint_body = function(summary, st, shapes = list()) {
+compact_checkpoint_body = function(summary, st, shapes = list(), history = NULL) {
   tag = function(name, body) paste0("<", name, ">\n", body, "\n</", name, ">")
   files = paste0("read: ", if (length(st$read)) paste(st$read, collapse = ", ") else "(none)",
                  "\nmodified: ",
                  if (length(st$modified)) paste(st$modified, collapse = ", ") else "(none)")
-  paste0(prompt_text("checkpoint_intro"), "\n\n",
+  paste0(prompt_text("checkpoint_intro"),
+         if (!is.null(history)) paste0(" ", sprintf(prompt_text("checkpoint_history"), history)),
+         "\n\n",
          tag("summary", trimws(summary)), "\n\n",
          tag("user_messages", compact_user_messages(st$user)), "\n\n",
          tag("r_objects", compact_objects(st$objects, shapes)), "\n\n",
@@ -377,66 +386,44 @@ compact_compactor = function(s) {
 }
 
 #' Should the session compact now? (the compact.should service, `lgl(1)`, contract 7.0)
-#' The compactor's `should()` decides (an error: diagnostic, FALSE); TRUE's `reason` is also kept
-#' in the memo, as P06 calls compact.run(s, "threshold") for every TRUE.
+#' Asks the selected compactor's `should(session, ctx)`, its inputs in `ctx$input`.
 #' @noRd
-compact_should = function(s, tokens, idle_s) {
+compact_should = function(s, tokens) {
   comp = compact_compactor(s)
   ctx = prompt_ctx(s)
-  res = tryCatch(with_prompt_input(ctx, list(tokens = tokens, idle_s = idle_s),
-                                   function() comp$should(s, ctx)),
-                 error = function(e) {
-                   registry_diagnostic(paste0("compactor:", comp$name %||% "checkpoint"),
-                                       "should", class(e)[1], conditionMessage(e))
-                   FALSE
-                 })
-  hit = isTRUE(res)
-  reason = if (hit) attr(res, "reason") else NULL
-  if (hit && !isTRUE(reason %in% c("threshold", "cold"))) reason = "threshold"
-  memo = prompt_memo(s)
-  if (!is.null(memo)) assign("prompt_should", reason, envir = memo)
-  if (hit) structure(TRUE, reason = reason) else FALSE
+  isTRUE(tryCatch(with_prompt_input(ctx, list(tokens = tokens), function() comp$should(s, ctx)),
+                  error = function(e) {
+                    registry_diagnostic(paste0("compactor:", comp$name %||% "checkpoint"),
+                                        "should", class(e)[1], conditionMessage(e))
+                    FALSE
+                  }))
 }
 
-#' The checkpoint compactor's trigger: the threshold (waiting, after a threshold compaction, for
-#' growth of 20% of the threshold, which is at most the window: IC-71, D-298) or the
-#' cold rule (idle beyond the tail TTL with at least `gptr.compact_cold_min` tokens). An unknown
-#' count or idle time is no evidence (IC-74). A CLI model never triggers: the CLI compacts its
-#' own conversation (D-202).
+#' The checkpoint compactor's trigger: the threshold, waiting after a threshold compaction for
+#' growth of 20% of the threshold, which is at most the window (IC-71, D-298). An unknown count is
+#' no evidence (IC-74). A CLI model never triggers: the CLI compacts its own conversation (D-202).
 #' @noRd
 compact_checkpoint_should = function(session, ctx) {
   num = function(x) suppressWarnings(as.numeric(x %||% NA_real_))[1]
-  inp = ctx$input
-  tokens = num(inp$tokens)
-  idle = num(inp$idle_s)
+  tokens = num(ctx$input$tokens)
   if (is.na(tokens)) return(FALSE)
   m = compact_target(session)
   if (is.null(m) || identical(m[["type"]], "cli")) return(FALSE)
   window = num(m[["context"]])
   thr = compact_threshold(window, num(m[["max_output"]]), gptr_opt("r_output_tokens"))
-  if (tokens >= thr) {
-    last = compact_last(session)
-    after = num(last$details$tokens_after)
-    waits = !is.null(last) && identical(last$details$reason, "threshold")
-    if (waits && is.na(window) && is.finite(thr)) {
-      multiplier = num(session_data(session)$estimator$m %||% 1)
-      calibrated = after * multiplier
-      if (is.finite(multiplier) && multiplier > 0 && is.finite(tokens) &&
-          is.finite(after) && after >= 0 && is.finite(calibrated) &&
-          tokens >= calibrated + 0.2 * thr) {
-        return(structure(TRUE, reason = "threshold"))
-      }
-    } else {
-      if (is.na(after)) after = 0
-      waits = waits && !is.na(window)
-      if (!waits || tokens >= after + 0.2 * thr) return(structure(TRUE, reason = "threshold"))
-    }
+  if (tokens < thr) return(FALSE)
+  last = compact_last(session)
+  if (is.null(last) || !identical(last$details$reason, "threshold")) return(TRUE)
+  after = num(last$details$tokens_after)
+  if (is.na(window)) {
+    multiplier = num(session_data(session)$estimator$m %||% 1)
+    calibrated = after * multiplier
+    return(is.finite(multiplier) && multiplier > 0 && is.finite(tokens) &&
+             is.finite(after) && after >= 0 && is.finite(calibrated) &&
+             tokens >= calibrated + 0.2 * thr)
   }
-  ttl = if (identical(prompt_cache_gap_state(session)$ttl, "1h")) 3600 else 300
-  if (!is.na(idle) && idle > ttl && tokens >= gptr_opt("compact_cold_min")) {
-    return(structure(TRUE, reason = "cold"))
-  }
-  FALSE
+  if (is.na(after)) after = 0
+  tokens >= after + 0.2 * thr
 }
 
 # ---- the checkpoint request and entry -----------------------------------------------------------
@@ -525,11 +512,31 @@ compact_then = function(value, fn, failed = NULL) {
   pending
 }
 
+#' Drop the oldest messages of a checkpoint request until about `limit` estimated tokens are left
+#' The first message (the prompt or the last checkpoint) and the request itself stay, and no tool
+#' result is left without its call (D-463).
+#' @noRd
+compact_trim = function(req, limit, target, sid) {
+  msgs = req$context$messages
+  n = length(msgs)
+  if (n < 3L || !isTRUE(req$tokens_est > limit)) return(req)
+  each = prompt_request_estimate(req$context, target$api, sid)$messages
+  last = 2:(n - 1L)
+  left = req$tokens_est - cumsum(vapply(each[last], sum, 0))
+  whole = !vapply(msgs[last + 1L], function(m) identical(m$role, "tool_result"), NA)
+  drop = 2:last[c(which(left <= limit & whole), length(last))[1L]]
+  req$context$messages = msgs[-drop]
+  for (x in each[drop]) req$components = req$components - x
+  req$tokens_est = sum(req$components)
+  req
+}
+
 #' Send one checkpoint request in-conversation (a cache read); its reply or NULL
 #' Guarded, then the model's stored view is put back; the run's safety record goes along (IC-74);
-#' active runs yield a retained checkpoint; a manual request pumps no tool (IC-57).
+#' active runs yield a retained checkpoint; a manual request pumps no tool (IC-57). `state` holds
+#' the token limit of the request and gets what was sent and the provider's error.
 #' @noRd
-compact_ask_once = function(s, target, text, run = session_live(s)$run, defer = FALSE) {
+compact_ask_once = function(s, target, text, run, defer, state) {
   live = session_live(s)
   pr = provider_effective(registry_get("provider", target$provider, session = prompt_sid(s))) %||%
     provider_get(target$provider)
@@ -552,6 +559,10 @@ compact_ask_once = function(s, target, text, run = session_live(s)$run, defer = 
     invisible(NULL)
   }
   tryCatch(prefix_guard(s, target, req$view), finally = restore())
+  req = compact_trim(req, state$limit, target, prompt_sid(s))
+  state$sent = req$tokens_est
+  state$left = length(req$context$messages)
+  state$error = NULL
   context = req$context
   context$params$max_tokens = 2048L
   context$params$returns = NULL
@@ -639,9 +650,14 @@ compact_ask_once = function(s, target, text, run = session_live(s)$run, defer = 
   id = tryCatch(provider_stream(target, context, opts, emit = function(ev) {
                                   if (identical(ev$type, "start")) mark_started()
                                   if (is.list(ev$usage)) box$usage = ev$usage
+                                  if (identical(ev$type, "error")) state$error = ev$error
                                   invisible(NULL)
                                 },
                                 done = function(msg) {
+                                  if (!run_usage_reported(msg$usage) &&
+                                      run_unbilled(msg, state$error)) {
+                                    msg$usage = usage_new(input = 0, output = 0)
+                                  }
                                   box$msg = msg
                                   box$done = TRUE
                                   invisible(NULL)
@@ -671,26 +687,39 @@ compact_ask_once = function(s, target, text, run = session_live(s)$run, defer = 
 
 #' The checkpoint reply, `list(msg, usage)`: a tool call, a length stop or no text is asked
 #' again once, an error reply or a halted run is not; `usage` sums every reply received
+#' The request fits the model's window, and one that is still too long is asked again over half as
+#' much, down to the first message (D-463); a CLI holds its own conversation, so nothing is cut.
 #' @noRd
 compact_ask = function(s, target, text, run = session_live(s)$run, defer = FALSE) {
+  cli = identical(target[["type"]], "cli")
   state = new.env(parent = emptyenv())
   state$usages = list()
-  state$attempt = 0L
+  state$again = FALSE
+  if (!cli) {
+    m = session_data(s)$estimator$m %||% 1
+    state$limit = (overflow_window(target[["context"]]) - 2048) / m
+  }
+  result = function(msg = NULL) list(msg = msg, usage = compact_usage_sum(state$usages))
   attempt = function() {
-    state$attempt = state$attempt + 1L
-    msg = compact_ask_once(s, target, text, run, defer = defer)
+    msg = compact_ask_once(s, target, text, run, defer = defer, state = state)
     compact_then(msg, function(msg) {
       # `[<-` with list(): unreported metering stays unknown rather than becoming zero.
       if (!is.null(msg)) state$usages[length(state$usages) + 1L] = list(msg$usage)
-      if (is.null(msg) || isTRUE(msg$stop_reason %in% c("error", "aborted", "refusal")) ||
-          compact_run_halted(run)) {
-        return(list(msg = NULL, usage = compact_usage_sum(state$usages)))
-      }
+      if (is.null(msg) || compact_run_halted(run)) return(result())
+      failed = isTRUE(msg$stop_reason %in% c("error", "aborted", "refusal"))
       calls = any(vapply(msg$content, function(b) identical(b$type, "tool_call"), NA))
-      usable = !calls && !identical(msg$stop_reason, "length") && nzchar(trimws(msg_text(msg)))
-      if (usable) return(list(msg = msg, usage = compact_usage_sum(state$usages)))
-      if (state$attempt < 2L) return(attempt())
-      list(msg = NULL, usage = compact_usage_sum(state$usages))
+      if (!failed && !calls && !identical(msg$stop_reason, "length") &&
+          nzchar(trimws(msg_text(msg)))) {
+        return(result(msg))
+      }
+      if (!cli && state$left > 2L && isTRUE(state$sent > 0) &&
+          is_context_overflow(msg, target[["context"]], state$error)) {
+        state$limit = state$sent / 2
+        return(attempt())
+      }
+      if (failed || state$again) return(result())
+      state$again = TRUE
+      attempt()
     })
   }
   attempt()
@@ -795,8 +824,8 @@ compact_checkpoint = function(session, ctx) {
     gptr_abort("Compaction needs a resolvable model.", "internal", detail = "no target")
   }
   run0 = session_live(session)$run
-  defer = isTRUE(run0$compact_defer) && !identical(inp$reason, "manual")
-  ask = compact_ask(session, target, compact_request_text(inp$focus), run0, defer = defer)
+  ask = compact_ask(session, target, compact_request_text(inp$focus), run0,
+                    defer = isTRUE(run0$compact_defer))
   complete = function(ask) {
     if (compact_run_halted(run0)) return(NULL)
     reply = ask$msg
@@ -821,7 +850,9 @@ compact_checkpoint = function(session, ctx) {
                                     d$id)$total
     }
     tb = format(round(tok), big.mark = ",", scientific = FALSE)
-    cp = block_context("checkpoint", compact_checkpoint_body(summary, st, compact_shapes(session)),
+    # the record is named here too: a fork reuses the environment block of its source
+    body = compact_checkpoint_body(summary, st, compact_shapes(session), record_of(session))
+    cp = block_context("checkpoint", body,
                        attrs = list(n = as.character(n), turns = paste0("1-", max(1L, turns)),
                                     tokens_before = tb))
     reinject = d$frozen$reinject %||% list()
@@ -922,18 +953,12 @@ compact_result_ok = function(res) {
 #' entry; dropped operator state is re-appended; a halted run records nothing.
 #' @noRd
 compact_run = function(s, reason, focus = NULL) {
-  reason = check_choice(reason, c("threshold", "cold", "overflow", "manual"), "reason")
+  reason = check_choice(reason, c("threshold", "overflow", "manual"), "reason")
   check_string(focus, "focus", null = TRUE, empty = TRUE)
   if (isTRUE(session_live(s)$compacting)) return(invisible(s))
   run0 = session_live(s)$run
   d = session_data(s)
   ctx = prompt_ctx(s)
-  memo = prompt_memo(s)
-  if (!is.null(memo)) {
-    why = get0("prompt_should", envir = memo, inherits = FALSE)
-    if (identical(reason, "threshold") && identical(why, "cold")) reason = "cold"
-    assign("prompt_should", NULL, envir = memo)
-  }
   target = compact_target(s, reason)
   # an unknown count stays NA (IC-74): the events carry NA and the entry omits tokensBefore
   tokens = NA_real_

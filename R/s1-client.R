@@ -80,9 +80,8 @@ s1_question_choice = function(instructions, choices, max_options) {
   }
   bad = opts[opts %in% s1_logical_labels]
   if (length(bad)) {
-    gptr_abort(c(paste0("Choice labels that if() reads as TRUE or FALSE are not allowed: ",
-                        paste(bad, collapse = ", "), "."),
-                 "Use words such as \"yes\" and \"no\", or ask a yes/no question without choices."),
+    gptr_abort(paste0("Choice labels cannot read as TRUE or FALSE: ", paste(bad, collapse = ", "),
+                      ". Use \"yes\" and \"no\", or ask without choices."),
                c("s1_labels", "s1"), labels = bad)
   }
   criteria = vector("list", length(opts))
@@ -826,17 +825,18 @@ s1_jev_model = function(id, name, context = 64000) {
 #' @noRd
 s1_provider_records = function() {
   list(
-    gptr_provider("typesafe", api = "typesafe-system-one", base_url = "https://api.typesafe.ai/v1/",
+    gptr_provider("typesafe", label = "TypeSafe", api = "typesafe-system-one",
+                  base_url = "https://api.typesafe.ai/v1/",
                   auth = "TYPESAFE_API_KEY", type = "classifier",
                   rate = list(requests_per_s = 40, tokens_per_s = 1e5),
                   models = list(s1_jev_model("jev-latest", "Jev"),
                                 s1_jev_model("jev-preview", "Jev (preview)"),
                                 s1_jev_model("jev-1.13.0", "Jev 1.13"))),
-    gptr_provider("openrouter-jev", api = "typesafe-system-one",
+    gptr_provider("openrouter-jev", label = "Jev on OpenRouter", api = "typesafe-system-one",
                   base_url = "https://openrouter.ai/api/v1/", auth = "OPENROUTER_API_KEY",
                   type = "classifier",
                   models = list(s1_jev_model("typesafe/jev-1.13", "Jev 1.13 (OpenRouter)", 32000))),
-    gptr_provider("vercel-jev", api = "typesafe-system-one",
+    gptr_provider("vercel-jev", label = "Jev on Vercel AI Gateway", api = "typesafe-system-one",
                   base_url = "https://ai-gateway.vercel.sh/typesafe/v1/",
                   auth = "AI_GATEWAY_API_KEY", type = "classifier",
                   models = list(s1_jev_model("typesafe-ai/jev", "Jev (Vercel AI Gateway)", 32000)))

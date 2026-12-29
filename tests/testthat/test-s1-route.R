@@ -379,6 +379,42 @@ test_that("s1_call() answers from a call record and caches per element", {
   expect_length(fake_requests(judge), 4L)
 })
 
+test_that("a batch looks up its workspace and the date once, whatever its size", {
+  dir = s1_fresh(gptr = TRUE)
+  judge = local_fake_provider(function(...) 0.9, name = "judge", type = "classifier")
+  seen = c(root = 0L, date = 0L)
+  root = project_root
+  guard = with_calendar_preserved
+  local_mocked_bindings(
+    project_root = function(...) {
+      seen[["root"]] <<- seen[["root"]] + 1L
+      root(...)
+    },
+    with_calendar_preserved = function(expr) {
+      if (identical(substitute(expr), quote(format(Sys.Date())))) {
+        seen[["date"]] <<- seen[["date"]] + 1L
+      }
+      guard(expr)
+    })
+  ask = function(text) {
+    seen[] <<- 0L
+    list(d = s1_call(s1_test_call("Is it about dogs?", text = text, model = judge)), seen = seen)
+  }
+  ask("Warm up.")
+  one = ask("A puppy.")
+  many = ask(sprintf("Text %d.", 1:20))
+  expect_identical(many$seen, one$seen)
+  hits = ask(sprintf("Text %d.", 1:20))
+  expect_identical(attr(hits$d, "meta")$cached, rep(TRUE, 20L))
+  expect_identical(attr(hits$d, "prob"), attr(many$d, "prob"))
+  expect_lte(hits$seen[["root"]], many$seen[["root"]])
+  records = list.files(file.path(dir, ".gptr", "cache", "s1"), "[.]json$", recursive = TRUE,
+                       full.names = TRUE)
+  expect_length(records, 22L)
+  dates = vapply(records, function(f) json_decode(read_utf8(f)$text)$date, "", USE.NAMES = FALSE)
+  expect_identical(unique(dates), format(Sys.Date()))
+})
+
 test_that("System 1 calls are logged in the process System 1 accounting log", {
   skip_on_cran()
   s1_fresh()
@@ -967,7 +1003,7 @@ test_that("a decision model refuses agents = and parallel = before any request (
   x = list(a = "fine", b = "broken")
   cnd = expect_error(peter("Is it fine?", x, model = judge,
                            agents = list(a = agent(model = "fake/fake-1"))),
-                     "a decision model answers in one call", fixed = TRUE,
+                     "which a System 1 model does not use", fixed = TRUE,
                      class = "gptr_error_invalid_argument")
   expect_identical(cnd$arg, "agents")
   cnd = expect_error(peter("Is it fine?", x, model = judge, parallel = 2),

@@ -5,7 +5,8 @@
 
 # ------------------------------------------------------------------ dot facts (leaves)
 
-#' Facts about one dot value (leaf function; contract 7.8; G3 `.leaf_dot`)
+#' Facts about one dot value (leaf function; contract 7.8; G3 `.leaf_dot`), without its size: a
+#' walk of the object, which gateway_context_items()'s callers take of the attached dots only
 #' @noRd
 dot_facts = function(x) {
   chr = is.character(x)
@@ -15,7 +16,6 @@ dot_facts = function(x) {
        is_chr1 = chr && n == 1L && !is.na(x) && (!is.object(x) || inherits(x, c("glue", "AsIs"))),
        length = n,
        dim = dim(x),
-       bytes = env_size_of(x, NULL, fresh = TRUE),
        text = if (chr && n <= 65536L && sum(nchar(x, type = "bytes"), na.rm = TRUE) <= 65536L) {
          as_utf8(paste0(x))
        } else {
@@ -149,10 +149,8 @@ select_prompt = function(nms, facts, kinds, have_prompt) {
 warn_partial_names = function(nms, facts, idx) {
   for (j in idx[nchar(nms[idx]) >= 2L]) {
     if (nms[j] %in% c("backend", "objects", "export") && "character" %in% facts[[j]]$class) {
-      gptr_warn(c(paste0("`", nms[j], " =` is attached as a context object: it is an agent() ",
-                         "option, not a peter() argument."),
-                  paste0("Pass it as agents = list(<name> = agent(", nms[j], " = ...)), or ",
-                         "rename the object if it is context.")),
+      gptr_warn(paste0("`", nms[j], " =` is an agent() option, so peter() attached it as ",
+                       "context. Use agents = list(<name> = agent(", nms[j], " = ...))."),
                 "partial_name")
       next
     }
@@ -168,9 +166,8 @@ warn_partial_names = function(nms, facts, idx) {
     }
     hit = fits[startsWith(fits, nms[j]) | nms[j] == paste0(fits, "s")]
     if (length(hit)) {
-      gptr_warn(c(paste0("`", nms[j], " =` is attached as a context object, not read as ",
-                         paste0("`", hit, " =`", collapse = " or "), "."),
-                  "Name the argument in full, or rename the object if it is context."),
+      gptr_warn(paste0("`", nms[j], " =` was attached as context. For the argument, write ",
+                       paste0("`", hit, " =`", collapse = " or "), "."),
                 "partial_name")
     }
   }
@@ -725,8 +722,8 @@ ident_shadow_notice = function(nm, hit, arg, envir) {
   # only a gptr user makes a spec, so unlike a package's function it is worth naming
   if (inherits(v, "gptr_spec") && ident_spec_ok(v, arg)) v = v$name
   if (is.character(v) && !identical(as.character(v), hit)) {
-    gptr_inform(paste0("`", nm, "` was read as the ", ident_noun(arg), " \"", hit, "\", not as ",
-                       "your variable of the same name; write !!", nm, " to use the variable."),
+    gptr_inform(paste0("`", nm, "` was read as the ", ident_noun(arg), " \"", hit, "\". Write !!",
+                       nm, " for your variable."),
                 "alias_shadowed", .once = paste0("alias_shadowed:", arg, ":", nm))
   }
   invisible(NULL)

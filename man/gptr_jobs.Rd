@@ -7,37 +7,17 @@
 gptr_jobs(kill = FALSE)
 }
 \arguments{
-\item{kill}{\code{TRUE} stops every job (sessions are canceled, processes are killed together
-with their process tree) and returns the table of what was stopped, invisibly.}
+\item{kill}{\code{TRUE} stops every job, with its child processes, and returns what was stopped,
+invisibly.}
 }
 \value{
 A \code{gptr_jobs} data frame with the columns \code{id}, \code{kind} (\code{session}, \code{bg},
 \code{artifact}, \code{mcp_serve}, \code{worker}, \code{cli}), \code{name}, \code{pid}, \code{status} and \code{started}.
 }
 \description{
-Lists the job table of this R process: background sessions, \code{peter$bg()} jobs, Shiny
-artifacts, the MCP server started by \code{gptr_mcp_serve()}, sub-agent workers and
-subscription-CLI children. A finished job whose stop was requested reads \code{stopped} or
-\code{aborted}, never \code{error}. Unavailable status information is shown as \code{unknown}.
+Lists what gptr runs in this R process: background sessions, \code{peter$bg()} jobs, artifacts, the
+MCP server of \code{\link[=gptr_mcp_serve]{gptr_mcp_serve()}}, sub-agent workers and command-line tools.
 }
-\section{Options}{
-
-Options of the transport and process layer (\code{?gptr_options} collects every option):
-\itemize{
-\item \code{gptr.max_active} (8): concurrent HTTP transfers (global).
-\item \code{gptr.connect_timeout} (20), \code{gptr.first_byte_timeout} (120), \code{gptr.idle_timeout} (90):
-seconds; there is no total timeout on streams.
-\item \code{gptr.max_retry_delay} (60): seconds; a longer \code{retry-after} fails fast.
-\item \code{gptr.max_attempts} (4): transport attempts per request.
-\item \code{gptr.wire_log} (\code{FALSE}): \code{TRUE} writes one redacted JSON line per request start and end
-to \verb{<workspace root>/cache/tmp/wire-<session id>.jsonl}; a path must lie inside the
-workspace root or \code{tempdir()}.
-\item \code{gptr.supervise} (\code{NULL}): processx supervision of children; \code{NULL} means on, except under
-R CMD check.
-\item \code{gptr.stdin_timeout} (60): seconds a child may take to accept pending stdin bytes.
-}
-}
-
 \examples{
 gptr_jobs()
 }

@@ -429,7 +429,7 @@ test_that("without the classifier route a decision-only model is not_available (
                      class = "gptr_error_not_available")
   expect_identical(cnd$member, "route:classifier")
   expect_identical(cnd$provided_by, "builtin:system1")
-  expect_match(conditionMessage(cnd), "decision-only", fixed = TRUE)
+  expect_match(conditionMessage(cnd), "System 1 model", fixed = TRUE)
   expect_error(peter("Is it ok?", model = jev), class = "gptr_error_not_available")
   expect_identical(seen$n, 0L)
   expect_identical(peter("Hello", model = "ollama/qwen3:1.7b"), "chatted")
@@ -451,7 +451,7 @@ test_that("an Ollama model its server reports decision-only is refused as one fi
   expect_identical(gateway_model_type("ollama/tev1:0.8b"), "chat")
   cnd = expect_error(peter("Hello", model = "ollama/tev1:0.8b"),
                      class = "gptr_error_not_available")
-  expect_match(conditionMessage(cnd), "decision-only (classifier) model", fixed = TRUE)
+  expect_match(conditionMessage(cnd), "is a System 1 model", fixed = TRUE)
 })
 
 # ---- Task 9: gateway_run(), terminal conditions, builtin:gateway, router.call ---------------
@@ -645,7 +645,7 @@ test_that("a continuation evaluates in the kept home and fails fast on a hidden 
   expect_identical(s$turns, 2L)
 })
 
-test_that("a continuation of a session that kept no workspace says where it evaluates", {
+test_that("a continuation of a session that kept no workspace says so", {
   local_gw()
   local_gptr_options(quiet = FALSE, verbose = 0L)
   fake = local_fake_provider(list("ok"))
@@ -653,7 +653,7 @@ test_that("a continuation of a session that kept no workspace says where it eval
   s = f()
   expect_null(s$envir)
   cnd = expect_message(s |> peter("Report z."), class = "gptr_message_home_not_kept")
-  expect_match(conditionMessage(cnd), "frame of f()", fixed = TRUE)
+  expect_match(conditionMessage(cnd), "keeps no workspace", fixed = TRUE)
   g = function() {
     s2 = peter("a", model = fake, mode = "auto")
     expect_no_message(s2 |> peter("b"), class = "gptr_message_home_not_kept")
@@ -1199,9 +1199,9 @@ test_that("System 1 arguments are refused on a conversational route (D-250)", {
   for (arg in names(ask)) {
     cnd = expect_error(ask[[arg]](new.env()), class = "gptr_error_invalid_argument")
     expect_identical(cnd$arg, arg)
-    expect_match(conditionMessage(cnd), paste0("`", arg, "` shapes a System 1 decision"),
+    expect_match(conditionMessage(cnd), paste0("`", arg, "` is a System 1 argument"),
                  fixed = TRUE)
-    expect_match(conditionMessage(cnd), "model = \"jev\" runs it through a chat model",
+    expect_match(conditionMessage(cnd), "Use a System 1 model (model = \"jev\")",
                  fixed = TRUE)
   }
   expect_length(fake_requests(fake), 0L)
@@ -1225,6 +1225,36 @@ test_that("System 1 arguments are refused on a conversational route (D-250)", {
   local_gptr_options(system1 = "emulate:fake/fake-1")
   expect_error(ask$choices(new.env()), class = "gptr_error_invalid_argument")
   expect_length(fake_requests(fake), 2L)
+})
+
+test_that("System 1 arguments without a model go to the System 1 default (D-442)", {
+  local_gw()
+  x = "Fine."
+  judge = local_fake_provider(list(0.9), name = "judge", type = "classifier")
+  chat = local_fake_provider(list("ok", list(json = list(answers = list(answer = 0.2)))))
+  local_gptr_options(model = "fake/fake-1", system1 = "judge/judge-s1")
+  expect_true(as.logical(peter("Is it ok?", x, threshold = 0.6)))
+  expect_true(as.logical(peter("Is it still ok?", x, min_confidence = 0.5)))
+  expect_length(fake_requests(judge), 2L)
+  expect_length(fake_requests(chat), 0L)
+  # a call without such an argument and a piped session stay conversations
+  s = peter("Start.", x, envir = new.env())
+  expect_s3_class(s, "gptr_session")
+  expect_error(s |> peter("Is it ok?", threshold = 0.6), class = "gptr_error_invalid_argument")
+  expect_length(fake_requests(judge), 2L)
+  local_gptr_options(system1 = "emulate:fake/fake-1")
+  expect_false(as.logical(peter("Is it ok?", x, threshold = 0.6)))
+  expect_length(fake_requests(chat), 2L)
+})
+
+test_that("System 1 arguments without a System 1 model name the call that sets one up", {
+  local_gw()
+  local_gptr_options(model = "fake/fake-1", system1 = NULL)
+  local_mocked_bindings(model_default = function(role, ...) if (role == "chat") "fake/fake-1")
+  err = expect_error(peter("Is it?", 1:3, choices = c("yes", "no")),
+                     class = "gptr_error_invalid_argument")
+  expect_identical(conditionMessage(err), paste0("`choices` needs a System 1 model, and none is ",
+                                                 "set up. Run gptr_setup(\"jev\")."))
 })
 
 test_that("System 1 arguments with an unknown model name the unknown model (D-322)", {
@@ -1395,7 +1425,7 @@ test_that("router.call judges egress under the frozen record of the run it serve
   withr::defer(off())
   refused = function() {
     msgs = vapply(registry_env()$diag$rows, function(r) r$message, "")
-    sum(grepl("to_ollama failed: gptr has not been told", msgs, fixed = TRUE))
+    sum(grepl("to_ollama failed: Ollama may not receive", msgs, fixed = TRUE))
   }
   # the human relaxed local-only before the run, so the run froze ollama_local_only = FALSE; the
   # session layer is tightened again while it runs, before the router's choice is checked
@@ -1636,7 +1666,7 @@ test_that("a call's filters notice comes with its first accepted call, not a ref
   withr::defer(rm(list = intersect(key, names(the$once)), envir = the$once))
   fake = local_fake_provider(list("one", "two"))
   s = peter("hello", model = fake, envir = new.env())
-  notice = "The filters -builtin:memory apply to every later"
+  notice = "Filters -builtin:memory stay for this R session"
   refused = function(why, ...) {
     expect_no_message(expect_error(peter(s, ..., plugins = "-builtin:memory"), why),
                       message = notice)
@@ -1812,9 +1842,7 @@ test_that("a named dot that names an agent() option warns and stays context (D-3
   fake = local_fake_provider(as.list(paste("reply", 1:4)))
   cnd = expect_warning(peter("Count rows of d", backend = "cli", model = fake),
                        class = "gptr_warning_partial_name")
-  expect_match(conditionMessage(cnd), paste0("`backend =` is attached as a context object: it is ",
-                                             "an agent() option, not a peter() argument."),
-               fixed = TRUE)
+  expect_match(conditionMessage(cnd), "`backend =` is an agent() option", fixed = TRUE)
   expect_match(conditionMessage(cnd), "agents = list(<name> = agent(backend = ...))", fixed = TRUE)
   expect_warning(peter("x", objects = "d", model = fake), "`objects =`", fixed = TRUE,
                  class = "gptr_warning_partial_name")

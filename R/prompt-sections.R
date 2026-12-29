@@ -836,15 +836,14 @@ prompt_frozen_restore = function(s) {
 
 #' The compaction floor check at freeze (IC-71)
 #' A post-compaction floor (static prefix, project, skills, checkpoint ~634) not below the threshold
-#' cuts re-injection to 25% of it, then refuses; an unknown window honors a finite compact_at, and
-#' the refusal names compact_at whenever it sets the threshold (D-250).
+#' cuts re-injection to 25% of it, then refuses; the refusal names compact_at whenever it sets the
+#' threshold (D-250).
 #' @noRd
 prompt_floor_check = function(frozen, project_tokens, skills_budget = 0) {
   m = prompt_model(frozen$model)
   window = as.numeric(m$context %||% NA_real_)
   thr = compact_threshold(window, as.numeric(m$max_output %||% NA_real_),
                           gptr_opt("r_output_tokens"))
-  if ((!length(window) || is.na(window)) && !is.finite(thr)) return(frozen)
   static = prompt_static_tokens(frozen)
   floor = static + project_tokens + skills_budget + 634
   if (floor < thr) return(frozen)
@@ -853,22 +852,19 @@ prompt_floor_check = function(frozen, project_tokens, skills_budget = 0) {
   floor = static + min(project_tokens, cut) + min(skills_budget, cut) + 634
   if (floor < thr) return(frozen)
   big = function(x) format(round(x), big.mark = ",", scientific = FALSE)
-  # peter() takes the preset as tools = "minimal"; context = "names" does not lower the floor
-  offer = !identical(frozen$preset, "minimal")
-  if (!length(window) || is.na(window) || thr == compact_threshold(NA_real_, NA_real_)) {
+  # peter() takes the preset as tools = "minimal"; context = "names" does not lower the floor, and
+  # no preset fits a window that the room for the answer fills
+  offer = thr > 0 && !identical(frozen$preset, "minimal")
+  if (thr == compact_at(window)) {
     gptr_abort(paste0("compact_at (", big(thr), " tokens) is too small for the ", frozen$preset,
-                      " preset: after a compaction the context (about ", big(floor),
-                      " tokens) would not be below it. Increase compact_at",
+                      " preset, which needs about ", big(floor), ". Raise it",
                       if (offer) " or use tools = \"minimal\"", "."),
                "invalid_argument", arg = "compact_at",
                expected = "a compact_at above the estimated post-compaction floor")
   }
-  gptr_abort(paste0("The model ", frozen$model, " has a context window of ", big(window),
-                    " tokens, too small for the ", frozen$preset, " preset: after a compaction ",
-                    "the context (about ", big(floor), " tokens) would not be below the ",
-                    "compaction threshold (", big(thr), "). Use ",
-                    if (offer) "tools = \"minimal\", or ",
-                    "a model with a larger context window."),
+  gptr_abort(paste0("The context window of ", frozen$model, " (", big(window), " tokens) is too ",
+                    "small for the ", frozen$preset, " preset. Use ",
+                    if (offer) "tools = \"minimal\" or ", "a model with a larger one."),
              "invalid_argument", arg = "model",
              expected = "a model whose context window leaves room after a compaction")
 }
@@ -988,7 +984,7 @@ prompt_tool_changes = function(ops) {
   tc
 }
 
-#' What the model already has: `list(decls, lines)`, declaration JSON by tool name and the
+#' What the model already has: `list(decls, lines)`, the declarations by tool name and the
 #' newest member line by key, from the frozen array and the path's and queue's `tool_change`
 #' messages, whose declarations count only when `added` (P12 adapters otherwise drop them)
 #' @noRd
@@ -999,7 +995,7 @@ prompt_tools_known = function(s, frozen, added = TRUE) {
   arr = tryCatch(json_decode(frozen$tools_json %||% "[]"), error = function(e) list())
   decls = prompt_tool_changes(list(list(kind = "tool_change", tool_add = arr)))$decls
   if (isTRUE(added)) decls[names(tc$decls)] = tc$decls
-  list(decls = vapply(decls, prompt_decl_json, ""), lines = tc$lines)
+  list(decls = decls, lines = tc$lines)
 }
 
 #' Register a tool spec at rank 0 so that it is the record the session resolves
@@ -1024,8 +1020,7 @@ prompt_session_register = function(sp, sid) {
   win = Filter(function(r) !(r$id %in% old), cand)
   if (!length(win) || !identical(win[[1L]]$id, id)) {
     registry_remove(id)
-    gptr_abort(paste0("Another record of the session provides '", key, "' (or a filter disables ",
-                      "it), so it would not be the tool that runs."), "invalid_argument",
+    gptr_abort("Another session record provides it, or a filter disables it.", "invalid_argument",
                arg = "specs", expected = "a tool the session resolves to")
   }
   for (i in old) registry_remove(i)
@@ -1049,9 +1044,7 @@ prompt_add_one = function(sp, sid, frozen, direct, ctx, input, known) {
   reg = if (declared || by_value || hidden || member || listed) sp else prompt_member_spec(sp)
   quiet = hidden || listed
   changed = function() {
-    gptr_abort(paste0("The model already has a different declaration of '", sp$name, "' (the ",
-                      "frozen tool array or an earlier addition), which cannot change in a ",
-                      "conversation; add the changed tool under a new name."),
+    gptr_abort("This conversation declares it differently. Add the changed tool under a new name.",
                "invalid_argument", arg = "specs", expected = "a tool the model does not have")
   }
   if (declared) {
@@ -1095,6 +1088,7 @@ session_add_tools = function(s, specs) {
   ctx = prompt_ctx(s)
   input = prompt_session_input(s, fr)
   known = prompt_tools_known(s, fr, added = direct)
+  known$decls = vapply(known$decls, prompt_decl_json, "")
   decls = list()
   members = character()
   for (sp in specs) {
@@ -1161,30 +1155,21 @@ prompt_first_message_text = function(s) {
 
 #' Show the frozen system prompt, tool array and first message
 #'
-#' `gptr_prompt()` shows what gptr sends before the conversation: the two system blocks (T0,
-#' the static sections; T1, the machine and project sections), the tool array and the first
-#' user message, with an estimated token count per section. It makes no model call and writes
-#' nothing: a preview never consumes a pending plan and queues no message for the model.
+#' `gptr_prompt()` shows what gptr sends before the conversation: the two system blocks (T0, the
+#' static sections, and T1, the machine and project sections), the tools and the first user message,
+#' with estimated tokens per section. It calls no model and changes nothing.
 #'
-#' For a session, the view shows its frozen blocks (restored from its `gptr.frozen` entry when
-#' needed) and the text of its first user message, context blocks included. With `preset`, for a
-#' session that has not frozen its prompt yet, or for one whose next run freezes a fresh prompt
-#' (resumed from a file of another project or one that git tracks), it composes what would be
-#' frozen now.
+#' With `preset`, or for a session that has not started, it shows the prompt gptr would send now.
 #'
-#' @param x For `gptr_prompt()`, a `gptr_session` (its frozen prompt and first message) or `NULL`
-#'   (what a new session would freeze now with the current settings); for `print()`, a
-#'   `gptr_prompt_view`.
+#' @param x For `gptr_prompt()`, a `gptr_session` or `NULL` (a new session with the current
+#'   settings); for `print()`, a `gptr_prompt_view`.
 #' @param preset `NULL` or a preset name (`"minimal"`, `"standard"`, `"readonly"`, `"extended"`,
-#'   or one registered by a plugin or for the session) to preview instead of the frozen or
-#'   configured one.
+#'   or one registered by a plugin or for the session) to preview.
 #' @param tokens `TRUE` to add estimated token counts per section.
 #' @param ... Unused.
 #' @return A `gptr_prompt_view`: a list with `system` (`list(t0, t1)`), `tools_json` (the tool
-#'   array as JSON text), `first_message` (text), `sections` (data frame `name`, `tier`,
-#'   `tokens`) and `total_tokens`; the attributes `preset` and `tool_names` name the preset and
-#'   the declared tools. `print()` shows each part with its token estimate and returns `x`
-#'   invisibly.
+#'   array as JSON text), `first_message`, `sections` (data frame `name`, `tier`, `tokens`) and
+#'   `total_tokens`. `print()` shows each part and returns `x` invisibly.
 #' @examples
 #' v = gptr_prompt(preset = "minimal")
 #' v$sections

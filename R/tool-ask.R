@@ -120,7 +120,7 @@ builtin_ask = function(gptr) {
       "Ask the user one to four questions and wait for the answers, when a decision changes the ",
       "result and cannot be inferred. The user may always type their own answer. Not for ",
       "permission to run code: the harness asks for that itself. Answers are visible to the ",
-      "model; use gptr_login(..., scope = \"session\") for credentials."),
+      "model; use gptr_setup(\"<provider>\") for provider keys."),
     parameters = ask_parameters(), execute = ask_execute, exposure = "direct",
     execution = "sequential",
     risk = function(input, ctx) list(level = 0L, categories = "interactive", paths = character()),

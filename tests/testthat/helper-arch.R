@@ -48,6 +48,7 @@ arch_layer_table = function() {
     "session-object.R", "L3", "P06",
     "session-live.R", "L3", "P06",
     "session-store.R", "L3", "P06",
+    "session-record.R", "L3", "P06",
     "session-budget.R", "L3", "P06",
     "agent-loop.R", "L2", "P06",
     "agent-run.R", "L3", "P06",
@@ -125,6 +126,7 @@ arch_layer_table = function() {
     "mcp-namespace.R", "L4", "P18",
     "mcp-server.R", "L4", "P18",
     "auth-oauth.R", "L0", "P18",
+    "auth-setup.R", "L6", "P08",
     "subagent-backends.R", "L4", "P19",
     "subagent-team.R", "L4", "P19",
     "subagent-worker.R", "L4", "P19",
@@ -150,7 +152,8 @@ arch_kernel_sdk = function() {
     "session_data", "session_live", "session_home", "session_append",
     "session_record_initial_model", "session_set_model",
     "session_set_mode", "session_enqueue", "session_value_set", "session_value_get",
-    "session_replay_apply", "session_replay_new", "session_replay_bind", "replay_lookup",
+    "session_replay_apply", "session_replay_new", "session_replay_skip", "session_replay_bind",
+    "replay_lookup",
     "session_run", "run_start", "run_wait", "run_abort", "run_current", "run_eval_env",
     "run_emit", "dispatch_nested", "perm_check", "tool_result_message", "store_read",
     "store_rebuild", "call_value", "route_pass", "gateway_run", "gateway_defer", "replay_mode",
@@ -166,7 +169,7 @@ arch_kernel_sdk = function() {
 # the dedicated session of P18's gptr_mcp_serve() (section 6.3) create sessions with P06's
 # session_new(); a served MCP call is classified with P06's call_risk() (D-358) and runs its
 # tool_call_hook(), its tool and the checkpointers as the loop does (tool_run(),
-# tool_execute_frame(), checkpoint_before(), checkpoint_after()), words a
+# tool_execute_frame(), checkpoint_before(), checkpoint_after(), tool_result_hooks()), words a
 # denial and why it did not run as the loop does (perm_denial_text(), perm_refused()) and binds
 # P10's r-call marker for a served `r` call (r_call_new()); P19 chooses a backend with P06's
 # model_canonical() before starting a child (section 7.19), and its worker freezes P05's
@@ -187,28 +190,37 @@ arch_kernel_sdk = function() {
 # skill_discover() lists (08 section 3.2); P18's own write of a project's trust-gated .gptr/mcp.json
 # carries the trust over with P08's trust_holds() and trust_carry(), as settings_write() does
 # (IC-52). Explicit provider inventory uses the existing P08 egress and replay guards before its L1
-# HTTP request (contract 6.2 and 7.5). P03's child environment forwards a session login with P08's
-# provider_credential() and provider_base_url(), which resolve and bind it as a request
-# would (D-315).
+# HTTP request (contract 6.2 and 7.5). P03's child environment forwards a provider's key with P08's
+# provider_credential() and provider_base_url() and P26's bedrock_handle(), which resolve and bind
+# it as a request would (D-438). The console asks P05's model_default("chat") whether a first run
+# needs a setup and which model its banner names (D-441), and hides the keys of a `!` line that
+# names gptr_setup() with P08's setup_hide_words() (D-437). It asks P08's folder question,
+# workspace_ask(), before its first prompt (D-451). gptr_source() runs a session record: it reads
+# P06's record_id() and gives the peter() calls in its code the sessions of record_child(), and
+# P08's replay_mode() and P10's peter$compact() ask P15's doc_record_of() whether such code runs,
+# which asks no model and for no compaction (D-455, D-464).
 arch_contract_edges = function() {
   gptr_child = c("subagent_schedule", "subagent_limit", "worker_registry", "worker_registry_apply",
                  "worker_spec_revive", "worker_key_provider", "perm_rules_effective",
                  "rule_hit", "rule_glob_re", "risk_table", "walk_tree", "skill_discover")
   data.frame(
     caller_area = c("ckpt", "subagent", "mcp", "mcp", "mcp", "mcp", "mcp", "mcp", "mcp", "mcp",
-                    "mcp", "mcp", "console", "console", "console", "console", "console", "subagent",
-                    "subagent", "s1", "s1", "s1", "console", "s1", "subagent", "subagent",
-                    rep("gptr", length(gptr_child)), "mcp", "mcp", rep("catalog", 4L), "console",
-                    "auth", "auth"),
+                    "mcp", "mcp", "mcp", "console", "console", "console", "console", "console",
+                    "subagent", "subagent", "s1", "s1", "s1", "console", "s1", "subagent",
+                    "subagent", rep("gptr", length(gptr_child)), "mcp", "mcp", rep("catalog", 4L),
+                    "console", "auth", "auth", "auth", "console", "console", "console", "doc", "doc",
+                    "gptr", "tool"),
     callee = c("code_targets", "session_new", "session_new", "tool_call_hook", "tool_run",
-               "tool_execute_frame", "checkpoint_before", "checkpoint_after", "perm_denial_text",
-               "perm_refused", "r_call_new", "call_risk", "model_canonical", "pcli_default_model",
-               "session_unqueue", "compact_threshold", "prompt_model", "route_refuse_s1_args",
+               "tool_execute_frame", "checkpoint_before", "checkpoint_after", "tool_result_hooks",
+               "perm_denial_text", "perm_refused", "r_call_new", "call_risk", "model_canonical",
+               "pcli_default_model", "session_unqueue", "compact_threshold", "prompt_model",
+               "route_refuse_s1_args",
                "model_canonical", "usage_add_durable", "budget_check", "usage_row_store",
                "kernel_model_ref", "session_by_id", "model_default", "s1_charge_row",
                gptr_child, "trust_holds", "trust_carry", "egress_check", "egress_safety",
                "replay_guard", "replay_mode", "entries_path", "provider_credential",
-               "provider_base_url")
+               "provider_base_url", "bedrock_handle", "model_default", "setup_hide_words",
+               "workspace_ask", "record_id", "record_child", "doc_record_of", "doc_record_of")
   )
 }
 

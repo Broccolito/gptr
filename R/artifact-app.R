@@ -18,8 +18,7 @@ artifact_id_check = function(id) {
   check_string(id, "id")
   if (!grepl("^[a-z0-9][a-z0-9-]{0,62}$", id) || reserved_name(id)) {
     gptr_abort(paste0("`id` must be 1-63 lower-case letters, digits or '-', start with a letter ",
-                      "or a digit, and not be a Windows device name (con, aux, nul, prn, ",
-                      "com1-com9, lpt1-lpt9)."),
+                      "or a digit, and not be a Windows device name."),
                "invalid_argument", arg = "id",
                expected = "an artifact id such as \"marker-explorer\"")
   }
@@ -350,8 +349,8 @@ artifact_snapshot = function(vdir, data, envir, id = basename(dirname(vdir))) {
   max_bytes = as.numeric(gptr_opt("artifact_max_bytes"))
   if (total > max_bytes) {
     gptr_abort(paste0("The data of artifact ", id, " is ", env_fmt_bytes(total), " (limit ",
-                      env_fmt_bytes(max_bytes), ", option gptr.artifact_max_bytes). Snapshot a ",
-                      "subset or a summary instead: the rows and columns the app shows."),
+                      env_fmt_bytes(max_bytes), ", gptr.artifact_max_bytes). Snapshot a subset ",
+                      "or a summary."),
                c("artifact_too_large", "artifact"), id = id, stage = "snapshot",
                log = character(), bytes = total, max = max_bytes)
   }
@@ -459,8 +458,8 @@ artifact_token = function() {
     bytes = readBin(con, "raw", 16L)
   }
   if (length(bytes) != 16L) {
-    gptr_inform(paste0("Artifacts are served without an access token: install the openssl ",
-                       "package so that other users of this computer cannot open them."),
+    gptr_inform(paste0("Other users of this computer can open your artifacts. Install the ",
+                       "openssl package to add an access token."),
                 "notice", .once = "artifact_token")
     return("")
   }
@@ -624,9 +623,8 @@ artifact_browser_launch = function(args) {
     socket = file.path(temp, "org.chromium.Chromium.XXXXXX", "SingletonSocket")
     limit = if (is_macos()) 253L else 107L
     if (nchar(socket, type = "bytes") > limit) {
-      gptr_abort(paste0("The private headless browser socket path is too long. ",
-        "Restart R with a shorter TMPDIR to run the headless check."), "io",
-        operation = "open", path = root)
+      gptr_abort(paste("The headless browser socket path is too long. Restart R with a shorter",
+                       "TMPDIR."), "io", operation = "open", path = root)
     }
   }
   if (!dir.create(root, mode = "0700")) {
@@ -1777,7 +1775,7 @@ artifact_app = function(id, data, title, kind, check, launch, envir, ctx = NULL)
   meta$current = n
   artifact_meta_write(id, meta)
   if (is.null(workspace_dir())) {
-    gptr_inform(paste0("Artifact ", id, " is in a temporary workspace (", path_norm(dir), ") that ",
+    gptr_inform(paste0("Artifact ", id, " is in a temporary folder (", path_norm(dir), ") that ",
                        "is deleted when R exits; run gptr_init() to keep artifacts."),
                 "notice", .once = "artifact-temp-workspace")
   }

@@ -1,11 +1,10 @@
-# The cli-claude adapter (P20): the user's own claude CLI in stream-json mode, one long-lived
-# child per session (per run while it carries budget flags, as under the default cost budget;
-# a new child resumes the CLI session), gptr's tools through the in-process `sdk` MCP server
-# over the control protocol (architecture 8.3; contract 8.5,
-# IC-65). L1: besides L0 helpers, the shared helpers of cli-common.R and P05's usage_new() it
-# calls only the injected opts$send, opts$gate and opts$mcp_dispatch and P12's
-# anthropic_normaliser() and adp_returns_instruction() (IC-33). In a child of gptr_coach()
-# (`the$coach_role`) it starts a confined CLI and checks every session (08 section 3.7).
+# The cli-claude adapter (P20): the user's own claude CLI in stream-json mode, one child per run
+# (the next run resumes the CLI session), gptr's tools through the in-process `sdk` MCP server
+# over the control protocol (architecture 8.3; contract 8.5, IC-65). L1: besides L0 helpers, the
+# shared helpers of cli-common.R and P05's usage_new() it calls only the injected opts$send,
+# opts$gate and opts$mcp_dispatch and P12's anthropic_normaliser() and adp_returns_instruction()
+# (IC-33). In a child of gptr_coach() (`the$coach_role`) it starts a confined CLI and checks every
+# session (08 section 3.7).
 # Adapted from the verified driver of report 07 section 5.7 (cc_proto.R: argv, control
 # protocol, notification acks) and its live capture 3.14 (the fixture claude-call2.ndjson).
 
@@ -171,24 +170,13 @@ pcli_claude_user_line = function(content) {
        parent_tool_use_id = NULL, session_id = "")
 }
 
-#' Does a child carry budget flags (`--max-turns`, `--max-budget-usd`)? Only a positive finite
-#' value makes a flag (pcli_scalar_num()), so the argv, the reuse rule of build() and Task 9's
-#' retirement of a budgeted child agree; no flag means no limit, and P06's budget_check() stays
-#' authoritative between requests
-#' @param flags list(turns, cost) or NULL.
-#' @noRd
-pcli_claude_budgeted = function(flags) {
-  !is.null(pcli_scalar_num(flags[["turns"]])) || !is.null(pcli_scalar_num(flags[["cost"]]))
-}
-
 #' build(): reuse the session's live claude child, or start one (find, probe, notice, files,
 #' argv, the `initialize` control request), then send the turn (contract 8.1 process_jsonl,
 #' 8.5)
 #'
-#' A child is reused for the same model while it lives, but a child with budget flags only
-#' within the run that started it: the flags are fixed at launch and `--max-budget-usd` counts
-#' the cost of the whole process, while gptr's budgets restart with every top-level call
-#' (IC-66). A replaced child is retired here through pcli_stop_child() (stdin closed, then P05's
+#' A child is reused for the same model within the run that started it. The run's end stops it
+#' (pcli_hook_end()): an idle child would keep its session alive, and its budget flags are fixed
+#' at launch. A replaced child is retired here through pcli_stop_child() (stdin closed, then P05's
 #' stream_process_kill()), and the new one resumes the CLI session, whose reported
 #' `total_cost_usd` goes on from the session's running total (D-200). A reused child or a
 #' resumed session gets the turns it has not seen (another model may have answered them,
@@ -215,11 +203,9 @@ pcli_claude_build = function(model, context, opts) {
   role = the$coach_role
   flags = par[c("turns", "cost")]
   if (identical(role, "coach")) flags$turns = 1
-  same_run = identical(state$claude_run, opts[["run"]])
-  unbudgeted = !pcli_claude_budgeted(flags) && !pcli_claude_budgeted(state$claude_flags)
   reuse = identical(state$cli_api, "cli-claude") && identical(state$claude_model, model_id) &&
-    identical(state$claude_role, role) && pcli_alive(pcli_child(state)) &&
-    (same_run || unbudgeted)
+    identical(state$claude_role, role) && identical(state$claude_run, opts[["run"]]) &&
+    pcli_alive(pcli_child(state))
   start = NULL
   send = list()
   resume = NULL
@@ -241,7 +227,6 @@ pcli_claude_build = function(model, context, opts) {
     state$claude_role = role
     state$claude_init_ok = FALSE
     state$claude_run = opts[["run"]]
-    state$claude_flags = flags
     # a fresh CLI session's running total_cost_usd starts here; a resumed one goes on (D-200)
     if (is.null(resume)) state$claude_cost_seen = 0
     state$n_req = 0L
@@ -307,7 +292,7 @@ pcli_claude_permission = function(req, opts) {
   if (startsWith(name, "mcp__gptr__")) return(list(behavior = "allow", updatedInput = input))
   gate = opts[["gate"]]
   if (!is.function(gate)) {
-    return(list(behavior = "deny", message = "gptr has no permission gate for this request."))
+    return(list(behavior = "deny", message = "gptr has no permission check for this request."))
   }
   call = list(id = req[["tool_use_id"]] %||% "cli", name = name, input = input, raw = NULL,
               tool = NULL, nested = FALSE, parent_id = NULL, outer_level = NULL, risk = NULL)
@@ -319,7 +304,7 @@ pcli_claude_permission = function(req, opts) {
     if (!length(upd)) upd = input
     return(list(behavior = "allow", updatedInput = upd))
   }
-  list(behavior = "deny", message = d[["reason"]] %||% "Denied by gptr's permission gate.")
+  list(behavior = "deny", message = d[["reason"]] %||% "Denied by gptr's permission check.")
 }
 
 #' Answer a control_request from the CLI (contract 8.5); after the turn ended or an abort,
@@ -636,7 +621,7 @@ pcli_claude_result = function(obj, s) {
   subtype = pcli_chr(obj[["subtype"]])
   if (identical(subtype, "success")) subtype = "an error"
   what = switch(cls,
-                max_turns = "it reached --max-turns",
+                max_turns = "it reached the turn limit of this call (--max-turns)",
                 budget_cost = "the turn is out of budget (--max-budget-usd)",
                 aborted = "the turn was interrupted",
                 plan_limit = "it reached a usage limit of your Claude plan",

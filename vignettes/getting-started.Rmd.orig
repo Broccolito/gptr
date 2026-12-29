@@ -16,11 +16,9 @@ old_options = options(gptr.quiet = TRUE, cli.unicode = FALSE, cli.num_colors = 1
 
 gptr is a coding agent, like Claude Code or Codex, that lives inside your R session. The agent
 can analyze objects already in memory and create R objects that you can inspect, reuse or
-modify. A dataset around 4 GB can
-stay in R while the model receives size-limited descriptions, previews and tool output that may
-include data values. You can revise one analysis step without exporting and reloading the
-dataset for each turn. The `peter()` function supports interactive chat at the console and
-programmatic calls in scripts, loops and `if` statements.
+modify. A large dataset stays in R. The model receives short descriptions, previews and tool
+output, which can include data values. `peter()` works as a chat at the console and as a call in
+scripts.
 
 The [Execution model](execution-model.html) explains what reaches the provider and what still
 costs memory and time. Choose a model in [Language models](language-models.html); the examples
@@ -63,11 +61,8 @@ session$text
 session$value
 ```
 
-Prompts are always quoted strings. Identifiers such as the mode can be bare names, the way
-`library(gptr)` needs no quotes: `mode = auto` and `mode = "auto"` are the same. The `auto` mode,
-the default, lets ordinary agent actions run without asking, while retaining the critical and
-secret guards; naming it keeps this guide's examples independent of the mode you configured.
-`manual` asks before changes unless a permission rule already allows them.
+`mode = auto` and `mode = "auto"` are the same. `auto`, the default, asks only before critical
+actions and reads of registered secrets. `manual` asks before every change.
 
 `session$text` is the final answer, and `session$value` is the value the tool selected with
 `gptr_return()`.
@@ -78,7 +73,7 @@ ls(work)
 coef(work$fit)
 ```
 
-Reuse that fitted object in the next turn. No data file or repeated fit is needed:
+The next turn reuses `fit`:
 
 ```{r}
 session |> peter("Reuse fit to predict mpg and return the first six predictions.")
@@ -98,8 +93,7 @@ gptr_usage(session, by = "model")
 ## The pipe steers one session
 
 Piping a session into `peter()` adds a turn to the same session: the same history, the same
-model and the same workspace. This continuation does not duplicate the dataset; ordinary R
-code can still allocate copies when it modifies objects or computes new results.
+model and the same workspace.
 
 ```{r}
 fake2 = gptr_fake_provider(list(
@@ -127,9 +121,7 @@ branch |> peter("Answer in one word.")
 c(original = session$turns, branch = branch$turns)
 ```
 
-The overlay separates ordinary bindings, rather than making a full data snapshot. Reference
-objects and arbitrary side effects require their usual care; see
-[Execution model](execution-model.html).
+Changes by reference, such as data.table's `:=`, still reach the original (`?gptr_fork`).
 
 ![The pipe and a fork. Piping a session into peter() adds a turn to the same session;
 gptr_fork() starts a branch whose overlay reads the original workspace and keeps its own
@@ -155,10 +147,8 @@ class(res)[1]
 res$session$status
 ```
 
-`mode = plan` inspects and proposes while preserving the user workspace; level-1 R exploration
-can create intermediate objects in its scratch environment. `mode = edits` allows file edits
-inside the project, and `gptr_permissions()` adds rules such as `"r(level<=1)"` that allow
-low-risk code without a question.
+[Configuration](configuration.html) lists the other modes. `gptr_permissions()` adds rules such as
+`"r(level<=1)"`, which allows low-risk code without a question.
 
 ## At the console
 
@@ -175,49 +165,30 @@ session |> peter()
 
 ## Connecting a real model
 
-Choose one route: an API key, an existing CLI login or a local Ollama model. Put your
-provider's key in a private `.env` file and load it with `gptr_env()`, or enter it once at the
-console with `gptr_login("openai")`, which takes it through hidden input and remembers it.
-Sign in to Claude Code or Codex outside R; CLI sign-in is separate from API credentials. Start
-Ollama separately and install a chat model that supports tool calls; gptr does not install
-Ollama or download models.
-[Language models](language-models.html) gives setup examples for each route.
-
 ```{r, eval = FALSE}
-gptr_env("~/keys/.env")
-gptr_providers()
-gptr_models(provider = "openai")
-gptr_config(model = "openai/gpt-6-sol", .scope = "user")
-
+gptr_setup("openai")
 session = peter("Describe the mpg and wt columns.", mtcars)
 session$text
 ```
 
-The first interactive use of a remote provider asks you to acknowledge the data it receives;
-this also applies to `context = "none"`, which retains project instructions and environment
-details. For unattended calls, review `?gptr_egress` and save consent first:
+`gptr_setup()` asks whether your prompts and session context may go to the provider (`?gptr_egress`
+lists what is sent), then for your API key and a default model. Claude Code, Codex and Ollama need no
+key. [Language models](language-models.html) covers each provider and use in scripts.
 
-```{r, eval = FALSE}
-gptr_config(egress = utils::modifyList(gptr_config()$egress, list(openai = "ack")),
-            .scope = "user")
-```
-
-Offline scripted providers and local loopback routes need no acknowledgment, with Ollama
-exempt only while local-only inference is on. For persistent storage, call
-`gptr_init("/path/to/project")` to create a `.gptr/` workspace and review its separate trust
-decision. Without a project workspace, session storage is temporary. Defaults and storage
-policy are covered in [Configuration](configuration.html).
+Before the first run in a project, gptr asks whether to keep its sessions in a `.gptr/` folder
+there. In a script, create it with `gptr_init("/path/to/project")`. Without it, sessions last until R
+exits. See [Configuration](configuration.html).
 
 ## Where to go next
 
-- [Language models](language-models.html): connect a route and use sessions in functions and scripts.
+- [Language models](language-models.html): set up a provider and change the model.
 - [Interactive console](interactive-console.html): all built-in commands and inline R.
 - [Configuration](configuration.html): scopes, settings, options and credentials.
 - [Typed decisions](system-one.html): System 1 answers inside `if`, `for` and `while`.
 - [Record, replay and export](script-as-history.html): documents that record and replay agent work.
 - [Extending gptr](extending-gptr.html): tools, policies, hooks and plugins.
 - [Harnesses and coaching](tailor-and-coach.html): your own peter, improved by running your task.
-- [Token efficiency](token-efficiency.html): costs, budgets and compact context.
+- [Execution model](execution-model.html): what the model sees, budgets and costs.
 - `?gptr_security`, `?gptr_egress` and `?gptr_options`.
 
 ```{r cleanup, include = FALSE}

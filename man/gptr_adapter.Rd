@@ -28,8 +28,7 @@ gptr_adapter(
 
 \item{classify}{Named list for classifier adapters: \code{build(model, state, questions, opts)}
 and \code{parse(model, status, headers, body, questions)}, or
-\code{run(model, state, questions, opts)} for \code{inprocess}. Classifier response parsing has a
-separate signature from the ordinary chat stream \code{parse(model, opts)}.}
+\code{run(model, state, questions, opts)} for \code{inprocess}.}
 
 \item{capabilities}{Named list of adapter capabilities.}
 }
@@ -37,34 +36,48 @@ separate signature from the ordinary chat stream \code{parse(model, opts)}.}
 A spec of class \code{c("gptr_adapter", "gptr_spec")}.
 }
 \description{
-An adapter turns gptr's request context into one provider's wire format and its stream back
-into gptr events. HTTP and process adapters give \code{build()} and \code{parse()}; \code{inprocess} adapters
-give \code{stream()}, a generator factory; classifier adapters give \code{classify}.
+An adapter turns gptr's request into one provider's wire format and its stream back into gptr
+events. HTTP and process adapters give \code{build()} and \code{parse()}; \code{inprocess} adapters give
+\code{stream()}, a generator factory; classifier adapters give \code{classify}.
 }
-\section{Callback results}{
+\section{HTTP adapters}{
 
-HTTP \code{build()} returns a named list with an absolute HTTP(S) \code{url}, optional \code{method}
-(POST with a body, otherwise GET), named \code{headers} (each a string, an origin-bound secret
-handle such as \code{opts$credential}, or an unnamed list of strings and handles joined in order,
-for example \code{list("Bearer ", opts$credential)}), \code{body} (UTF-8 text or raw bytes), \code{stream}
-(\code{"sse"}, \code{"ndjson"}, \code{"json"} or \code{"raw"}; the transport supplies the default) and optional
-\code{sign}, \verb{function(method, url, body, value)}, called once per attempt with the raw body, where
-\code{value(handle)} reads a handle bound to the origin of the URL; it returns a named list of extra
-headers, for request signing. Never paste a handle into a string.
+\code{build()} returns a named list. Only \code{url} is required.
+\itemize{
+\item \code{url}: an absolute HTTP(S) address.
+\item \code{method}: POST with a body and GET without one, unless given.
+\item \code{headers}: a named list. Each is a string, a secret handle such as \code{opts$credential}, or an
+unnamed list of both, joined in order, such as \code{list("Bearer ", opts$credential)}. Never paste
+a handle into a string.
+\item \code{body}: UTF-8 text or raw bytes.
+\item \code{stream}: \code{"sse"}, \code{"ndjson"}, \code{"json"} or \code{"raw"}; the transport supplies the default.
+\item \code{sign}: \verb{function(method, url, body, value)} for request signing, called once per attempt. It
+returns a named list of extra headers; \code{value(handle)} reads a handle bound to the origin of
+the URL.
+}
 
-For \code{process_jsonl}, \code{build()} returns \code{start}, a process specification with \code{command} (or
-\code{NULL} to reuse the session child), optional \code{send}, an unnamed list of objects to write as
-JSON lines (default empty), and optional \code{close_stdin}.
+\code{parse()} returns a list of functions: \code{push(unit)} consumes a decoded unit, \code{finish()} ends the
+input and returns the final assistant message, \code{fail(cnd)} handles a transport failure, and
+\code{message()} returns the partial message. It emits events through \code{opts$emit} and ends with one
+\code{done} or \code{error} event carrying the message.
+}
 
-\code{parse()} returns a list of functions: \code{push(unit)} consumes a decoded unit, \code{finish()}
-ends input and returns the final assistant message, \code{fail(cnd)} handles a transport failure,
-and \code{message()} returns the partial assistant message. The normalizer emits events through
-\code{opts$emit} and ends with one \code{done} or \code{error} event carrying the final or partial message.
+\section{Process adapters}{
 
-\code{stream()} returns a zero-argument generator. Each step returns
-\code{list(events = list(...), wait = 0)}; \code{wait} is seconds before the next step. Emit a terminal
-\code{done} or \code{error} event before returning \code{NULL}. Steps must return promptly (within 50 ms)
-so other work on the shared reactor can progress.
+\code{build()} for \code{process_jsonl} returns a named list, and \code{parse()} works as above.
+\itemize{
+\item \code{start}: a process specification with \code{command}, or \code{NULL} to reuse the session's child.
+\item \code{send}: an unnamed list of objects to write as JSON lines.
+\item \code{close_stdin}: \code{TRUE} to close the child's input afterwards.
+}
+}
+
+\section{In-process adapters}{
+
+\code{stream()} returns a function without arguments. Each call returns
+\code{list(events = list(...), wait = 0)}, where \code{wait} is the seconds before the next call, and must
+return within 50 ms so that other work can progress. Emit a final \code{done} or \code{error} event before
+returning \code{NULL}.
 }
 
 \examples{

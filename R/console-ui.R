@@ -365,7 +365,7 @@ ui_permission_detail = function(request, asked = FALSE) {
   what = c("yes", if (can) {
     paste0(c("always in this session: ", "always in this project: "),
            ui_escape(request$suggested_rule))
-  }, "no (type n <what to do instead> to tell peter)", "abort the run")
+  }, "no; n <text> tells peter what to do instead", "abort the run")
   keys = format(keys)
   c(out, console_hang(paste0("    ", cli::style_bold(keys), "  ", sym$dim(what)), width,
                       6L + nchar(keys[[1L]])))
@@ -402,7 +402,7 @@ ui_console_read = function(prompt, secret = FALSE, accept = NULL) {
   rd = console_repl_find()$reader
   hide = if (secret) tty_secret()
   if (secret && is.null(hide)) {
-    gptr_abort("This console cannot provide hidden credential input.", "not_available",
+    gptr_abort("This console cannot hide typing.", "not_available",
                member = "hidden credential input", provided_by = "console")
   }
   # an answer on the input band as the prompts are; a secret off it, as typed without echo
@@ -545,7 +545,7 @@ ui_console_input = function(prompt, default = "", secret = FALSE, read = ui_cons
     return(if (rlang::is_string(ans)) as_utf8(ans) else NA_character_)
   }
   if (isTRUE(secret) && is.null(tty_secret())) {
-    gptr_abort("This console cannot provide hidden credential input.", "not_available",
+    gptr_abort("This console cannot hide typing.", "not_available",
                member = "hidden credential input", provided_by = "console")
   }
   pad = console_pad()

@@ -729,7 +729,9 @@ test_that("a model with an 8K window is refused for the standard preset (IC-71)"
     list(ref = "tiny/tiny-8k", provider = "tiny", id = "tiny-8k", api = "fake", context = 8192,
          max_output = 1024)
   })
-  expect_error(prompt_freeze(s, list(interactive = FALSE)), "Use tools = \"minimal\"",
+  # no preset fits a window that the answer's reserve fills
+  expect_error(prompt_freeze(s, list(interactive = FALSE)),
+               "Use a model with a larger one.", fixed = TRUE,
                class = "gptr_error_invalid_argument")
   expect_null(session_data(s)$frozen)
   # refused before anything is stored: no gptr.frozen entry either
@@ -1158,7 +1160,7 @@ test_that("a tool another rank-0 record of the session wins over is refused, not
   expect_identical(tool_lookup("p07_px", sid)$execute(list(), NULL), "ext")
   expect_length(registry_candidates("tool", "p07_px", sid), 1L)
   msg = gptr_registry(diagnostics = TRUE)$message
-  expect_true(any(grepl("Tool 'p07_px' was not added: Another record of the session provides",
+  expect_true(any(grepl("Tool 'p07_px' was not added: Another session record provides it",
                         msg, fixed = TRUE)))
 })
 
@@ -1417,7 +1419,7 @@ test_that("an unknown window honors a finite compaction floor before provider tr
   expect_true(inherits(refusal, "gptr_error_invalid_argument"))
   expect_identical(refusal$arg, "compact_at")
   message = if (inherits(refusal, "condition")) conditionMessage(refusal) else ""
-  expect_match(message, "Increase compact_at", fixed = TRUE)
+  expect_match(message, "Raise it", fixed = TRUE)
   expect_null(session_data(s)$frozen)
   expect_length(session_data(s)$entries, 0L)
   expect_length(fake_requests(fake), 0L)

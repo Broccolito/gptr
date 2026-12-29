@@ -959,6 +959,7 @@
 "gptr","gptr_last",0,"read","",""
 "gptr","gptr_login",4,"control","","changes gptr's configuration or another session"
 "gptr","gptr_logout",4,"control","","changes gptr's configuration or another session"
+"gptr","gptr_setup",4,"control","","changes gptr's configuration or another session"
 "gptr","gptr_mcp",0,"read","",""
 "gptr","gptr_mcp_add",4,"control","","changes gptr's configuration or another session"
 "gptr","gptr_mcp_remove",4,"control","","changes gptr's configuration or another session"

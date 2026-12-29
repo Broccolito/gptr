@@ -139,7 +139,8 @@ risk_index_functions = function(tab) {
   globs$fn_re = vapply(globs[["function"]], risk_glob_re, character(1), USE.NAMES = FALSE)
   globs$pkg_re = vapply(globs$package, risk_glob_re, character(1), USE.NAMES = FALSE)
   structure(tab, exact = split(seq_len(nrow(exact)), exact[["function"]]), exact_rows = exact,
-            globs = globs)
+            globs = globs,
+            glob_re = paste(globs$fn_re[globs[["function"]] != "*"], collapse = "|"))
 }
 
 #' Convert a table glob (only `*` is special) to an anchored regular expression
@@ -159,16 +160,18 @@ risk_lookup = function(fn, pkg = NA_character_, tab = risk_table("functions")) {
   exact = attr(tab, "exact_rows")
   idx = attr(tab, "exact")[[fn]]
   if (length(idx)) {
-    rows = exact[idx, , drop = FALSE]
-    if (!is.na(pkg)) {
-      hit = rows[rows$package == pkg, , drop = FALSE]
-      if (nrow(hit)) return(as.list(hit[1L, ]))
+    pkgs = exact$package[idx]
+    i = if (!is.na(pkg)) {
+      idx[pkgs == pkg]
+    } else if (any(pkgs %in% risk_base_pkgs)) {
+      idx[pkgs %in% risk_base_pkgs]
     } else {
-      base_hit = rows[rows$package %in% risk_base_pkgs, , drop = FALSE]
-      if (nrow(base_hit)) return(as.list(base_hit[1L, ]))
-      return(as.list(rows[which.max(rows$level), ]))
+      idx[which.max(exact$level[idx])]
     }
+    if (length(i)) return(lapply(exact, `[`, i[1L]))
   }
+  # without a package only a function glob can match
+  if (is.na(pkg) && !grepl(attr(tab, "glob_re"), fn, perl = TRUE)) return(NULL)
   globs = attr(tab, "globs")
   if (nrow(globs)) {
     cols = setdiff(names(globs), c("fn_re", "pkg_re"))
@@ -197,25 +200,28 @@ risk_lookup = function(fn, pkg = NA_character_, tab = risk_table("functions")) {
 #' path_class() that never fails: NA, a non-string or a path R cannot translate is "unknown"; a
 #' warning never lowers a class (a missing HOME made R_user_dir() warn and deletes level 3, S6)
 #' @noRd
-risk_path_class = function(path, root = project_root()) {
+risk_path_class = function(path, root = project_root(), context = path_class_context(root)) {
   if (!is.character(path) || length(path) != 1L || is.na(path)) return("unknown")
-  tryCatch(suppressWarnings(path_class(path, root)), error = function(e) "unknown")
+  tryCatch(suppressWarnings(path_class(path, root, context)), error = function(e) "unknown")
 }
 
 #' An empty flags data frame
 #' @noRd
 risk_flags_empty = function() {
-  data.frame(call = character(), fn = character(), level = integer(), category = character(),
-             path = character(), path_class = character(), stringsAsFactors = FALSE)
+  chr = character()
+  list2DF(list(call = chr, fn = chr, level = integer(), category = chr, path = chr,
+               path_class = chr))
 }
 
-#' Flag rows (vectorised)
+#' Flag rows (vectorised). One row, the common case, takes 6 us and not data.frame()'s 130, a third
+#' of the scan of 100 unlisted calls; data.frame() recycles, or refuses, unequal lengths
 #' @noRd
 risk_flags_row = function(call, fn, level, category, path = NA_character_,
                           path_class = NA_character_) {
-  data.frame(call = as.character(call), fn = as.character(fn), level = as.integer(level),
-             category = as.character(category), path = as.character(path),
-             path_class = as.character(path_class), stringsAsFactors = FALSE)
+  x = list(call = as.character(call), fn = as.character(fn), level = as.integer(level),
+           category = as.character(category), path = as.character(path),
+           path_class = as.character(path_class))
+  if (all(lengths(x) == 1L)) list2DF(x) else data.frame(x, stringsAsFactors = FALSE)
 }
 
 #' Bind flag data frames, dropping exact duplicates
@@ -341,7 +347,7 @@ risk_glob_match = function(g, names) {
 #' `dirs` (NA: one the shell computes); a directory written or deleted whole is control when
 #' P01 guards one of its children
 #' @noRd
-risk_target = function(w, op, root, dirs = root) {
+risk_target = function(w, op, root, dirs = root, context = path_class_context(root)) {
   w = sub("^file://", "", w)
   w = sub("^\\$(HOME\\b|\\{HOME\\})", "~", w, perl = TRUE)
   if (tolower(w) %in% risk_null_paths) return(list(pc = "console", level = 0L, secret = FALSE))
@@ -363,26 +369,19 @@ risk_target = function(w, op, root, dirs = root) {
   below = function(x) if (startsWith(x, pre)) substring(x, nchar(pre)) else x
   for (p in paths) {
     if (identical(p, "")) next
-    pc = if (is.na(p)) "unknown" else risk_path_class(p, root)
+    pc = if (is.na(p)) "unknown" else risk_path_class(p, root, context)
     if (identical(op, "delete") && !is.na(p)) pc = risk_wipe_class(p, root) %if_na% pc
-    if (!identical(op, "read") && !is.na(p) && !identical(pc, "control") &&
-        any(vapply(file.path(p, risk_guard_children), risk_path_class, "", root = root) ==
-              "control")) {
-      pc = "control"
+    if (!identical(op, "read") && !is.na(p) && !identical(pc, "control")) {
+      kids = file.path(p, risk_guard_children)
+      # it fails on text in `p`, which every child holds, so none could be classed alone
+      kids = tryCatch(suppressWarnings(path_class(kids, root, context)),
+                      error = function(e) "unknown")
+      if (any(kids == "control")) pc = "control"
     }
-    if (identical(pc, "critical") && op %in% c("read", "write")) {
-      # a directory read whole has its files' class, and a write to tempdir() (not home, root or
-      # a drive root) has its files' "temp" class; join with one "/", as file.path("/", "x") is
-      # "//x", a UNC path on Windows
-      child = risk_path_class(paste0(sub("[/\\\\]+\\z", "", p, perl = TRUE), "/x"), root)
-      if (identical(op, "read")) {
-        pc = child
-      } else if (identical(child, "temp")) {
-        key = tryCatch(suppressWarnings(path_key(p)), error = function(e) "")
-        if (identical(key, path_key(tempdir())) && !identical(key, path_key(user_home()))) {
-          pc = "temp"
-        }
-      }
+    if (identical(pc, "critical") && !identical(op, "delete")) {
+      # a directory read or written into has its files' class; join with one "/", as
+      # file.path("/", "x") is "//x", a UNC path on Windows
+      pc = risk_path_class(paste0(sub("[/\\\\]+\\z", "", p, perl = TRUE), "/x"), root, context)
     }
     lv = risk_op_level(pc, op)
     sec = identical(op, "read") && !is.na(p) &&
@@ -1999,48 +1998,26 @@ risk_unknown_funs = c("load", "list2env", "attach", "eval", "evalq", "local", "w
 
 #' Classify the risk of R code without running it
 #'
-#' `gptr_risk()` is the advisory static classifier behind gptr's permission prompts. It reads
-#' `code` without evaluating it and labels each effect it can see with a level from 0 (known
-#' read-only) to 4 (critical) and a category (`read`, `object_write`, `file_write`,
-#' `file_delete`, `network`, `process`, `install`, `dynamic`, `session`, `secret`,
-#' `interactive`, `critical`, `control`, plus `unlisted` for functions the risk tables do not
-#' list). Level 0 is only what the tables know to be read-only; code whose function is computed
-#' at run time is level 3. It cannot see S4 methods, compiled code, package load hooks
-#' or the files `source()` reads: it decides when gptr asks you, it is not a security boundary.
+#' `gptr_risk()` reads `code` without running it and gives each effect it can see a category and a
+#' level: 0 read-only, 1 local, 2 mutating, 3 dangerous or 4 critical. gptr uses it to decide when
+#' to ask you. It cannot see S4 methods, compiled code, package load hooks or the files `source()`
+#' reads, so it is not a security boundary.
 #'
-#' Paths are classified relative to `root` (`workspace`, `temp`, `outside`, `protected`,
-#' `control`, `instructions`, `critical`, `url`, `wildcard`, `unknown`). Calls of
-#' `peter$sh()`, `system()`, `system2()` (its `env` as the start of the command line),
-#' `processx::run()` (also as `callr::run()`) and `sys::exec_wait()`, `sys::exec_internal()` and
-#' `sys::exec_background()` with literal commands are classified with the command table
-#' (`inst/extdata/risk-commands.csv`), `peter$sql()` by its statements and `peter$py()` by a token
-#' scan. A command the code computes, or a `shell.exec()` file it computes, is a `dynamic` row at
-#' level 3. A path, command or variable name built with `c()`, `list()`, `paste0()`,
-#' `file.path()` or another helper of base R counts as one the code computes when the code binds
-#' that helper's bare name with `=`, `<-` or `<<-`, as a function's argument or as a `for`
-#' variable, or when the helper found from `envir` (the global environment when `NULL`) is not
-#' base R's; a helper the code binds otherwise (with `assign()`, `delayedAssign()`,
-#' `makeActiveBinding()`, `list2env()` or `attach()`, in a list given to `with()` or `within()`,
-#' or into an environment, `e$paste0 = f` or `.GlobalEnv[["paste0"]] = f`) is read as base R's.
-#' Plugins and users extend both tables with `risk_rule` records.
+#' The categories are `read`, `object_write`, `file_write`, `file_delete`, `network`, `process`,
+#' `install`, `dynamic`, `session`, `secret`, `interactive`, `critical`, `control` and `unlisted` (a
+#' function the risk tables do not list). Shell commands, SQL and Python in calls such as
+#' `peter$sh()`, `system()`, `peter$sql()` and `peter$py()` are read when they are written out. A
+#' command the code computes is `dynamic`, level 3. Add rules of your own with a `risk_rule` spec
+#' ([gptr_spec()]).
 #'
 #' @param code R code: a character vector, a call or an expression.
-#' @param envir `NULL` or the environment the code would run in. When given, assignments to
-#'   existing bindings (of `envir` itself for a plain assignment evaluated in `envir`; none for
-#'   one in the code of `local()` without `envir`, which binds in its own environment; for
-#'   `<<-`, `assign()`, replacement calls and an assignment inside `local(envir =)`, `with()` or
-#'   `within()` also of its enclosing environments up to the global environment) are
-#'   reported as overwrites with their size (the workspace's size rule in a leaf: each part
-#'   once, without code or shared environments; promises and active bindings are never forced)
-#'   and user-defined functions called by the code are classified through their bodies.
-#' @param root The project root used for path classes; `NULL` means the current project root.
-#' @return A `gptr_risk` object: a list with `level` (integer 0-4), `label`, `categories`,
-#'   `flagged` (a data frame with columns `call`, `fn`, `level`, `category`, `path`,
-#'   `path_class`), `paths`, `secret`, `secret_guard`, `assigned`, `dynamic`, and the additive
-#'   fields `sizes` (bytes of overwritten objects, by name), `secrets` (guarded secret names),
-#'   `kind`, `parse_error`, `calls` (every function the code calls, including through the
-#'   functions it reads in `envir`) and `targets` (`files`: the files the code writes, deletes
-#'   or downloads to, as permission rules see paths).
+#' @param envir `NULL` or the environment the code would run in. When given, overwrites of existing
+#'   objects are reported with their size, and your own functions are read through their bodies.
+#' @param root The project root; `NULL` means the current one.
+#' @return A `gptr_risk` object: a list with `level`, `label`, `categories`, `flagged` (a data frame
+#'   with `call`, `fn`, `level`, `category`, `path` and `path_class`), `paths`, `secret`,
+#'   `secret_guard`, `assigned`, `dynamic`, `sizes` (bytes of overwritten objects), `secrets` (names
+#'   of the secrets read), `kind`, `parse_error`, `calls` and `targets`.
 #' @examples
 #' gptr_risk("unlink('data', recursive = TRUE)")$level
 #' gptr_risk("summary(mtcars)")
@@ -2479,8 +2456,9 @@ risk_fold = function(x, known = NULL, masked = NULL) {
 #' The class of one literal path read, written or deleted by a call of `category`, a relative
 #' one in each of `dirs`
 #' @noRd
-risk_path_cls = function(p, category, root, dirs = root) {
-  risk_target(p, switch(category, read = "read", file_delete = "delete", "write"), root, dirs)$pc
+risk_path_cls = function(p, category, root, dirs = root, context = path_class_context(root)) {
+  op = switch(category, read = "read", file_delete = "delete", "write")
+  risk_target(p, op, root, dirs, context)$pc
 }
 
 #' The worst of several path classes
@@ -2585,10 +2563,11 @@ risk_bound = function(exprs) {
 
 #' The one parse walk (IC-31): list(flags, targets, sizes, calls, values); `values` names the
 #' functions used as values (in a function slot or an assignment), whose arguments it cannot see;
-#' `masked` names the helpers the code that calls this code binds
+#' `masked` names the helpers the code that calls this code binds; `context` is made when the
+#' first path is classed
 #' @noRd
 risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd = getwd(),
-                     masked = NULL) {
+                     masked = NULL, context = path_class_context(root)) {
   on.exit(assign("envir", NULL), add = TRUE)
   flags = list()
   sizes = numeric()
@@ -2619,6 +2598,7 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
   masked = intersect(c(masked, bound$fun, bound$val, risk_base_helpers[other]), risk_base_helpers)
   fold = function(x, known = NULL) risk_fold(x, known, masked)
   env_names = NULL
+  tab = risk_table("functions")
   protect = gptr_opt("protect_size") %||% 1e8
   computed = as.name("<computed>")
 
@@ -2648,7 +2628,8 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
   # A user function's code, read one level deeper (FALSE when too deep), with its calls and files.
   read_user = function(code, label, ctx) {
     if (depth <= 0L) return(FALSE)
-    s = risk_scan(as.expression(list(code)), envir, root, depth - 1L, masked = masked)
+    s = risk_scan(as.expression(list(code)), envir, root, depth - 1L, masked = masked,
+                  context = context)
     add_rows(s$flags, ctx, prefix = label)
     add_call(s$calls$fn, s$calls$package, rep(ctx$line, nrow(s$calls)))
     add_tg("files", s$targets$files)
@@ -2670,14 +2651,16 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
   literal_fun = function(x) {
     if (is.character(x)) return(TRUE)
     r = if (is.symbol(x) || (is.call(x) && identical(x[[1L]], as.name("::")))) risk_head(x)
-    !is.null(r) && !r$name %in% bound$val && !is.null(risk_lookup(r$name, r$pkg))
+    !is.null(r) && !r$name %in% bound$val && !is.null(risk_lookup(r$name, r$pkg, tab))
   }
 
   # The call do.call(f, list(...)) (or c(...), base R's list() or c()) or rlang::exec(f, ...)
   # makes of a function written out (literal_fun()) that the code does not bind; else NULL
   direct_call = function(e, r) {
     pkg = if (r$name == "exec") "rlang" else "base"
-    if (r$name %in% bound$all || !identical(risk_lookup(r$name, r$pkg)$package, pkg)) return(NULL)
+    if (r$name %in% bound$all || !identical(risk_lookup(r$name, r$pkg, tab)$package, pkg)) {
+      return(NULL)
+    }
     a = risk_args(e, r$name, pkg)
     f = risk_arg(a, if (pkg == "rlang") ".fn" else "what")
     args = if (pkg == "rlang") a[["..."]] else risk_arg(a, "args")
@@ -2713,7 +2696,7 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
       if (name %in% bound$val) {
         return(add(ctx, paste0(label, " (a function the code computes)"), name, 3L, "dynamic"))
       }
-      if (name %in% bound$fun && is.null(risk_lookup(name, pkg))) return(invisible())
+      if (name %in% bound$fun && is.null(risk_lookup(name, pkg, tab))) return(invisible())
       w = risk_fn_where(name, envir)
       if (identical(w$kind, "lazy")) return(add(ctx, label, name, 3L, "dynamic"))
       user_s3(name, ctx)
@@ -2728,7 +2711,7 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
         name = w$name %||% name
       }
     }
-    row = risk_lookup(name, pkg)
+    row = risk_lookup(name, pkg, tab)
     a = risk_args(e, name, row$package %||% (if (is.na(pkg)) "base" else pkg))
     reach(name, pkg, a, ctx, label)
     slots(name, a, e, ctx)
@@ -2758,12 +2741,12 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
       # a relative path is in the project before any move, then where R is (NA: one the code
       # computes)
       dirs = if (identical(attr(known, "wd"), attr(known, "wd0"))) root else attr(known, "wd")
-      cls = vapply(w, risk_path_cls, character(1), category, root, dirs)
+      cls = vapply(w, risk_path_cls, character(1), category, root, dirs, context)
       pc = if (is.null(v)) "unknown" else if (!length(w)) "console" else risk_cmd_worst(cls)
       lv = risk_path_level(category, level, pc)
       # T1: a read of a secret file is 3
       sec = category == "read" &&
-        any(vapply(w, function(x) risk_target(x, "read", root)$secret, logical(1)))
+        any(vapply(w, function(x) risk_target(x, "read", root, root, context)$secret, NA))
       if (sec) lv = max(lv, 3L)
       if (!is.null(v) && category %in% c("file_write", "file_delete", "network")) {
         add_tg("files", w)
@@ -3007,31 +2990,12 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
           pc)
       return(TRUE)
     }
-    if (name %in% c("untar", "unzip") && identical(row$package, "utils")) {
-      cmd_arg = risk_arg(a, if (name == "untar") "tar" else "unzip")
-      extras = if (name == "untar") risk_arg(a, "extras")
-      cmd_val = if (!is.null(cmd_arg)) fold(cmd_arg)
-      ext_val = if (!is.null(extras)) fold(extras)
-      cmd_bad = !is.null(cmd_arg) && !identical(cmd_val, "internal")
-      ext_bad = !is.null(extras) && !identical(ext_val, "")
-      if (cmd_bad || ext_bad) {
-        add_tg("process", name)
-        if ((cmd_bad && is.null(cmd_val)) || (ext_bad && is.null(ext_val))) {
-          add(ctx, paste0(label, " (external command the code computes)"), name, 3L, "dynamic")
-        } else {
-          f = risk_command(paste(c(if (cmd_bad) cmd_val else name, if (ext_bad) ext_val),
-                                 collapse = " "), root)
-          add_rows(f, ctx, name, paste0(name, "(): "))
-          if (!nrow(f) || max(f$level) < 3L) {
-            add(ctx, paste0(label, " (external command)"), name, 3L, "process")
-          }
-        }
-      }
-      if (isTRUE(risk_arg(a, "list"))) {
-        add_path(risk_path_exprs(a, if (name == "untar") "tarfile" else "zipfile"), "read", 0L, ctx,
-                 label, name)
-        return(TRUE)
-      }
+    # a listing is a read unless the call names a program to run
+    if (name %in% c("untar", "unzip") && identical(row$package, "utils") &&
+        isTRUE(risk_arg(a, "list")) && !any(c("tar", "extras", "unzip") %in% names(a))) {
+      add_path(risk_path_exprs(a, if (name == "untar") "tarfile" else "zipfile"), "read", 0L, ctx,
+               label, name)
+      return(TRUE)
     }
     if (name %in% c("gptr_cache", "gptr_scrub", "gptr_jobs", "gptr_trust")) {
       x = switch(name, gptr_cache = risk_arg(a, "action", 1L),
@@ -3078,7 +3042,7 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
       }
       return(invisible())
     }
-    if (!slot && is.null(risk_lookup(r$name, r$pkg))) return(invisible())
+    if (!slot && is.null(risk_lookup(r$name, r$pkg, tab))) return(invisible())
     add_call(r$name, r$pkg, ctx$line)
     values <<- c(values, r$name)
     use_fun(r$name, r$pkg, NULL, ctx)
@@ -3089,7 +3053,7 @@ risk_scan = function(exprs, envir = NULL, root = project_root(), depth = 2L, wd 
     node = target
     while (is.call(node) && length(node) >= 2L) {
       g = paste0(risk_head(node[[1L]])$name, risk_arrow)
-      row = risk_lookup(g)
+      row = risk_lookup(g, tab = tab)
       if (!is.null(row) && row$level >= 2L) add(ctx, text(target), g, row$level, row$category)
       node = node[[2L]]
     }
@@ -3306,7 +3270,9 @@ risk_member_flags = function(member, e, root, known = NULL, masked = NULL) {
                           if (write && pc == "control") "control" else
                             if (write) "file_write" else "read", p %||% NA_character_, pc))
   }
-  if (member %in% c("help", "search", "describe", "plot", "out")) return(row(0L, "read"))
+  if (member %in% c("help", "search", "describe", "plot", "out", "compact")) {
+    return(row(0L, "read"))
+  }
   if (member == "jobs") return(row(if (isFALSE(risk_arg(a, "kill", 1L) %||% FALSE)) 0L else 3L))
   if (startsWith(member, "mcp$") || member %in% c("script", "app")) return(row(3L))
   code = switch(member, sh = , bg = fold(risk_arg(a, "cmd", 1L)),
@@ -3347,7 +3313,7 @@ on_load(ext_service_set("risk.classify", risk_classify, provided_by = "P11",
 
 # peter$ members that plan mode accepts when their own classification is level 0.
 risk_plan_members = c("read", "grep", "find", "ls", "help", "search", "describe", "out", "plot",
-                      "sh", "sql", "jobs")
+                      "compact", "sh", "sql", "jobs")
 
 #' Static targets of R code (the parse walk shared with the checkpointer, IC-31)
 #'

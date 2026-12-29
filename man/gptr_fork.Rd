@@ -9,24 +9,21 @@ gptr_fork(s, at = NULL, envir = c("overlay", "shared"))
 \arguments{
 \item{s}{A \code{gptr_session}: the source.}
 
-\item{at}{\code{NULL} (the last closed boundary; a running source is cut there), an integer \code{k >= 0}
-(the end of turn \code{k}; \code{0} is an empty conversation) or an entry id.}
+\item{at}{\code{NULL} (the last completed step), an integer \code{k >= 0} (the end of turn \code{k}; \code{0} is an
+empty conversation) or an entry id.}
 
-\item{envir}{\code{"overlay"}: the fork evaluates in \verb{new.env(parent = <source home>)};
-\code{"shared"}: the same home.}
+\item{envir}{\code{"overlay"} keeps the fork's assignments out of the source's workspace; \code{"shared"}
+uses that workspace itself.}
 }
 \value{
 A new idle \code{gptr_session}.
 }
 \description{
-Creates a new idle session whose transcript is the source path up to a cut, with the same entry
-ids. Nothing live is shared (listeners, queue, run, lock, usage); the fork's file is written
-lazily at its first own message, with \code{parentSession} and \code{gptr.forkOf} in its header. The
-fork's workspace is an overlay of the source's kept home: it reads every object of the source
-at zero cost, and its ordinary assignments stay in the overlay, but code that modifies an
-object by reference (data.table \verb{:=} and \verb{set*()}, environments and R6 objects, \verb{<<-},
-\code{assign(envir =)}) changes the source's object too; copy such objects first, for example with
-\code{data.table::copy()}, when a branch must not touch them.
+Creates a new idle session that continues the conversation of \code{s} from a chosen point, so you can
+try another direction. The fork reads every object of the source without copying it, and its own
+assignments stay in the fork. Code that modifies an object by reference (data.table \verb{:=} and
+\verb{set*()}, environments and R6 objects, \verb{<<-}, \code{assign(envir =)}) still changes the source's
+object; copy such objects first, for example with \code{data.table::copy()}.
 }
 \examples{
 fake = gptr_fake_provider(list("A", "B"))

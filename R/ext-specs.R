@@ -238,6 +238,7 @@ kind_check_provider = function(spec) {
   if (!grepl("^[a-z0-9][a-z0-9-]*\\z", spec[["name"]], perl = TRUE)) {
     spec_abort(spec, "id", "must match ^[a-z0-9][a-z0-9-]*$")
   }
+  if (is.null(spec[["label"]])) spec$label = spec[["id"]]
   for (i in seq_along(spec[["models"]])) {
     m = spec[["models"]][[i]]
     spec_field_check(spec, paste0("models[[", i, "]]"), m, kind_field("nlist"))
@@ -648,7 +649,7 @@ kinds_install = function(k) {
     type = f("enum", default = "chat", values = c("chat", "classifier", "cli")),
     headers = f("nlist", default = list()), discover = fn(), status = fn(),
     aliases = f("chr", default = character()), local = f("lgl1", default = FALSE),
-    offline = f("lgl1", default = FALSE), rate = f("nlist")
+    offline = f("lgl1", default = FALSE), rate = f("nlist"), label = f("chr1")
   ), kind_check_provider)
   def("adapter", list(
     api = f("chr1"), transport = f("enum", null = FALSE, values = transports),
@@ -959,13 +960,11 @@ spec_missing = function(kind, name, field) {
 
 #' Define a tool
 #'
-#' A tool is one capability the model can use: declared directly in the request's tool array
-#' (`exposure = "direct"`), callable from R code as `peter$<namespace>$<name>()` (`"r"`, one
-#' signature line in the prompt), found through `peter$search()` (`"deferred"`) or callable only by
-#' gptr code (`"hidden"`). Give `execute` (`function(input, ctx)`, the direct-tool form), `fun` (an
-#' R function whose formals match the schema properties, the member form), or both. A direct tool
-#' with only `fun` gets a generated `execute` that prints the value within `output_tokens`; an `r`
-#' member with only `execute` gets a generated `fun`.
+#' A tool is something the model can use. `exposure` says how: `"direct"` declares it in the
+#' request, `"r"` makes it callable from R code as `peter$<namespace>$<name>()`, `"deferred"` lets
+#' the model find it with `peter$search()`, and `"hidden"` leaves it to gptr code. Give `execute`
+#' (`function(input, ctx)`), `fun` (an R function whose arguments match the schema), or both; gptr
+#' generates the form its exposure needs from the other.
 #'
 #' @param name Tool name, `^[a-zA-Z0-9_-]{1,64}$`.
 #' @param description Model-facing description; direct tools stay under 400 estimated tokens.
@@ -1012,14 +1011,14 @@ gptr_tool = function(name, description, parameters = NULL, execute = NULL, fun =
 
 #' Define a model provider
 #'
-#' A provider is data: an id, the wire `api` its adapter implements, a base URL, how to find a
-#' credential and its models. `auth` names environment variables (or is a function returning a
-#' secret handle) and is resolved per request.
+#' A provider is an id, the `api` its adapter speaks, an address, where its key comes from and its
+#' models. After [gptr_register()], `gptr_setup("<id>")` asks for its key.
 #'
 #' @param id Provider id, `^[a-z0-9][a-z0-9-]*$`.
 #' @param api Wire api (the name of an adapter), for example `"openai-completions"`.
 #' @param base_url Endpoint base URL.
-#' @param auth Character vector of environment-variable names, a function, or `NULL`.
+#' @param auth The variable name of its key, or several to look up in turn; a function that returns
+#'   a secret handle; or `NULL` when it takes no key. The key is looked up for each request.
 #' @param models List of model records (each with at least `id`). A reasoning model
 #'   (`reasoning = TRUE`) lists the levels it accepts in `thinking_levels`, a subset of `"off"`,
 #'   `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"` and `"max"`; without it `"off"` to
@@ -1046,17 +1045,18 @@ gptr_tool = function(name, description, parameters = NULL, execute = NULL, fun =
 #'   to a remote model.
 #' @param offline `TRUE` when no remote model is called (test providers).
 #' @param rate `list(requests_per_s, tokens_per_s)` static limits, or `NULL`.
+#' @param label The name [gptr_setup()] and questions show to people; the `id` by default.
 #' @return A spec of class `c("gptr_provider", "gptr_spec")`.
 #' @examples
 #' gptr_provider("corp", api = "openai-completions", base_url = "https://llm.corp.example/v1",
 #'               auth = "CORP_LLM_KEY", models = list(list(id = "corp-large", context = 128000)))
 #' # Amazon Bedrock's Converse API through a SigV4 gateway (region and endpoint are record data):
 #' # the IAM key pair is read from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY (and
-#' # AWS_SESSION_TOKEN when set); gptr_env(aliases = ...) maps other names onto them. Thinking
-#' # levels are sent only to a model whose record declares `owner = "anthropic"`: as adaptive
-#' # thinking with an effort, or as a token budget when the record gives a `thinking_budget`;
-#' # other models get no thinking, with a message. The bedrock-converse adapter does not request
-#' # prompt caching, so each request sends the full prompt at the uncached rate.
+#' # AWS_SESSION_TOKEN when set). Thinking levels are sent only to a model whose record declares
+#' # `owner = "anthropic"`: as adaptive thinking with an effort, or as a token budget when the
+#' # record gives a `thinking_budget`; other models get no thinking, with a message. The
+#' # bedrock-converse adapter does not request prompt caching, so each request sends the full
+#' # prompt at the uncached rate.
 #' gptr_provider("gateway", api = "bedrock-converse", base_url = "https://ai.corp.example/awsai",
 #'               auth = "AWS_SECRET_ACCESS_KEY", compat = list(region = "us-west-2"),
 #'               models = list(list(id = "us.anthropic.claude-opus-4-8", tool_call = TRUE,
@@ -1066,19 +1066,19 @@ gptr_tool = function(name, description, parameters = NULL, execute = NULL, fun =
 gptr_provider = function(id, api, base_url = NULL, auth = NULL, models = NULL, compat = list(),
                          type = c("chat", "classifier", "cli"), headers = list(), discover = NULL,
                          status = NULL, aliases = character(), local = FALSE, offline = FALSE,
-                         rate = NULL) {
+                         rate = NULL, label = NULL) {
   if (missing(api)) spec_missing("provider", id, "api")
   spec_new("provider", id, id = id, api = api, base_url = base_url, auth = auth, models = models,
            compat = compat, type = spec_arg_first(type, c("chat", "classifier", "cli")),
            headers = headers, discover = discover, status = status, aliases = aliases,
-           local = local, offline = offline, rate = rate)
+           local = local, offline = offline, rate = rate, label = label)
 }
 
 #' Define a wire adapter
 #'
-#' An adapter turns gptr's request context into one provider's wire format and its stream back
-#' into gptr events. HTTP and process adapters give `build()` and `parse()`; `inprocess` adapters
-#' give `stream()`, a generator factory; classifier adapters give `classify`.
+#' An adapter turns gptr's request into one provider's wire format and its stream back into gptr
+#' events. HTTP and process adapters give `build()` and `parse()`; `inprocess` adapters give
+#' `stream()`, a generator factory; classifier adapters give `classify`.
 #'
 #' @param api The wire api this adapter implements (the name providers bind to).
 #' @param transport `"http_sse"`, `"http_ndjson"`, `"http_json"`, `"process_jsonl"` or
@@ -1088,33 +1088,36 @@ gptr_provider = function(id, api, base_url = NULL, auth = NULL, models = NULL, c
 #' @param stream `function(model, context, opts)` returning a generator (`inprocess`).
 #' @param classify Named list for classifier adapters: `build(model, state, questions, opts)`
 #'   and `parse(model, status, headers, body, questions)`, or
-#'   `run(model, state, questions, opts)` for `inprocess`. Classifier response parsing has a
-#'   separate signature from the ordinary chat stream `parse(model, opts)`.
+#'   `run(model, state, questions, opts)` for `inprocess`.
 #' @param capabilities Named list of adapter capabilities.
 #' @return A spec of class `c("gptr_adapter", "gptr_spec")`.
-#' @section Callback results:
-#' HTTP `build()` returns a named list with an absolute HTTP(S) `url`, optional `method`
-#' (POST with a body, otherwise GET), named `headers` (each a string, an origin-bound secret
-#' handle such as `opts$credential`, or an unnamed list of strings and handles joined in order,
-#' for example `list("Bearer ", opts$credential)`), `body` (UTF-8 text or raw bytes), `stream`
-#' (`"sse"`, `"ndjson"`, `"json"` or `"raw"`; the transport supplies the default) and optional
-#' `sign`, `function(method, url, body, value)`, called once per attempt with the raw body, where
-#' `value(handle)` reads a handle bound to the origin of the URL; it returns a named list of extra
-#' headers, for request signing. Never paste a handle into a string.
+#' @section HTTP adapters:
+#' `build()` returns a named list. Only `url` is required.
+#' - `url`: an absolute HTTP(S) address.
+#' - `method`: POST with a body and GET without one, unless given.
+#' - `headers`: a named list. Each is a string, a secret handle such as `opts$credential`, or an
+#'   unnamed list of both, joined in order, such as `list("Bearer ", opts$credential)`. Never paste
+#'   a handle into a string.
+#' - `body`: UTF-8 text or raw bytes.
+#' - `stream`: `"sse"`, `"ndjson"`, `"json"` or `"raw"`; the transport supplies the default.
+#' - `sign`: `function(method, url, body, value)` for request signing, called once per attempt. It
+#'   returns a named list of extra headers; `value(handle)` reads a handle bound to the origin of
+#'   the URL.
 #'
-#' For `process_jsonl`, `build()` returns `start`, a process specification with `command` (or
-#' `NULL` to reuse the session child), optional `send`, an unnamed list of objects to write as
-#' JSON lines (default empty), and optional `close_stdin`.
-#'
-#' `parse()` returns a list of functions: `push(unit)` consumes a decoded unit, `finish()`
-#' ends input and returns the final assistant message, `fail(cnd)` handles a transport failure,
-#' and `message()` returns the partial assistant message. The normalizer emits events through
-#' `opts$emit` and ends with one `done` or `error` event carrying the final or partial message.
-#'
-#' `stream()` returns a zero-argument generator. Each step returns
-#' `list(events = list(...), wait = 0)`; `wait` is seconds before the next step. Emit a terminal
-#' `done` or `error` event before returning `NULL`. Steps must return promptly (within 50 ms)
-#' so other work on the shared reactor can progress.
+#' `parse()` returns a list of functions: `push(unit)` consumes a decoded unit, `finish()` ends the
+#' input and returns the final assistant message, `fail(cnd)` handles a transport failure, and
+#' `message()` returns the partial message. It emits events through `opts$emit` and ends with one
+#' `done` or `error` event carrying the message.
+#' @section Process adapters:
+#' `build()` for `process_jsonl` returns a named list, and `parse()` works as above.
+#' - `start`: a process specification with `command`, or `NULL` to reuse the session's child.
+#' - `send`: an unnamed list of objects to write as JSON lines.
+#' - `close_stdin`: `TRUE` to close the child's input afterwards.
+#' @section In-process adapters:
+#' `stream()` returns a function without arguments. Each call returns
+#' `list(events = list(...), wait = 0)`, where `wait` is the seconds before the next call, and must
+#' return within 50 ms so that other work can progress. Emit a final `done` or `error` event before
+#' returning `NULL`.
 #' @examples
 #' gptr_adapter("echo", transport = "inprocess",
 #'              stream = function(model, context, opts) {
@@ -1256,8 +1259,7 @@ gptr_agent = function(name = NULL, description = NULL, model = NULL, tools = NUL
     }
     load = ext_service_try("agent_def.get")
     if (is.null(load)) {
-      gptr_abort(paste0("gptr_agent() with only a name loads a saved agent definition, which ",
-                        "needs the agent loader (plan P17); give the definition's fields instead."),
+      gptr_abort("gptr_agent() cannot load a saved agent here. Give the definition's fields.",
                  "not_available", member = "agent_def.get", provided_by = "P17")
     }
     return(load(name, file = file))

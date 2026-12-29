@@ -15,21 +15,13 @@ old_options = options(gptr.quiet = TRUE, gptr.interactive = FALSE, gptr.record =
                       cli.unicode = FALSE, cli.num_colors = 1, width = 80)
 ```
 
-Generative models (System 2) produce text and code. Typed decision models (System 1) answer
-with a logical value, a choice, or a numeric score, together with their probabilities. gptr
-returns R vectors that can be used in comparisons, filters and control flow. A batch returns
-one answer per input.
+A decision model (System 1) answers with a logical value, a label or a score, and its
+probabilities. You get an R vector with one answer per input, ready for filters and `if`.
 
-The executed examples use `judge`, a fake classifier with synthetic probabilities. Its setup
-is hidden to keep the examples short. The outputs show the interface, not model accuracy or
-calibration.
-
-```{r}
-library(gptr)
-```
+The examples use `judge`, a fake model with made-up probabilities.
 
 ```{r fake-classifier, include = FALSE}
-judge = gptr_fake_provider(function(state, question) {
+judge = gptr::gptr_fake_provider(function(state, question) {
   txt = paste(unlist(state), collapse = " ")
   if (identical(question$type, "choice")) {
     if (grepl("lobe", txt)) return(c(liver = 0.03, lung = 0.91, brain = 0.03, other = 0.03))
@@ -40,166 +32,78 @@ judge = gptr_fake_provider(function(state, question) {
     if (grepl("Anaphylaxis", txt)) return(c(0.02, 0.08, 0.90))
     return(c(0.85, 0.10, 0.05))
   }
-  if (grepl("randomized|succeeded|mixed model", txt)) return(0.94)
+  if (grepl("randomized|mixed model", txt)) return(0.94)
   if (grepl("pilot", txt)) return(0.55)
   0.07
 }, name = "judge", type = "classifier")
 ```
 
-## Logical decisions and probabilities
+## Yes or no
 
 ```{r}
+library(gptr)
 abstracts = c(
   trial = "We randomized 200 adults to drug A or placebo for 12 weeks.",
   cohort = "We followed 5000 nurses for 20 years and recorded incident diabetes.",
   pilot = "A pilot study of 30 patients; the allocation method is not reported."
 )
 is_rct = peter("Is this a randomized trial?", abstracts, model = judge)
-
 is_rct
 gptr_prob(is_rct)
-gptr_prob(is_rct, "probabilities")
 ```
 
-The `gptr_decision` result is logical. Its value is `TRUE` when P(yes) is at least
-`threshold` (0.5 by default). `gptr_prob(x)` returns P(yes), while
-`gptr_prob(x, "confidence")` returns `abs(2 * P(yes) - 1)`; confidence is different from
-the probability of a positive answer.
+An answer is `TRUE` when P(yes) is at least `threshold`, 0.5 by default. `gptr_prob()` returns
+P(yes).
 
-## Structured inputs and batch shape
+A vector or an unnamed list gives one answer per element, and a data frame one per row. A fully
+named list, or any object in `I()`, is a single input. The input values are sent to the model's
+provider (`?gptr_egress`).
 
-A data frame supplies one record per row. An atomic vector or an unnamed list supplies one
-state per element. A fully named list supplies one structured state; `I(x)` also requests one
-state for the whole object. Multiple inputs must have compatible batch sizes: a single state
-can accompany every item in a batch. The model reads a named input under its name, such as
-`text = x`, and any other as `input`, so renaming or subsetting a variable reuses cached
-answers.
+![Each distinct input is asked once, at most eight at a time by default, and answers keep the input
+order.](figures/decision-leaves.svg){alt="Diagram: typed decisions from an agent's R code"}
 
-```{r}
-studies = data.frame(
-  abstract = unname(abstracts),
-  sample_size = c(200L, 5000L, 30L),
-  row.names = names(abstracts)
-)
-peter("Was allocation randomized?", studies, model = judge)
-
-record = list(abstract = abstracts[["trial"]], sample_size = 200L,
-              allocation = "randomized")
-
-length(peter("Was allocation randomized?", record, model = judge))
-```
-
-System 1 sends the input states to the selected provider, rather than only an object name.
-Small structured values can be serialized in full; large or unsupported values are described
-or truncated. For a large object already loaded in R, derive the small text or structured
-records the decision needs locally before calling. Check what information the question needs
-before sending sensitive data; see `?gptr_egress`, `?gptr_security` and
-[Execution model](execution-model.html) for how inline R computation differs from these inputs.
-
-## Uncertainty in filters, functions and loops
-
-`min_confidence` turns answers below the requested confidence into `NA` by default. Unknown
-confidence is also uncertain when the minimum is positive. For yes/no decisions,
-`min_confidence = 0.8` requires P(yes) at least 0.9 or at most 0.1. For choices and scores,
-confidence is each engine's own measure of concentration: the probabilities 0.90, 0.05 and
-0.05 give 0.85 on Jev and 0.64 on Clef (see `?gptr_prob`), so re-tune `min_confidence` when
-you switch engine.
-
-![A yes/no decision, read as P(yes). The default threshold of 0.5 makes each probability TRUE or
-FALSE; min_confidence = 0.8 makes any answer between 0.1 and 0.9 NA.](figures/decision-threshold.svg){alt="Diagram: answer probabilities and the min_confidence band"}
+## Leave uncertain answers out
 
 ```{r}
 screened = peter("Is this a randomized trial?", abstracts, model = judge,
                  min_confidence = 0.8)
-
 screened
 names(abstracts)[!is.na(screened) & screened]
-names(abstracts)[is.na(screened)]
 ```
 
-Use `isTRUE()` for a scalar decision in `if` or `while` when abstention is possible. Decide
-separately what to do with an uncertain result; treating `NA` as exclusion is a workflow
-choice, not a negative model answer.
+An answer below `min_confidence` becomes `NA`. For yes or no, 0.8 keeps P(yes) of at least 0.9 or
+at most 0.1. In `if` and `while`, wrap the answer in `isTRUE()`, because it can be `NA`.
 
-```{r}
-is_trial = function(text) {
-  peter("Is this a randomized trial?", text, model = judge, min_confidence = 0.8)
-}
+![With min_confidence = 0.8, answers between 0.1 and 0.9 are
+NA.](figures/decision-threshold.svg){alt="Diagram: answer probabilities and the min_confidence band"}
 
-included = character()
-review = character()
-for (id in names(abstracts)) {
-  decision = is_trial(abstracts[[id]])
-  if (isTRUE(decision)) included = c(included, id)
-  if (is.na(decision)) review = c(review, id)
-}
+For labels and scores, each model has its own confidence scale. Probabilities of 0.90, 0.05 and
+0.05 give 0.85 on Jev and 0.64 on Clef, so tune `min_confidence` again when you switch.
 
-list(included = included, review = review)
-```
-
-The same function can live in an ordinary R file. A call inside a function or loop does not
-own a recorded document block. A matching System 1 cache entry can avoid another request;
-that is distinct from document replay. See [Record, replay and export](script-as-history.html).
-
-`uncertain = "stop"` signals `gptr_error_s1_uncertain`. `TRUE` or `FALSE` supply a yes/no
-fallback; a function `function(state, answer)` can return one replacement of the answer's
-type. Such a function may make another model request if you explicitly implement that
-escalation, with its own egress, permissions and usage.
-
-## Choices and fractional scores
+## Labels and scores
 
 ```{r}
 samples = c(s1 = "Biopsy of the right lower lobe",
             s2 = "Hepatocytes from a resected liver segment",
             s3 = "Cortex from an epilepsy resection")
-tissue = peter("Which tissue is this?", samples, model = judge,
-               choices = c("liver", "lung", "brain", "other"))
-
-tissue
-gptr_prob(tissue)
-gptr_prob(tissue, "probabilities")
+peter("Which tissue is this?", samples, model = judge,
+      choices = c("liver", "lung", "brain", "other"))
 
 severity = peter("Rate this event's severity.",
                  c(a = "Mild headache", b = "Anaphylaxis requiring adrenaline"),
                  model = judge, levels = c("mild", "moderate", "severe"))
-
 severity
 gptr_prob(severity, "probabilities")
 ```
 
-`gptr_choice` is character; `gptr_prob(tissue)` gives the probability of the selected label.
-`gptr_score` is numeric, the expected **zero-based** level: here mild = 0, moderate = 1,
-severe = 2. The example scores are 0.20 and 1.88, not rounded labels. For scores,
-`gptr_prob(x)` gives confidence; use `"probabilities"` to inspect the distribution over
-levels. Choice and score confidence are provider-defined measures of concentration, not
-established probabilities that the answer is correct. Giving `choices` as a factor, or
-`.opts = list(output = "factor")`, returns a plain factor with those levels instead, without
-probabilities or confidence.
+A score is the expected level, counted from zero and not rounded. Here mild is 0, moderate 1 and
+severe 2.
 
-## Provenance and caching
-
-```{r}
-meta = attr(is_rct, "meta")
-meta[c("model", "engine", "calibrated", "execution", "locality", "cached")]
-```
-
-The metadata also includes usage, request IDs and, when available, a model digest, server
-version and calibration provenance. `calibrated = NA` means unknown; native decision models
-do not become calibrated merely by returning probabilities. Emulated answers have
-`calibrated = FALSE`. Slicing a typed result keeps its probabilities aligned.
-
-Matching answers are cached per input and question. With a `.gptr/` workspace the System 1
-cache is durable; without one it is held in memory for the R session. Cache
-identity also depends on the model and answer options. Changed model identity, live mode or
-a missing entry can require a request. A mutable local model without verified immutable
-identity cannot promise durable reuse. Use `gptr_cache()` to inspect the cache.
-
-## System 1 routes or judges System 2
+## Choose a model for each task
 
 ```{r fake-agents, include = FALSE}
 strong = gptr_fake_provider(list("A careful answer from the strong model."), name = "strong")
 fast = gptr_fake_provider(list("A quick answer from the fast model."), name = "fast")
-summary_model = gptr_fake_provider(list("The summary succeeded: 32 cars, 11 variables."))
 ```
 
 ```{r}
@@ -209,54 +113,35 @@ for (task in tasks) {
   session = peter(task, model = if (isTRUE(hard)) strong else fast)
   print(session$text)
 }
-
-session = peter("Summarize mtcars in one sentence.", model = summary_model)
-
-session |> peter("Did the analysis succeed?", model = judge)
-session$turns
 ```
 
-The piped classifier receives a bounded description of the session's status, designated
-value and last answer. It adds no agent turn. Judging the answer text is not verification of
-the calculations or saved artifacts; validate those in R.
+A decision can also judge a session, as in
+`session |> peter("Did the analysis succeed?", model = judge)`. It reads the session's last answer
+and does not check the calculations.
 
-The direction also reverses: an agent can call a decision model from its own R code, for example
-to screen thousands of abstracts and analyze only those kept. One call is one batch. It keeps the
-order of its inputs, sends each distinct input once and runs at most eight requests at a time by
-default (`gptr.s1_max_active`); the answers are charged to the session that asked and to its
-budgets. See [Teams and background](teams-and-background.html#system-1-decision-leaves).
-
-## Native Jev, local Ollama and explicit emulation
-
-The following examples can contact real providers and are not executed here. Jev reads
-`TYPESAFE_API_KEY`; `gptr_env()` also recognizes `jev-key`, `JEV_KEY`, `JEV_API_KEY` and
-`TYPESAFE_KEY` aliases in a key file.
+## Models
 
 ```{r, eval = FALSE}
-gptr_env("~/keys/jev.env")
+gptr_setup("jev")                # hosted; asks for an API key
+gptr_setup("ollama/clef-flash")  # local; install the model in Ollama first
 peter("Is this a randomized trial?", abstracts, model = "jev")
-
-# Prepare an installed native decision model on your local Ollama server first.
 peter("Is this a randomized trial?", abstracts, model = "ollama/clef-flash")
 ```
 
-Native Clef and Clef Flash use Ollama's System One API and require server 0.35.1 or later.
-Their local-only preflight checks the endpoint and discovered model evidence; an unavailable
-or unsuitable model fails instead of silently falling back to a cloud model. Ollama chat
-models use a different adapter and return agent sessions.
+The model you set up is the default for calls that give `choices`, `levels` or another decision
+argument, so they need no `model`. Clef needs Ollama 0.35.1 or later.
 
-Emulation uses structured output from a generative model. It must be enabled explicitly in
-settings; writing an `emulate:` model name alone does not enable it.
+A chat model can stand in for a decision model. Its probabilities are always uncalibrated:
 
 ```{r, eval = FALSE}
-gptr_config(system1 = "emulate:anthropic/claude-haiku-4-5", .scope = "session")
+gptr_setup("emulate:anthropic/claude-haiku-5-5")
 peter("Is this a randomized trial?", abstracts,
-      model = "emulate:anthropic/claude-haiku-4-5")
+      model = "emulate:anthropic/claude-haiku-5-5")
 ```
 
-Emulation is a model request, is marked uncalibrated, and does not create native decision
-capabilities for a chat model. Select a native model when the workflow requires native
-probabilities, and assess calibration on the data relevant to that workflow.
+Test a model's probabilities on your data before you rely on them.
+`attr(x, "meta")` records the model and whether its probabilities are calibrated. Answers are
+cached, and a `.gptr/` folder keeps them between R sessions.
 
 ```{r cleanup, include = FALSE}
 options(old_options)

@@ -1,3 +1,19 @@
+## Built, not released — setup, sessions, text and speed, updated 2026-12-29
+
+Local branch `claude/next`, on top of `main` d60b009f, still version 1.5.0. Nothing is pushed.
+
+- One-step setup, saved key first: D-437 to D-446. Sessions, record and rebuilding: D-451 to D-457.
+  Limits and compaction: D-461 to D-464. Speed and two permission fixes: D-470 to D-473. Directory
+  rule and `q` columns: D-435, D-436. Help, guides, README and messages are shorter.
+- Checked on macOS: all 288 parts of the offline suite (45,586 expectations), `R CMD check --as-cran`
+  without tests (Status: OK), the release checks, PERF-10 and `dev/bench/perf/corpus.R`.
+- CPU time against 1.5.0: half for a prompt, an `r` call or a System 1 batch, a third for a turn of a
+  long session.
+- Not run: Windows, Linux, live models, RStudio. Run test-utils-calendar, test-utils-iso-time,
+  test-utils-paths, test-perm-classify and test-perm-battery on Windows and Linux before a merge.
+- Waits for the maintainer: the push and the release; `dev/progress/shrink-plan.md`; whether the
+  Claude CLI may stay open between turns of a console (D-461 ends it after each).
+
 ## Current checkpoint — gptr 1.5.0 released as one GitHub release, updated 2026-12-06
 
 CRAN has gptr 1.3.0. On the maintainer's decisions of 2026-12-05 (D-427), gptr 1.5.0 is one GitHub

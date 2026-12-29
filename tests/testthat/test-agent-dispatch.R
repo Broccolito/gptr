@@ -105,6 +105,15 @@ test_that("a tool added to a continued session and an r member under minimal can
   expect_match(msg_text(res), "fit.R", fixed = TRUE)
 })
 
+test_that("a tool turn reads the names of the offered tools without their JSON (D-470)", {
+  local_project()
+  n = local_calls("prompt_decl_json")
+  s = peter("Go.", model = gptr_fake_provider(list(fake_tool("r", code = "x = 1"), "Done.")),
+            envir = new.env(), mode = "auto")
+  expect_length(tool_results(s), 1L)
+  expect_identical(n(), c(prompt_decl_json = 0L))
+})
+
 test_that("throw, warn-as-error, time limit and interrupt give paired events (INFRA-10)", {
   skip_on_cran()
   local_permissive()
@@ -491,37 +500,19 @@ test_that("gptr.noninteractive_ask = \"deny\" returns a denial the model sees", 
   expect_identical(dec$reason, "level 2; no one can approve this action in this run")
   expect_match(perm_denial_text(dec), "no one can approve", fixed = TRUE)
 
-  fl = data.frame(
-    call = c("readRDS('a')", "writeLines('a','b')", "writeLines('c','d')", "unlink('x')",
-             "download.file('u','f')", "file.remove('y')", "Sys.chmod('f')"),
-    fn = c("readRDS", "writeLines", "writeLines", "unlink", "download.file", "file.remove",
-           "sk-deny-secret-9999"),
-    level = c(0L, 2L, 2L, 3L, 3L, 3L, 1L),
-    category = c("read", "file_write", "file_write", "file_delete", "network", "file_delete",
-                 "file_write"),
-    path_class = c("workspace", "workspace", "workspace", "workspace", "url", "workspace", NA),
-    stringsAsFactors = FALSE
-  )
-  dec2 = perm_check(a_call(), run, risk = list(level = 3L, flagged = fl))
-  expect_identical(
-    dec2$reason,
-    paste0("level 2 [flagged: unlink (file_delete, workspace), download.file (network, url), ",
-           "file.remove (file_delete, workspace) (+2 more)]; ",
-           "no one can approve this action in this run")
-  )
+  # the calls that needed approval follow, as format(gptr_risk()) shows them, secrets redacted
+  risk = gptr_risk("x = 1; unlink('data'); Sys.setenv(K = 'sk-deny-secret-9999')")
+  txt = perm_denial_text(perm_check(a_call(), run, risk = risk))
+  expect_match(txt, "report what you need.\nrisk 3 (dangerous)\n  [3] file_delete", fixed = TRUE)
+  expect_match(txt, "unlink(\"data\")", fixed = TRUE)
+  expect_match(txt, "[secret:DENY_TEST_KEY]", fixed = TRUE)
+  expect_false(grepl("sk-deny-secret-9999", txt, fixed = TRUE))
 
   st$why = "key sk-deny-secret-9999"
-  dec_sec = perm_check(a_call(), run, risk = list(level = 2L, flagged = fl[7L, , drop = FALSE]))
-  expect_false(grepl("sk-deny-secret-9999", dec_sec$reason, fixed = TRUE))
-  expect_match(dec_sec$reason, "[secret:DENY_TEST_KEY]", fixed = TRUE)
-
-  st$why = ""
   expect_identical(perm_check(a_call(), run)$reason,
-                   "no one can approve this action in this run")
-  expect_identical(
-    perm_check(a_call(), run, risk = list(level = 3L, flagged = fl[4L, , drop = FALSE]))$reason,
-    "flagged: unlink (file_delete, workspace); no one can approve this action in this run"
-  )
+                   "key [secret:DENY_TEST_KEY]; no one can approve this action in this run")
+  st$why = ""
+  expect_identical(perm_check(a_call(), run)$reason, "no one can approve this action in this run")
 })
 
 test_that("the end of a refused call says why it did not run; an error's does not (console-3)", {
@@ -1387,6 +1378,24 @@ test_that("an r call is classified once with built-in hooks only, again otherwis
   expect_identical(out$assign$levels, 3L)
   expect_identical(out$assign$keep, 2)
   expect_identical(home$x, 2)
+})
+
+test_that("an r call's targets are predicted once, before it runs (D-470)", {
+  local_project()
+  local_permissive()
+  home = new.env(parent = globalenv())
+  s = test_session(home = home)
+  n = local_calls("risk_scan")
+  for (code in c("x = 1", "x = 2\ny = x + 1\nwriteLines('a', 'a.txt')")) {
+    n0 = n()
+    dispatch(s, list(tc("r", list(code = code))))
+    # one for the classification, one for the checkpointers and the size store
+    expect_identical(n() - n0, c(risk_scan = 2L))
+  }
+  cps = Filter(function(e) identical(e$custom_type, "gptr.checkpoint"), session_data(s)$entries)
+  frags = cps[[2L]]$data$fragments
+  expect_identical(vapply(frags$objects$objects, function(o) o$name, ""), c("x", "y"))
+  expect_identical(basename(vapply(frags$files$files, function(f) f$path, "")), "a.txt")
 })
 
 test_that("a nested call's gate classifies its own input (D-359)", {

@@ -64,9 +64,8 @@ api_alive = function(info, reg, gen, read_only = FALSE) {
   current = (same || (read_only && identical(origin, reg))) &&
     identical(reg$generation, gen) && !isTRUE(info$unloaded)
   if (!current) {
-    gptr_abort(paste0("This extension API object of ", info$source, " is stale: the registry was ",
-                      "reloaded or the extension was unloaded. Use the API object passed to the ",
-                      "current factory call."),
+    gptr_abort(paste0("This extension API object of ", info$source, " is stale. Use the one ",
+                      "passed to the current factory call."),
                "stale_api", plugin = info$source, generation = gen)
   }
   invisible(TRUE)
@@ -281,8 +280,7 @@ ext_service_try = function(name, session = NULL) {
 #' gptr_error_not_available for a ctx member whose provider plan is not loaded
 #' @noRd
 ctx_unavailable = function(member, plan) {
-  gptr_abort(paste0(member, " is not available: its provider (plan ", plan, ") is not loaded or ",
-                    "is disabled."),
+  gptr_abort(paste0(member, " is not available: its provider is not loaded or is disabled."),
              "not_available", member = member, provided_by = plan)
 }
 

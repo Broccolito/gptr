@@ -12,17 +12,15 @@
 
 #' Tell the object checkpointer how to capture an object
 #'
-#' `gptr_preimage()` is the S3 generic the object checkpointer calls for a binding of the
-#' workspace before a tool call that runs R code. It decides how the value the binding holds now
-#' is kept, so that a rewind can put it back. Methods are leaf functions: they may read `x` but
-#' must never store it anywhere.
+#' `gptr_preimage()` is the S3 generic gptr calls for an object in the workspace before R code runs,
+#' to decide how to keep its value so that a rewind can put it back. A method may read `x` but must
+#' never store it anywhere.
 #'
-#' The default method keeps value-semantics objects by reference (`"ref"`: nothing is copied
-#' unless the agent edits the object in place) and reports environments (including R6 and
-#' RefClass objects) and external pointers as not restorable (`"none"`). The `data.table` method
-#' returns a deep copy made with `data.table::copy()` (`"copy"`) when the agent's code is
-#' predicted to modify the table by reference (`:=`, `set*()`) and the table fits `undo.memory`.
-#' Packages add methods for their own classes with a delayed registration,
+#' The default method keeps ordinary objects by reference (`"ref"`: nothing is copied unless the
+#' agent edits the object in place) and reports environments (including R6 and RefClass objects) and
+#' external pointers as not restorable (`"none"`). The `data.table` method returns a deep copy
+#' (`"copy"`) when the agent's code is predicted to modify the table by reference and the table fits
+#' `undo.memory`. Packages add methods for their own classes with a delayed registration,
 #' `S3method(gptr::gptr_preimage, myclass)`; an R6 class can, for example, return
 #' `x$clone(deep = TRUE)` as `"copy"`. This generic is experimental.
 #'
@@ -31,8 +29,8 @@
 #' @param ctx A list: `predicted`, what the agent's code is predicted to do to `name` (`"assign"`,
 #'   `"modify"`, `"byref"`, `"remove"` or `"none"`); `bytes`, the size of `x` in bytes (`NA` when
 #'   unknown); `budget`, the largest copy allowed, in bytes (the setting `undo.memory`, see
-#'   [gptr_rewind()]). When `ctx$dry` is `TRUE` the
-#'   checkpointer only asks whether a capture is possible and a method must not copy.
+#'   [gptr_rewind()]). When `ctx$dry` is `TRUE`, gptr only asks whether a capture is possible and a
+#'   method must not copy.
 #' @param ... Unused; for methods.
 #' @return A list with `mode` (`"ref"`, `"copy"` or `"none"`), `reason` (a string explaining
 #'   `"none"`, else `NULL`) and `copy` (the deep copy for `"copy"`, else `NULL`).
@@ -482,7 +480,7 @@ ckpt_objects_before = function(ck, call, envir, turn = 1L) {
   lim = ckpt_limits()
   full = env_snapshot(envir)
   snap = full[full$kind == "value", , drop = FALSE]
-  tg = ckpt_predict(code)
+  tg = call$targets %||% ckpt_predict(code)
   pred = ckpt_predicted(snap$name, tg)
   pm = ckpt_preimage_modes(store, envir, snap, pred, lim)
   cap = ckpt_capture_how(snap$bytes, pred, pm, lim)
@@ -948,7 +946,7 @@ ckpt_state_undo = function(ck, fragment, force = FALSE, dry = FALSE) {
   gone = "not closed (another R process made this checkpoint)"
   for (n in ckpt_chr(fragment$envvars)) {
     out = ckpt_item(out, paste("environment variable", n), FALSE,
-                    "not restored (gptr never sets environment variables; use Sys.setenv())")
+                    "not restored (use Sys.setenv())")
   }
   if (isTRUE(fragment$locale)) {
     out = ckpt_item(out, "locale", NA, "changed by the turn; left as is (see Sys.setlocale())")
@@ -987,8 +985,7 @@ ckpt_state_undo = function(ck, fragment, force = FALSE, dry = FALSE) {
     out = ckpt_item(out, item, FALSE, "not restored (closed by the turn; it cannot be reopened)")
   }
   if (isTRUE(fragment$rng)) {
-    out = ckpt_item(out, "RNG state", NA,
-                    "advanced by the turn; left as is (gptr never sets .Random.seed)")
+    out = ckpt_item(out, "RNG state", NA, "advanced by the turn; left as is")
   }
   out
 }

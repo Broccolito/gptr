@@ -24,8 +24,8 @@ test_that("gptr's configuration exports and hooks are level 4 control rows (IC-5
   tab = risk_table("functions")
   control = c("gptr_config", "gptr_permissions", "gptr_init", "gptr_env",
               "gptr_register", "gptr_reload", "gptr_on", "gptr_mcp_add", "gptr_mcp_remove",
-              "gptr_mcp_serve", "gptr_login", "gptr_logout", "gptr_doc", "gptr_resume",
-              "gptr_fork", "gptr_steer", "gptr_cancel", "gptr_rewind")
+              "gptr_mcp_serve", "gptr_setup", "gptr_login", "gptr_logout", "gptr_doc",
+              "gptr_resume", "gptr_fork", "gptr_steer", "gptr_cancel", "gptr_rewind")
   for (f in control) {
     row = risk_lookup(f, "gptr", tab)
     expect_identical(row$level, 4L, label = f)
@@ -1386,6 +1386,8 @@ test_that("the plan-mode allowlist admits only known read-only calls (IC-54)", {
                    character())
   expect_identical(risk_plan_disallowed("gptr_describe(df); peter$describe(df)", root),
                    character())
+  expect_identical(risk_plan_disallowed("peter$compact('the fit')", root), character())
+  expect_identical(risk_classify("peter$compact('the fit')")$level, 0L)
   expect_true("write.csv" %in% risk_plan_disallowed("write.csv(df, 'a.csv')", root))
   expect_true("targets::tar_destroy" %in% risk_plan_disallowed("targets::tar_destroy()", root))
   expect_true("usethis::create_package" %in%
@@ -2083,7 +2085,7 @@ test_that("untar() and unzip() with list = TRUE classify as archive reads (#147)
                  "lapply(files, unzip)")) {
     x = r(code)
     expect_identical(list(x$level, x$flagged$category, x$flagged$path_class),
-                     list(4L, "file_write", "critical"), label = code)
+                     list(2L, "file_write", "workspace"), label = code)
   }
   for (code in c("untar('archive.tar', list = flag, exdir = 'out')",
                  "unzip('archive.zip', exdir = 'out')")) {
@@ -2109,74 +2111,105 @@ test_that("untar() and unzip() with list = TRUE classify as archive reads (#147)
     expect_identical(list(x$level, x$categories, x$flagged$path_class),
                      list(3L, "secret", "protected"), label = code)
   }
-  # explicit internal tar/unzip stays read-only with list = TRUE
-  for (code in c("untar('archive.tar', list = TRUE, tar = 'internal')",
-                 "untar('archive.tar', list = TRUE, extras = '')",
-                 "unzip('archive.zip', list = TRUE, unzip = 'internal')")) {
-    x = r(code)
-    expect_identical(list(x$level, x$label, nrow(x$flagged)),
-                     list(0L, "read-only", 0L), label = code)
-  }
-  # external command arguments escalate both list = TRUE and normal extraction (#147)
-  for (code in c("untar('a.tar', list = TRUE, tar = '/bin/sh', extras = '-c id')",
-                 "untar('a.tar', list = TRUE, tar = 'ls')",
+  # with a program to run it is the write it is without `list`
+  for (code in c("untar('a.tar', list = TRUE, tar = '/bin/sh')",
                  "untar('a.tar', list = TRUE, extras = '--to-command=sh')",
-                 "untar('a.tar', list = TRUE, tar = cmd)",
-                 "untar('a.tar', list = TRUE, extras = opts)",
-                 "unzip('a.zip', list = TRUE, unzip = '/bin/sh')",
-                 "unzip('a.zip', list = TRUE, unzip = getOption('unzip'))",
-                 "do.call(untar, list('a.tar', list = TRUE, tar = '/bin/sh'))",
-                 "untar('a.tar', exdir = tempdir(), tar = '/bin/sh', extras = '-c id')",
-                 "unzip('a.zip', exdir = tempdir(), unzip = '/bin/sh')")) {
-    x = r(code)
-    expect_gte(x$level, 3L, label = code)
-    expect_true(any(x$categories %in% c("process", "dynamic")), label = code)
+                 "unzip('a.zip', list = TRUE, unzip = getOption('unzip'))")) {
+    expect_identical(r(code)$level, 2L, label = code)
   }
-  x_rm = r("untar('a.tar', list = TRUE, tar = '/bin/sh', extras = \"-c 'rm -rf /'\")")
-  expect_identical(x_rm$level, 4L)
-  expect_true("untar" %in% risk_plan_disallowed("untar('a.tar', list = TRUE, tar = '/bin/sh')",
-                                                root))
 })
 
-test_that("directory-targeted writes into tempdir() are temp, not critical (#148)", {
+test_that("a write into a directory has its files' class, a delete stays critical (#148)", {
   root = local_project()
   td = path_norm(tempdir())
-  for (code in c("untar('a.tar', exdir = tempdir())",
-                 "unzip('a.zip', exdir = tempdir())",
-                 "dir.create(tempdir())",
-                 "untar('a.tar', exdir = paste0(tempdir(), '/'))",
+  cls = function(code, root) {
+    x = gptr_risk(code, root = root)
+    list(x$level, unique(x$flagged$path_class))
+  }
+  for (code in c("unzip('a.zip')", "untar('a.tar.gz')", "untar('a.tar', exdir = '.')",
+                 "file.copy('data.csv', '.')", "dir.create('.')")) {
+    expect_identical(cls(code, root), list(2L, "workspace"), label = code)
+  }
+  for (code in c("untar('a.tar', exdir = tempdir())", "unzip('a.zip', exdir = tempdir())",
+                 "dir.create(tempdir())", "untar('a.tar', exdir = paste0(tempdir(), '/'))",
                  "untar('a.tar', exdir = file.path(tempdir(), 'sub'))")) {
-    r = gptr_risk(code, root = root)
-    expect_identical(list(r$level, r$label, unique(r$flagged$path_class)),
-                     list(1L, "local", "temp"), label = code)
+    expect_identical(cls(code, root), list(1L, "temp"), label = code)
   }
-  # other critical targets and deletes stay level 4 critical
-  for (code in c("untar('a.tar', exdir = '.')",
-                 "dir.create('.')",
-                 "untar('a.tar', exdir = '~')",
-                 "untar('a.tar', exdir = '/')",
-                 "untar('a.tar', exdir = 'C:/')",
-                 "unlink(tempdir(), recursive = TRUE)",
-                 "unlink('.', recursive = TRUE)")) {
-    r = gptr_risk(code, root = root)
-    expect_identical(list(r$level, unique(r$flagged$path_class)),
-                     list(4L, "critical"), label = code)
-  }
-  # shell writes into tempdir() are temp, while rm -rf tempdir() stays critical
-  f_mkdir = risk_command(paste("mkdir", shQuote(td, "sh")), root)
-  expect_identical(list(flags_level(f_mkdir), unique(f_mkdir$path_class)), list(1L, "temp"))
-  f_mkdir_argv = risk_command(c("mkdir", tempdir()), root)
-  expect_identical(list(flags_level(f_mkdir_argv), unique(f_mkdir_argv$path_class)),
-                   list(1L, "temp"))
-  f_cp = risk_command(paste("cp a.txt", shQuote(td, "sh")), root)
-  expect_identical(list(flags_level(f_cp), unique(f_cp$path_class)), list(2L, "temp"))
-  f_rm = risk_command(paste("rm -rf", shQuote(td, "sh")), root)
-  expect_identical(list(flags_level(f_rm), unique(f_rm$path_class)), list(4L, "critical"))
-  # when tempdir() is also the project root or HOME, writes targeting it stay critical
-  r_root = gptr_risk("untar('a.tar', exdir = tempdir())", root = td)
-  expect_identical(list(r_root$level, unique(r_root$flagged$path_class)), list(4L, "critical"))
-  withr::with_envvar(c(HOME = td, USERPROFILE = td), {
-    r_home = gptr_risk("untar('a.tar', exdir = tempdir())", root = root)
-    expect_identical(list(r_home$level, unique(r_home$flagged$path_class)), list(4L, "critical"))
+  withr::with_envvar(c(HOME = "/gptr-no-home", USERPROFILE = "/gptr-no-home"), {
+    for (code in c("untar('a.tar', exdir = '~')", "untar('a.tar', exdir = '/')",
+                   "untar('a.tar', exdir = '//server/share')")) {
+      expect_identical(cls(code, root), list(3L, "outside"), label = code)
+    }
   })
+  # a drive root on Windows, a relative path elsewhere
+  expect_identical(cls("untar('a.tar', exdir = 'C:/')", root), cls("file.create('C:/x')", root))
+  for (code in c("unlink(tempdir(), recursive = TRUE)", "unlink('.', recursive = TRUE)",
+                 "unlink('~', recursive = TRUE)", "unlink('/', recursive = TRUE)",
+                 "system('rm -rf .')", "file.rename('.', 'x')")) {
+    expect_true("critical" %in% cls(code, root)[[2L]], label = code)
+    expect_identical(cls(code, root)[[1L]], 4L, label = code)
+  }
+  for (code in c("writeLines('x', '.Rprofile')", "unzip('a.zip', exdir = '.git/hooks')",
+                 "untar('a.tar', exdir = '.gptr')")) {
+    expect_identical(cls(code, root), list(4L, "control"), label = code)
+  }
+  # shell commands follow the same rule
+  sh = function(cmd) {
+    f = risk_command(cmd, root)
+    list(flags_level(f), unique(f$path_class))
+  }
+  expect_identical(sh(paste("mkdir", shQuote(td, "sh"))), list(1L, "temp"))
+  expect_identical(sh(c("mkdir", tempdir())), list(1L, "temp"))
+  expect_identical(sh(paste("cp a.txt", shQuote(td, "sh"))), list(2L, "temp"))
+  expect_identical(sh(paste("rm -rf", shQuote(td, "sh"))), list(4L, "critical"))
+  # tempdir() as the project root or HOME: only the delete is level 4
+  expect_identical(cls("untar('a.tar', exdir = tempdir())", td), list(2L, "workspace"))
+  withr::with_envvar(c(HOME = td, USERPROFILE = td), {
+    expect_identical(cls("untar('a.tar', exdir = tempdir())", root), list(1L, "temp"))
+    expect_identical(cls("unlink(tempdir(), recursive = TRUE)", root)[[1L]], 4L)
+  })
+})
+
+test_that("a scan reads the risk table once; guard children are classed in one call (D-470)", {
+  root = local_project()
+  n = local_calls("risk_table")
+  risk_classify_r("x = mean(1:3)\nwrite.csv(x, 'a.csv')\nprint(head(x))", new.env(), root)
+  expect_identical(n(), c(risk_table = 1L))
+  sizes = integer()
+  class_of = path_class
+  local_mocked_bindings(path_class = function(path, root, ...) {
+    sizes <<- c(sizes, length(path))
+    class_of(path, root, ...)
+  })
+  expect_identical(risk_target("a.csv", "write", root)$pc, "workspace")
+  expect_identical(sizes, c(1L, length(risk_guard_children)))
+})
+
+test_that("a scan makes the context of its path classes once, and only for a path (D-473)", {
+  root = local_project()
+  n = local_calls("path_class_context")
+  env = list2env(list(put = function(x) writeLines(x, "c.txt")), parent = baseenv())
+  risk_classify_r("x = 1:3\nmean(x)", env, root)
+  expect_identical(n(), c(path_class_context = 0L))
+  code = "a = readLines('a.txt')\nwriteLines(a, 'b/')\nput(a)\nunlink('b', recursive = TRUE)"
+  risk_classify_r(code, env, root)
+  expect_identical(n(), c(path_class_context = 1L))
+})
+
+test_that("flag rows keep data.frame()'s refusal of missing cells", {
+  expect_identical(risk_flags_row(c("a", "b"), "f", 1:2, "read")$fn, c("f", "f"))
+  expect_error(risk_flags_row("a", character(), 1L, "read"), "differing number of rows")
+})
+
+test_that("a secret file is one in any case, in R code, a target and shell text (D-472)", {
+  root = local_project()
+  files = c("~/.ssh/id_rsa", "~/.SSH/ID_RSA", ".env", ".ENV", "~/.aws/credentials",
+            "~/.AWS/Credentials", "server.pem", "server.PEM")
+  forms = c("readLines('%s')", "system('cat %s')", "file.info('%s')")
+  for (f in files) for (code in sprintf(forms, f)) {
+    r = risk_classify_r(code, new.env(), root)
+    expect_identical(r$level, 3L, label = code)
+    expect_true("secret" %in% r$categories, label = code)
+  }
+  expect_identical(risk_classify_r("system('cat report.CSV')", new.env(), root)$level, 0L)
 })

@@ -12,27 +12,25 @@ gptr_cache(
 \arguments{
 \item{action}{\code{"info"}, \code{"prune"} or \code{"clear"}.}
 
-\item{kind}{\code{"all"}, \code{"s1"}, \code{"s2"} or \code{"tmp"}.}
+\item{kind}{\code{"s1"} (System 1 answers), \code{"s2"} (replay answers), \code{"tmp"} (temporary files) or
+\code{"all"}.}
 }
 \value{
-\code{info}: a \code{gptr_cache_info} data frame with columns \code{kind}, \code{entries}, \code{bytes},
-\code{oldest}, \code{path} (\code{"memory"} for System 1 answers held without a \verb{.gptr/} workspace).
-\code{prune} and \code{clear}: the number of entries removed, invisibly.
+\code{info}: a \code{gptr_cache_info} data frame with columns \code{kind}, \code{entries}, \code{bytes}, \code{oldest}
+and \code{path}. \code{prune} and \code{clear}: the number of entries removed, invisibly.
 }
 \description{
-\code{info} lists the System 1 answer cache (held in memory for the R session while there is no
-\verb{.gptr/}), the System 2 answer cache used for replay, temporary files (spill files and the
-records of finished \code{until} loops, also those of documents outside any \verb{.gptr/}) and unapplied
-document sidecars (deferred or pending blocks; a second row lists
-those of documents outside any \verb{.gptr/}, kept in the user cache; they are never removed here:
-apply them with \code{gptr_doc(path, sync = TRUE)}). \code{prune} removes System 2 answers
-whose block is neither in its document nor queued for it in a sidecar, System 1 answers unused
-for 90 days, temporary files older than \code{getOption("gptr.spill_days", 7)} days and older
-refreshed model catalogs; \code{clear} removes a kind entirely.
+gptr keeps System 1 answers, the answers it replays documents from, and temporary files.
+\itemize{
+\item \code{"info"} lists them, with the document blocks that are not written yet.
+\item \code{"prune"} removes replay answers whose block is gone, System 1 answers unused for 90 days and
+temporary files older than \code{gptr.spill_days} days (see \link{gptr_options}).
+\item \code{"clear"} removes everything of a \code{kind}. Documents keep their R code but lose the saved
+answers that replay uses.
+}
 }
 \details{
-Clearing the System 2 answer cache does not remove the R code of document blocks, but
-saved answers needed to reconstruct a replayed call may no longer be available.
+Blocks not written yet are never removed; write them with \code{gptr_doc(path, sync = TRUE)}.
 }
 \examples{
 proj = tempfile("proj")

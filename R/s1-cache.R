@@ -121,9 +121,8 @@ s1_cache_path = function(ws, key) {
 #'
 #' A file that cannot be read or parsed, or that holds another key's record, is a miss.
 #' @noRd
-s1_cache_get = function(key) {
+s1_cache_get = function(key, ws = workspace_dir()) {
   if (!s1_cache_usable(key)) return(NULL)
-  ws = workspace_dir()
   if (is.null(ws)) return(get0(key, envir = s1_cache_mem(), inherits = FALSE))
   path = s1_cache_path(ws, key)
   if (!file.exists(path)) return(NULL)
@@ -137,9 +136,8 @@ s1_cache_get = function(key) {
 #' stores nothing, and a file that cannot be written (a read-only checkout, a full disk) neither:
 #' the cache is best effort, so the answers just paid for are kept
 #' @noRd
-s1_cache_put = function(key, record) {
+s1_cache_put = function(key, record, ws = workspace_dir()) {
   if (!s1_cache_usable(key)) return(invisible(NULL))
-  ws = workspace_dir()
   if (is.null(ws)) {
     assign(key, record, envir = s1_cache_mem())
     return(invisible(key))
@@ -164,7 +162,8 @@ s1_cache_num = function(x) {
 #' `usage` is `list(input, output)`; unknown counts, probabilities and confidences are stored as
 #' JSON null (IC-74), and a score's legend (level descriptions, i.e. question text) is not stored.
 #' @noRd
-s1_cache_record = function(key, answer, model_version, alias, question, state, salt, usage) {
+s1_cache_record = function(key, answer, model_version, alias, question, state, salt, usage,
+                           date = with_calendar_preserved(format(Sys.Date()))) {
   if (!is.list(usage)) usage = list()
   type = answer[["type"]]
   probs = answer[["probabilities"]]
@@ -182,7 +181,7 @@ s1_cache_record = function(key, answer, model_version, alias, question, state, s
        prob = s1_cache_num(prob),
        probabilities = if (!is.null(probs)) lapply(as.list(probs), s1_cache_num),
        confidence = s1_cache_num(answer[["confidence"]]),
-       date = with_calendar_preserved(format(Sys.Date())),
+       date = date,
        usage = list(input_tokens = s1_cache_num(s1_count(usage[["input"]])),
                     output_tokens = s1_cache_num(s1_count(usage[["output"]]))))
 }

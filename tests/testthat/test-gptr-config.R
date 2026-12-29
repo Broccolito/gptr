@@ -60,6 +60,19 @@ test_that("a settings file is parsed once per change, a same-size rewrite includ
   expect_identical(settings_read("user")$mode, "plan")
 })
 
+test_that("a setting's project file is found from one look-up of the project root", {
+  local_gw()
+  settings_write("project", list(budget = 3))
+  root = project_root
+  n = 0L
+  local_mocked_bindings(project_root = function(...) {
+    n <<- n + 1L
+    root(...)
+  })
+  expect_identical(settings_get("context"), settings_layered("context")$value)
+  expect_identical(n, 2L)
+})
+
 test_that("the project scope needs a workspace", {
   local_gw(workspace = FALSE)
   expect_error(settings_write("project", list(mode = "plan")), class = "gptr_error_workspace")
@@ -622,7 +635,7 @@ test_that("gptr_config(mode = ) in a trusted project applies there; yolo is refu
   # untrusted, a project mode only tightens: every mode it may save is tighter than the auto
   # default, so it applies without a warning (D-396)
   gptr_trust(proj, FALSE)
-  expect_no_warning(gptr_config(mode = edits))
+  expect_no_warning(gptr_config(mode = edits, .scope = "project"))
   expect_identical(gptr_config()$mode, "edits")
 })
 
@@ -840,7 +853,9 @@ test_that("user-scope settings and egress come from the user file only", {
 test_that("an explicit null in a settings file is a value; option-only keys keep their defaults", {
   skip_on_cran()
   proj = local_gw()
-  expect_identical(settings_get("compact_at"), 200000)
+  expect_identical(settings_get("compact_at"), c(0.6, 200000))
+  writeLines('{"compact_at": [0.5, 100000]}', settings_path("user", create = TRUE))
+  expect_identical(settings_get("compact_at"), c(0.5, 100000))
   writeLines('{"compact_at": null}', settings_path("user", create = TRUE))
   expect_null(settings_get("compact_at"))
   expect_identical(settings_resolve("compact_at")$source, "user")
@@ -959,10 +974,12 @@ test_that("a higher layer's array replaces the lower one's; objects still merge 
   expect_identical(ids(), "session-id")
   expect_identical(gptr_config()$providers$bedrock$region, "eu-west-1")
   expect_identical(model_resolve("bedrock/session-id")$id, "session-id")
+  expect_null(unlist(settings_get("budget")))
+  gptr_config(budget = list(tokens = 2000000, cost = 5), .scope = "user")
   settings_write("session", list(budget = list(cost = NULL)))
   budget = settings_get("budget")
   expect_false("cost" %in% names(budget))
-  expect_identical(budget$tokens, 2000000)
+  expect_equal(budget$tokens, 2000000)
 })
 
 # Task 4: replay mode, the replay guard and the egress acknowledgement.
@@ -1001,10 +1018,8 @@ test_that("replay_guard() refuses providers that call a remote model, in replay 
                        auth = "CORP_LLM_KEY",
                        models = list(list(id = "corp-large", context = 128000)))
   expect_error(replay_guard(corp), class = "gptr_error_not_recorded")
-  # outside a .gptr/ workspace the records of another R session are gone: say why
-  local_mocked_bindings(workspace_dir = function(path = getwd()) NULL)
   expect_error(replay_guard(corp, "System 1 call"),
-               "Outside a .gptr/ workspace.*gptr_init[(]\".\"[)]",
+               "nothing is recorded for this System 1 call to corp", fixed = TRUE,
                class = "gptr_error_not_recorded")
   withr::local_envvar(GPTR_REPLAY = "auto")
   expect_invisible(replay_guard(corp))
@@ -1023,15 +1038,21 @@ test_that("a first non-interactive use without an acknowledgement is gptr_error_
   local_gw()
   cnd = expect_error(egress_check("corp"), class = "gptr_error_egress")
   expect_identical(cnd$provider, "corp")
-  expect_identical(cnd$how_to_ack,
-                   paste0("gptr_config(egress = utils::modifyList(gptr_config()$egress, ",
-                          "list(`corp` = \"ack\")), .scope = \"user\")"))
-  expect_length(parse(text = cnd$how_to_ack), 1L)
+  expect_identical(cnd$how_to_ack, "gptr_setup(\"corp\", ack = TRUE)")
+  expect_identical(conditionMessage(cnd), paste0(
+    "corp may not receive session context yet. Register it with gptr_register(), then run ",
+    cnd$how_to_ack, "."))
+  expect_identical(conditionMessage(expect_error(egress_check("openai"))), paste0(
+    "OpenAI may not receive session context yet. Run gptr_setup(\"openai\", ack = TRUE)."))
 })
 
 test_that("following the egress hint keeps the acknowledgements already given", {
   skip_on_cran()
   local_gw()
+  off = gptr_register(gptr_provider("corp", api = "openai-completions",
+                                    base_url = "https://llm.corp.example/v1"))
+  withr::defer(off())
+  local_mocked_bindings(setup_check = function(...) NULL)
   cnd = expect_error(egress_check("corp"), class = "gptr_error_egress")
   settings_write("user", list(egress = list(anthropic = "ack")))
   eval(parse(text = cnd$how_to_ack))
@@ -1083,23 +1104,19 @@ test_that("the egress question asked inside a run names the sub-agent and its mo
     expect_error(expr, class = "gptr_error_egress")
     box$q
   }
-  q = asked(egress_check("corp", asker = "corp/corp-1"))
-  expect_match(q, "^gptr sends your prompts to corp together with automatic context: ")
-  # <workspace_changes> carries the user's own expressions, a `!code` note its printed output
-  # and a System 1 request its inputs, so the question names them
-  expect_match(q, "the R expressions you ran since the previous prompt (with the output of !code",
-               fixed = TRUE)
-  expect_match(q, "the inputs of System 1 questions", fixed = TRUE)
+  # <workspace_changes> carries the user's own expressions, so the question names them
+  q = paste0("Prompts and session context (object names, code you ran, project instructions) ",
+             "will go to corp. Allow this from now on?")
+  expect_identical(asked(egress_check("corp", asker = "corp/corp-1")), q)
   run = fake_run()
   run$opts = list(safety = list(can_prompt = TRUE))
   local_mocked_bindings(run_current = function() run)
-  lead = paste0("^The agent's code starts a sub-agent on corp/corp-1, which sends its prompt to ",
-                "corp together with automatic context: ")
-  expect_match(asked(egress_check("corp", asker = "corp/corp-1")), lead)
+  lead = paste("The agent's code starts a sub-agent on corp/corp-1.", q)
+  expect_identical(asked(egress_check("corp", asker = "corp/corp-1")), lead)
   # the nested peter() and the team or fan-out child guards name the session's model
   s = session_new("corp/corp-1", "manual", home = new.env())
-  expect_match(asked(gateway_guards(list(), s, egress_safety())), lead)
-  expect_match(asked(subagent_guards(s)), lead)
+  expect_identical(asked(gateway_guards(list(), s, egress_safety())), lead)
+  expect_identical(asked(subagent_guards(s)), lead)
 })
 
 test_that("egress_check() follows a local provider's effective endpoint (IC-74)", {
@@ -1199,7 +1216,7 @@ test_that("acknowledgements are keyed by the provider's own id; the hint is plai
   withr::defer(off())
   cnd = expect_error(egress_check("corporate"), class = "gptr_error_egress")
   expect_identical(cnd$provider, "corp")
-  expect_match(cnd$how_to_ack, "list(`corp` = \"ack\")", fixed = TRUE)
+  expect_identical(cnd$how_to_ack, "gptr_setup(\"corp\", ack = TRUE)")
   settings_write("user", list(egress = list(corp = "ack")))
   expect_invisible(egress_check("corporate"))
   bad = expect_error(egress_check("x`)); stop(1); (`"), class = "gptr_error_invalid_argument")
@@ -1207,7 +1224,7 @@ test_that("acknowledgements are keyed by the provider's own id; the hint is plai
   expect_error(egress_check(NA_character_), class = "gptr_error_invalid_argument")
 })
 
-test_that("the egress question names the endpoint and the context; a yes is announced", {
+test_that("the egress question names the provider, its endpoint and what goes there", {
   skip_on_cran()
   local_gw()
   local_gptr_options(interactive = TRUE, quiet = FALSE)
@@ -1218,12 +1235,15 @@ test_that("the egress question names the endpoint and the context; a yes is anno
     FALSE
   })
   expect_error(egress_check("ollama"), class = "gptr_error_egress")
-  expect_match(seen$question, "https://ollama.example", fixed = TRUE)
-  expect_match(seen$question, "workspace listing", fixed = TRUE)
+  expect_match(seen$question, "will go to Ollama (https://ollama.example).", fixed = TRUE)
+  expect_error(egress_check("openai", context = "listing"), class = "gptr_error_egress")
+  expect_match(seen$question, "Listing models sends no prompt, but a yes also covers these. ",
+               fixed = TRUE)
+  expect_error(egress_check("openai", context = "none"), class = "gptr_error_egress")
+  expect_match(seen$question, "without the workspace listing (context = \"none\")", fixed = TRUE)
+  expect_error(egress_check("typesafe"), class = "gptr_error_egress")
+  expect_match(seen$question, "^The questions and inputs of System 1 calls will go to TypeSafe")
   expect_null(settings_read("user")$egress)
-  local_mocked_bindings(gptr_confirm = function(question, default = FALSE) TRUE)
-  expect_message(egress_check("ollama"), class = "gptr_message_egress_ack")
-  expect_identical(settings_read("user")$egress$ollama, "ack")
 })
 
 test_that("recording an acknowledgement keeps the others and the file's other keys (IC-71)", {
@@ -1368,9 +1388,14 @@ test_that("gptr_config() warns when a saved model setting names no known model (
   expect_identical(settings_read("session")$model, "bedrock/m1")
 })
 
-test_that("gptr_config(.scope = NULL) writes the project file when a workspace exists (IC-71)", {
+test_that("gptr_config(.scope = NULL) writes the file of a trusted project only (IC-71)", {
   skip_on_cran()
-  local_gw()
+  proj = local_gw()
+  # untrusted, as after the folder question: the setting applies, so it goes to this R session
+  expect_no_warning(gptr_config(budget = list(cost = 5)))
+  expect_identical(settings_get("budget")$cost, 5)
+  expect_null(settings_read("project")$budget)
+  gptr_trust(proj, TRUE)
   gptr_config(mode = manual)
   expect_identical(settings_read("project")$mode, "manual")
   expect_null(settings_read("session")$mode)
@@ -1380,24 +1405,27 @@ test_that("gptr_config() warns when an untrusted project will not apply what it 
   skip_on_cran()
   proj = local_gw()
   m = list(id = "my-id", tool_call = TRUE)
-  cnd = expect_warning(gptr_config(providers = list(bedrock = list(models = list(m)))),
-                       class = "gptr_warning_untrusted_setting")
+  cnd = expect_warning(gptr_config(providers = list(bedrock = list(models = list(m))),
+                                   .scope = "project"), class = "gptr_warning_untrusted_setting")
   expect_match(conditionMessage(cnd), "`providers`", fixed = TRUE)
   expect_match(conditionMessage(cnd), paste0("gptr_trust(\"", proj, "\", trust = TRUE)"),
                fixed = TRUE)
   expect_identical(settings_read("project")$providers$bedrock$models[[1]]$id, "my-id")
   expect_null(settings_get("providers")$bedrock)
   # tightening applies untrusted, so it is silent
-  expect_no_warning(gptr_config(mode = plan, permissions = list(deny = "r(fn:unlink)")))
+  expect_no_warning(gptr_config(mode = plan, permissions = list(deny = "r(fn:unlink)"),
+                                .scope = "project"))
   expect_identical(settings_get("mode"), "plan")
   # deny and ask rules apply untrusted too; only the allow rules are named
   rules = list(allow = "r(level<=1)", deny = "r(fn:system)")
-  cnd = expect_warning(gptr_config(permissions = rules), class = "gptr_warning_untrusted_setting")
+  cnd = expect_warning(gptr_config(permissions = rules, .scope = "project"),
+                       class = "gptr_warning_untrusted_setting")
   expect_identical(cnd$keys, "permissions.allow")
   expect_match(conditionMessage(cnd), "`permissions.allow`", fixed = TRUE)
   # a recorded "no" shows no trust notice at all, so the warning is the only signal
   gptr_trust(proj, FALSE)
-  cnd = expect_warning(gptr_config(model = opus), class = "gptr_warning_untrusted_setting")
+  cnd = expect_warning(gptr_config(model = opus, .scope = "project"),
+                       class = "gptr_warning_untrusted_setting")
   expect_match(conditionMessage(cnd), "`model`", fixed = TRUE)
   gptr_trust(proj, TRUE)
   expect_no_warning(gptr_config(providers = list(bedrock = list(models = list(m)))))
@@ -1428,7 +1456,7 @@ test_that("object settings check the values of their known fields (F-115)", {
                        class = "gptr_error_invalid_argument")
     expect_identical(cnd$arg, paste0(k, ".", names(bad[[k]])))
   }
-  expect_identical(settings_read("session"), list())
+  expect_length(settings_read("session"), 0L)
   gptr_config(budget = list(cost = 2, turns = NULL), mcp = list(exposure = "direct"),
               .scope = "session")
   expect_identical(settings_read("session")$budget, list(cost = 2, turns = NULL))
@@ -1529,14 +1557,17 @@ test_that("a gptr_init() project leaves mode and record to the user's settings (
   expect_identical(unname(attr(cfg, "sources")[c("mode", "record")]), c("user", "user"))
 })
 
-test_that("gptr_init() in a package source offers the .Rbuildignore line, never writes it", {
+test_that("gptr_init(path) in a package source adds the .Rbuildignore line once and says so", {
   skip_on_cran()
   local_gw(workspace = FALSE)
   d = withr::local_tempdir()
   writeLines(c("Package: toy", "Version: 0.1.0"), file.path(d, "DESCRIPTION"))
+  writeLines(c("^.*\\.Rproj$", "^data-raw$"), file.path(d, ".Rbuildignore"))
   local_gptr_options(quiet = FALSE)
-  expect_message(gptr_init(d), class = "gptr_message_notice")
-  expect_false(file.exists(file.path(d, ".Rbuildignore")))
+  expect_message(gptr_init(d), "Rbuildignore", class = "gptr_message_notice")
+  expect_no_message(gptr_init(d), class = "gptr_message_notice")
+  expect_identical(readLines(file.path(d, ".Rbuildignore"), encoding = "UTF-8"),
+                   c("^.*\\.Rproj$", "^data-raw$", "^\\.gptr$"))
 })
 
 test_that("gptr_init() refuses a .gptr that is not a directory", {
@@ -1588,9 +1619,9 @@ test_that("gptr_init() does not ask about trust again while a trust decision hol
 test_that("a project never relaxes the protected local-only control by gptr_config() (IC-74)", {
   skip_on_cran()
   local_gw()
-  # .scope = NULL is the project here: a project cannot turn local-only inference off (07 s. 5)
-  cnd = expect_error(gptr_config(providers = list(ollama = list(local_only = FALSE))),
-                     class = "gptr_error_invalid_argument")
+  # a project cannot turn local-only inference off (07 s. 5)
+  cnd = expect_error(gptr_config(providers = list(ollama = list(local_only = FALSE)),
+                                 .scope = "project"), class = "gptr_error_invalid_argument")
   expect_identical(cnd$arg, ".scope")
   expect_match(conditionMessage(cnd), ".scope = \"user\"", fixed = TRUE)
   expect_error(gptr_config(providers = list(ollama = list(models = "m"),
@@ -1614,9 +1645,35 @@ test_that("a project never relaxes the protected local-only control by gptr_conf
   expect_true(settings_local_only("ollama"))
   gptr_config(providers = NULL, .scope = "session")
   expect_false(settings_local_only("ollama"))
-  gptr_config(providers = list(ollama = list(local_only = TRUE)))
+  gptr_config(providers = list(ollama = list(local_only = TRUE)), .scope = "project")
   expect_true(settings_read("project")$providers$ollama$local_only)
   expect_true(settings_local_only("ollama"))
+})
+
+test_that("gptr_config(providers = ) changes the providers it names and keeps the others (D-445)", {
+  skip_on_cran()
+  local_gw()
+  gptr_trust(project_root(), trust = TRUE)
+  url = function(id) paste0("https://", id, ".example/v1")
+  entry = function(id) list(base_url = url(id))
+  for (scope in c("user", "project", "session")) {
+    held = function() settings_read(scope)$providers
+    expect_null(gptr_config(providers = list(azure = entry("lab")), .scope = scope)$providers)
+    old = gptr_config(providers = list(vllm = entry("gpu"), openai = entry("proxy")),
+                      .scope = scope)
+    expect_identical(held()$azure$base_url, url("lab"))
+    expect_identical(held()$vllm$base_url, url("gpu"))
+    # one provider's entry is replaced whole, and NULL removes it
+    gptr_config(providers = list(vllm = list(enabled = FALSE)), .scope = scope)
+    expect_identical(held()$vllm, list(enabled = FALSE))
+    gptr_config(providers = list(openai = NULL), .scope = scope)
+    expect_setequal(names(held()), c("azure", "vllm"))
+    # the previous value puts the scope back
+    gptr_config(providers = old$providers, .scope = scope)
+    expect_identical(names(held()), "azure")
+    gptr_config(providers = NULL, .scope = scope)
+    expect_null(held())
+  }
 })
 
 test_that("gptr_config() sets providers and egress only as whole objects (IC-74)", {
@@ -1702,32 +1759,21 @@ test_that("gptr_init() writes the templates with LF line endings (contract 11)",
   }
 })
 
-test_that("with a human, gptr_init() adds the .Rbuildignore line on a yes and keeps the others", {
+test_that("a no to trust in gptr_init() is recorded for the named project", {
   skip_on_cran()
   local_gw(workspace = FALSE)
   local_gptr_options(interactive = TRUE)
   seen = new.env()
-  seen$questions = character()
   local_mocked_bindings(gptr_confirm = function(question, default = FALSE) {
     seen$questions = c(seen$questions, question)
-    !startsWith(question, "Trust")
+    FALSE
   })
   d = withr::local_tempdir()
-  writeLines(c("Package: toy", "Version: 0.1.0"), file.path(d, "DESCRIPTION"))
-  writeLines(c("^.*\\.Rproj$", "^data-raw$"), file.path(d, ".Rbuildignore"))
   gptr_init(d)
-  expect_identical(readLines(file.path(d, ".Rbuildignore"), encoding = "UTF-8"),
-                   c("^.*\\.Rproj$", "^data-raw$", "^\\.gptr$"))
-  expect_identical(seen$questions, c("Add ^\\.gptr$ to .Rbuildignore?",
-                                     paste0("Trust this project (its settings, skills, prompt ",
-                                            "templates, agent files, extensions and MCP ",
-                                            "servers)?")))
-  # a "no" to trust is recorded (for `d` itself, not the project root override), and the line
-  # already present is not offered again
+  expect_identical(seen$questions, paste0("Trust this project (its settings, skills, prompt ",
+                                          "templates, agent files, extensions and MCP servers)?"))
+  # for `d` itself, not the project root override
   expect_identical(trust_record(d)$trusted, FALSE)
-  gptr_init(d)
-  expect_length(seen$questions, 3L)
-  expect_length(readLines(file.path(d, ".Rbuildignore"), encoding = "UTF-8"), 3L)
 })
 
 # Task 7 review round 1: gptr_init()'s own settings.json write re-fingerprints (IC-52), and a
@@ -1790,4 +1836,87 @@ test_that("a choice setting takes one of its values, never the whole set", {
   }
   gptr_config(context = "names", .scope = "session")
   expect_identical(settings_read("session")$context, "names")
+})
+
+# The folder question (D-451): an interactive session offers `.gptr/` before its first run.
+
+# A project folder outside the session's temporary directory, where gptr asks; `answer` is what
+# the person says (NULL: Enter). Returns the questions asked, in `questions`, and `root`.
+local_asking = function(answer = NULL, files = list(), .env = parent.frame()) {
+  local_gw(workspace = FALSE, .env = .env)
+  far = withr::local_tempdir(tmpdir = dirname(tempdir()), .local_envir = .env)
+  st = new.env()
+  st$questions = character()
+  st$root = path_norm(far)
+  for (f in names(files)) writeLines(files[[f]], file.path(far, f))
+  withr::local_dir(far, .local_envir = .env)
+  withr::local_options(gptr.project_root = st$root, gptr.interactive = TRUE, .local_envir = .env)
+  local_mocked_bindings(gptr_confirm = function(question, default = FALSE) {
+    st$questions = c(st$questions, question)
+    answer %||% default
+  }, .env = .env)
+  st
+}
+
+test_that("a first run asks once to keep the project's sessions in .gptr/, and Enter is yes", {
+  skip_on_cran()
+  st = local_asking()
+  fake = gptr_fake_provider(list("ok"))
+  s = peter("hi", model = fake, envir = new.env())
+  s |> peter("again")
+  peter("another", model = fake, envir = new.env())
+  expect_identical(st$questions,
+                   "Keep this project's sessions (prompts, code, output) in .gptr/?")
+  ws = file.path(st$root, ".gptr")
+  expect_true(all(c("sessions/", "transcripts/") %in% readLines(file.path(ws, ".gitignore"))))
+  expect_identical(dirname(session_data(s)$file), path_norm(file.path(ws, "sessions")))
+  expect_false(any(c("settings.json", "vignette.Rmd", "skills") %in% list.files(ws)))
+})
+
+test_that("a no to the folder question is remembered and leaves the project untouched", {
+  skip_on_cran()
+  st = local_asking(FALSE)
+  fake = gptr_fake_provider(list("ok"))
+  peter("hi", model = fake, envir = new.env())
+  peter("another", model = fake, envir = new.env())
+  expect_length(st$questions, 1L)
+  expect_identical(list.files(st$root, all.files = TRUE, no.. = TRUE), character())
+})
+
+test_that("the folder question is asked only where a project can keep its sessions", {
+  skip_on_cran()
+  st = local_asking()
+  withr::with_options(list(gptr.interactive = FALSE), workspace_ask())
+  withr::with_envvar(c(HOME = st$root, USERPROFILE = st$root), workspace_ask())
+  withr::with_options(list(gptr.project_root = "/"), workspace_ask())
+  withr::with_options(list(gptr.project_root = withr::local_tempdir()), workspace_ask())
+  # a call that is refused asks nothing
+  expect_error(peter("hi", model = "nosuch/model", envir = new.env()), class = "gptr_error")
+  expect_identical(st$questions, character())
+  expect_false(dir.exists(file.path(st$root, ".gptr")))
+})
+
+test_that("in a package source the folder question names .Rbuildignore and one yes covers it", {
+  skip_on_cran()
+  st = local_asking(files = list(DESCRIPTION = c("Package: toy", "Version: 0.1.0"),
+                                 .Rbuildignore = "^data-raw$"))
+  workspace_ask()
+  expect_identical(st$questions, paste0("Keep this project's sessions (prompts, code, output) in ",
+                                        ".gptr/ and add it to .Rbuildignore?"))
+  expect_identical(readLines(file.path(st$root, ".Rbuildignore")), c("^data-raw$", "^\\.gptr$"))
+})
+
+test_that("the console asks the folder question before its first prompt, a piped one never", {
+  skip_on_cran()
+  st = local_asking()
+  local_mocked_bindings(repl_setup = function(rs) TRUE, repl_background = function(...) NULL,
+                        repl_banner = function(rs) stopifnot(!is.null(workspace_dir())),
+                        repl_read_logical = function(...) NA_character_)
+  repl_main(repl_state(NULL, new.env()))
+  expect_length(st$questions, 1L)
+  unlink(file.path(st$root, ".gptr"), recursive = TRUE)
+  local_mocked_bindings(repl_banner = function(rs) stopifnot(is.null(workspace_dir())))
+  local_console_stdin("/exit")
+  repl_main(repl_state(NULL, new.env(), stdin = TRUE))
+  expect_length(st$questions, 1L)
 })

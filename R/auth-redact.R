@@ -159,12 +159,12 @@ redact_literals = function(y, st, use_bytes = FALSE) {
 redact_literal_group = function(y, pattern, st, fixed = FALSE, use_bytes = FALSE) {
   encodings = Encoding(y)
   if (use_bytes) Encoding(y) = "bytes"
-  matches = gregexpr(pattern, y, perl = !fixed, fixed = fixed, useBytes = use_bytes)
-  values = regmatches(y, matches)
-  if (!any(lengths(values))) {
+  if (!any(grepl(pattern, y, perl = !fixed, fixed = fixed, useBytes = use_bytes))) {
     Encoding(y) = encodings
     return(y)
   }
+  matches = gregexpr(pattern, y, perl = !fixed, fixed = fixed, useBytes = use_bytes)
+  values = regmatches(y, matches)
   markers = gregexpr(secret_marker_re, y, perl = TRUE, useBytes = use_bytes)
   marker_values = regmatches(y, markers)
   known = redact_known_markers(st)
@@ -366,27 +366,17 @@ redact_tree = function(x, profile = "persist", structural = FALSE) {
 
 #' Redact secrets from text or from a nested list
 #'
-#' Replaces the values of registered secrets (and their URL-encoded, JSON-escaped and base64
-#' forms) with markers such as `[secret:TYPESAFE_API_KEY]` and, except for the `user_data`
-#' profile, applies the pattern layer (provider key shapes, bearer tokens, URL passwords,
-#' private keys, `NAME=value` lines). gptr applies the same redactor at every sink; plugins
-#' and users call it for their own logs. Redaction is idempotent and never fails on invalid
-#' UTF-8 (it then matches bytewise). Opaque replay fields of messages (signatures, encrypted
-#' reasoning) are never modified.
+#' Replaces registered secrets, also in URL-encoded, JSON-escaped and base64 form, with markers such
+#' as `[secret:TYPESAFE_API_KEY]`. Every profile but `user_data` also redacts text that looks like a
+#' provider key, bearer token, URL password, private key or `NAME=value` line. gptr does this for
+#' sessions, documents, console output and model requests; use this function for your own logs.
 #'
 #' @param x A character vector, or a list (redacted recursively).
-#' @param profile The sink profile: `"persist"` (files), `"stream"` (console and events),
-#'   `"context"` (text sent to a model), `"code"` (R code for a history document: a string
-#'   literal whose value is a registered secret becomes `Sys.getenv("NAME")`) or `"user_data"`
+#' @param profile Where the text goes: `"persist"` (files), `"stream"` (console and events),
+#'   `"context"` (text sent to a model), `"code"` (R code for a history document: a string literal
+#'   whose value is a registered secret becomes `Sys.getenv("NAME")`) or `"user_data"`
 #'   (registered values only).
 #' @return `x` with secrets replaced by markers; the same type and attributes as `x`.
-#' @section Options:
-#' `gptr.redact_min_chars` (8): shortest value that is value-redacted.
-#' `gptr.redact_patterns` (`TRUE`): the pattern layer; values are always redacted.
-#' `gptr.stream_hold_max` (4096): streaming hold-back cap in characters.
-#' `gptr.env_export` (`TRUE`): default of `gptr_env(set_env =)`.
-#' `gptr.prompt_secrets` (`"redact"`): secret-looking text in prompts, `"redact"` or `"ask"`.
-#' `gptr.secret_guard` (`TRUE`): guarded secret reads ask even in `auto` mode.
 #' @export
 #' @examples
 #' gptr_redact("Authorization: Bearer abcdef0123456789abcdef")
@@ -775,10 +765,10 @@ scrub_rewrite = function(found) {
   files = unique(found$file)
   skipped = files[!vapply(files, scrub_rewrite_file, logical(1))]
   if (length(skipped)) {
-    gptr_inform(c(paste0("gptr_scrub() did not rewrite ", length(skipped),
-                         " file(s) (binary content, changed files, or existing writer locks):"),
+    gptr_inform(c(paste0("gptr_scrub() skipped ", length(skipped),
+                         " file(s) (binary, changed or locked):"),
                   paste0("  ", skipped),
-                  "Close writers and resolve stale locks, then run gptr_scrub() again."),
+                  "Close writers, remove stale locks (<file>.lock, .gptr/locks) and run it again."),
                 "notice")
   }
   invisible(NULL)
@@ -786,25 +776,20 @@ scrub_rewrite = function(found) {
 
 #' Find, and optionally remove, registered secrets in persisted files
 #'
-#' Secrets are redacted when they enter a transcript, a cache or a document, but a value that
-#' reached a file before it was registered (for example a key pasted into a prompt and only
-#' later loaded with `gptr_env()`) stays there. `gptr_scrub()` scans persisted files for the
-#' values of every registered secret and their derived forms and reports where they occur.
-#' With `dry_run = FALSE` it rewrites those files, replacing each occurrence with a
-#' `[secret:NAME]` marker; this is the only sanctioned rewrite of append-only session files,
-#' each of which then gets a `gptr.scrub` entry. A key that reached a model or a commit must
+#' gptr redacts secrets when it writes a transcript, a cache or a document, but a key that reached a
+#' file before gptr knew it stays there. `gptr_scrub()` searches files for the values of every
+#' registered secret, also in encoded form, and reports where they occur. With `dry_run = FALSE` it
+#' replaces each one with a `[secret:NAME]` marker. A key that reached a model or a commit must
 #' still be rotated.
 #'
-#' @param paths `NULL` for the workspace's sessions, caches, spill files, plans, transcripts
-#'   and safe relative document paths bound in this project. An explicit character vector of
-#'   files and directories overrides that scope; directory traversal stays within each root.
-#'   Binary files and files with existing writer locks (including stale locks) are reported
-#'   but not rewritten.
+#' @param paths `NULL` for this project's sessions, caches, spill files, plans, transcripts and
+#'   bound documents, or a character vector of files and directories. Binary files and files locked
+#'   by a writer are reported but not rewritten.
 #' @param dry_run If `TRUE` (the default), only report; if `FALSE`, rewrite the files.
 #' @param error If `TRUE`, signal an error of class `gptr_error_secret_found` when any file
 #'   contains a registered secret (for pre-commit hooks and CI).
-#' @return A data frame with columns `file`, `secret` (the variable name) and `count`; never
-#'   values. Returned visibly for a dry run, invisibly after a rewrite.
+#' @return A data frame with columns `file`, `secret` (the variable name) and `count`, invisibly
+#'   after a rewrite.
 #' @export
 #' @examples
 #' d = tempfile("proj")

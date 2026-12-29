@@ -4,25 +4,20 @@
 \alias{gptr_options}
 \title{Options that control gptr}
 \description{
-gptr reads each option with \code{getOption()} at the moment it needs it, so options set with
-\code{options()} take effect at the next call. Options marked \emph{settings} have no default of their
-own: when unset, the value comes from the settings layers written by \code{\link[=gptr_config]{gptr_config()}}
-(session, project \code{.gptr/settings.json}, user settings). The safety options (\code{gptr.ui},
-\code{gptr.interactive}, the guards, \code{gptr.noninteractive_ask}, \code{gptr.protect_size}, \code{gptr.mode}
-and \code{gptr.unsafe_no_permissions}) are copied when a run starts, so code that the model runs
-cannot change them for that run.
+Options set with \code{options()} take effect at the next call. An option marked \emph{settings} that is
+unset takes its value from \code{\link[=gptr_config]{gptr_config()}}. The safety options (\code{gptr.ui}, \code{gptr.interactive},
+\code{gptr.mode} and those under Permissions except \code{gptr.plan_handoff}) are copied when a run
+starts, so model code cannot change them for that run.
 }
 \section{Interaction and output}{
 
 \itemize{
 \item \code{gptr.quiet} (logical, \code{FALSE}): silence notices and progress messages.
-\item \code{gptr.interactive} (logical or \code{NULL}, \code{NULL}): force the decision whether a person is
-present to answer questions and permission prompts. This does not supply a UI or an answer
-in an unattended process.
-\item \code{gptr.verbose} (integer or \code{NULL}, \code{NULL}): 0 silent, 1 progress on stderr (stdout in an
-ordinary IRkernel cell), 2 the streamed console, 3 debugging; \code{NULL} chooses by context
-(0 in knitr and testthat, 1 under
-Rscript, 2 at the console).
+\item \code{gptr.interactive} (logical or \code{NULL}, \code{NULL}): whether a person is present to answer
+questions and permission prompts; \code{NULL} detects it.
+\item \code{gptr.verbose} (integer or \code{NULL}, \code{NULL}): 0 silent, 1 progress on stderr, 2 the streamed
+console, 3 debugging; \code{NULL} chooses by context (0 in knitr and testthat, 1 under Rscript, 2
+at the console).
 \item \code{gptr.ui} (character, UI spec or \code{NULL}, \code{NULL}): the user-interface backend; \code{NULL} means
 the console when a person is present, else none.
 \item \code{gptr.history} (logical, \code{TRUE}): add console inputs to the R history.
@@ -87,7 +82,7 @@ Google may need \code{options(gptr.idle_timeout = 300)}.
 once.
 \item \code{gptr.max_attempts} (integer, \code{4}): transport attempts per request.
 \item \code{gptr.wire_log} (logical or path, \code{FALSE}): write a redacted log of every request and
-response inside the workspace or the session temporary directory.
+response in \verb{.gptr/} or the session temporary directory.
 \item \code{gptr.supervise} (logical or \code{NULL}, \code{NULL}): supervise child processes; \code{NULL} means yes
 except under \verb{R CMD check}.
 \item \code{gptr.stdin_timeout} (seconds, \code{60}): time allowed to write pending input to a child.
@@ -100,11 +95,8 @@ command-line tools.
 \section{Evaluation and tools}{
 
 \itemize{
-\item \code{gptr.r_timeout} (seconds, \code{3600}): time limit of the \code{r} tool when nobody is present. It
-stops R code that is computing; in-process native C/C++ calls that do not check
-\code{R_CheckUserInterrupt()} (and in non-interactive R, \code{Sys.sleep()} or \code{system()}) cannot be
-interrupted mid-call and are reported as timed out once they return. Use
-\code{peter$sh(timeout = )} for hard timeouts on external commands.
+\item \code{gptr.r_timeout} (seconds, \code{3600}): time limit of the \code{r} tool when nobody is present. Native
+code and \code{system()} calls can run past it.
 \item \code{gptr.r_output_tokens} (integer, \code{4000}): estimated tokens of one \code{r} result.
 \item \code{gptr.r_max_images} (integer, \code{3}): plot images attached to one \code{r} result.
 \item \code{gptr.helper_output_tokens} (integer, \code{1500}): printed size of \verb{peter$} helper results.
@@ -118,33 +110,26 @@ plots sent to the model.
 
 \itemize{
 \item \code{gptr.noninteractive_ask} (character, \code{"stop"}): what a permission question does when
-nobody can answer: \code{"stop"} ends the run with status \code{blocked} and a
-\code{gptr_error_permission} condition (\code{gptr_error_noninteractive} when the \code{ask} tool has no one
-to answer); \code{"deny"} returns a denial to the model naming why approval was needed.
-\item \code{gptr.critical_guard} (logical, \code{TRUE}): level-4 actions ask even in \code{auto} mode.
-\item \code{gptr.secret_guard} (logical, \code{TRUE}): reads of registered secrets ask even in \code{auto}
-mode; \link{gptr_security} lists the reads.
-\item \code{gptr.protect_size} (bytes, \code{1e8}): overwriting a larger object is a level-3 action. Each
-version of an object is sized once and the size reused: after code you run between requests
-(at R's prompt once a request ran, a console \code{!} line, a notebook cell, a knitr chunk) the
-next check sizes what it overwrites again; an edit in place made otherwise, by a callback
-say, counts once the object is rebound or Peter's code changes it. An object with more than
-12.5 million strings is sized from a sample of them: an estimate, at or above its true size
-on average.
-\item \code{gptr.plan_handoff} (logical, \code{TRUE}): hand the plan a \code{plan} run proposes, once, to the next
-top-level \code{peter()} call from the same environment, within an hour and in another mode;
-another \code{peter()} call first, or a next call inside a loop or a run, discards it.
-\item \code{gptr.unsafe_no_permissions} (logical, \code{FALSE}): turns the permission gate off entirely;
-honored only when set outside a run, for sandboxed continuous integration.
+nobody can answer: \code{"stop"} ends the run with a \code{gptr_error_permission} condition; \code{"deny"}
+tells the model no, with the reason.
+\item \code{gptr.critical_guard} (logical, \code{TRUE}): critical actions ask even in \code{auto} mode.
+\item \code{gptr.secret_guard} (logical, \code{TRUE}): reads of registered secrets ask even in \code{auto} mode.
+\item \code{gptr.protect_size} (bytes, \code{1e8}): overwriting a larger object asks, except in \code{auto} and
+\code{yolo}.
+\item \code{gptr.plan_handoff} (logical, \code{TRUE}): give the plan a \code{plan} run proposes to the next
+\code{peter()} call from the same environment, within an hour and in another mode.
+\item \code{gptr.unsafe_no_permissions} (logical, \code{FALSE}): turns the permission gate off. It counts only
+when set outside a run; use it in a disposable sandbox.
 }
 }
 
 \section{Context, caching and compaction}{
 
 \itemize{
-\item \code{gptr.compact_at} (tokens or \code{NULL}, \code{200000}): the compaction soft cap; \code{NULL} disables
-the cap.
-\item \code{gptr.compact_cold_min} (tokens, \code{100000}): the size above which a cold cache compacts.
+\item \code{gptr.compact_at} (numbers, \emph{settings}, \code{c(0.6, 200000)}): when the conversation so far is
+replaced by a summary. A number up to 1 is a share of the model's context window, a larger one
+is tokens, and the earliest counts. \code{Inf} is never. gptr also compacts where the model's answer
+needs the room. An unknown window counts as 200,000 tokens.
 \item \code{gptr.cache_ttl} (character, \code{"gap"}): prompt-cache lifetime policy: \code{"gap"}, \code{"5m"} or
 \code{"1h"}.
 \item \code{gptr.cache_gap} (seconds, \code{240}): a pause between requests longer than this switches the
@@ -160,30 +145,20 @@ the skill and MCP tool catalogs.
 
 \itemize{
 \item \code{gptr.checkpoint} (character, \code{"on"}): \code{"on"}, \code{"files"} or \code{"off"}.
-\item \code{gptr.undo.capture_max} (bytes, \emph{settings}, \code{1e8}), the option layer of the setting
-\code{undo.capture_max} (see \code{\link[=gptr_rewind]{gptr_rewind()}}): every object up to this size is kept by reference
-before a call that runs R code.
-\item \code{gptr.undo.memory} (bytes, \emph{settings}, \code{1e9}), the option layer of \code{undo.memory}: an object
-the code is predicted to change is kept up to this size; the images of a session hold at
-most this many bytes in memory.
-\item \code{gptr.undo.disk} (bytes, \emph{settings}, \code{2e9}), the option layer of \code{undo.disk}: bytes of
-images spilled to disk per session.
-\item \code{gptr.undo.turns} (integer, \emph{settings}, \code{20}), the option layer of \code{undo.turns}: images
-older than this many turns are dropped.
-\item \code{gptr.checkpoint_disk_bytes} (bytes, \code{2e9}), \code{gptr.checkpoint_days} (days, \code{30}) and
-\code{gptr.checkpoint_turns} (integer, \code{100}): retention of the checkpoint store.
+\item \code{gptr.undo.capture_max} (bytes, \emph{settings}, \code{1e8}), \code{gptr.undo.memory} (bytes, \emph{settings},
+\code{1e9}), \code{gptr.undo.disk} (bytes, \emph{settings}, \code{2e9}) and \code{gptr.undo.turns} (integer,
+\emph{settings}, \code{20}): the undo limits for objects, explained in \code{\link[=gptr_rewind]{gptr_rewind()}}.
+\item \code{gptr.checkpoint_disk_bytes} (bytes, \code{2e9}): a larger checkpoint store brings a notice.
+\item \code{gptr.checkpoint_days} (days, \code{30}): stored copies that no session uses are deleted after this.
+\item \code{gptr.checkpoint_turns} (integer, \code{100}): file changes older than this are not undone.
 \item \code{gptr.checkpoint_track_file_max} (bytes, \code{1e6}) and \code{gptr.checkpoint_track_total} (bytes,
 \code{1e8}): the largest file the first scan stores, and what one scan stores in all.
 \item \code{gptr.checkpoint_capture_max} (bytes, \code{5e7}): a larger changed file gets no stored copy.
-\item \code{gptr.checkpoint_scan_budget} (seconds, \code{0.25}): project scan time per request; past it,
-its calls back up the files they name and one scan at its end records the rest, edits you
-made to the project meanwhile included. An incomplete scan spends the budget at once.
-\item \code{gptr.checkpoint_scan_timeout} (seconds, \code{2}): the longest an automatic file scan runs.
-Scans inspect at most 2,000 entries and back up at most 256 files within the byte limits
-above. Incomplete scans are reported; unvisited files have no automatic undo coverage.
-Predicted write targets are backed up separately.
+\item \code{gptr.checkpoint_scan_budget} (seconds, \code{0.25}): project scan time per request.
+\item \code{gptr.checkpoint_scan_timeout} (seconds, \code{2}): the longest an automatic file scan runs. Files a
+scan does not reach are undone only when a gptr tool or the R code names them.
 \item \code{gptr.checkpoint_rng} (logical, \code{TRUE}): report changes of the random-number state in the
-rewind report (gptr never changes your random seed).
+rewind report.
 \item \code{gptr.checkpoint_close_devices} (logical, \code{FALSE}): close graphics devices opened by an
 undone turn.
 }
@@ -228,38 +203,26 @@ request and protocol-probe time limits.
 \section{Environment variables}{
 
 \itemize{
-\item \code{GPTR_REPLAY}: the replay mode below the \code{gptr.replay} option; \code{GPTR_REPLAY=replay} proves
-that a script makes no model calls.
+\item \code{GPTR_REPLAY}: the replay mode below the \code{gptr.replay} option. With \code{GPTR_REPLAY=replay} a
+script never calls a model and stops at a call that has no fresh record.
 \item \code{GPTR_PROJECT_ROOT}: overrides the project root, like \code{gptr.project_root}.
 \item \code{ANTHROPIC_API_KEY}, \code{OPENAI_API_KEY}, \code{GEMINI_API_KEY}, \code{TYPESAFE_API_KEY} and the other
-provider keys: read at the first use of a provider; see \code{\link[=gptr_env]{gptr_env()}} for \code{.env} files.
+provider keys: read at the first use of a provider. \code{\link[=gptr_setup]{gptr_setup()}} needs none of them;
+\code{\link[=gptr_env]{gptr_env()}} lists them and loads them from a file.
+\item \code{AZURE_OPENAI_DEPLOYMENT_NAME_MAP}: pairs such as \code{"gpt-6-sol=prod-sol"}, separated by commas,
+for Azure deployments that are not named after their model.
 \item \code{R_USER_CONFIG_DIR}, \code{XDG_CONFIG_HOME} and \code{HOME} (on Windows also \code{APPDATA} and
-\code{USERPROFILE}): they place \code{tools::R_user_dir("gptr", "config")}, which holds gptr's
-settings, permission rules, trust decisions and credentials, and your home directory.
-Setting or unsetting one of them from model code changes gptr's own configuration, as does
-a variable a registered provider reads (its key or base-URL variable, such as \code{AWS_REGION}
-for Bedrock, or a variable gptr keeps for the \code{claude} or \code{codex} command-line tool: its
-login, its folder or the path of Git Bash, such as \code{CODEX_HOME}), a \verb{GPTR_*} or \verb{*_BASE_URL}
-variable, \code{R_ENVIRON_USER}, \code{R_PROFILE_USER},
-\code{R_ENVIRON} or \code{R_PROFILE}, whatever the letter case. Every mode but \code{yolo} asks you first,
-\code{auto} included, before \code{Sys.setenv()}, \code{Sys.unsetenv()}, \code{withr::local_envvar()} or
-\code{withr::with_envvar()} of such a name or of a name the classifier cannot read, before
-\code{readRenviron()} and \code{dotenv::load_dot_env()}, and before an \code{os.environ} write in
-\code{peter$py()} or \code{peter$knit("python", code)} code that names one in a string or an upper-case
-word or whose name is not a plain string literal; \link{gptr_security} lists what it does not
-read.
-\item \code{GPTR_WORKER}, \code{GPTR_SUBAGENT_DEPTH}, \code{GPTR_ARTIFACT_PORTS}, \code{GPTR_SHELL_CMD} and the tree
-markers \verb{GPTR_PROC_<id>}: set by gptr in its own child processes only.
-\item \code{GPTR_MCP_TOKEN}: the variable through which the Codex snippet of \code{\link[=gptr_mcp_serve]{gptr_mcp_serve()}} passes
-the server's bearer token to the client; gptr itself never reads it.
-\item \code{GPTR_LIVE_TESTS}: \code{"true"} enables the package's live tests; not used at run time.
-\item \verb{_R_CHECK_PACKAGE_NAME_}: set by \verb{R CMD check}; outside the package's own tests a model call
-without its own \code{replay} argument then runs in replay mode (recorded answers or an offline
-provider, never a model server), and each child-process pool is capped at two.
+\code{USERPROFILE}): they place gptr's configuration folder, \code{tools::R_user_dir("gptr", "config")}.
+Changing one from model code asks first, except in \code{yolo}.
+\item \verb{_R_CHECK_PACKAGE_NAME_}: set by \verb{R CMD check}; model calls without a \code{replay} argument then
+run in replay mode and never contact a model server.
+\item \code{GPTR_WORKER}, \code{GPTR_WORKER_KEYS} and \code{GPTR_SUBAGENT_DEPTH} (set by gptr in its child
+processes), \code{GPTR_MCP_TOKEN} (the token in the Codex snippet of \code{\link[=gptr_mcp_serve]{gptr_mcp_serve()}}) and
+\code{GPTR_LIVE_TESTS} (the package's live tests) need no setting by you.
 }
 }
 
 \seealso{
 \code{\link[=gptr_config]{gptr_config()}} for settings stored in files, \link{gptr_security} and \link{gptr_egress};
-\code{vignette("configuration", package = "gptr")} for scope, precedence and grouped examples.
+\code{vignette("configuration", package = "gptr")} for the settings and their scopes.
 }

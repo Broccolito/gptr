@@ -1651,9 +1651,9 @@ test_that("console_context_left() measures the last request against compact_thre
   u = fake_usage(input = 12000, cache_read = 6000)
   u$cache_write_5m = 1500
   u$cache_write_1h = 500
-  # 20,000 prompt tokens; compaction of the fake's window starts at 170,000
-  expect_identical(compact_threshold(200000, 8192, gptr_opt("r_output_tokens")), 170000)
-  expect_identical(console_context_left(u), round(100 * (1 - 20000 / 170000)))
+  # 20,000 prompt tokens; compaction of the fake's window starts at 120,000
+  expect_identical(compact_threshold(200000, 8192, gptr_opt("r_output_tokens")), 120000)
+  expect_identical(console_context_left(u), round(100 * (1 - 20000 / 120000)))
   local_gptr_options(compact_at = 40000)
   expect_identical(console_context_left(u), 50)
   # a model whose window is unknown: compact_at alone; with compact_at off nothing is known
@@ -2336,6 +2336,7 @@ infra27_norm_value = function(x) {
     return(lapply(x, infra27_norm_value))
   }
   if (is.character(x)) {
+    x = gsub("\\b[0-9]{8}T[0-9]{6}_s[0-9a-f]{10}\\b", "<record>", x, perl = TRUE)
     x = gsub("\\bs[0-9a-f]{10}\\b", "<session>", x, perl = TRUE)
     x = gsub("\\bu[0-9a-f]{8}\\b", "<run>", x, perl = TRUE)
     x = gsub("\\bq[0-9a-f]{12}\\b", "<request>", x, perl = TRUE)

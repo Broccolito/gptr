@@ -17,28 +17,23 @@ gptr_coach(
 }
 \arguments{
 \item{...}{What you would give the harness: the prompt, your objects, and any \code{\link[=peter]{peter()}}
-arguments such as \code{mode}, \code{model}, \code{budget} or \code{tools}. They apply to every run of this call
-and are not kept in the result; \code{budget}, else the starting harness's, also caps each coach
-session and the judge. Each run is one unattended session, so \code{parallel}, \code{choices},
-\code{levels}, \code{threshold}, \code{min_confidence}, \code{uncertain}, \code{background}, \code{.run}, \code{.stdin} and
-\code{envir} are refused.}
+arguments such as \code{mode}, \code{model}, \code{budget} or \code{tools}. They apply to every run and are not
+kept in the result; \code{budget} also caps each coach session. \code{parallel}, \code{choices}, \code{levels},
+\code{threshold}, \code{min_confidence}, \code{uncertain}, \code{background}, \code{.run}, \code{.stdin} and \code{envir} are
+refused.}
 
 \item{harness}{The harness to start from: \code{peter} or a harness.}
 
-\item{check}{\code{NULL} or your own test of a good result: a function of \code{r}, a list with \code{text},
-\code{status}, \code{value} and \code{objects} of the final run, that returns \code{TRUE} or \code{FALSE}. It runs in
-this R session only, and no coach sees it.}
+\item{check}{\code{NULL} or your own test of a good result: a function of a list with \code{text},
+\code{status}, \code{value} and \code{objects} of the final run that returns \code{TRUE} or \code{FALSE}. No coach sees
+it.}
 
 \item{coach}{The model of the coaches, a name or a provider spec; \code{NULL} uses the runs' model.}
 
-\item{k}{How much coaching, 1 to 5. With \code{"parallel"}: \code{k} starting runs, \code{k} coaches of each
-focus, one probe of each, and \code{k} composers that each see every probe; when more than one of
-their final runs passes, a blind judge, which sees only the task and what each final
-delivered, picks one. With \code{"sequential"}: \code{k} starting runs, then \code{k} rounds, each building
-on the composition of the round before and seeing every earlier round.}
+\item{k}{How much coaching, 1 to 5. The number of sessions grows with it.}
 
-\item{strategy}{\code{"parallel"} or \code{"sequential"} (see \code{k}). It is not called \code{mode}, so that
-\code{mode = "auto"} still reaches peter.}
+\item{strategy}{\code{"parallel"} makes \code{k} compositions side by side, and a judge picks one of those
+that pass. \code{"sequential"} runs \code{k} rounds, each building on the one before.}
 
 \item{focus}{Every focus to run, one proposing coach each: \code{"procedure"} (how peter works),
 \code{"domain"} (what an expert knows), or your own words.}
@@ -47,35 +42,25 @@ on the composition of the round before and seeing every earlier round.}
 \code{"review"} and \code{"rules"}. Only the procedure coach writes rules.}
 }
 \value{
-A harness: your starting harness with the new coaching when it was kept, otherwise
-your starting harness. Either way it has a new id and a record (\code{h$record}: each run's
-outcome, turns, tokens, cost, highest risk and unmet requirements, and the decision with its
-reason; no data from your runs). \code{h$report} holds the full report, with every answer, value,
-transcript and coach reply, in this R session only. A call replayed from its document block
-returns the recorded coaching with an empty record; the block's \verb{## Decision:} line holds the
-decision.
+A harness: your starting harness, with the new coaching when it was kept. \code{h$record}
+holds each run's outcome and cost and the decision with its reason; \code{h$report} holds every
+answer, value and transcript, in this R session only.
 }
 \description{
-\code{gptr_coach()} improves the \emph{coaching} of a harness (the note, skills, review and rules that
-gptr gives peter; see \code{\link[=gptr_tailor]{gptr_tailor()}}) by running your task. Your starting harness does the
-task once; two coaches read that run, one about how peter works and one about what an expert
-in the subject knows, and each proposes new coaching; each proposal does the task once; a
-third coach, the composer, compares the runs and composes the coaching to keep; and that
-coaching does the task once more. Code then decides whether to keep it: the final run must end
-normally, deliver at least what the starting run delivered, take no riskier kind of action,
-meet every \code{require} rule and pass your \code{check}. Every session runs unattended in its own R
-process, with copies of your objects and an empty folder of its own, so a step that needs your
-approval ends that run; most tasks need \code{mode = "auto"}.
+\code{gptr_coach()} improves the coaching of a harness (see \code{\link[=gptr_tailor]{gptr_tailor()}}) by running your task.
+Your harness does the task, coaches read that run and propose new coaching, and each proposal
+does the task once. A last coach composes the best of them, which does the task once more. The
+result is kept only when that final run ends normally, delivers at least what the first run did,
+takes no riskier kind of action, meets every \code{require} rule and passes your \code{check}.
 }
 \details{
-Before it starts, \code{gptr_coach()} asks the usual question about sending your data to each
-model, while you are there, and says how many sessions it will run: \code{k * (2 + focuses)} runs
-of your task and \code{k * (1 + focuses)} coach sessions, plus up to one judge session when
-\code{k > 1}; with the defaults, 4 runs and 3 coach sessions. On a Claude Code or Codex plan they
-use your plan's limits, at most two at once; when a plan limit is reached, it starts nothing
-new and returns your starting harness. A call recorded in a document (\code{h = gptr_coach(...)} at
-the top level of a script, R Markdown, Quarto or Jupyter document) replays from its block with
-no model, no key and no process.
+Every session runs unattended in its own R process, with copies of your objects. A step that
+needs your approval ends that run, so most tasks need \code{mode = "auto"}.
+
+Before it starts, gptr says how many sessions it will run: \code{k * (2 + focuses)} runs of your task
+and \code{k * (1 + focuses)} coach sessions, plus up to one judge session when \code{k > 1}; with the
+defaults, 4 runs and 3 coach sessions. On a Claude Code or Codex plan they use your plan's
+limits. When a plan limit is reached, gptr starts nothing new and returns your starting harness.
 }
 \examples{
 # A run that is wrong unless its note says how to treat missing values, and a coach that

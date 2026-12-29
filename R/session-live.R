@@ -116,9 +116,8 @@ last_set = function(s) {
 }
 
 #' @description
-#' `gptr_last()` returns the most recently active session of this R process. It is held strongly
-#' (it survives `gc()`), so a session whose call was interrupted before its result was assigned
-#' is not lost.
+#' `gptr_last()` returns the most recently active session of this process, also when its call was
+#' interrupted before you could assign the result.
 #' @rdname gptr_sessions
 #' @order 3
 #' @export
@@ -224,8 +223,8 @@ session_attach = function(s, home = NULL) {
     if (identical(session_data(other)$status, "running")) {
       gptr_abort(paste0("session ", d$id, " is running in this R process"), "busy", session = d$id)
     }
-    gptr_abort(paste0("another live object for session ", d$id, " exists in this R process; use ",
-                      "gptr_resume(\"", d$id, "\") to get it, or gptr_fork() to branch this copy"),
+    gptr_abort(paste0("session ", d$id, " is already live in this R process; use gptr_resume(\"",
+                      d$id, "\"), or gptr_fork() to branch it"),
                "split_brain", id = d$id, holder_pid = Sys.getpid())
   }
   if (!is.null(d$file) && lock_held_elsewhere(d$file)) {

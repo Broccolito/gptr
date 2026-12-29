@@ -113,11 +113,11 @@ ckpt_foreign_lock = function(session_files) {
 #' Collect the checkpoint garbage of a workspace root (IC-71; G7 section 3.3)
 #'
 #' Deletes nothing while another live process holds a session lock of the project, or when a
-#' lock or session file cannot be read (the error comes first). Otherwise deletes the blobs that
-#' no session file references (every 32-hex token counts) and that were last referenced more than
-#' `days` days ago, temporary names older than a day and the old spilled images of sessions
-#' without a session file; rewrites index.json and tells the user once when the store is above
-#' gptr.checkpoint_disk_bytes.
+#' lock or a session file it needs cannot be read (the error comes first). Otherwise deletes the
+#' blobs that were last referenced more than `days` days ago and that no session file references
+#' (every 32-hex token counts; the files are read, oldest first, only while such a blob is left),
+#' temporary names older than a day and the old spilled images of sessions without a session file;
+#' rewrites index.json and tells the user once when the store is above gptr.checkpoint_disk_bytes.
 #' @return `list(deleted, skipped)`, invisibly.
 #' @noRd
 ckpt_gc = function(root = workspace_root(create = FALSE), days = gptr_opt("checkpoint_days")) {
@@ -135,15 +135,19 @@ ckpt_gc = function(root = workspace_root(create = FALSE), days = gptr_opt("check
     return(invisible(list(deleted = 0L, skipped = TRUE)))
   }
   if (ckpt_foreign_lock(sessions)) return(invisible(list(deleted = 0L, skipped = TRUE)))
-  x = as.character(unlist(lapply(sessions, readLines, warn = FALSE, encoding = "UTF-8")))
-  live = unlist(regmatches(x, gregexpr("(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])", x,
-                                       perl = TRUE, useBytes = TRUE)))
   old = function(p, d) (difftime(Sys.time(), file.mtime(p), units = "days") > d) %in% TRUE
   blobs = list.files(blob_dir, recursive = TRUE, full.names = TRUE)
   blobs = blobs[path_inside(blobs, blob_dir)]
   hash = sub("[.]gz$", "", basename(blobs))
   tmp = grepl("[.]tmp-", hash)
-  dead = !tmp & !(hash %in% live) & old(blobs, days)
+  dead = !tmp & old(blobs, days)
+  for (f in sessions) {
+    if (!any(dead)) break
+    x = readLines(f, warn = FALSE, encoding = "UTF-8")
+    live = unlist(regmatches(x, gregexpr("(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])", x,
+                                         perl = TRUE, useBytes = TRUE)))
+    dead = dead & !(hash %in% live)
+  }
   unlink(blobs[dead | (tmp & old(blobs, 1))])
   ids = sub("^.*_", "", sub("[.]jsonl$", "", basename(sessions)))
   spills = list.dirs(object_dir, recursive = FALSE)
@@ -157,8 +161,7 @@ ckpt_gc = function(root = workspace_root(create = FALSE), days = gptr_opt("check
   bytes = sum(file.size(c(blobs[keep], objects)), na.rm = TRUE)
   if (bytes > gptr_opt("checkpoint_disk_bytes")) {
     gptr_inform(paste0("The checkpoint store ", store, " holds ", env_fmt_bytes(bytes),
-                       ", above gptr.checkpoint_disk_bytes; gptr deletes only blobs that no ",
-                       "session file references once they are gptr.checkpoint_days days old."),
+                       ", above gptr.checkpoint_disk_bytes."),
                 "notice", .once = paste0("ckpt-disk:", store))
   }
   invisible(list(deleted = sum(dead), skipped = FALSE))
@@ -399,7 +402,8 @@ ckpt_files_sync = function(tr, start = TRUE) {
 #' @noRd
 ckpt_call_paths = function(call) {
   inp = call$input
-  p = c(if (rlang::is_string(inp$path)) inp$path, ckpt_predict(inp$code)$files)
+  p = c(if (rlang::is_string(inp$path)) inp$path,
+        (call$targets %||% ckpt_predict(inp$code))$files)
   p = p[nzchar(p) & !grepl("^[A-Za-z][A-Za-z0-9+.-]*://|[*?]", p)]
   unique(path_norm(p))
 }

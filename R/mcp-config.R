@@ -642,8 +642,7 @@ mcp_server_get = function(name, session = NULL) {
                c("mcp_protocol", "mcp"), server = name, code = NA_integer_)
   }
   if (isFALSE(s$startable)) {
-    gptr_abort(paste0("MCP server ", name, " comes from a project you have not trusted; run ",
-                      "gptr_trust(\".\", trust = TRUE) to use it."), "untrusted",
+    gptr_abort(untrusted_text(paste("MCP server", name)), "untrusted",
                what = "project MCP server",
                path = s$path %||% NA_character_, origin = NA_character_)
   }
@@ -721,7 +720,7 @@ mcp_config_path = function(scope) {
   }
   ws = workspace_dir()
   if (is.null(ws)) {
-    gptr_abort("The project scope needs a .gptr/ workspace; run gptr_init() first.", "workspace",
+    gptr_abort("The project scope needs a .gptr/ folder; run gptr_init() first.", "workspace",
                path = project_root())
   }
   file.path(ws, "mcp.json")
@@ -779,31 +778,25 @@ mcp_check_kv = function(x, arg) {
 
 #' Add or remove an MCP server in gptr's configuration
 #'
-#' `gptr_mcp_add()` writes a server into gptr's own `mcp.json`: the user file under
-#' `tools::R_user_dir("gptr", "config")`, or `.gptr/mcp.json` of the project (used only when
-#' you trust the project). It never edits another harness's files. Give exactly one of
-#' `command` (a server started as a local process speaking stdio) and `url` (a Streamable HTTP
-#' server). Secret values in `env` and `headers` must be `${VAR}` placeholders: they are
-#' expanded from the environment when gptr connects and never stored. Adding a server does not
-#' connect to it; listing its tools with [gptr_mcp()], refreshing it or calling a tool may connect,
-#' and a server with `"direct"` exposure (also through the setting `mcp.exposure`) is connected
-#' when a session starts unless its tool list is cached.
+#' `gptr_mcp_add()` writes a server into gptr's own `mcp.json`, for you or for one project. Give
+#' exactly one of `command` (a local program that speaks stdio) and `url` (a Streamable HTTP
+#' server). Adding a server does not connect to it.
 #'
 #' @param name Server name: 1-64 letters, digits, `_` or `-`. Its tools are reached as
 #'   `peter$mcp$<name>$<tool>()` inside the `r` tool.
 #' @param command,args The program and its arguments for a stdio server.
 #' @param url The endpoint of a Streamable HTTP server.
 #' @param env,headers Named character vectors: environment variables of a stdio server, HTTP
-#'   headers of an HTTP server. Write secrets as `${VAR}` placeholders. For a stdio server,
+#'   headers of an HTTP server. Write secrets as `${VAR}` placeholders, which gptr fills from the
+#'   environment when it connects and never stores. For a stdio server,
 #'   `gptr_login("mcp:<name>", slot = "VAR")` can fill a declared secret entry instead; the
 #'   credential is kept per its `scope` and passed only to that server's process.
 #' @param exposure How the model reaches the tools: `"r"` (R functions listed in the prompt),
 #'   `"direct"` (declared as tools), `"deferred"` (found through `peter$search()`) or
 #'   `"hidden"`.
-#' @param timeout Seconds per request; progress notifications from the server extend it.
-#' @param scope `"user"` (default) or `"project"`. Project scope requires a `.gptr/`
-#'   workspace created with [gptr_init()]. Trust the project before using its servers
-#'   (see [gptr_trust()]); `gptr_mcp_add()` neither initializes a workspace nor grants trust.
+#' @param timeout Seconds per request, extended by the server's progress notifications.
+#' @param scope `"user"` (default) or `"project"`. Project scope needs a `.gptr/` folder
+#'   ([gptr_init()]), and its servers are used only once you trust the project ([gptr_trust()]).
 #' @return `gptr_mcp_add()` returns the server spec invisibly; `gptr_mcp_remove()` returns
 #'   `TRUE` invisibly when a server was removed, else `FALSE`.
 #' @examples
@@ -891,13 +884,10 @@ mcp_forget_conn = function(name) {
 
 #' List MCP servers and their tools
 #'
-#' Without `tools`, lists gptr's servers (the user `mcp.json` and, in a trusted project,
-#' `.gptr/mcp.json`) together with the servers configured for Claude Code, Claude Desktop,
-#' Codex, Cursor, VS Code and Pi, which gptr reads but never edits. Nothing is started: the era
-#' and the tool counts come from gptr's caches. With `tools = TRUE`, lists the tools of
-#' `server` (or of every usable server) with their R signatures and catalog cost, from the
-#' cache when it is fresh and otherwise by connecting (which starts stdio servers). Servers of
-#' an untrusted project are listed but never started.
+#' Lists gptr's own MCP servers and those configured for Claude Code, Claude Desktop, Codex, Cursor,
+#' VS Code and Pi, which gptr reads but never edits. Listing servers starts nothing. With
+#' `tools = TRUE`, lists the tools of `server` (or of every usable server), connecting when the
+#' cached list is out of date. Servers of an untrusted project are listed but never started.
 #'
 #' @param server A server name selecting which tools to list or caches to refresh, or `NULL`
 #'   for all. The server listing (`tools = FALSE`) always includes all configured servers.
@@ -905,9 +895,8 @@ mcp_forget_conn = function(name) {
 #' @param refresh `TRUE` to reconnect and refresh the caches.
 #' @return A `gptr_mcp_servers` data frame (`name`, `source`, `transport`, `era`, `status`,
 #'   `tools`, `exposure`, `tokens`, `trusted`) or, with `tools = TRUE`, a data frame with
-#'   `server`, `tool`, `signature`, `exposure` and `tokens`. `trusted` is `TRUE` only for a
-#'   server in your user `mcp.json` marked `"trusted": true`, whose `readOnlyHint` then lowers
-#'   tool risk; a server of a project you have not trusted has status `"untrusted"`.
+#'   `server`, `tool`, `signature`, `exposure` and `tokens`. `trusted` marks the servers with
+#'   `"trusted": true` in your user `mcp.json`, whose read-only hints gptr believes.
 #' @seealso [gptr_mcp_add], [gptr_mcp_remove], [gptr_login], [gptr_mcp_serve];
 #'   `vignette("mcp", package = "gptr")` for setup, authentication and tool calls.
 #' @examples
@@ -991,6 +980,5 @@ mcp_server_listing = function(specs) {
   }
   rownames(df) = NULL
   new_listing(df, "gptr_mcp_servers",
-              footer = paste("gptr_mcp(tools = TRUE) lists tools; gptr_mcp_add() adds a server to",
-                             "gptr's mcp.json."))
+              footer = "gptr_mcp(tools = TRUE) lists tools; gptr_mcp_add() adds a server.")
 }

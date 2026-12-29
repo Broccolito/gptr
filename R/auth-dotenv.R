@@ -32,6 +32,20 @@ env_restore_python = function(before, keys, windows) {
   !length(blocked) && ok && identical(read(), before)
 }
 
+#' Put one variable back to `before` (NA when it was unset); TRUE when it is as before
+#' An empty Windows value cannot be set again, as in env_restore_python().
+#' @noRd
+env_restore_one = function(name, before, windows) {
+  if (identical(Sys.getenv(name, unset = NA), before)) return(TRUE)
+  if (windows && identical(before, "")) return(FALSE)
+  if (is.na(before)) {
+    Sys.unsetenv(name)
+  } else {
+    do.call(Sys.setenv, stats::setNames(list(before), name))
+  }
+  identical(Sys.getenv(name, unset = NA), before)
+}
+
 #' The built-in alias table: canonical name -> aliases (REQ-13)
 #' @noRd
 alias_builtin = function() {
@@ -162,27 +176,31 @@ dotenv_bad_key_value = function(variable, value) {
 
 #' Load keys from a .env file
 #'
-#' Reads a `.env` file with gptr's own parser (a UTF-8 byte-order mark, CRLF line ends,
-#' `export` prefixes, single and double quotes, multi-line quoted values, ` #` comments and
-#' hyphenated names such as `jev-key` are understood), maps aliases onto canonical variable
-#' names (`jev-key`, `JEV_KEY`, `JEV_API_KEY` and `TYPESAFE_KEY` become `TYPESAFE_API_KEY`; a
-#' line spelled exactly as the canonical name wins over an alias), registers secret values
-#' in gptr's vault for redaction, and exports the canonical names with [Sys.setenv()]. Plain
-#' configuration fields with suffixes such as `_URL` or `_PATH` are not registered as
-#' secrets. It never prints, logs or returns a value.
+#' For people who already keep their keys in a `.env` file. To set up a provider without one, use
+#' [gptr_setup()].
 #'
-#' @param path Path of an existing `.env` file.
-#' @param aliases `NULL`, or a named list of extra aliases, `canonical = c("alias", ...)`,
-#'   added to the built-in table and to the registered `env_alias` specs.
-#' @param set_env If `TRUE`, export the canonical names to the environment of this R process;
-#'   if `FALSE`, keep the values in the vault only. Defaults to `getOption("gptr.env_export",
-#'   TRUE)`.
+#' `gptr_env()` loads the file for this R session, by default as environment variables. It never
+#' prints, logs or returns a value, and what gptr sends to a model has markers in place of the keys.
+#' A key saved with [gptr_setup()] is used instead of one in this file; [gptr_logout()] removes the
+#' saved key.
+#'
+#' Each line is `NAME=value`, with or without quotes or `export`. Most providers use their own name,
+#' as in `OPENAI_API_KEY` or `GROQ_API_KEY`. The others are `GEMINI_API_KEY`; `TYPESAFE_API_KEY` or
+#' `jev-key` for Jev; `AZURE_OPENAI_API_KEY` and `AZURE_OPENAI_ENDPOINT`; and
+#' `AWS_BEARER_TOKEN_BEDROCK` and `AWS_REGION` for Amazon Bedrock.
+#'
+#' @param path Path of the file.
+#' @param aliases `NULL`, or a named list of other names your file uses,
+#'   `list(OPENAI_API_KEY = "my-openai-key")`. A line with the variable's own name wins.
+#' @param set_env `FALSE` keeps the values inside gptr and sets no environment variable. The default
+#'   is `getOption("gptr.env_export", TRUE)`.
 #' @param override If `TRUE`, overwrite variables that are already set.
 #' @param quiet If `TRUE`, do not report what was loaded.
-#' @return Invisibly, a `gptr_env_report` data frame with columns `name` (as spelled in the
-#'   file), `variable` (the canonical name), `secret`, `fingerprint` and `action` (`"set"`,
-#'   `"registered"`, `"skipped"` or `"duplicate"`), and the attribute `bad_lines` (the numbers
-#'   of malformed lines). It holds names and fingerprints, never values.
+#' @return Invisibly, a `gptr_env_report` data frame with columns `name` (as spelled in the file),
+#'   `variable`, `secret` (`FALSE` for a name such as `..._URL` or `..._REGION`), `fingerprint` and
+#'   `action` (`"set"`, `"registered"`, `"skipped"` or `"duplicate"`), and the attribute
+#'   `bad_lines`, the numbers of malformed lines.
+#' @seealso [gptr_setup()].
 #' @export
 #' @examples
 #' f = tempfile(fileext = ".env")

@@ -2,52 +2,37 @@
 % Please edit documentation in R/provider-registry.R
 \name{gptr_providers}
 \alias{gptr_providers}
-\title{List the configured model providers}
+\title{List the model providers}
 \usage{
 gptr_providers(check = FALSE, check_login = FALSE)
 }
 \arguments{
-\item{check}{\code{FALSE} (default) performs no network or process input/output unless
-\code{check_login = TRUE}. \code{TRUE} also
-probes each HTTP provider's models endpoint once without credentials (2 s timeout; skipped
-under \verb{R CMD check}) and lets command-line providers check their tool; it never sends a
-paid request.}
+\item{check}{\code{TRUE} contacts each provider's server once, without your key, and asks each
+command-line tool for its version. \code{status} then becomes \verb{reachable (HTTP <code>)},
+\code{unreachable} or, under \verb{R CMD check}, \verb{not checked}. No model is called.}
 
-\item{check_login}{Also check Codex and Claude Code's CLI-reported login status using
-their supported status commands (3 s timeout per subprocess, no model request).
-Adds a \code{login} column: \verb{signed in}, \verb{not signed in}, or \code{unknown}. Unsupported CLI
-versions, missing tools and failed checks report \code{unknown}; other providers report
-\verb{not applicable}. A supported API-key login can count as signed in; this does not verify
-credentials online or establish subscription billing. Defaults to \code{FALSE}.}
+\item{check_login}{\code{TRUE} asks Claude Code and Codex whether you are signed in and adds the
+column \code{login}: \verb{signed in}, \verb{not signed in}, \code{unknown} or \verb{not applicable}. A Codex signed in
+with an API key counts as signed in.}
 }
 \value{
-A \code{gptr_providers} data frame with columns \code{id}, \code{type}, \code{api}, \code{credential},
-\code{source}, \code{status}, \code{default_model}, \code{egress} (\code{ack} or \code{needed}) and \code{version}, plus
-\code{login} when \code{check_login = TRUE}.
+A \code{gptr_providers} data frame with columns \code{id}, \code{type}, \code{api}, \code{credential} (where the
+key comes from, and a fingerprint of it), \code{source} (what registered the provider), \code{status},
+\code{default_model}, \code{egress} (\code{ack} when gptr may send data there, else \code{needed}) and \code{version},
+plus \code{login} when \code{check_login = TRUE}.
 }
 \description{
-Shows every registered provider record: its wire api, where its credential comes from (as
-\code{NAME #fingerprint}, never the value), the registry source of the record, its status, default
-model, egress acknowledgment and, for subscription command-line tools, their version.
+Shows each provider, whether it is ready and where its key comes from. The key itself is never
+shown. \code{\link[=gptr_setup]{gptr_setup()}} sets a provider up.
 }
 \details{
-\code{status} is \code{ready}, \verb{no key}, \verb{no base url} or \verb{invalid base url} (HTTP providers),
-\code{disabled} (the settings say \verb{providers.<id>.enabled: false}), \code{error} (the provider's
-settings or its credential lookup failed) or what a command-line provider reports; with
-\code{check = TRUE} the \code{ready} or \verb{no key} of an HTTP provider becomes \verb{reachable (HTTP <code>)}
-for a reachable endpoint (a 401 without a key still proves reachability), otherwise
-\code{unreachable}, or \verb{not checked} under \verb{R CMD check}. \code{egress} is \code{ack} when no
-acknowledgment is needed (offline providers, local servers at a loopback address) or the
-user has given it. Listing reads credentials only: it never registers an environment
-variable or binds it to a provider. \code{default_model} is gptr's reviewed default where the
-catalog has one (Anthropic, OpenAI, Google, TypeSafe), \verb{<route>/default} for a command-line
-route (the model your CLI starts with, see \code{\link[=gptr_models]{gptr_models()}}), else the provider's newest
-catalog model.
-
-\code{ready} means the required configuration is present; it does not validate the credential,
-account quota or access to a specific model. \code{check = TRUE} tests reachability, not login.
-See \code{vignette("language-models", package = "gptr")} for API, command-line and local setup.
+\code{status} is \code{ready}, \verb{no key}, \verb{no base url}, \verb{invalid base url}, \code{disabled} (the setting
+\verb{providers.<id>.enabled} is \code{FALSE}), \code{error}, or what a command-line tool reports. \code{ready} means
+that nothing is missing.
 }
 \examples{
 gptr_providers()
+}
+\seealso{
+\code{\link[=gptr_setup]{gptr_setup()}}, \code{\link[=gptr_models]{gptr_models()}}.
 }

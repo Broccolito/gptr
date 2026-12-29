@@ -1,77 +1,91 @@
 # gptr 1.5.0
 
-A document can now improve itself: with `peter(until =)`, Peter edits the code above the call in
-rounds until a condition holds, and with `/goal` and `/loop` the condition or the work is said in
-words. gptr's plugin is ready for Claude's plugin directory and for
-Codex, and the plugin and the gptr extension in Biorouter work with every gptr from 1.0.0. The R
-package skips 1.4.0 to share the number 1.5.0 with its MCP bridge, and 1.3.2 was not released,
-so its changes are listed here.
+## Sessions
+
+* Before the first run in a project, gptr asks once whether to keep its sessions in `.gptr/`. Enter
+  means yes. In the home folder, or when nobody can answer, sessions last until R exits.
+* Without `.scope`, `gptr_config()` saves to the project only when you trust it, and otherwise sets
+  this R session. In an untrusted project the setting was saved but not used.
+* Every session is also an R Markdown file in `.gptr/transcripts/`. Knit it, or run it with
+  `gptr_source()`, to make the objects again without a model. `gptr_config(transcript = "off")`
+  keeps none.
+* After a restart, `gptr_resume()` names the call that makes the objects again. The agent searches
+  the file when it needs something said before, also after a compaction.
+* gptr no longer asks where to record a console session. To keep one as `peter()` calls, bind a
+  script with `gptr_doc()`.
+* Sessions with Claude Code and Codex now hold the R code the agent ran.
 
 ## Improvement loops
 
 * `peter(until =)` turns the R Markdown, Quarto or Jupyter chunk that holds the call, or the end
-  of a sourced script, into an improvement loop: Peter edits the code above the call, gptr runs
-  it again and evaluates `until` (such as `auc >= 0.85`), keeps only the rounds that improve the
-  score and stops at the target, after `budget$runs` rounds or at a stall. The score is the left
-  side of `until`, and only the document is written back, not other files the model changed. A
-  loop that ended is not started again while the document is unchanged. See "Reproducible LLM
-  analyses".
-* The re-runs execute the model's code, so they need a permission mode that runs R code without
-  asking (`auto`, the default, or `yolo`); where gptr would ask or refuse, the loop stops, puts
-  the best version back and says why. In JupyterLab and Jupyter Notebook, choose Revert when the
-  front end says the notebook changed on disk, to load the edited cells. In RStudio a loop needs
-  the rstudioapi package and shows each change in the editor, also after RStudio reloads the
-  file itself. Text typed into the document during a loop stays in the editor, and the next run
-  stops once rather than save it over the loop's result. `gptr_cache("prune", "tmp")` and
-  `gptr_cache("clear", "tmp")` also remove the records of finished loops.
+  of a sourced script, into an improvement loop: Peter edits the code above the call until a
+  condition such as `auc >= 0.85` holds. It needs the permission mode `auto` (the default) or
+  `yolo`. See "Reproducible LLM analyses".
 * `/goal <condition>` and `/loop <prompt>` state the rule in words, at the `peter>` prompt or as
-  the prompt of a call: `peter("/goal raise the silhouette score to at least 0.4")`. After each
-  round of a goal, a judge, one request to the session's model without tools, reads the round's
-  answer, the tool results of the rounds so far and, in a document, the output of gptr's re-run, and
-  decides whether the condition is met, not met yet, or cannot be met; its reason guides the next
-  round, and a judge that gives no verdict stops the loop with an error. A loop repeats its prompt
-  until Peter changes nothing. In a document both edit the code above the call as `until` does,
-  keeping every round that runs; elsewhere the rounds are turns of one session. Both stop after
-  `budget$runs` rounds (5 by default) and when a round is aborted. Only a prompt written in the call
-  is a command: text computed from data is sent as it is.
-* A final answer for `.opts = list(returns = <schema>)` that comes inside one code fence, as some
-  models write it, is read as the JSON in the fence instead of being rejected.
+  the prompt of a call: `peter("/goal raise the silhouette score to at least 0.4")`.
+* A final answer for `.opts = list(returns = <schema>)` that comes inside a code fence is read as
+  JSON instead of being rejected.
+
+## Setting up providers
+
+* `gptr_setup("openai")`, or `/setup` in the console, sets up any provider, for chat and System 1
+  models. It asks for what that provider needs. The saved key comes before one from the
+  environment.
+* `peter(question, x, choices = ...)` and the other System 1 arguments use your default System 1
+  model when the call names no model. They were refused.
+* `gptr_config(providers = list(vllm = ...))` keeps the other providers in the scope, such as an
+  address saved by `gptr_setup()`; `list(vllm = NULL)` removes one. It replaced the whole list.
 
 ## Serving R to local agents
 
-* The discovery record and gptr's MCP `serverInfo` and `clientInfo` name the gptr that runs, not
-  the one installed: after `install.packages("gptr")` without restarting R they named the new
-  version. The bridge's `r/attach.R`, which writes the record for gptr 1.0 and 1.1, names the
-  running version too.
-* Bridge 1.5.0 (the Claude Code and Codex plugin `gptr` and the Biorouter extension `gptr`) works
-  with every gptr from 1.0.0; plan mode needs gptr 1.2.0 or later, and recording 1.3.0.
-* The bridge checks the negotiated MCP protocol and the tools the R session offers, and stops an
-  operation and says what is missing when the protocol is not supported or a tool is missing.
-* The Claude Code and Codex plugins start the bridge from a locked script,
-  `uv run --locked --script server.py`, as Claude's plugin directory requires: `server.py` has no
-  dependencies, so no package is fetched at start, and uv checks its lock, `server.py.lock`. This
-  needs uv 0.5.23 or later.
-* The plugin carries what Claude's plugin directory and Codex show: an icon, privacy and support
-  links, and for Codex a short description, the category Data & Analytics and three starter
-  prompts. Codex shows the marketplace as `gptr`.
-* The bridge's README is the plugin's listing text in Claude's directory: what you need, serving
-  and installing, sample data with three prompts to try, the tools, what the bridge runs, reads
-  and sends, privacy, troubleshooting and limits.
-* `.github/SECURITY.md` names the releases that get security fixes. Report a vulnerability
-  privately with **Report a vulnerability** on the repository's Security tab, not in a public
-  issue.
+* gptr tells an agent connected to `gptr_mcp_serve()` how to set up a provider with your consent
+  and the path of your key file, without reading the key.
+* A served session names the gptr version that runs. After an update without restarting R it
+  named the new version.
+* Bridge 1.5.0 (the plugin `gptr` in Claude Code and Codex, the extension `gptr` in Biorouter)
+  works with every gptr from 1.0.0 and says what is missing when the R session lacks a protocol
+  or tool it needs. Plan mode needs gptr 1.2.0 or later, and recording 1.3.0.
+* The plugin needs uv 0.5.23 or later.
 
-## Releases and guides
+## Permissions
 
-* The R package and its MCP bridge share one version number, and a fix updates the current
-  release under that number. Each release is one GitHub release, `vX.Y.Z`, marked Latest, with
-  the R source archive, the bridge bundle `gptr.brxt` and `SHA256SUMS`.
-* In Biorouter the bridge is the extension `gptr` (its id and display name; tools such as
-  `gptr__r`). Install it from Biorouter's marketplace or with
+* Extracting an archive or copying files into the project folder no longer asks in `auto`. Deleting
+  the folder itself still does.
+* Code that uses a column named `q`, such as `subset(df, q < 0.05)`, is no longer refused as a
+  call to `q()`.
+* An agent that reaches R through gptr's MCP server (Claude Code, Codex, Biorouter, the CLI routes)
+  can no longer send a value it read from a secret file over the network in `auto`. The
+  `tool_result` hooks now run for its calls, and a harness's `require` rules count them.
+* The `read` tool asks before it reads a `.env` file or gptr's saved keys, as `readLines()` does,
+  also for an agent that uses gptr's MCP server. In `auto` it did not. A `grep` of a folder leaves
+  such files out.
+* A secret file is recognized in any case: `system("cat server.PEM")` asks as
+  `readLines("server.pem")` does.
+
+## Speed
+
+* gptr's own work takes less CPU time: about half less for an `r` call or a batch of System 1
+  answers, two thirds for a call with 86 skills installed or a turn of a long session, and nine
+  tenths for `gptr_models()`. A new session no longer reads every earlier session of the project.
+
+## Limits and compaction
+
+* A call has no limit on tokens or cost by default. Set one with
+  `gptr_config(budget = list(tokens = 2e6, cost = 5))` or `peter(budget = )`. The limits of one
+  call, `max_turns` included, now also reach Claude Code and Codex.
+* gptr compacts a conversation at 60% of the model's context window or at 200,000 tokens,
+  whichever comes first. `gptr_config(compact_at = c(0.6, 200000))` takes shares of the window and
+  numbers of tokens; `Inf` is never. The option `gptr.compact_cold_min` is gone.
+* Peter can compact its own conversation with `peter$compact(focus)`, for example after a phase of
+  the work. The run goes on afterwards.
+* Compacting works for a conversation that is longer than the model's context window, for example
+  after a change to a smaller model. It wrote no summary before.
+
+## Releases
+
+* The R package and its MCP bridge share one version number, so the package skips 1.4.0.
+* In Biorouter, install the extension from the marketplace or with
   `biorouter extension install gptr.brxt`.
-* Four guides now say what they cover in their titles, for example "Typed decisions: classify
-  data with LLMs" and "MCP: call MCP tools from R and serve your session". The website gains a
-  social card and structured data that describe the package to search engines.
 
 # gptr 1.3.1
 

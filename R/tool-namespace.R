@@ -125,7 +125,7 @@ print.gptr_text = function(x, ...) {
 # ---- member closures (contract sections 5.3 and 7.10) --------------------------------------------
 
 ns_builtin_members = c("read", "write", "edit", "grep", "find", "ls", "help", "search", "describe",
-                       "plot", "out")
+                       "plot", "out", "compact")
 ns_reserved = c(ns_builtin_members, "sh", "script", "bg", "jobs", "py", "sql", "knit", "app", "mcp")
 
 # Namespace providers registered by later plans (`mcp`, P18), and names already refused (one
@@ -1235,6 +1235,21 @@ member_out = function(id, stream = c("stdout", "stderr"), lines = NULL) {
   new_gptr_text(out_get(id, stream = stream, lines = lines, session = live))
 }
 
+#' `peter$compact(focus = NULL)`: ask for a compaction before the next request of the running
+#' session (run_compact_check()), or before the next prompt on a CLI route (D-464); the code of a
+#' session record asks for none
+#' @noRd
+member_compact = function(focus = NULL) {
+  check_string(focus, "focus", null = TRUE)
+  s = ns_current_session()
+  live = if (!is.null(s)) session_live(s)
+  if (is.null(live$run) || !is.null(doc_record_of())) {
+    return(new_gptr_text("No agent is running here, so there is nothing to compact."))
+  }
+  live$compact_asked = list(focus = focus)
+  new_gptr_text("Compaction comes before the next model request.")
+}
+
 #' `peter$read(path, offset = NULL, limit = NULL)`: a `gptr_lines` value; an image is attached to
 #' the running `r` result
 #' @noRd
@@ -1458,9 +1473,9 @@ tool_plot_execute = function(input, ctx) {
 
 # ---- risk (contract section 9.4; control and instructions path classes, IC-54) -------------------
 
-#' Level and category of one path (IC-54). Reads: 0 in the project (root included) and skill
-#' paths, 1 outside (instructions files too), 2 protected, critical or control. Writes: 2 in the
-#' project or tempdir(), 3 outside, protected or instructions, 4 control or critical.
+#' Level and category of one path (IC-54). Reads: 0 in the project (root included), tempdir() and
+#' skill paths, 1 outside (instructions files too), 2 protected, critical or control. Writes: 2 in
+#' the project or tempdir(), 3 outside, protected or instructions, 4 control or critical.
 #' @noRd
 tool_path_risk = function(path, write = FALSE) {
   if (!is.character(path) || length(path) != 1L || is.na(path)) {
@@ -1478,7 +1493,7 @@ tool_path_risk = function(path, write = FALSE) {
     cls = "outside"
   }
   if (!write) {
-    level = switch(cls, workspace = , instructions = 0L,
+    level = switch(cls, workspace = , temp = , instructions = 0L,
                    protected = , critical = , control = 2L, 1L)
     return(list(level = level, category = "read"))
   }
@@ -1488,7 +1503,8 @@ tool_path_risk = function(path, write = FALSE) {
   list(level = level, category = category)
 }
 
-#' Risk of a set of paths: `list(level, categories, paths)`
+#' Risk of a set of paths: `list(level, categories, paths, secret_guard)`; reading a .env file or
+#' gptr's credential store (scan_env_file()) needs a person, as in `r` code
 #' @noRd
 tool_paths_risk = function(paths, write = FALSE) {
   paths = as.character(unlist(paths))
@@ -1498,7 +1514,8 @@ tool_paths_risk = function(paths, write = FALSE) {
   }
   rs = lapply(paths, tool_path_risk, write = write)
   list(level = max(vapply(rs, function(r) as.integer(r$level), 0L)),
-       categories = unique(vapply(rs, function(r) r$category, "")), paths = paths)
+       categories = unique(vapply(rs, function(r) r$category, "")), paths = paths,
+       secret_guard = !write && any(scan_env_file(paths)))
 }
 
 #' @noRd
@@ -1650,7 +1667,8 @@ tool_write_guidelines = "Use write only for new files or complete rewrites."
 r_session_helpers_text = paste(
   "- Helpers are R functions on the peter object and return R values: peter$grep(pattern, path),",
   "peter$find(pattern, path, sort), peter$ls(path), peter$describe(x). peter$search(\"words\") and",
-  "peter$help(name) find more."
+  "peter$help(name) find more. peter$compact(focus) replaces the conversation so far by a",
+  "checkpoint, for example after a phase."
 )
 #' The record = false sentence only with a document bound, when `r` has `record` (r_schema())
 #' @noRd
@@ -1715,9 +1733,18 @@ tool_out_schema = tool_obj(
                description = "Line numbers to return")
 )
 
+tool_compact_description = paste(
+  "Replace the conversation so far by a checkpoint, for example after a phase of the work. It",
+  "comes before the next model call, and the run goes on from the checkpoint."
+)
+tool_compact_schema = tool_obj(
+  character(),
+  focus = tool_prop("string", "What the checkpoint should keep above all")
+)
+
 #' The tool specs of builtin:tools: one spec per capability, with a direct and a member form for
-#' read, edit, write, grep, find and ls (IC-37), and the members help, search, describe, plot and
-#' out (`record = FALSE`, IC-48)
+#' read, edit, write, grep, find and ls (IC-37), and the members help, search, describe, plot,
+#' out and compact (`record = FALSE`, IC-48)
 #' @noRd
 tool_builtin_specs = function() {
   ro = list(read_only = TRUE)
@@ -1764,7 +1791,10 @@ tool_builtin_specs = function() {
               risk = tool_risk_none, record = FALSE, annotations = ro),
     gptr_tool("out", tool_out_description, parameters = tool_out_schema,
               execute = member_execute(member_out, "out"), fun = member_out, exposure = "r",
-              risk = tool_risk_none, record = FALSE, annotations = ro)
+              risk = tool_risk_none, record = FALSE, annotations = ro),
+    gptr_tool("compact", tool_compact_description, parameters = tool_compact_schema,
+              execute = member_execute(member_compact, "compact"), fun = member_compact,
+              exposure = "r", risk = tool_risk_none, record = FALSE, annotations = ro)
   )
 }
 

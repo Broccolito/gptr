@@ -362,6 +362,7 @@ catalog_index = function(models) {
                    type = f("type", "chat"), owner = f("owner"), stringsAsFactors = FALSE)
   idx$name = ifelse(is.na(idx$name), idx$id, idx$name)
   idx$norm = catalog_norm_id(idx$id)
+  idx$key = tolower(idx$ref)
   idx
 }
 
@@ -425,17 +426,12 @@ catalog_build = function() {
   ctg
 }
 
-#' What the cached catalog depends on (registered providers and model specs, user config, cache
-#' file, discovery)
+#' What the cached catalog depends on (the registry version, for registered providers and model
+#' specs; user config, cache file, discovery)
 #' @noRd
 catalog_key = function() {
-  specs = lapply(sort(registry_names("provider")), function(nm) {
-    p = registry_get("provider", nm)
-    list(nm, p[["models"]], p[["api"]], p[["local"]])
-  })
   reg = registry_env()
   list(registry = reg, generation = reg$generation, version = reg$version,
-       specs = specs, models = tryCatch(registry_all("model"), error = function(e) list()),
        config = setting_get("providers", default = NULL),
        cache = file.info(catalog_cache_path())[["mtime"]],
        discovered = the$catalog[["discovered"]])
@@ -606,7 +602,7 @@ model_alias_target = function(name, targets) {
 model_match = function(pat, ctg) {
   idx = ctg$index
   lp = tolower(pat)
-  w = which(tolower(idx$ref) == lp)
+  w = which(idx$key == lp)
   if (length(w) == 1L) return(list(entry = ctg$models[[w]], how = "exact provider/id"))
   targets = ctg$alias_targets
   alias = model_alias_target(pat, targets)
@@ -1421,10 +1417,9 @@ catalog_ollama_describe = function(pid, tag, show, version, ep, lifecycle) {
 #' Refuse an Ollama route under the local-only policy (fails before egress)
 #' @noRd
 catalog_local_only_abort = function(ref, origin, why) {
-  gptr_abort(paste0("Local-only Ollama inference refused ", ref, ": ", why, ". gptr never ",
-                    "falls back to a cloud route; a remote or cloud-backed Ollama model needs ",
-                    "local-only turned off in your own user or session configuration and the ",
-                    "usual egress acknowledgment."),
+  gptr_abort(paste0("Ollama is set to local only, so ", ref, " was refused: ", why, ". For a ",
+                    "remote or cloud model, turn local_only off in your user or session settings ",
+                    "and allow sending to it."),
              "untrusted", what = "ollama local-only inference", path = ref,
              origin = origin %||% NA_character_)
 }
@@ -1751,71 +1746,35 @@ catalog_grepl = function(pattern, x) {
            error = function(e) grepl(tolower(pattern), tolower(x), fixed = TRUE))
 }
 
-#' List models from the model catalog
+#' List the models gptr knows
 #'
-#' Searches the merged model catalog: the shipped snapshot (models.dev, MIT, with gptr's reviewed
-#' corrections, aliases and defaults), a refreshed copy in `tools::R_user_dir("gptr", "cache")`,
-#' models declared by registered providers, user configuration and provider inventories. A
-#' refresh keeps gptr's reviewed data. Offline by default: only `refresh = TRUE` touches the
-#' network.
+#' Searches gptr's model catalog. It uses the network only with `refresh = TRUE`.
 #'
-#' An alias such as `sonnet`, `gpt` or `gemini` names the newest active model of its models.dev
-#' family; on a release-date tie the shortest id wins. Any `provider/id` of a known provider is
-#' accepted: an id the catalog lacks is sent as written, with one notice, and gets only what a
-#' name can tell: tool calls on a remote chat or command-line route (none on a local server),
-#' text input, no thinking level, unknown limits and price. Declare its real capabilities in the
-#' provider's `models` setting ([gptr_config()]) or with [gptr_provider()]. A name without a
-#' provider that is neither a catalog id nor an alias is refused with the closest catalog
-#' references as suggestions; gptr never runs a similar model in its place.
+#' A name such as `sonnet`, `gpt` or `gemini` means the newest model of that family, and a
+#' provider's name alone gptr's default for it. Any `"provider/model"` is accepted. One the catalog
+#' lacks is sent as written, with text input, no thinking level and unknown limits and price, and
+#' with tool calls except on a local server. Declare what it can do in the `providers` setting
+#' ([gptr_config()]) or with [gptr_provider()]. Any other name is refused with suggestions.
 #'
-#' A catalog entry describes a route, not current account access. `availability` records what
-#' the last provider listing advertised, with its `checked_at` time; it does not verify inference
-#' or billing access. Failed or expired listings are marked stale and keep the previous models.
-#' Providers other than Ollama with a native model-list API are inventoried before use after
-#' consent, at most once per five minutes in this R process; `refresh = TRUE` bypasses that
-#' cache. Their listings also give thinking levels, temperature support and retirement where the
-#' provider reports them. A `discover()` callback runs with `refresh = TRUE`.
+#' Before [peter()] sends a provider its first request, and then at most once in five minutes, gptr
+#' asks for the provider's model list. `availability` shows what the last list said.
 #'
-#' The `claude-cli` and `codex` routes ask your installed CLI which models it offers and which one
-#' it starts with: Claude Code through its stream-json `initialize` and `get_settings` control
-#' requests, Codex through `codex app-server` (`model/list`, `config/read`), else
-#' `codex debug models`. No prompt is sent and no tokens are spent. Claude Code's probe starts
-#' with your settings, which name the model it starts with, so their `SessionStart` hooks run;
-#' tools and slash commands stay off. gptr asks once per R session and CLI version, when a run
-#' starts or at `/model`, and again with `refresh = TRUE`, so a CLI update changes the list
-#' without a gptr release. The `default` row runs the model your CLI starts with and names it
-#' (`default (claude-opus-5-5)`); when the CLI cannot say, gptr passes no model flag and the CLI
-#' chooses.
+#' For `claude-cli` and `codex`, gptr asks the installed tool, once per R session and without
+#' sending a prompt. Claude Code loads your settings to answer, so your `SessionStart` hooks run.
+#' The row `default` is the model the tool starts with.
 #'
-#' Copy a `ref` into the `model` argument of [peter()] to choose that route. Ollama routes require
-#' current installed model evidence before inference; discovery does not pull models. See
-#' `vignette("language-models", package = "gptr")` for setup and [gptr_providers()] for
-#' credentials and reachability.
-#'
-#' @param query `NULL` or a regular expression or alias (for example `"sonnet"`), matched
-#'   against the reference, the name and the aliases; the model an alias resolves to is listed
-#'   first.
-#' @param provider `NULL` or a provider id (for example `"anthropic"`).
-#' @param refresh `TRUE` with `provider = NULL` downloads the models.dev catalog with ETag
-#'   revalidation into the user cache. With a provider it asks that provider's model-list API
-#'   (or registered `discover()` callback), using its configured credentials after the normal
-#'   egress and replay checks. API discovery is bounded to four pages, four seconds total and
-#'   one second per request. A failed listing keeps prior models and reports the failed refresh
-#'   in the footer. A provider with neither (Bedrock Converse, an offline provider) is not
-#'   contacted. For `claude-cli` and `codex` it asks the CLI, as above, within 15 seconds.
-#'   For Ollama it uses native `/api/version`, `/api/tags` and `/api/show` endpoints
-#'   with a one second limit per request. Ollama discovery requires a
-#'   loopback address under the default local-only policy; only an explicit human setting at
-#'   user or session scope can relax it (see [gptr_config()]).
-#'   The only network use of this function; it never starts or installs a server and never
-#'   downloads a model.
+#' @param query `NULL`, a name such as `"sonnet"`, or a regular expression to find in the reference,
+#'   name and aliases.
+#' @param provider `NULL` or a provider id, such as `"anthropic"`.
+#' @param refresh `TRUE` downloads the current catalog from models.dev, or with `provider` asks that
+#'   provider for its models, with your key and after your consent. If that fails, the known models
+#'   stay. An Ollama server must be on this computer unless you allow others ([gptr_config()]).
 #' @return A `gptr_models` data frame with columns `ref`, `provider`, `name`, `context`,
-#'   `max_output`, `input_price`, `output_price` (USD per million tokens, selected for today's
-#'   date from the available catalog; `0` for verified local inference, `NA` when unknown),
-#'   `reasoning` (`NA` when unknown), `aliases`, `status`, `availability` (`unknown`,
-#'   `advertised`, `unlisted`, or the latter two with ` (stale)`) and `checked_at` (UTC time of
-#'   the last successful provider listing, `NA` when none). Unlisted models remain in the catalog.
-#'   Catalog prices can be stale and are not an account quote.
+#'   `max_output`, `input_price` and `output_price` (USD per million tokens; `0` for a local model,
+#'   `NA` when unknown), `reasoning`, `aliases`, `status`, `availability` (`unknown`, `advertised`
+#'   or `unlisted`, the last two with ` (stale)` when the list is old) and `checked_at` (UTC). Pass
+#'   a `ref` as the `model` of [peter()]. Prices are the catalog's and can be out of date.
+#' @seealso [gptr_setup()], [gptr_providers()].
 #' @examples
 #' gptr_models("sonnet")
 #' gptr_models(provider = "anthropic")
@@ -1849,9 +1808,9 @@ gptr_models = function(query = NULL, provider = NULL, refresh = FALSE) {
   rows = rows[order(!(rows$ref %in% first), rows$provider, rows$ref, method = "radix"), ,
               drop = FALSE]
   entries = ctg$models[rows$ref]
+  when = with_calendar_preserved(Sys.Date())
   today = lapply(entries, function(e) {
-    tryCatch(price_select(e[["prices"]], 0, with_calendar_preserved(Sys.Date())),
-             error = function(err) NULL)
+    tryCatch(price_select(e[["prices"]], 0, when), error = function(err) NULL)
   })
   rate = function(k) {
     vapply(today, function(r) if (is.null(r)) NA_real_ else as.numeric(r[[k]][[1]]), 0,

@@ -474,8 +474,8 @@ mcp_login_target = function(name, slot = NULL, resolve_only = FALSE) {
                                      collapse = "\n")))
   }
   if (!identical(mcp_transport(s), "http")) {
-    gptr_abort(paste0("MCP server ", name, " runs as a local process; it takes credentials from ",
-                      "its env entries. Use slot = \"ENV_VAR\" for a declared secret slot."),
+    gptr_abort(paste0("MCP server ", name, " is a local process. Use slot = \"ENV_VAR\" for one ",
+                      "of its declared secrets."),
                "invalid_argument", arg = "provider", expected = "an HTTP server or stdio slot")
   }
   ex = mcp_expand_spec(s)

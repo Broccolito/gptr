@@ -15,30 +15,17 @@ A \code{gptr_plugins} data frame with columns \code{name}, \code{version}, \code
 \code{disabled}, \code{failed}), \code{provides}, \code{tokens} and \code{path}.
 }
 \description{
-Lists the plugins gptr can see: plugins enabled through \code{peter(plugins = )} or the \code{plugins}
-setting (a settings plugin not enabled yet shows as \code{lazy}), attached packages that ship
-\verb{inst/gptr/}, the project's \verb{.gptr/plugins/} directories and installed Claude Code plugins.
-With \code{installed = TRUE} it also scans every installed package for \verb{inst/gptr/}. Nothing is
-loaded or run. A plugin enabled both for the process and for a live session is listed once.
+Lists the plugins gptr can see, without loading them: those you enabled, attached packages that
+ship \verb{inst/gptr/}, the project's \verb{.gptr/plugins/} directories and installed Claude Code plugins.
 }
 \details{
-Enable a plugin with \code{peter(plugins = "name")} or the \code{plugins} configuration setting.
-Packages put resources in \verb{inst/gptr/}; directory plugins use a root \code{plugin.json}.
-R factories activate lazily only when the manifest declares \code{extension.provides} and does
-not request eager activation. Claude bundles contribute declarative resources; their hooks
-and executable plugin behavior are not imported.
-A marketplace root must be replaced by the path to an individual plugin. A plugin with no
-supported declarative resources or R extension code fails activation; details, including
-skipped components, are available from \code{gptr_registry(diagnostics = TRUE)}. An R factory may
-intentionally register no resources. Listing an unactivated plugin does not verify its
-compatibility, credentials or external programs.
-Invalid entries in the \code{plugins} setting are skipped with a listing footer and a registry
-diagnostic, even before activation.
+Enable a plugin with \code{peter(plugins = "name")} or the \code{plugins} setting. A Claude Code plugin
+contributes its skills, commands, agents and MCP servers; its hooks are not imported.
 }
 \examples{
 gptr_plugins(installed = TRUE)
 }
 \seealso{
 \link{gptr_check}, \link{gptr_reload}, \link{gptr_registry};
-\code{vignette("skills-and-plugins", package = "gptr")} for resource files and plugin manifests.
+\code{vignette("extending-gptr", package = "gptr")} for resource files and plugin manifests.
 }

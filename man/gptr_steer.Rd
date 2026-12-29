@@ -17,15 +17,9 @@ gptr_steer(s, text, as = c("steer", "follow_up"))
 \code{s}, invisibly, at once.
 }
 \description{
-The one enqueue function behind the pipe into a running session, the pause menu and
-\code{ctx$send()}. A steer reaches the model after the current tool results, as "The user sent this
-message while you were working: ..."; a follow-up when the agent would otherwise stop. On an
-idle session the item is taken when the next run starts. The queue lives in the R process;
-items still queued when it ends are not saved. In a script replayed from its document, a steer
-the replayed block already recorded is not sent again.
-From model code during a run, \code{gptr_steer()} needs an allowing permission decision (a person's,
-in every mode but \code{yolo}; see \link{gptr_security}); otherwise it signals
-\code{gptr_error_permission}.
+Sends a message to a session while it works. A steer reaches the model after the current tool
+results, a follow-up when the agent would otherwise stop. An idle session takes the message when
+its next run starts. Messages still queued when R exits are lost.
 }
 \examples{
 session = peter("Summarize mtcars", model = gptr_fake_provider(list("ok")),

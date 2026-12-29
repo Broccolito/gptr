@@ -49,7 +49,6 @@ run_new = function(s, opts, outer) {
   run$counted_turn = FALSE
   run$attempt = 0L
   run$empty_length_retries = 0L
-  run$overflow_used = FALSE
   run$transfers = character()
   run$timers = character()
   run$fifo = character()
@@ -590,7 +589,7 @@ route_answer = function(res, run) {
                              conditionMessage(rec))))
   }
   if (identical(rec$type, "classifier")) {
-    return(list(why = paste0("chose the decision-only model ", rec$ref, ", which cannot hold a ",
+    return(list(why = paste0("chose the System 1 model ", rec$ref, ", which cannot hold a ",
                              "conversation")))
   }
   th = if (is.list(res)) res[["thinking"]] else NULL
@@ -605,7 +604,8 @@ route_answer = function(res, run) {
 route_default = function(router, run) {
   ref = model_default("chat")
   if (is.null(ref)) {
-    gptr_abort(paste0("router ", router, " gave no model and no default model is configured"),
+    gptr_abort(paste0("router ", router, " gave no model and no model is set up. Run ",
+                      "gptr_setup()."),
                "unknown_model", ref = session_data(run$shell)$model, suggestions = character())
   }
   rec = run_model_ready(run, ref)
@@ -724,7 +724,7 @@ run_request_params = function(run, target, params) {
   fields = adapter$capabilities$request_params %||% character()
   if (!length(fields)) return(params)
   res = run_emit(run, "request_params", provider = target$provider, model = target$ref,
-                 params = params[intersect(names(params), fields)])
+                 params = params[intersect(names(params), fields)], budget = run_left(run))
   patched = if (is.list(res)) res$params else NULL
   if (!is.list(patched)) return(params)
   bad = setdiff(names(patched), fields)
@@ -899,18 +899,6 @@ reported_total = function(e) {
     return(NA_real_)
   }
   as.numeric(total)
-}
-
-#' Seconds since the last assistant message on the path (the cold rule of compact.should)
-#' @noRd
-context_idle = function(s) {
-  d = session_data(s)
-  for (e in rev(entries_path(d))) {
-    if (identical(e$type, "message") && identical(e$message$role, "assistant")) {
-      return(max(0, as.numeric(Sys.time()) - (e$message$timestamp %||% 0) / 1000))
-    }
-  }
-  0
 }
 
 # ---------------------------------------------------------------------------- starting and waiting
@@ -1209,6 +1197,7 @@ run_begin_request = function(run, messages) {
   run_append_messages(run, c(ops, messages))
   run$requested = TRUE
   run$boundary_compacted = FALSE
+  run$overflow_used = FALSE
   run_request(run)
 }
 
@@ -1347,7 +1336,7 @@ run_response = function(run, msg) {
   d = session_data(s)
   run_flush_deltas(run)
   if (!run_usage_reported(msg[["usage"]])) {
-    msg$usage = if (run_unbilled(run, msg)) {
+    msg$usage = if (run_unbilled(msg, run$last_error)) {
       usage_new(input = 0, output = 0)
     } else {
       usage_new(input = run$tokens_est %||% 0, output = est_tokens(msg_text(msg), "prose"),
@@ -1359,7 +1348,6 @@ run_response = function(run, msg) {
                   seconds = max(0, as.numeric(difftime(Sys.time(), run$request_started,
                                                        units = "secs"))),
                   multiplier = d$estimator$m %||% 1)
-  row = usage_conform(row)
   row$request_id = run$request_id
   row = usage_add_durable(s, row)
   ledger_mark_cached(s, run$request_id, usage_as(msg[["usage"]])[["cache_read"]])
@@ -1397,15 +1385,16 @@ run_usage_reported = function(usage) {
 #' Did no provider bill a failed reply? It has no content, and its request was rejected (an HTTP
 #' status of 400 or more) or never received (a network error or connect timeout) (D-251)
 #' @noRd
-run_unbilled = function(run, msg) {
+run_unbilled = function(msg, err) {
   if (!identical(msg[["stop_reason"]], "error") || length(msg[["content"]])) return(FALSE)
-  st = err_status(run$last_error)
+  st = err_status(err)
   if (!is.na(st)) return(st >= 400L)
-  err_class(run$last_error) %in% c("network", "timeout_connect")
+  err_class(err) %in% c("network", "timeout_connect")
 }
 
-#' Recovery of a failed request: one compact-and-retry on overflow, at most two agent-level
-#' retries of transient errors, else the error ends the run (report 02 sections 2.8-2.9, C-33)
+#' Recovery of a failed request: one compact-and-retry on overflow for each request of the run
+#' (D-463), at most two agent-level retries of transient errors, else the error ends the run
+#' (report 02 sections 2.8-2.9, C-33)
 #' @noRd
 run_response_error = function(run, msg) {
   err = run$last_error %||% list()
@@ -1490,27 +1479,30 @@ run_condition = function(run, msg, cls, message = NULL, ...) {
 
 # ---------------------------------------------------------------------------- compaction, budgets
 
-#' Threshold compaction at a request boundary (compact.should), or the pending compaction after a
-#' silent overflow; a router session is asked for the compaction model first (IC-69)
+#' Compaction at a request boundary: the agent's own (`peter$compact()`), the pending one after a
+#' silent overflow, or the threshold's (compact.should); a router session is asked for the
+#' compaction model first (IC-69)
 #' @noRd
 run_compact_check = function(run) {
   s = run$shell
-  reason = run$pending_compact
+  live = session_live(s)
+  asked = live$compact_asked
+  live$compact_asked = NULL
+  reason = if (is.null(asked)) run$pending_compact else "manual"
   run$pending_compact = NULL
   if (is.null(reason) && ext_service_has("compact.should")) {
     should_fun = ext_service_get("compact.should")
-    should = tryCatch(isTRUE(should_fun(s, context_tokens(s), context_idle(s))),
-                      error = function(e) FALSE)
+    should = tryCatch(isTRUE(should_fun(s, context_tokens(s))), error = function(e) FALSE)
     if (should) reason = "threshold"
   }
   if (is.null(reason) || !ext_service_has("compact.run")) return(invisible(FALSE))
   if (startsWith(session_data(s)$model, "router:")) run_route(run, "compaction")
-  invisible(run_compact(run, reason))
+  invisible(run_compact(run, reason, asked$focus))
 }
 
 #' Compact the run's session (`compact.run`): TRUE when it did; a failure is a diagnostic
 #' @noRd
-run_compact = function(run, reason) {
+run_compact = function(run, reason, focus = NULL) {
   prior = run$compact_defer
   run$compact_defer = TRUE
   on.exit({
@@ -1518,7 +1510,7 @@ run_compact = function(run, reason) {
   }, add = TRUE)
   result = tryCatch(list(ok = TRUE, value = {
     if (is.null(run$compact_pending)) {
-      ext_service_get("compact.run")(run$shell, reason)
+      ext_service_get("compact.run")(run$shell, reason, focus)
     } else {
       run$compact_pending$poll()
     }
@@ -1702,7 +1694,11 @@ run_settle = function(run, reason) {
   ids = as.character(c(run$task, run$timers, run$transfers, run$fifo))
   ids = ids[!is.na(ids) & nzchar(ids)]
   if (length(ids)) tryCatch(reactor_cancel(ids), error = function(e) NULL)
-  if (!is.null(live) && identical(live$run, run)) live$run = NULL
+  if (!is.null(live)) {
+    if (identical(live$run, run)) live$run = NULL
+    # on a CLI route a run is one request, so its peter$compact() waits for the next prompt
+    if (!identical(run$model[["type"]], "cli")) live$compact_asked = NULL
+  }
   reactor_run_remove(run)
   u = d$usage
   run_emit(run, "agent_end", status = status, reason = d$reason,
@@ -1818,7 +1814,7 @@ run_abort = function(run, reason = "user") {
     tryCatch({
       rows = d$usage[d$usage$request_id == run$request_id, , drop = FALSE]
       entry = if (nrow(rows)) {
-        usage_message_entry(msg, rows[1L, , drop = FALSE])
+        usage_message_entry(msg, usage_row_canonical(rows[1L, , drop = FALSE]))
       } else {
         entry_message(msg)
       }
@@ -1851,7 +1847,6 @@ run_abort_usage = function(run, msg) {
                                                        units = "secs"))),
                   multiplier = d$estimator$m %||% 1)
   row$cost = cost
-  row = usage_conform(row)
   row = usage_add_durable(s, row)
   run_emit(run, "usage", row = row)
   msg

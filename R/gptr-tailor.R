@@ -6,30 +6,22 @@
 #' Build a harness: peter with your own fixed arguments and coaching
 #'
 #' A harness is a function you call exactly like [peter()]. `gptr_tailor()` makes one from `peter`
-#' or from another harness, without calling any model: it fixes `peter()` arguments such as
-#' `mode`, `model`, `tools` or `extensions`, it can carry your own hard rules, and it can carry
-#' *coaching*, plain data that gptr itself turns into a note added to peter's instructions, skills
-#' peter can open, a review that asks peter to check its work once or twice before it stops, and
-#' hard rules. Each call of the harness is the
-#' same call as `peter()` with those arguments added, so objects, `envir`, `{name}`
-#' interpolation, [gptr_last()], pipes, [lapply()] and [do.call()] behave as with `peter()`.
+#' or from another harness. It fixes `peter()` arguments such as `mode`, `model` or `tools`, and it
+#' can carry your own hard rules and coaching: a note added to peter's instructions, skills, a
+#' review of the work before peter stops, and more rules. It calls no model.
 #'
 #' Arguments you give in a call win over the fixed ones, except that `tools`, `extensions`,
 #' `plugins` and `skills` add to the fixed values and `.opts` entries replace them by name. The
-#' same rule applies when you tailor a harness again; `NULL` drops a fixed single value.
-#' From model code during a run, `gptr_tailor()` needs an allowing permission decision (a person's,
-#' in every mode but `yolo`; see [gptr_security]); otherwise it signals
-#' `gptr_error_permission`.
+#' same holds when you tailor a harness again; `NULL` drops a fixed single value.
 #'
 #' To share a harness, save it with [saveRDS()]. Treat a harness from someone else like an R
 #' script from them: functions among its fixed arguments, and the extension files it names, run
-#' when you call it. Load it with `gptr_tailor(readRDS(file))`, which rebuilds it, checks its
-#' coaching and shows the code, extensions and plugins it fixes and any system prompt it replaces.
+#' when you call it. Load it with `gptr_tailor(readRDS(file))`, which checks its coaching and shows
+#' the code, extensions and plugins it fixes and any system prompt it replaces.
 #'
 #' @param x `peter` or a harness to start from.
-#' @param ... Named `peter()` arguments to fix, resolved now as `peter()` resolves them (so
-#'   `mode = auto` is `"auto"`); `prompt` is each call's task and cannot be fixed. `plugins` cannot
-#'   hold `"+name"` or `"-name"` filters, which would change the whole R session.
+#' @param ... Named `peter()` arguments to fix, all but `prompt`. `plugins` cannot hold `"+name"` or
+#'   `"-name"` filters, which would change the whole R session.
 #' @param rules `NULL` to keep your rules of `x`, else your own hard rules, which no coaching
 #'   changes: `list(never, require)`. `never` holds up to 8 `list(rule, why)`: a call that matches
 #'   `rule` is refused in every mode, also in sub-agents, with "denied by your rule". `require`
@@ -37,8 +29,7 @@
 #'   finish without a matching call in that run, `text` is sent to it, at most twice, and the run
 #'   ends with a notice naming `id`. A rule or an `any` pattern is a permission rule (see
 #'   [gptr_permissions()]) of the kind `r(fn:name)`, `r(category:name)`, `r(sh:glob)`,
-#'   `r(sql:keyword)` or a path glob such as `write(data/raw/**)`; it matches when any call in the
-#'   code does, and `fn:` names every function the code calls. A `require` pattern names only
+#'   `r(sql:keyword)` or a path glob such as `write(data/raw/**)`. A `require` pattern names only
 #'   functions or categories rated below level 3. `contains` is text the call's code must hold;
 #'   `made` is `"plot"` or `"file:<glob>"` (a file inside the project changed during the run).
 #'   `list()` drops your rules.
@@ -47,10 +38,8 @@
 #'   `list(name, description, text)` with names such as `"survey-weights"`, descriptions of at most
 #'   1,024 characters and 64 KiB in all; `review` `list(text, rounds)` with at most 2,000
 #'   characters and 0 to 2 rounds (default 1); `rules` as `rules` above, refused with "denied by
-#'   the coaching rule". The texts may not hold control characters, zero-width or other format
-#'   characters (so text in a script or an emoji sequence that needs a zero-width joiner cannot
-#'   appear), tags of gptr's own prompt blocks, or gptr's wording for a message from you or an
-#'   extension.
+#'   the coaching rule". The texts may not hold control or zero-width characters or tags of gptr's
+#'   own prompt.
 #' @param dir A folder to write the harness to for people to read or keep in git (`HARNESS.md`,
 #'   `NOTE.md`, `REVIEW.md`, `RULES.md` and `skills/<name>/SKILL.md`). gptr never reads it back.
 #' @return A harness, a function of class `gptr_harness` with a new id and an empty record
@@ -136,8 +125,7 @@ harness_spec = function(h) {
   }
   spec = if (is.function(h) && inherits(h, "gptr_harness")) attr(h, "gptr_harness", exact = TRUE)
   if (!is.list(spec)) {
-    gptr_abort(c("A harness starts from peter or another harness, never from another function.",
-                 "To change peter's arguments or coaching, use gptr_tailor(peter, ...)."),
+    gptr_abort("A harness starts from peter or another harness: gptr_tailor(peter, ...).",
                "invalid_argument", arg = "x", expected = "peter or a gptr_harness")
   }
   spec
@@ -173,8 +161,7 @@ harness_spec_check = function(spec, fresh = TRUE) {
 harness_plugins_check = function(plugins) {
   p = as.character(unlist(Filter(is.character, gateway_list(plugins))))
   if (any(grepl("^[+-]", p))) {
-    gptr_abort(c("A harness cannot fix plugin filters such as \"-name\" in `plugins`: they change",
-                 "every later call of this R session. Pass them in a call instead."),
+    gptr_abort("A harness cannot fix plugin filters such as \"-name\". Pass them in a call.",
                "invalid_argument", arg = "plugins", expected = "plugin names without + or -")
   }
   invisible(plugins)
@@ -359,9 +346,7 @@ harness_call = function(fn, call, envir) {
 #' Refuses changing a harness in place
 #' @noRd
 harness_readonly = function(field) {
-  gptr_abort(c("A harness is read-only.",
-               paste0("Make a new one instead: gptr_tailor(h, ...) with the arguments or the ",
-                      "coaching = list(...) you want.")),
+  gptr_abort("A harness is read-only. Make a new one: gptr_tailor(h, ...).",
              "readonly", object = "gptr_harness", field = as.character(field)[1L])
 }
 

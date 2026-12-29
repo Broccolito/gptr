@@ -190,15 +190,14 @@ figure svg { display: block; width: 100%; max-width: 360px; height: auto; }
           <dt>install.packages("gptr")
 library(gptr)</dt><dd>From CRAN; R 4.2+.</dd>
           <dt>pak::pak("Broccolito/gptr")</dt><dd>Development version from GitHub; install pak first if needed.</dd>
-          <dt>gptr_login("openai")</dt><dd>Interactive R: enter your OpenAI key, hidden. Kept for future sessions; <code>scope = "session"</code> or <code>"keyring"</code> keeps it elsewhere.</dd>
+          <dt>gptr_setup("openai")</dt><dd>Asks for consent, your key (hidden) and the default model. <code>scope = "session"</code> or <code>"keyring"</code> keeps the key elsewhere.</dd>
+          <dt>gptr_setup("openai", ack = TRUE,
+  key = "~/keys/openai.txt")</dt><dd>In a script; the file holds the key.</dd>
           <dt>gptr_providers(); gptr_models("gpt")</dt><dd>List the routes; search the offline model catalog.</dd>
           <dt>gptr_config(model = "gpt",
   .scope = "user")</dt><dd>Save a default model (session, project or user).</dd>
           <dt>gptr_init(".")</dt><dd>Create <code>.gptr/</code>; keep sessions and records.</dd>
           <dt>gptr_trust(".", trust = TRUE)</dt><dd>Trust the project's settings, skills and plugins.</dd>
-          <dt>e = gptr_config()$egress
-e$openai = "ack"
-gptr_config(egress = e, .scope = "user")</dt><dd>Consent to OpenAI context in scripts.</dd>
         </dl>
       </section>
     </div>
@@ -318,10 +317,7 @@ session |&gt; peter()</dt><dd>Interactive R: bind a transcript, then chat. <code
         </figure>
         <h3>System 1: typed decisions</h3>
         <dl>
-          <dt>gptr_login("typesafe")  # interactive R
-e = gptr_config()$egress
-e$typesafe = "ack"
-gptr_config(egress = e, .scope = "user")</dt><dd>Jev uses its own TypeSafe key and consent.</dd>
+          <dt>gptr_setup("jev")</dt><dd>Jev uses its own TypeSafe key and consent.</dd>
           <dt>abstracts = c("Randomized trial.",
   "Observational study.")
 rct = peter("Is this an RCT?", abstracts,

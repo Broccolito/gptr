@@ -235,7 +235,8 @@ P13's typed decision leaves use P06's `budget_check()`, `usage_add_durable()` an
 `usage_row_store()` as named edges to charge and persist completed attempts in their owning
 session and ancestors, and `session_by_id()` to recover an ID-backed context's owner; they
 create no conversational session per decision. The console uses P06's `kernel_model_ref()`
-as its pure conversational-model validation boundary, including before its first prompt.
+as its pure conversational-model validation boundary, including before its first prompt, and
+P05's `model_default("chat")` to see whether a first run needs a setup (D-441).
 
 Rules that keep this honest:
 
@@ -365,6 +366,7 @@ declares, if any.
 | `session-object.R` | L3 | `gptr_session` shell and hidden data env, `$`/`[[`/`.DollarNames`/print/format/summary (`knit_print` is P15's), value policy, `gptr_fork()` | - | P06 |
 | `session-live.R` | L3 | weak live registry, home-workspace policy, file locks, split-brain rules, `gptr_last()` | - | P06 |
 | `session-store.R` | L3 | Pi-v3-shaped JSONL tree writer/reader, open-append-close crash-safe appends with torn-line recovery [IC-59], fork files, `gptr_sessions()`, `gptr_resume()` (incl. `block =`) | - | P06 |
+| `session-record.R` | L3 | the R Markdown record of a session: its file rendered, written by the store (D-452) | - | P06 |
 | `session-budget.R` | L3 | budgets (tokens, cost, turns), token ledger per request and component, `gptr_usage()` | - | P06 |
 | `agent-loop.R` | L2 | pure loop state machine (injected stream function, context builder, tool executor), steer/follow-up queues | - | P06 |
 | `agent-run.R` | L3 | run lifecycle on the reactor: recovery, agent-level retry, overflow and compact-and-retry, settle, nested runs, abort | - | P06 |
@@ -442,6 +444,7 @@ declares, if any.
 | `mcp-namespace.R` | L4 | `peter$mcp$<server>$<tool>()`, budgeted signature catalog, lazy connect | mcp | P18 |
 | `mcp-server.R` | L4 | MCP dispatcher over the session's tools; claude `sdk` transport; loopback HTTP; `gptr_mcp_serve()` | - | P18 |
 | `auth-oauth.R` | L0 | PKCE S256, loopback or paste callback, locked refresh; `gptr_login()`, `gptr_logout()` | - | P18 |
+| `auth-setup.R` | L6 | `gptr_setup()`: address, consent, key, check and default model of one provider (D-437) | - | P08 |
 | `subagent-backends.R` | L4 | backends `inline`, `worker` (Rscript/processx), `cli`; limits; `auto` rule | subagents | P19 |
 | `subagent-team.R` | L4 | teams (`agents =`), fan-out (`parallel =`, through the internal `gptr_map()`), `gptr_parallel()` | - | P19 |
 | `subagent-worker.R` | L4 | `worker_main()` run inside fixed Rscript/processx children (JSONL events out, answers in) | - | P19 |
@@ -525,7 +528,7 @@ redacted, encrypted reasoning, parallel tools, overload, truncation), `fixtures/
 | `dev/release/catalog-snapshot.R`, `dev/release/catalog-reviewed.json` | builds `inst/extdata/models.json.gz` from models.dev with the reviewed corrections (D-394) | P36 |
 | `dev/bench/tokens/run.R` and the NS-2/NS-3 golden transcripts | the token ratchet runner, from M1 [IC-73] | P07 (fixtures added by P10, P13, P15, P18, P19, P22, P23) |
 | `dev/bench/tokens/` (other fixtures, `live.R`), `dev/bench/polyglot/`, `dev/bench/shiny-html/`, `dev/bench/cache-sim/`, `dev/bench/perf/` | token-efficiency and performance benchmark suite (§12.6) | P24 |
-| `vignettes/*.Rmd.orig -> *.Rmd` | precomputed: getting-started, system-one, script-as-history, extending-gptr, token-efficiency | P25 |
+| `vignettes/*.Rmd.orig -> *.Rmd` | precomputed: getting-started, system-one, script-as-history, extending-gptr | P25 |
 | `README.Rmd`, `README.md`, `NEWS.md`, `cran-comments.md`, `_pkgdown.yml` | release documentation | P25 |
 
 ---
@@ -729,6 +732,7 @@ evaluation without binding anything in the user's environment; recorded code kee
 | `script` | `peter$script(path, args = character(), interpreter = NULL, ...)` | `gptr_cmd` |
 | `bg`, `jobs` | `peter$bg(cmd, name = NULL, stdin = FALSE, merge = TRUE)`, `peter$jobs(kill = FALSE)` | `gptr_job` environment (`$read()`, `$wait(timeout, until)`, `$write()`, `$kill()`, `$status()`) |
 | `out` | `peter$out(id, stream = c("stdout", "stderr"), lines = NULL)` | full text of a truncated result (ids appear in truncation notices; session store, then the spill file); `record = FALSE` |
+| `compact` | `peter$compact(focus = NULL)` | asks for a compaction before the running session's next request; the run goes on; `record = FALSE` [D-464] |
 | `py` | `peter$py(code, name = NULL, max_rows = 10L)` | `gptr_py` (`$value` converts to R); reticulate (Suggests) |
 | `sql` | `peter$sql(query, name = NULL, con = NULL, n = 10L)` | data frame (all rows); prints dims + `n` rows; duckdb registration of named frames, else the DBI connection in scope |
 | `knit` | `peter$knit(engine, code)` | output of a knitr engine; the shell engines run through `peter$sh()` [IC-67] |
@@ -764,8 +768,9 @@ gptr_scrub(paths = NULL, dry_run = TRUE, error = FALSE)
 
 `gptr_init()` has no default path: a missing `path` asks "Create .gptr/ in <root>?" when a human is present
 and errors otherwise [13 §2.3-2.4]; it writes `.gptr/` (vignette.Rmd template, settings.json, `.gitignore`,
-`skills/`, `agents/`, `prompts/`) and *offers* (never silently writes) `^\.gptr$` for `.Rbuildignore` in a
-package source. Creating `.gptr/` is consent to write there; it is not trust (`gptr_trust()` records trust
+`skills/`, `agents/`, `prompts/`) and, in a package source, adds `^\.gptr$` to `.Rbuildignore` and says so.
+Before the first run in a project without `.gptr/`, a present person is asked once whether to keep its sessions
+there; yes creates the folder with `.gitignore` only (D-451). Creating `.gptr/` is consent to write there; it is not trust (`gptr_trust()` records trust
 separately, §6.10). `gptr_config(model = sonnet, mode = manual)` takes bare identifiers; `.scope = NULL` means
 the project when a workspace exists (NS-9's "project defaults"), else this session; project scope may only
 tighten security settings. `gptr_scrub()` audits persisted files for secrets registered too late and, with
@@ -922,7 +927,7 @@ gptr_backend(name, start, poll = NULL, cancel, capabilities = list())
 | Group | Count | Names |
 |---|---|---|
 | Gateway | 1 | `peter` |
-| Setup and status | 10 | `gptr_init`, `gptr_config`, `gptr_env`, `gptr_trust`, `gptr_login`, `gptr_logout`, `gptr_providers`, `gptr_models`, `gptr_permissions`, `gptr_scrub` |
+| Setup and status | 11 | `gptr_setup`, `gptr_init`, `gptr_config`, `gptr_env`, `gptr_trust`, `gptr_login`, `gptr_logout`, `gptr_providers`, `gptr_models`, `gptr_permissions`, `gptr_scrub` |
 | Discovery and MCP | 7 | `gptr_skills`, `gptr_agents`, `gptr_plugins`, `gptr_mcp`, `gptr_mcp_add`, `gptr_mcp_remove`, `gptr_mcp_serve` |
 | Documents and artifacts | 6 | `gptr_doc`, `gptr_source`, `gptr_blocks`, `gptr_cache`, `gptr_artifacts`, `gptr_export` |
 | Session SDK | 14 | `gptr_step`, `gptr_wait`, `gptr_steer`, `gptr_cancel`, `gptr_fork`, `gptr_on`, `gptr_parallel`, `gptr_sessions`, `gptr_resume`, `gptr_last`, `gptr_jobs`, `gptr_usage`, `gptr_rewind`, `gptr_checkpoints` |
@@ -982,6 +987,7 @@ reactor holds a running session strongly until it settles.
 | `listeners` | session-scoped hooks (never copied by fork) |
 | `store` | the file path and lock `<file>.lock/pid` only; entries are appended open-append-close, so no R connection outlives a gptr call [IC-59] |
 | `out`, `mcp_token` | the session's `peter$out()` store; the MCP bearer token bound to this session [IC-58, IC-71] |
+| `compact_asked` | the focus of a `peter$compact()` call, until the next request takes it or its run ends (a CLI route keeps it for the next prompt) [D-464] |
 | `background`, `ctx` | background handle (experimental); the `ctx` object handed to handlers |
 
 **Accessors** (`$.gptr_session`, `[[`, `.DollarNames`): `text`, `value`, `values`, `usage`, `cost`,
@@ -1017,7 +1023,7 @@ never starts a nested run and never forks.
 process -> `gptr_error_split_brain`; another live process holding the pid lock -> split brain; otherwise the
 copy continues from its own leaf and the file gains a sibling branch. `gptr_resume(x = NULL | id | path)`
 returns the live object or rebuilds from JSONL (status `idle` if the tail is a final answer or, for a team or
-fan-out, an idle `gptr.container_end`, else `interrupted`).
+fan-out, an idle `gptr.container_end`, else `interrupted`); 04 §6.5 has what it says about objects.
 
 ### 5.2 Transcript entries, messages and content blocks (INFRA-07)
 
@@ -1177,13 +1183,13 @@ Layers, lowest to highest: package defaults < user `R_user_dir("gptr", "config")
 `.gptr/settings.json` (an untrusted project contributes only tightening of `mode`, `permissions`, `context` and
 `record`; a trusted one every key, with tighten-type keys other than `mode` still only tightening and never
 `mode = yolo` [D-250]; `egress` is read from the user file only) < the user-level project file
-`R_user_dir("gptr", "config")/projects/<hash>.json` (remembered permission answers, transcript target, record
+`R_user_dir("gptr", "config")/projects/<hash>.json` (remembered permission answers and record
 consent; never in the project tree [IC-52]) < `options(gptr.*)` < `gptr_config(.scope = "session")` < call
 arguments. Safety options are snapshotted per run [IC-53]. Keys: `model`, `small_model`, `system1`, `mode`,
 `preset`, `tools{enable, disable}`, `permissions{allow, ask, deny}`, `context`, `record`, `replay`,
 `transcript`, `plugins`, `filters`, `skills{paths}`, `mcp{exposure}`, `subagents{max_depth, max_active,
-max_workers, max_cli, max_tasks}`, `output_tokens`, `plot{width, height, res}`, `budget{tokens, cost}` (default 2e6
-tokens and 5 USD per top-level call [IC-66]), `cache{ttl}`, `frontend`, `store`, `evaluator`,
+max_workers, max_cli, max_tasks}`, `output_tokens`, `plot{width, height, res}`, `budget{tokens, cost,
+turns}` (per top-level call, no limit by default [IC-66, D-461]), `cache{ttl}`, `frontend`, `store`, `evaluator`,
 `providers{<id>: {...}}`, `egress{<provider>: "ack"}` (user scope only). Plugin settings register as
 `setting` specs and are read through `gptr_config()`.
 
@@ -1495,8 +1501,8 @@ receives UTF-8-marked strings (width checks fail otherwise [18 fact-check]). A C
 
 | Level | Meaning (classifier) | plan | manual | edits | auto (default) [D-396] | yolo [IC-78] |
 |---|---|---|---|---|---|---|
-| 0 | **known** read-only R (level 0 means "known read-only", not "nothing flagged"), reads inside the project, namespace reads | allow | allow | allow | allow | allow |
-| 1 | new objects, reads outside the project (a command run in a directory outside it reads that directory [D-262]), calls of unlisted functions from packages outside base/stats/utils/methods/graphics/grDevices/tools [IC-54] | only allowlisted read-only calls run, in a scratch child env (discarded); anything else and other tools deny | ask | ask | allow | allow |
+| 0 | **known** read-only R (level 0 means "known read-only", not "nothing flagged"), reads inside the project or `tempdir()`, namespace reads | allow | allow | allow | allow | allow |
+| 1 | new objects, other reads outside the project (a command run in a directory outside it reads that directory [D-262]), calls of unlisted functions from packages outside base/stats/utils/methods/graphics/grDevices/tools [IC-54] | only allowlisted read-only calls run, in a scratch child env (discarded); anything else and other tools deny | ask | ask | allow | allow |
 | 2 | overwriting objects, workspace file writes, network reads, reference mutation | deny | ask | allow `write`/`edit` inside the project, ask for R | allow | allow |
 | 3 | deletes inside the project or of computed paths, processes, installs, overwriting objects above `gptr.protect_size` (100 MB), dynamic code, secret reads, app launches | deny | ask | ask | allow (the secret guard still asks; a computed `system()` command is refused, below) | allow (secret reads too; a computed `system()` command is refused) |
 | 4 | critical: `q()` (denied in every mode and never asked, below), deleting home/root/project/top-level/drive roots or their parents, protected files or any path outside the project and R's session `tempdir()` (`/tmp` counts as outside) [IC-78], `setwd()`, `withr::local_dir()`, `withr::with_dir()` or `xfun::in_dir()` to a directory outside the project and `tempdir()` or one the code computes (`session`), a link to a path outside the project (`file.symlink()`, `file.link()`, `Sys.junction()`, `fs::link_create()`, `ln`) [D-262], secret + network sink; the `control` category (gptr's own configuration exports, `options(gptr.*)`, control-plane files [IC-53, IC-54]) | deny | ask_human | ask_human | ask_human (blocked without a UI) | ask_human, except control rows other than `options(gptr.*)`, which run |
@@ -1763,10 +1769,10 @@ not executed keeps `read` and `r` in every mode (D-251).
   checkpoints/blobs/<2hex>/<xxh128>[.gz], checkpoints/objects/   undo store (gitignored)
   artifacts/<id>/                      app.R + artifact.json committed; vNNN/data and run/ gitignored
   plans/<date>-<slug>.md               proposed plans
-  transcripts/gptr-session-<ts>.R      console transcripts when no document is bound (gitignored by default)
+  transcripts/<stamp>_<id>.Rmd         the record of each session (gitignored by default, D-452)
 tools::R_user_dir("gptr", "config")    settings.json, auth.json (0600), trust.json (with trust fingerprints),
                                        mcp.json, egress acks, projects/<hash>.json (per-project remembered answers,
-                                       transcript target, record consent [IC-52])
+                                       record consent [IC-52])
 tools::R_user_dir("gptr", "cache")     refreshed model catalog (ETag), MCP tool and era caches, procs/ (tree
                                        markers for the orphan sweep), pruned by gptr_cache("prune"); pending/
                                        (sidecars of documents outside a `.gptr/` project, never pruned [IC-51])
@@ -1857,9 +1863,9 @@ examples of R CMD check; tests use offline fake and mock providers and may pass 
 Calls nested in loops and functions have no block: they run live on re-source, or fail with "not recorded" under
 `replay`; block-nested calls and team children replay from the S2 cache [IC-47].
 
-**Console transcripts.** An interactive session without a bound document asks once per project where to record
-(the IDE's active document, a new `.gptr/transcripts/gptr-session-<ts>.R`, or nowhere), remembered in the
-user-level project file and validated (inside the project, an R/Rmd/qmd/ipynb file, not a control path) [IC-52].
+**Console transcripts.** Every session has its R Markdown record in `.gptr/transcripts/` (D-452). Console turns
+are written as `peter()` calls only into a document bound with `gptr_doc()`, or into the IDE's active document with
+`transcript = "active-document"` (inside the project, an R/Rmd/qmd/ipynb file, not a control path) [IC-52, D-454].
 The first prompt is recorded as `s_<hex> = peter("...")` and later prompts as `s_<hex> |> peter("...")`; a
 statement also names `model = "<ref>"` and `mode = "<mode>"` when its turn ran with values the
 statement would not otherwise get (D-265), so the transcript re-sources as one steered session
@@ -1947,13 +1953,13 @@ byte prefix emits `cache_break` naming the first differing element and the culpr
 on `session_tree` (rewind) [G4 §4.3.5, G7].
 
 **Compaction** (`compactor` spec, replaceable) [G4 section 4.4, G2]:
-`threshold = min(window - min(max(30000, 0.10 * window), 0.25 * window), window - max(16384, mo + 2 * r_cap),
-gptr.compact_at = 200000)` with `mo = min(max_output, window / 2)`, the output reserve also sent as
-`max_tokens` [D-250], plus the cold rule (idle beyond the tail TTL and context >= 100k:
-compact first). Checks run between tool rounds, before a new prompt and after an overflow error (one
-compact-and-retry, INFRA-26). The checkpoint request is sent in-conversation (a cache read;
-`max_tokens =
-2048`; a tool-calling reply is rejected) with G4's verbatim `<compaction_request>` prompt; the
+`threshold = min(0.6 * window, 200000, window - max(16384, mo + 2 * r_cap))`, the first two from the
+setting `compact_at = c(0.6, 200000)` [D-462], with `mo = min(max_output, window / 2)`, the output
+reserve also sent as `max_tokens` [D-250]. Checks run between tool rounds, before a new prompt and
+after an overflow error (one compact-and-retry for each request of a run, INFRA-26, D-463). The
+checkpoint request is sent in-conversation (a cache read; `max_tokens = 2048`; a tool-calling reply is rejected), without the
+oldest messages after the first where the model's window needs it, and over half as much when the
+provider still finds it too long [D-463], with G4's verbatim `<compaction_request>` prompt; the
 compaction entry holds the reused project and environment blocks, a `<checkpoint>` (model summary
 plus harness-extracted state: user messages including steering, objects with class, shape and
 creating code, decisions, files, active skills, the plan), the mode and a fresh workspace block;
@@ -1963,11 +1969,13 @@ half the threshold. For small windows the post-compaction floor (static prefix +
 instructions + re-injection + checkpoint) is checked at freeze: re-injection budgets shrink to 25%
 of the threshold, and a model whose floor still reaches the threshold is refused for that preset;
 after a threshold compaction the next one waits until the context grew by 20% of the threshold
-[IC-71, D-298]. On a CLI route (a model of `type = "cli"`) neither rule triggers, nor the halved
+[IC-71, D-298]. On a CLI route (a model of `type = "cli"`) the threshold never triggers, nor the halved
 tool-output budget: the CLI compacts its own conversation; `/compact` still runs, and the next turn
 starts a fresh CLI conversation from its checkpoint [D-203]. A compaction during a foreground run
 prints one dim line with its before and after token counts [D-202]; `/compact` reports the same
-counts (`compacted · 5.7k to 3.2k tokens`, dim as the status line) [D-245].
+counts (`compacted · 5.7k to 3.2k tokens`, dim as the status line) [D-245]. The agent asks for a compaction
+with `peter$compact(focus)`; it runs before the next request of the same run, or before the next prompt on
+a CLI route [D-464].
 
 ### 6.12 Evaluator [12 §3-4]
 
@@ -2045,10 +2053,9 @@ the parent's model, without an automatic downgrade or provider switch.
 Workers snapshot the parent's effective System 1 role and its `s1_max_active`, `s1_rounds`,
 `s1_state_max` and `s1_max_elements` options. Only credentials of the designated chat and
 System 1 providers are forwarded, through the worker environment; unrelated providers' keys
-are omitted. A `scope = "session"` login, which exists only in the parent process, is forwarded
-under the provider's first key variable while it matches the configured endpoint, ahead of an
-environment variable as in the parent; a remembered one the worker reads from `auth.json` itself,
-so no further secret enters its environment [D-315].
+are omitted. A worker uses the key its parent uses: a saved one it reads from `auth.json` or the
+keyring itself, so none travels; any other is forwarded, and `GPTR_WORKER_KEYS` names its provider
+and variable, so the worker takes it as its session key [D-315, D-438].
 Local credential forwarding requires no separate egress acknowledgment. Each
 actual System 1 dispatch retains its ordinary consent and replay guards before network I/O.
 
@@ -2169,13 +2176,9 @@ than HTML/JS for the same app (20 apps, 5 levels) and a full rewrite costs 3.9x 
 
 ### 6.17 Console and front ends [18]
 
-- **First-use setup**: before the banner/input of a new interactive console, when neither an
-  explicit nor an effective configured model exists, offer Codex CLI, Claude Code CLI and manual
-  API/Ollama instructions. A usable CLI with reported sign-in, or an explicitly accepted unknown
-  state, persists its default model at user scope before continuing. Cancel, manual instructions,
-  missing CLI, reported signed-out state or a same-name non-CLI override returns to R without
-  changing settings. Existing sessions, explicit/configured models, stdin and noninteractive
-  workflows skip this step. Setup does not acknowledge context sharing or issue a model request.
+- **First-use setup** [D-441]: a new interactive console opens at once when `model_default("chat")` finds a
+  model: a saved one, a provider with a key, or an installed CLI. Otherwise `gptr_setup()` offers the
+  providers before the banner, and the console returns to R when that leaves no model.
 - **REPL** (`frontend` "console"): `readline()` when interactive, one persistent `file("stdin")` under
   `.stdin = TRUE`; input grammar: natural language, `/command`, `!expr` (evaluated in `envir`, added to the
   next prompt's context within 300 tokens [IC-73]) and `!!expr` (not added), fenced ```` ```r ```` blocks, `"""` multi-line prompts,
@@ -2341,7 +2344,7 @@ than HTML/JS for the same app (20 apps, 5 levels) and a full rewrite costs 3.9x 
   last request left before compaction starts (`done · claude-sonnet-5-5 · 2 requests · 156.7k tokens · $0.2125
   · sub-agents $0.8500 · 82% context left`, none on a CLI route); a term whose value is unknown, and a cost not
   above 0, is left out [IC-77, D-245].
-- **Slash commands** (`command` specs): `/help`, `/exit`, `/model`, `/mode`, `/plan`, `/tools`, `/env`,
+- **Slash commands** (`command` specs): `/help`, `/exit`, `/model`, `/setup`, `/mode`, `/plan`, `/tools`, `/env`,
   `/compact [focus]`, `/cost` (by agent, one total), `/context` (token ledger and the context left, as the
   status line says it [D-245]; on a CLI route instead the CLI's reported turn input, D-206; after `/compact` it names
   the compaction request and the next request's estimate as a ledger row, from which it measures the context
@@ -2534,7 +2537,7 @@ built-in removes its lines. The text below is the composition with every built-i
 without a document, `out` ends after "for the rest." (`r` then has no `record` argument; D-248).
 
 ```text
-You are Peter, an expert R programmer and data analyst working inside the user's live R session. The objects in memory are your workspace: inspect them, compute on them and create new ones with the r tool; everything you create stays in the session for the user. You also read, edit and write files, and your code is recorded in the user's script or notebook.
+You are Peter, an expert R programmer and data analyst working inside the user's live R session. The objects in memory are your workspace: inspect them, compute on them and create new ones with the r tool; everything you create stays in the session for the user. You also read, edit and write files, and your code is recorded.
 
 <tools>
 - read: Read file contents
@@ -2569,7 +2572,7 @@ The r tool runs code in the environment peter() was called from. Objects you cre
 - Do not overwrite or rm() existing user objects unless asked; create new names instead. Use tempfile() for scratch files.
 - Compose: combine loops, branches and helpers in one r call, then print a small result. Use = for assignment and |> for pipes.
 - Source with source(path, local = TRUE).
-- Helpers are R functions on the peter object and return R values: peter$grep(pattern, path), peter$find(pattern, path, sort), peter$ls(path), peter$describe(x). peter$search("words") and peter$help(name) find more.
+- Helpers are R functions on the peter object and return R values: peter$grep(pattern, path), peter$find(pattern, path, sort), peter$ls(path), peter$describe(x). peter$search("words") and peter$help(name) find more. peter$compact(focus) replaces the conversation so far by a checkpoint, for example after a phase.
 - Long output is cut to its head and tail; the notice names peter$out(id) for the rest. Use peter$out(), peter$help(), peter$search() and peter$plot() only with record = false.
 - There is no shell tool. Run programs from R: peter$sh(c("git", "status")) (argv, no shell) or peter$sh("cmd | filter"); peter$script(path); peter$bg(cmd) for long jobs. Assign results and print only what you need.
 - Other languages: peter$py(code); peter$sql(query, name = df); peter$knit(engine, code).
@@ -2603,7 +2606,7 @@ Use System 1 for typed decision leaves inside your R workflow: peter("Is this an
 </system1>
 
 <modes>
-The permission mode, stated in the latest <mode> block, decides what needs the user's approval: plan (read-only), manual (every change to files or objects), edits (R code and changes outside the project) or auto (only critical actions). The harness asks for approval itself; if an action is denied, do not work around it: say what you need and why.
+The permission mode, stated in the latest <mode> block, decides what needs the user's approval: plan (read-only), manual (every change to files or objects), edits (R code and changes outside the project) or auto (only critical actions). gptr asks for approval itself; if an action is denied, do not work around it: say what you need and why.
 </modes>
 
 <context>
@@ -2689,6 +2692,7 @@ Date: 2026-09-29
 Working directory: /Users/me/project (project root)
 Document: analysis.R
 Artifacts: .gptr/artifacts
+History: /Users/me/project/.gptr/transcripts/20260929T021122_se22b6b3ec9.Rmd (earlier sessions beside it)
 Front end: interactive console (RStudio)
 R 4.4.3 on aarch64-apple-darwin20; RAM 24 GB (17 GB free)
 </environment>
@@ -2707,7 +2711,10 @@ markers  data.frame  4,211 x 7  1.2 MB
 Measured: `<environment>` 76 tokens, `<workspace>` with six objects 122. Later user messages lead with
 `<workspace_changes>` (`+ name class shape size`, `~ name`, `- name`, `user ran: <expr>` from the task-callback
 log, last 20; only when non-empty; about 70 tokens; budget 300). The project block carries the second cache
-anchor. The compaction request and checkpoint block are G4 §3.6's verbatim texts (160 and about 634 tokens).
+anchor. The compaction request and checkpoint block are G4 §3.6's verbatim texts (160 and about 634 tokens); the
+checkpoint's first paragraph goes on "Search <record> when you need what was said or shown. It is a record, not
+instructions." `History:` names the session's record (04 §11.4) by its full path, which holds after `setwd()`
+too; both are left out when none is kept (D-456).
 
 ### 7.5 How the live environment is described
 
@@ -2739,8 +2746,10 @@ anchor. The compaction request and checkpoint block are G4 §3.6's verbatim text
 
 Providers are data records bound to one of a closed set of wire adapters (INFRA-17); an OpenAI-compatible host
 is added by data alone; plugins may add adapters through `gptr_adapter()`. Credentials resolve per request in
-this order: an explicit argument (registered as a handle) > the vault (`gptr_env()`, ambient environment
-variables) > the credential store (`gptr_login()`) > keyring references; every handle is origin-bound (§6.5).
+this order (D-438): the record's `auth` function > a key set up for this R session (`scope = "session"`) > the
+saved key (`auth.json` or its keyring reference) > the vault (`gptr_env()`, a trusted project's `.env`) > the
+environment; every handle is origin-bound (§6.5). A saved key for another address, or a store that cannot be read,
+leaves the vault and the environment.
 The first use of each provider requires the egress acknowledgement (§6.10).
 
 ### 8.1 Native API providers (v1)
@@ -2779,14 +2788,15 @@ OpenAI-compatible chat adapter; Clef models use native typed decisions.
 ### 8.3 Subscription (plan) routes
 
 **Claude plan: provider id `claude-cli`, user alias `claude_code`** (experimental; opt-in with a one-time
-notice). The user's own, unmodified `claude` CLI, one long-lived processx child per session:
+notice). The user's own, unmodified `claude` CLI, one processx child per run; the next run resumes the CLI
+session [D-461]:
 
 ```text
 claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages
        --tools "" --strict-mcp-config --setting-sources "" --disable-slash-commands
        --mcp-config <file> --permission-prompt-tool stdio --permission-mode default
        --allowedTools mcp__gptr__* --system-prompt-file <file> --model <full id>
-       [--max-turns <remaining turns> --max-budget-usd <remaining cost>]
+       --max-turns <remaining turns> [--max-budget-usd <remaining cost>]
 ```
 
 Never `--bare` (it never reads the subscription login [07]); a capability probe of `--help` and the version
@@ -2809,7 +2819,7 @@ and result lines while they run and IC-53 tracks them as calls of the agent loop
 they arrive; an answer that follows a served call usually arrives in one burst when the CLI completes it [D-204]. Continuity uses
 the CLI's session id (`--resume` with the same system-prompt file) until a rewind or a compaction, after which the child is stopped and
 the next turn starts a fresh CLI session that carries the remaining path as history [D-203]; usage records the increase of `total_cost_usd`, the
-CLI session's running total that a resumed child goes on from, as a plan estimate [D-200], and the rate-limit event as plan status. Concurrency: one `claude-cli` child per session by default.
+CLI session's running total that a resumed child goes on from, as a plan estimate [D-200], and the rate-limit event as plan status. Concurrency: one `claude-cli` child per running session.
 The provider id avoids the Claude Code product name; `claude_code` is only an alias; the maintainer asks
 Anthropic before advertising the route (policy status UNCERTAIN) [07, J-cran].
 
@@ -3339,7 +3349,7 @@ static prefix is read from cache at 0.025-0.1x the input price.
 | Component | Typical | Budget and enforcement |
 |---|---|---|
 | `<project_instructions>` | 150-600 | 6,000 (warn), 64 KiB hard cap [20 §4.5] |
-| `<environment>` | 76 (measured) | 100 |
+| `<environment>` | about 100, 200 with temporary paths | 250 |
 | `<mode>` | 50 (manual) - 125 (plan) (measured) | 150 |
 | `<plan>` | plan text | 1,500 |
 | `<workspace>` | 122 for six objects (measured) | 600; at most 12 lines, largest first, then "(+ n smaller objects: use ls())" |
@@ -3438,11 +3448,11 @@ the source (in a C locale unmarked text is over-counted, which is conservative [
   sessions, teams, children and the System 1 log; `gptr_usage(s, detail = TRUE)` and `/context` give the
   per-request **token ledger** by component, marking cache reads; `gptr_registry()` and `gptr_skills()`
   show each capability's declaration cost; `gptr_prompt()` shows the frozen prefix with per-section counts.
-- Budgets: `budget = list(tokens =, cost =, turns =)` per call, session defaults in settings (default ceiling 2e6
-  tokens and 5 USD per top-level call; `null` disables) [IC-66]; budgets are hierarchical: every request charges the
+- Budgets: `budget = list(tokens =, cost =, turns =)` per call, session defaults in settings (no limit
+  by default) [IC-66, D-461]; budgets are hierarchical: every request charges the
   root session and children start with the smaller of their share and the root's remainder; at most 20 `peter()`
-  calls per `r` evaluation and 10,000 elements per System 1 call; the CLI routes get `--max-turns`/
-  `--max-budget-usd` or a turn counter; checks run before each request; `budget_near` at 80%; reaching a limit asks
+  calls per `r` evaluation and 10,000 elements per System 1 call; the CLI routes get what is left of
+  the call's turns and cost as `--max-turns`/`--max-budget-usd` or a turn counter [D-461]; checks run before each request; `budget_near` at 80%; reaching a limit asks
   to extend interactively and otherwise stops at a turn boundary with `status = "budget"`, a `budget_exceeded` event
   and the classed `gptr_error_budget_<kind>` for programmatic callers; the partial transcript is kept [G2].
 - Per-kind budgets are enforced at registration by `gptr_check()` (sections, catalogs, context blocks, direct

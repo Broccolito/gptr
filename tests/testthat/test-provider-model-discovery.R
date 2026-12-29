@@ -292,9 +292,8 @@ test_that("the egress question of a listing says no prompt is sent and what cons
       FALSE
     }, catalog_http_request = function(...) stop("network"))
   expect_error(gptr_models(provider = "openai", refresh = TRUE), class = "gptr_error_egress")
-  expect_match(box$q, "^Listing models asks openai for its model list; no prompt is sent\\.")
-  expect_match(box$q, "also lets gptr send your prompts to openai together with automatic context",
-               fixed = TRUE)
+  expect_match(box$q, "^Listing models sends no prompt, but a yes also covers these\\. ")
+  expect_match(box$q, "will go to OpenAI", fixed = TRUE)
 })
 
 test_that("custom discover callbacks support sparse records and successful empty inventories", {

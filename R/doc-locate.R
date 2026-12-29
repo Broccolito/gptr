@@ -161,9 +161,9 @@ doc_site_jupyter = function(call, ph, call0) {
   sites = Filter(Negate(is.null), lapply(list.files(getwd(), "[.]ipynb$", full.names = TRUE), hit))
   if (length(sites) < 2L) return(if (length(sites)) sites[[1L]])
   names = vapply(sites, function(s) basename(s$path), "")
-  gptr_inform(paste0("gptr did not record or replay this call: several notebooks in the working ",
-                     "directory hold it (", paste(names, collapse = ", "), "). Run ",
-                     "gptr_doc(\"<notebook>.ipynb\") in this kernel to name the one it runs."),
+  gptr_inform(paste0("Not recorded or replayed: several notebooks here hold this call (",
+                     paste(names, collapse = ", "), "). Name yours with ",
+                     "gptr_doc(\"<notebook>.ipynb\")."),
               "notice", .once = paste0("doc_jupyter_many:", path_key(getwd())))
   list(kind = "jupyter", path = NULL)
 }
@@ -348,18 +348,6 @@ doc_target_valid = function(path) {
   !any(cls %in% c("control", "protected", "critical", "instructions", "url", "wildcard"))
 }
 
-#' A new transcript file under .gptr/transcripts/ (only in an existing workspace), remembered
-#' @noRd
-doc_new_transcript = function() {
-  ws = workspace_dir()
-  if (is.null(ws)) return(NULL)
-  target = path_norm(file.path(ws, "transcripts",
-                               paste0("gptr-session-", with_calendar_preserved(
-                                 format(Sys.time(), "%Y%m%d-%H%M%S")), ".R")))
-  doc_project_transcript(doc_rel(target))
-  target
-}
-
 #' The IDE's active document when it is a valid target
 #' @noRd
 doc_active_document = function() {
@@ -372,67 +360,13 @@ doc_active_document = function() {
   }
 }
 
-#' Ask where to record the console session: "document", "file" or "none" (the UI's select()
-#' when a UI backend is registered, else a yes/no question). NA when nothing can be offered (no
-#' valid active document and no workspace), the UI cannot ask, or its dialog fails (a failing
-#' dialog is not an answer, contract 10.2 row 22): nothing is remembered. A cancel (NA) is "none".
+#' Where console turns are written as peter() calls (IC-49): the gptr_doc() binding, or the IDE's
+#' active document with `transcript = "active-document"`
 #' @noRd
-doc_ask_transcript = function() {
-  choices = c(document = "The active document", file = "A new transcript in .gptr/transcripts/",
-              none = "Nowhere")
-  active = doc_active_document()
-  if (is.null(active)) choices = choices[names(choices) != "document"]
-  if (is.null(workspace_dir())) choices = choices[names(choices) != "file"]
-  if (identical(names(choices), "none")) return(NA_character_)
-  ui = if (ext_service_has("ui.get")) {
-    tryCatch(ext_service_get("ui.get")(NULL), error = function(e) NULL)
-  } else {
-    NULL
-  }
-  if (is.function(ui$select)) {
-    if (!isTRUE(tryCatch(ui$has_ui(), error = function(e) FALSE))) return(NA_character_)
-    k = tryCatch(ui$select("Record this console session into", unname(choices)),
-                 error = function(e) NULL)
-    if (is.null(k)) return(NA_character_)
-    return(if (length(k) && !is.na(k[1L])) names(choices)[k[1L]] else "none")
-  }
-  if ("file" %in% names(choices)) {
-    q = "Record this console session into a transcript in .gptr/transcripts/?"
-    return(if (gptr_confirm(q)) "file" else "none")
-  }
-  if (gptr_confirm(paste0("Record this console session into ", doc_rel(active), "?"))) {
-    "document"
-  } else {
-    "none"
-  }
-}
-
-#' Where console turns are recorded (IC-49, IC-52): the gptr_doc() binding, the remembered
-#' target (read through doc_remembered_target(), so a malformed or disallowed one is ignored),
-#' the `transcript` setting, or (interactively, once per project) the user's choice
-#' @noRd
-doc_transcript_target = function(ask = FALSE) {
-  b = the$doc_binding
-  bound = if (is.list(b)) b[["path"]] else NULL
+doc_transcript_target = function() {
+  bound = the$doc_binding[["path"]]
   if (rlang::is_string(bound)) return(bound)
-  mode = doc_setting("transcript", "ask")
-  if (identical(mode, "off")) return(NULL)
-  pf = doc_project_get()
-  if (identical(doc_project_entry(pf, "transcript", "target"), "off")) return(NULL)
-  remembered = doc_remembered_target(pf)
-  if (!is.null(remembered)) return(remembered)
-  if (identical(mode, "file")) return(doc_new_transcript())
-  if (identical(mode, "active-document")) return(doc_active_document())
-  if (!ask || !gptr_can_prompt()) return(NULL)
-  choice = doc_ask_transcript()
-  if (is.na(choice)) return(NULL)
-  target = switch(choice, file = doc_new_transcript(), document = doc_active_document(), NULL)
-  if (is.null(target)) {
-    doc_project_transcript("off")
-  } else {
-    doc_project_transcript(doc_rel(target))
-  }
-  target
+  if (identical(doc_setting("transcript", "file"), "active-document")) doc_active_document()
 }
 
 #' The console site of a call or REPL turn: the transcript target as a document whose turns are
@@ -442,8 +376,8 @@ doc_transcript_target = function(ask = FALSE) {
 #' the `h_<id>` name, `define`, its lines, and `key`, `h_<id>:<coaching hash>`; 08 section 3.6).
 #' @noRd
 doc_console_site = function(session_id = NULL, template = NULL, context_labels = character(),
-                            ask = FALSE, session_file = NULL, harness = NULL, args = NULL) {
-  target = doc_transcript_target(ask = ask)
+                            session_file = NULL, harness = NULL, args = NULL) {
+  target = doc_transcript_target()
   if (is.null(target)) return(NULL)
   fmt = doc_format_of(target)
   if (is.null(fmt) || identical(fmt, "ipynb")) return(NULL)

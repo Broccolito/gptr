@@ -2,82 +2,48 @@
 % Please edit documentation in R/catalog-models.R
 \name{gptr_models}
 \alias{gptr_models}
-\title{List models from the model catalog}
+\title{List the models gptr knows}
 \usage{
 gptr_models(query = NULL, provider = NULL, refresh = FALSE)
 }
 \arguments{
-\item{query}{\code{NULL} or a regular expression or alias (for example \code{"sonnet"}), matched
-against the reference, the name and the aliases; the model an alias resolves to is listed
-first.}
+\item{query}{\code{NULL}, a name such as \code{"sonnet"}, or a regular expression to find in the reference,
+name and aliases.}
 
-\item{provider}{\code{NULL} or a provider id (for example \code{"anthropic"}).}
+\item{provider}{\code{NULL} or a provider id, such as \code{"anthropic"}.}
 
-\item{refresh}{\code{TRUE} with \code{provider = NULL} downloads the models.dev catalog with ETag
-revalidation into the user cache. With a provider it asks that provider's model-list API
-(or registered \code{discover()} callback), using its configured credentials after the normal
-egress and replay checks. API discovery is bounded to four pages, four seconds total and
-one second per request. A failed listing keeps prior models and reports the failed refresh
-in the footer. A provider with neither (Bedrock Converse, an offline provider) is not
-contacted. For \code{claude-cli} and \code{codex} it asks the CLI, as above, within 15 seconds.
-For Ollama it uses native \verb{/api/version}, \verb{/api/tags} and \verb{/api/show} endpoints
-with a one second limit per request. Ollama discovery requires a
-loopback address under the default local-only policy; only an explicit human setting at
-user or session scope can relax it (see \code{\link[=gptr_config]{gptr_config()}}).
-The only network use of this function; it never starts or installs a server and never
-downloads a model.}
+\item{refresh}{\code{TRUE} downloads the current catalog from models.dev, or with \code{provider} asks that
+provider for its models, with your key and after your consent. If that fails, the known models
+stay. An Ollama server must be on this computer unless you allow others (\code{\link[=gptr_config]{gptr_config()}}).}
 }
 \value{
 A \code{gptr_models} data frame with columns \code{ref}, \code{provider}, \code{name}, \code{context},
-\code{max_output}, \code{input_price}, \code{output_price} (USD per million tokens, selected for today's
-date from the available catalog; \code{0} for verified local inference, \code{NA} when unknown),
-\code{reasoning} (\code{NA} when unknown), \code{aliases}, \code{status}, \code{availability} (\code{unknown},
-\code{advertised}, \code{unlisted}, or the latter two with \code{ (stale)}) and \code{checked_at} (UTC time of
-the last successful provider listing, \code{NA} when none). Unlisted models remain in the catalog.
-Catalog prices can be stale and are not an account quote.
+\code{max_output}, \code{input_price} and \code{output_price} (USD per million tokens; \code{0} for a local model,
+\code{NA} when unknown), \code{reasoning}, \code{aliases}, \code{status}, \code{availability} (\code{unknown}, \code{advertised}
+or \code{unlisted}, the last two with \code{ (stale)} when the list is old) and \code{checked_at} (UTC). Pass
+a \code{ref} as the \code{model} of \code{\link[=peter]{peter()}}. Prices are the catalog's and can be out of date.
 }
 \description{
-Searches the merged model catalog: the shipped snapshot (models.dev, MIT, with gptr's reviewed
-corrections, aliases and defaults), a refreshed copy in \code{tools::R_user_dir("gptr", "cache")},
-models declared by registered providers, user configuration and provider inventories. A
-refresh keeps gptr's reviewed data. Offline by default: only \code{refresh = TRUE} touches the
-network.
+Searches gptr's model catalog. It uses the network only with \code{refresh = TRUE}.
 }
 \details{
-An alias such as \code{sonnet}, \code{gpt} or \code{gemini} names the newest active model of its models.dev
-family; on a release-date tie the shortest id wins. Any \code{provider/id} of a known provider is
-accepted: an id the catalog lacks is sent as written, with one notice, and gets only what a
-name can tell: tool calls on a remote chat or command-line route (none on a local server),
-text input, no thinking level, unknown limits and price. Declare its real capabilities in the
-provider's \code{models} setting (\code{\link[=gptr_config]{gptr_config()}}) or with \code{\link[=gptr_provider]{gptr_provider()}}. A name without a
-provider that is neither a catalog id nor an alias is refused with the closest catalog
-references as suggestions; gptr never runs a similar model in its place.
+A name such as \code{sonnet}, \code{gpt} or \code{gemini} means the newest model of that family, and a
+provider's name alone gptr's default for it. Any \code{"provider/model"} is accepted. One the catalog
+lacks is sent as written, with text input, no thinking level and unknown limits and price, and
+with tool calls except on a local server. Declare what it can do in the \code{providers} setting
+(\code{\link[=gptr_config]{gptr_config()}}) or with \code{\link[=gptr_provider]{gptr_provider()}}. Any other name is refused with suggestions.
 
-A catalog entry describes a route, not current account access. \code{availability} records what
-the last provider listing advertised, with its \code{checked_at} time; it does not verify inference
-or billing access. Failed or expired listings are marked stale and keep the previous models.
-Providers other than Ollama with a native model-list API are inventoried before use after
-consent, at most once per five minutes in this R process; \code{refresh = TRUE} bypasses that
-cache. Their listings also give thinking levels, temperature support and retirement where the
-provider reports them. A \code{discover()} callback runs with \code{refresh = TRUE}.
+Before \code{\link[=peter]{peter()}} sends a provider its first request, and then at most once in five minutes, gptr
+asks for the provider's model list. \code{availability} shows what the last list said.
 
-The \code{claude-cli} and \code{codex} routes ask your installed CLI which models it offers and which one
-it starts with: Claude Code through its stream-json \code{initialize} and \code{get_settings} control
-requests, Codex through \verb{codex app-server} (\code{model/list}, \code{config/read}), else
-\verb{codex debug models}. No prompt is sent and no tokens are spent. Claude Code's probe starts
-with your settings, which name the model it starts with, so their \code{SessionStart} hooks run;
-tools and slash commands stay off. gptr asks once per R session and CLI version, when a run
-starts or at \verb{/model}, and again with \code{refresh = TRUE}, so a CLI update changes the list
-without a gptr release. The \code{default} row runs the model your CLI starts with and names it
-(\code{default (claude-opus-5-5)}); when the CLI cannot say, gptr passes no model flag and the CLI
-chooses.
-
-Copy a \code{ref} into the \code{model} argument of \code{\link[=peter]{peter()}} to choose that route. Ollama routes require
-current installed model evidence before inference; discovery does not pull models. See
-\code{vignette("language-models", package = "gptr")} for setup and \code{\link[=gptr_providers]{gptr_providers()}} for
-credentials and reachability.
+For \code{claude-cli} and \code{codex}, gptr asks the installed tool, once per R session and without
+sending a prompt. Claude Code loads your settings to answer, so your \code{SessionStart} hooks run.
+The row \code{default} is the model the tool starts with.
 }
 \examples{
 gptr_models("sonnet")
 gptr_models(provider = "anthropic")
+}
+\seealso{
+\code{\link[=gptr_setup]{gptr_setup()}}, \code{\link[=gptr_providers]{gptr_providers()}}.
 }

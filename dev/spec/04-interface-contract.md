@@ -231,7 +231,7 @@ names the intermediate class when there is one. Fields are in addition to `messa
 | `not_available` | - | `member`, `provided_by` | `ctx$<member>()`, `ext_service_get()` (P01) | the service's plan is not loaded or disabled |
 | `readonly` | - | `object`, `field` | `$<-`/`[[<-` on sessions, `peter` and harnesses (P06, P08, P29) | state changes must use verbs; a harness is changed by making a new one with `gptr_tailor()` (IC-83) |
 | `unknown_member` | - | `name`, `available` | `$.gptr_gateway`, `$.gptr_ns`, `$.gptr_harness` (P10, P18, P29) | `peter$nope`; a harness has only `$coaching`, `$record` and `$report` (IC-83) |
-| `noninteractive` | - | `what`, `questions` | `peter()` (P08), `gptr_init()` (P08), `gptr_login()` (P18), the `ask` tool in a non-interactive `manual` run (P11; status `blocked`) | needs a human and none is present (`gptr_can_prompt()` FALSE) |
+| `noninteractive` | - | `what`, `questions` | `peter()` (P08), `gptr_init()` (P08), `gptr_setup()` (P08), `gptr_login()` (P18), the `ask` tool in a non-interactive `manual` run (P11; status `blocked`) | needs a human and none is present (`gptr_can_prompt()` FALSE) |
 | `permission` | - | `action`, `tool`, `risk`, `how_to_allow`, `session` | `perm_check()` (P06) via the run; `gptr_coach()` (P29) | an `ask` without a human (NS-12); status `blocked`; `gptr_coach()` under `options(gptr.unsafe_no_permissions = TRUE)`, or when every starting run stopped for an approval (IC-84) |
 | `provider` | - | `provider`, `model`, `status`, `request_id`, `error_type`, `session` | `peter()` routes (P08) after the run ends in `error` | provider failure after retries |
 | `auth` | `provider` | as `provider` | P04/P12 | 401/403 |
@@ -256,11 +256,12 @@ names the intermediate class when there is one. Fields are in addition to `messa
 | `rewind_range` | - | `turn`, `turns` | P16 | rewind target out of range |
 | `missing_package` | - | `package`, `feature` | any Suggests use (all) | a Suggests package is needed and absent |
 | `no_key` | - | `provider`, `variables` | P05 | no credential found for a provider |
-| `egress` | - | `provider`, `how_to_ack`, `declined` | P08 (`egress_check()`) | first non-interactive use without an acknowledgement; after the person's no to the question, `declined = TRUE` and a short `Not sent: ...` message saying how to go on (the console prints it as a dim notice, not an error; D-307) |
+| `egress` | - | `provider`, `how_to_ack`, `declined` | P08 (`egress_check()`) | first non-interactive use without an acknowledgement (`how_to_ack` is `gptr_setup("<id>", ack = TRUE)`, D-439); after the person's no to the question, `declined = TRUE` and a short `Not sent: ...` message saying how to go on (the console prints it as a dim notice, not an error; D-307) |
 | `untrusted` | - | `what`, `path`, `origin` | P03, P08, P17, P18, P29 | handle for a wrong origin; project resource used without trust; a coaching child's result that is not plain data of the fixed shape (`what = "coaching result"`, `plain_bad()`, IC-86) |
 | `unknown_model` | - | `ref`, `suggestions` | P05 | a model reference cannot be resolved |
 | `invalid_identifier` | `invalid_argument` | `arg`, `class` | P08 | an identifier argument bound to a non-character, non-spec value |
 | `not_recorded` | - | `document`, `prompt` | P15 | `replay` mode and no recorded block |
+| `record_chunk` | - | `path`, `line`, `parent` | P15 | a chunk of a session record failed in `gptr_source()` (D-455) |
 | `stale_block` | `not_recorded` | `document`, `block` | P15 | `replay` mode and the block's prompt or interpolated values changed |
 | `replay_unbound` | `not_recorded` | `block`, `child` | P06 (`gptr_resume(block =)`) | no session is bound to that block in this process (IC-46) |
 | `secret_found` | - | `findings` (df, no values) | P03 (`gptr_scrub(error = TRUE)`) | persisted files contain a registered secret (IC-70) |
@@ -306,11 +307,11 @@ untrusted project does not apply; fields `keys`, `path`; D-250), `unknown_model_
 either), `cli_sandbox` (P20, `cli-codex.R`; Codex's Windows sandbox is not ready, so the route runs
 read-only, or a check of the project's control files after a Codex turn found changes).
 
-Messages (`gptr_message_<name>`): `alias_shadowed` (P08), `plan_handoff` (P11), `egress_ack` (P08, IC-71), `s1_split` (P13; once per
+Messages (`gptr_message_<name>`): `alias_shadowed` (P08), `plan_handoff` (P11), `setup` (P08; what `gptr_setup()` found and saved, D-437), `s1_split` (P13; once per
 session when a data frame is split into several states, naming `I(x)`),
 `billing_env` (P03/P20; names of removed billing variables), `notice`
 (one-time notices: experimental routes, Codex overhead, uncalibrated emulation), `value_rebound` (P06),
-`home_not_kept` (P08; once per session, IC-40), `budget_unpriced` (P06; once per call whose own cost
+`home_not_kept` (P08; once per session, IC-40), `budget_unpriced` (P06; once per call whose cost
 limit meets a request of unknown cost, IC-66, D-251),
 `progress` (P14, verbosity 1), `interpolated` (P08, echo of the interpolated prompt at verbosity >= 2; the console
 adds no echo of its own, P28),
@@ -380,8 +381,7 @@ its roxygen `?gptr_options` section (P25 assembles the page).
 | `gptr.secret_guard` | `lgl(1)` | `TRUE` | P03/P11 | guarded secret reads ask even in `auto` |
 | `gptr.plan_handoff` | `lgl(1)` | `TRUE` | P11 | pending-plan hand-off (`03` §6.8.5) |
 | `gptr.background_tools` | `chr(1)` | `"idle"` | P21 | `"idle"` or `"wait"` |
-| `gptr.compact_at` | `num(1) \| NULL` | `200000` | P07 | compaction soft cap; `NULL` disables the cap |
-| `gptr.compact_cold_min` | `num(1)` | `100000` | P07 | tokens for the cold rule |
+| `gptr.compact_at` | `num \| NULL` | `c(0.6, 200000)` | P07 | when to compact: each number up to 1 is a share of the window, a larger one is tokens, the earliest counts; `NULL` or `Inf` is never [D-462] |
 | `gptr.cache_ttl` | `chr(1)` | `"gap"` | P07 | tail TTL policy: `"gap"`, `"5m"`, `"1h"` |
 | `gptr.cache_gap` | `num(1)` | `240` | P07 | seconds of inter-request gap that switch the tail to 1 h |
 | `gptr.check_prefix` | `chr(1)` | `"event"` | P07 | on a prefix break: `"event"`, `"warn"`, `"error"` |
@@ -422,6 +422,7 @@ its roxygen `?gptr_options` section (P25 assembles the page).
 | `GPTR_REPLAY` | P08 `replay_mode()` | replay mode below the option (`replay`, `auto`, `live`, `record`) |
 | `GPTR_LIVE_TESTS` | tests | `"true"` enables `test-live-*.R` |
 | `GPTR_SUBAGENT_DEPTH`, `GPTR_WORKER` | P19 | set in worker children; `GPTR_WORKER = "1"` marks a worker process |
+| `GPTR_WORKER_KEYS` | P03 `child_env_keys()` | set by `child_env(provider =)` in worker and coaching children: `<provider id>=<variable>`, comma-separated, for each forwarded key, which the child takes as its session key; it then removes the variable (D-438) |
 | `GPTR_MCP_TOKEN` | P18 | the variable `gptr_mcp_serve()`'s Codex snippet reads its bearer token from; gptr sets it in no process (IC-79) |
 | `GPTR_SHELL_CMD` | P22 (Windows cmd route) | set in the outer cmd child to the quoted line its inner cmd runs; reserved: a caller may not set it (D-229) |
 | Provider keys | P05 (vault discovery, P03) | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `DEEPSEEK_API_KEY`, `MISTRAL_API_KEY`, `TOGETHER_API_KEY`, `XAI_API_KEY`, `CEREBRAS_API_KEY`, `FIREWORKS_API_KEY`, `VLLM_API_KEY`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT` (not secret), `AWS_BEARER_TOKEN_BEDROCK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` (`bedrock-converse` records, IC-80), `TYPESAFE_API_KEY` (aliases `jev-key`, `JEV_KEY`, `JEV_API_KEY`, `TYPESAFE_KEY` through `gptr_env()`) |
@@ -673,6 +674,8 @@ has `type`, `id` (8 hex), `parentId` (id or `null` for the first entry), `timest
 | `gptr.image_elision` | P06 | `{images: [ids]}`: older images projected as omitted (IC-67) |
 | `gptr.scrub` | P03 | `{date, secrets, count}`: `gptr_scrub()` rewrote this file (IC-70) |
 | `gptr.ext` | P02 | `{plugin, state}`: a plugin's JSON-able per-session state (`ctx$state()` persistence) |
+| `gptr.mcp_r` | P18 | `{code, record, status, text, outputs, n_done, value}`: an `r` call served over MCP, of a CLI route or an outside agent; `text`: its output, before the `tool_result` hooks; `n_done` only when `status` is not `"ok"` (D-453) |
+| `gptr.direct` | P14 | `{code, output, status, n_done}`: the person's `!code` line; a `!!code` line has no `output` (D-453) |
 | `gptr.budget` | P06 | `{kind, budget, used, estimate}` when a budget stops a run (`estimate`: the next request's estimated input tokens) |
 
 ### 4.7 Session header line
@@ -799,7 +802,9 @@ fork overlay; never a function frame), `run` (`gptr_run` or `NULL`), `listeners`
 0), `store` (`gptr_store`: the file path and lock only; no open connection, IC-59), `ctx` (`gptr_ctx`), `memo`
 (environment: serialised entry JSON by `<entry id>|<api>|<same model>`), `adapter` (environment: per-provider live
 state, e.g. the claude child), `background` (list or `NULL`), `lock` (chr path), `out` (the session's `peter$out()`
-store, IC-71), `mcp_token` (the MCP bearer token bound to this session, IC-58).
+store, IC-71), `compact_asked` (`list(focus)` once `peter$compact()` asked, until the next request or, off the
+CLI routes, the run's end, D-464),
+`mcp_token` (the MCP bearer token bound to this session, IC-58).
 
 **Accessors** (`$.gptr_session`, `[[.gptr_session`; unknown names signal `gptr_error_unknown_member` listing
 the valid names):
@@ -1088,8 +1093,8 @@ agent(...))` form (D-322).
 #### 6.1.1 Dispatch
 
 1. **Capture** [R3]: `exprs = as.list(substitute(list(...)))[-1L]`, `nms = ...names()`; dot facts
-   (`is_session`, `is_literal`, `is_chr1`, `class`, `length`, `dim`, `bytes`, small-character `text` copy) are
-   computed by leaves: for a dot whose expression is a plain symbol, `dot_facts()` of a leaf
+   (`is_session`, `is_literal`, `is_chr1`, `class`, `length`, `dim`, small-character `text` copy, and `bytes` of a
+   context dot only) are computed by leaves: for a dot whose expression is a plain symbol, `dot_facts()` of a leaf
    `get0(name, envir = parent.frame())` and the dot's promise is never forced; calls and forwarded `...`/`..n`
    dots go through `dot_facts(...elt(i))` in a `while` loop (IC-41); evaluating a call among the dots (the inner
    `peter()` of a pipe) runs it exactly once; values of calls are held only in the call record's `values`
@@ -1124,21 +1129,14 @@ agent(...))` form (D-322).
    `gptr_error_invalid_argument` naming it, since a conversation would ignore them, but a model reference that
    resolves to nothing (`"jev-1.14.0"`) is `gptr_error_unknown_model` with its suggestions (D-322); a decision
    model serves them, and `model = "jev"` runs through a chat model after
-   `gptr_config(system1 = "emulate:<ref>")`, which alone moves no call to emulation (IC-74, D-250). P19's call of P08's `route_refuse_s1_args()` is a
+   `gptr_config(system1 = "emulate:<ref>")`. A call with a prompt and one of these arguments, without `model =`
+   and without a session, takes `model_default("system1")`; without one the error names `gptr_setup("jev")` (D-442). P19's call of P08's `route_refuse_s1_args()` is a
    contract edge of the layering test (12.2). The `classifier` route, which matches first, refuses `agents`,
    then `parallel`, as `gptr_error_invalid_argument` naming it: a decision model answers in one call.
 
-   The console's first-use setup runs before its banner or chat input only for a new interactive
-   console without an explicit or effective configured model. It offers the expected Codex and
-   Claude CLI adapters, manual API/Ollama instructions and Cancel, which Enter chooses (cheat-sheet
-   review, IC-77). A usable CLI with reported sign-in, or
-   unknown login explicitly selected by the user, saves `codex/default` or `claude-cli/default`
-   through `gptr_config(model = ..., .scope = "user")` and continues. Cancellation, manual setup,
-   unavailable/signed-out CLI or a same-name non-CLI provider returns `NULL` without saving.
-   Existing sessions, explicit/configured models, `.stdin = TRUE` and noninteractive workflows
-   skip setup; prompt-bearing calls retain normal model resolution. Setup preserves unrelated
-   settings, does not grant an egress acknowledgment and never performs inference. Login status
-   is a local CLI report, not proof of subscription billing or online credential validity.
+   A new interactive console without a chat model (`model_default("chat")` is `NULL`) runs `gptr_setup()` before
+   its banner and returns `NULL` when that leaves none (D-441). A session, a model, `.stdin = TRUE` and
+   noninteractive workflows skip it; prompt-bearing calls retain normal model resolution.
 6. **Run**: `.run = FALSE` -> the session with the rendered input queued; `background = TRUE` -> registered with
    the background pump (P21) and returned running; otherwise run to settlement on the reactor under the
    interrupt policy (`console-interrupt.R` when loaded, else abort-only), then return.
@@ -1236,12 +1234,18 @@ gptr_init(path, instructions = TRUE, gitignore = TRUE)
 
 Returns `invisible(<absolute path of .gptr>)`. Creates `.gptr/`, `settings.json` (from
 `inst/templates/settings.json`), `skills/`, `agents/`, `prompts/` (never overwrites existing files; idempotent).
-In a package source (a `DESCRIPTION` with `Package:`) whose `.Rbuildignore` lacks `^\.gptr$` it **offers** the line
-(interactive `gptr_confirm()`; otherwise one `notice` message naming the line); it never writes it silently
-[13 §2.3]. With a human present, unless the project's trust already holds (`trust_holds()`), it then asks a separate
+In a package source (a `DESCRIPTION` with `Package:`) whose `.Rbuildignore` lacks `^\.gptr$` it adds the line and
+says so in one `notice` (D-451). With a human present, unless the project's trust already holds (`trust_holds()`), it then asks a separate
 question `Trust this project (its settings, skills, prompt templates, agent files, extensions and MCP servers)? [y/N]`
 and records the answer with `gptr_trust()`; without a human nothing is trusted. Conditions: `noninteractive`,
 `workspace`, `invalid_argument`. Emits nothing.
+
+The folder question (D-451): before the first run of a top-level session, and before the first prompt of a console
+that does not read `.stdin`, gptr asks `Keep this project's sessions (prompts, code, output) in .gptr/?` through
+`gptr_confirm(default = TRUE)`; in a package source it ends `in .gptr/ and add it to .Rbuildignore?`. It is asked
+only when `gptr_can_prompt()` and there is no `.gptr/`, never in the home folder, at a file system root or in
+`tempdir()`. Yes creates `.gptr/` with `.gitignore` only; no is remembered as `workspace: false` in the user-level
+project file.
 
 ```r
 d = tempfile("proj"); dir.create(d)
@@ -1255,8 +1259,8 @@ list.files(file.path(d, ".gptr"), all.files = TRUE)
 gptr_config(..., .scope = NULL)
 ```
 
-`.scope`: `NULL` = `"project"` when a workspace exists (`workspace_dir()` non-NULL), else `"session"` (NS-9's
-"project defaults", IC-71); or one of `"session"`, `"project"`, `"user"`. With no `...`: returns the effective
+`.scope`: `NULL` = `"project"` when a workspace exists (`workspace_dir()` non-NULL) and the project is trusted, else
+`"session"` (NS-9's "project defaults", IC-71, D-451); or one of `"session"`, `"project"`, `"user"`. With no `...`: returns the effective
 settings as a `gptr_config` (§5.11), each key annotated with the layer it came
 from (§11.2). With named arguments: sets keys in the scope and returns the previous values invisibly (a named
 list). Keys are the registered `setting` specs (core keys of §11.2 plus plugin settings); an unknown key is
@@ -1266,7 +1270,8 @@ list). Keys are the registered `setting` specs (core keys of §11.2 plus plugin 
 setting are stored but never applied, a trusted project's `mode` excepted, and other keys apply only in a
 trusted project, §11.2; `mode = yolo` there is `gptr_error_invalid_argument`, D-250); `"user"` =
 `R_user_dir("gptr", "config")/settings.json`. `egress` is accepted only at user scope. Files are written
-atomically with top-level keys merged. Conditions: `invalid_argument`, `workspace`,
+atomically with top-level keys merged, and `providers` by provider id: an entry is replaced whole and `NULL`
+removes it (D-445). Conditions: `invalid_argument`, `workspace`,
 `invalid_identifier`; after a write to an untrusted project, warning `untrusted_setting` (fields `keys`,
 `path`; once per root and keys) naming the keys its file holds but untrusted cannot apply (those whose
 §11.2 project contribution differs from a trusted one, and `permissions.allow` for permission rules, whose deny
@@ -1335,6 +1340,39 @@ d = tempfile("proj"); dir.create(d)
 gptr_trust(d)
 ```
 
+#### `gptr_setup()` — P08, `auth-setup.R` [stable]
+
+```r
+gptr_setup(provider = NULL, key = NULL, url = NULL, ack = FALSE, check = TRUE,
+           scope = c("user", "session", "keyring"))
+```
+
+Sets up one provider in one call (D-437), in this order: address (`compat$base_url_label`), consent, key, check (the
+provider's model list), default model. What is not given is asked by `label` when a person can answer
+(`gptr_can_prompt()` and `has_ui()`), else `gptr_error_noninteractive` names it; missing consent is `gptr_error_egress`.
+`provider`: a provider id or alias, or a model reference (`"openai/gpt-6.2-sol"`, `"jev"`, `"emulate:<ref>"`), which
+becomes the default `model` or `system1` at user scope; a chat name without a slash (`"sonnet"`) sets up its provider
+and only proposes the model (D-444). `NULL` prints the providers that are set up, the chat model and the System 1 model
+(Claude Code and Codex as `(installed)` until a check found them signed in), then offers a choice, as a name that
+resolves to nothing does when a person is present. A chat model saved as the default whose tool support neither the
+catalog nor the server states is asked about, without a person `TRUE`, and declared in `providers.<id>.models` (D-446).
+When a project, option or session setting comes before the default saved, one line names it and its model. `key`: the
+key, or the path of a file with one key of that provider, as a `.env` value or alone; a UI without hidden input takes
+only a path. A path without a file and the name of a variable are refused. `url` (an address, or a region) fills the
+provider's address template and is saved as `providers.<id>.base_url`; a call that is refused, declined or cancelled
+puts the address back. A typed `/skip` is a blank; `/cancel` or an interrupt cancels. A key the check answers with 401
+or 403 is not stored; a stored key comes before the vault and the environment (D-438). The CLI providers use their own
+sign-in. From model code only `provider` may be given (`gptr_error_permission`), the call is a `control` action, and a
+person must be present. Returns `invisible(TRUE)`, with the attribute `model` when a chat model was saved, or
+`invisible(FALSE)` with `status` `"skipped"` or `"cancelled"`. `/setup [provider or model]` calls it at `peter>`, and
+the open session goes on with the chat model saved.
+Conditions: `invalid_argument`, `noninteractive`, `egress`, `permission`, `provider` (key refused), `unknown_model`,
+`not_available`, `cli_missing`, `missing_package`. Emits `secret_registered`.
+
+```r
+gptr_setup()
+```
+
 #### `gptr_login()`, `gptr_logout()` — P18, `auth-oauth.R` [stable]
 
 ```r
@@ -1347,8 +1385,9 @@ gptr_logout(provider)
 (PKCE S256, loopback callback when httpuv/later are installed, hidden paste fallback otherwise or
 inside a nested pump or served tool, where loopback callbacks cannot run safely) for providers and MCP
 servers that support it, else masked key entry (`rstudioapi::askForPassword()` when available, else a no-echo
-console read); login refuses a UI that cannot hide input. The host prompt shows the actual destination
-and storage; entry authorizes them. `scope = "session"` holds metadata and vault handles for this R
+console read). For a model provider it is `gptr_setup()` without the check and the model (D-440): a missing address,
+consent, then the browser or the key. MCP login refuses a UI that cannot hide input, and its prompt shows the actual
+destination and storage; entry authorizes them. `scope = "session"` holds metadata and vault handles for this R
 process only, with no credential file or global environment export. `"user"` preserves the default
 credential store (`auth.json`, 0600, or an existing keyring reference); `"keyring"` explicitly stores
 through a native OS credential backend and saves only a reference. It refuses file/environment backend
@@ -1364,7 +1403,8 @@ gives `status = "cancelled"`; neither command is ever stored as a credential. Ea
 `gptr_message_login` notice (`key`, `status` = `"stored"`, `"skipped"` or `"cancelled"`) naming the
 store used, so a person and a model calling it from the `r` tool see what happened.
 No credential value is returned to model/tool results, UI logs, transcript or history.
-`gptr_logout()` removes stored and in-memory credentials and returns `invisible(<lgl: something removed>)`.
+`gptr_logout()` removes stored and in-memory credentials, of a provider or model name as `gptr_setup()` resolves it
+(D-438), and returns `invisible(<lgl: something removed>)`.
 Conditions: `noninteractive`, `not_available` (hidden input or OS keyring unavailable),
 `invalid_argument`, `missing_package`, `provider` (token endpoint failure).
 Emits `secret_registered`.
@@ -1391,8 +1431,6 @@ version and capability probes for CLIs; never a paid request). With both `check 
 `login` column: `signed in`, `not signed in`, or `unknown`; non-CLI providers report `not applicable`.
 Unsupported commands, missing tools and failed checks report `unknown`. Raw account/key output is never
 returned or displayed. A signed-in report does not guarantee online credential validity or quota.
-The first-use console accepts the CLI shortcuts only when their registered APIs are `cli-codex` and
-`cli-claude`, respectively; same-name non-CLI overrides cannot be saved as CLI defaults.
 Conditions: `invalid_argument`. Emits nothing.
 
 ```r
@@ -1556,7 +1594,9 @@ placed in `$config` snippets marked as secret), `$config` (client snippets for C
 Claude Code, Claude Desktop, Cursor with a tool timeout of at least 3,600 s), `$stop()`. One server per process:
 calling again returns the running handle; `stop = TRUE` stops it and returns `invisible(NULL)`. Requests are served
 while the outermost reactor pump runs (`later::run_now(0)` at depth 1, IC-57) or at R's top-level idle prompt, where a
-request that needs approval is denied with how to allow it (never a prompt from a callback). Copy-safety: [R2] (`envir` is held
+request that needs approval is denied with how to allow it (never a prompt from a callback). The instructions of
+a client served `r` or `inspect` say how to set up a provider without reading its key: consent, then `Rscript` with
+`gptr_setup(..., ack = TRUE)`; a refused call that sets a provider up says it again (D-443). Copy-safety: [R2] (`envir` is held
 only while the server runs, in an environment binding reset by `$stop()`). Emits `mcp_serve_start`,
 `mcp_serve_stop` (notify).
 
@@ -1613,6 +1653,17 @@ asked (`call$ids$model`) uses it instead of the model it names or its session ha
 `skipped`). Conditions: `invalid_argument`, `not_recorded`, `stale_block` (replay mode), plus whatever the sourced
 code signals. Side effects: those of the sourced code; document writes for regenerated blocks. Copy-safety:
 [R1][R2].
+
+`file` may be a session record (§11.4; an `.Rmd` without its head line is `invalid_argument`). Its R chunks run in
+`envir` in the folder its first chunk names, or in the project root, with a `notice`, when that folder is gone; the
+working directory is restored. `eval=FALSE` chunks are passed over, a chunk with `error=` stops where it fails, and
+the first other failure is a `record_chunk` condition. A `notice` names the files that `write` and `edit` made. A
+`peter()` call in its code, also when the record is knitted, gets the session it had started, or that a source of
+its fork had started before the fork
+(`record_child(parent, prompt, k, home, overlay)`, P06), whose own record runs in its workspace first; a team or
+fan-out, or a call without a stored session, is `not_recorded`, as is a System 1 call without a cached answer. For a
+record, also a knitted one, every replay mode but `"live"` counts as `"replay"`, so only `"live"` asks a model. The record is not changed. A call in its code that runs the same record does nothing. Returns
+`invisible(NULL)` (D-455).
 
 ```r
 f = tempfile(fileext = ".R")
@@ -1876,6 +1927,10 @@ block in this process, or signals `gptr_error_replay_unbound`; it never falls ba
 workspace the store lasts until R exits: a store miss (`x = NULL` with no stored session, or an id no stored file
 matches) then adds the line "Without a .gptr/ workspace, sessions last until R exits; gptr_init(\".\") keeps them."
 to its `invalid_argument` error. Conditions: `invalid_argument`, `split_brain`, `busy`, `replay_unbound`.
+When it made a session that ran R code live again, a `notice` says "Objects are not restored.
+gptr_source(\"<record>\") rebuilds them.", and the next request holds an operator `reminder`: "R was restarted since
+this conversation: objects it made may be gone. The {r} chunks of <record> made them." Without a record
+(`transcript` is `"off"`) each keeps its first sentence (D-456).
 
 `gptr_last()`: the most recently active session of this process, held **strongly** (IC-71), including one whose
 call was interrupted before assignment, or `NULL`.
@@ -1933,7 +1988,9 @@ items and whether each would be restored) and changes nothing. The plan lists ea
 application order, and the report each plan item once, by its last line `<item>: ...`: the item's outcome after the
 whole rewind; other lines are kept (D-214). Appends one `gptr.rewind` entry (the JSONL stays
 byte-append-only). Returns `invisible(s)` (so it pipes), with `s$last_rewind` and `s$editor_text` set. Warns
-`gptr_warning_rewind_partial` when some items were not restored. Conditions: `busy` (running), `rewind_range`,
+`gptr_warning_rewind_partial` when some items were not restored. In a replayed script the turns of undone blocks are
+not in the session, so a rewind that follows them counts those as undone already and changes nothing else (D-457).
+Conditions: `busy` (running), `rewind_range`,
 `invalid_argument`. Emits `session_before_tree` (first decision; a handler may cancel) and `session_tree`
 (notify). Copy-safety: [R1][R6] (pre-images are released or swapped by reference, never copied).
 
@@ -2231,7 +2288,8 @@ gptr_tool(name, description, parameters = NULL, execute = NULL, fun = NULL,
           available = NULL, annotations = list())
 gptr_provider(id, api, base_url = NULL, auth = NULL, models = NULL, compat = list(),
               type = c("chat", "classifier", "cli"), headers = list(), discover = NULL,
-              status = NULL, aliases = character(), local = FALSE, offline = FALSE, rate = NULL)
+              status = NULL, aliases = character(), local = FALSE, offline = FALSE, rate = NULL,
+              label = NULL)
 gptr_adapter(api, transport = c("http_sse", "http_ndjson", "http_json", "process_jsonl", "inprocess"),
              build = NULL, parse = NULL, stream = NULL, classify = NULL, capabilities = list())
 gptr_router(name, route, description = NULL, timeout = 2)
@@ -2340,14 +2398,14 @@ P02 is loaded a `service` registry record of lower rank replaces the bootstrap e
 | `context.first`, `context.turn` | P07 | run input assembly (P06, via `gateway_run()` of P08) | `function(s, input) list of context blocks` |
 | `request.build` | P07 | every model request of a run (P06) | `function(s, target, extra = NULL) list(context, view, tokens_est, components)` |
 | `prefix.guard` | P07 | every model request (P06) | `function(s, target, view) invisible(NULL)` |
-| `compact.should`, `compact.run` | P07 | turn boundaries and overflow recovery (P06) | `function(s, tokens, idle_s) lgl(1)`; `function(s, reason, focus = NULL) invisible(s)` |
+| `compact.should`, `compact.run` | P07 | turn boundaries and overflow recovery (P06) | `function(s, tokens) lgl(1)`; `function(s, reason, focus = NULL) invisible(s)` |
 | `ns.resolve` | P10 | `$.gptr_gateway` (P08) | `function(path) <gptr_member or gptr_ns>` |
 | `console.interrupt_policy` | P14 | `session_run()` (P06), SDK verbs (P08) | `function(expr_fun, runs, mode = c("call", "repl")) value` |
 | `ui.get` | P11 | `ctx$ui()`, `ctx$has_ui()`, `perm_check()` (P06) | `function(session = NULL) <spec:ui>` |
 | `risk.classify` | P11 | `r` tool (P10), bridges (P22), `ctx$risk()` | `function(code, envir = NULL, root = NULL, kind = c("r", "command", "sql", "python")) <gptr_risk>` |
 | `plan.pending` | P11 | `plan` context block (P07) | `function(envir_address, consume = TRUE) chr(1) or NULL` |
 | `s1.decide` | P13 | `ctx$decide()` | `function(question, x, ...) <gptr_s1>`; a service that also declares `.session` (the builtin) gets the ctx's session, or its id, as the owner of provenance and usage; any other gets none in its dots (D-320) |
-| `doc.site` | P15 | `r` tool record flag (P10), `documents` section (P07), `/doc` and `/status` (P14) | `function(session) list(path, format) or NULL`; outside a run where a person can answer, without a document or binding, the transcript the project remembers (cheat-sheet review R10) |
+| `doc.site` | P15 | `r` tool record flag (P10), `documents` section (P07), `/doc` and `/status` (P14) | `function(session) list(path, format) or NULL` |
 | `doc.edit` | P15 | `edit` tool (P10) | `function(path, edits, session) <gptr_tool_result> or NULL` (NULL: not a bound document) |
 | `doc.s1_block` | P15 | top-level System 1 calls (P13) | `function(call, summary) invisible(lgl(1))` (writes the one-line block; TRUE when it showed it, as a notebook's pending block in the cell output, so the caller does not say the summary again) |
 | `doc.replay` | P15 | `team` and `fanout` routes (P19) | `function(call) <session> or NULL`: the replayed team or fan-out session for a fresh block, else `NULL` (IC-47) |
@@ -2658,7 +2716,7 @@ reactor_pump(until = function() done, slice_ms = 100L)
 | `handoff_transform(messages, target)` | `provider-transform.R` | same model: keeps signatures and opaque blocks; otherwise thinking becomes text (or is dropped when `target` lacks reasoning replay), opaque blocks dropped, tool ids normalised to the target api's rules (Mistral 9 chars, etc.) | P06, P20 |
 | `provider_get(id)` | `provider-registry.R` | `<spec:provider>` or `NULL` | P05, P08, P13, P20 |
 | `adapter_get(api)` | `provider-registry.R` | `<spec:adapter>` or `gptr_error_not_available` | P06, P13, P20 |
-| `provider_credential(provider)` | `provider-registry.R` | a handle bound to the provider's configured origin, resolved in the order explicit > vault > credential store > keyring > environment table (§8 of `03`); `NULL` for providers without auth; `gptr_error_no_key` otherwise | P05, P08, P13 |
+| `provider_credential(provider)` | `provider-registry.R` | a handle bound to the provider's configured origin, resolved in the order `auth` function > session key > saved key (credential store, keyring) > vault > environment table (D-438, §8 of `03`); `NULL` for providers without auth; `gptr_error_no_key` otherwise | P05, P08, P13 |
 | `provider_ready(model, provider, safety = NULL, prepare = FALSE, replay = NULL)` | `provider-registry.R` | a disabled provider is `gptr_error_not_available`, then `provider_preflight()`; `prepare = TRUE` inventories the globally registered provider after consent using `catalog_inventory()`, or goes through `model_prepare()` for native Ollama evidence; scoped provider records do not populate the global catalog | P05, P08 |
 | `catalog_inventory(provider, safety = NULL, refresh = FALSE, replay = NULL)` | `catalog-models.R` | provider listing after egress/replay checks under the caller's effective `replay` override; five-minute process cache for success/failure, explicit refresh bypasses it; endpoint/header hashes and native API credential fingerprints bind cached results; an attempt is recorded before advisory I/O so reentrant preparation reuses it, ordinary offline metadata reads never unlock keyring; failed advisory discovery preserves the prior catalog (§6.2) | P05, P08, P13, P20 |
 | `provider_stream(model, context, opts, emit, done, run = NULL)` | `provider-registry.R` | starts one model request on the reactor through the model's adapter (§8.1); returns the transfer/task id; calls `emit(ev)` for every INFRA-02 event and `done(msg)` exactly once with the final assistant message; never throws after it returns (INFRA-02) | P06, P07 (compaction), P13 (emulation) |
@@ -2724,6 +2782,8 @@ rebuilt session moves to the block's turn, a reconstructed one gains it from `do
 `session_replay_new(block, header, envir, doc)` (the live session with the header's id, else a `replayed` session
 adopting the recorded id, from the JSONL or reconstructed from the document with `history_source =
 "reconstructed"`),
+`session_replay_skip(s, block, header, envir, doc)` (passes over an undone block and counts its turn for the
+`gptr_rewind()` that follows; without a session, the one of the header before its first turn, or `NULL`; D-457),
 `session_replay_bind(block, s, child = NULL)` and `replay_lookup(block, child = NULL)` (the `the$replay_blocks`
 table behind `gptr_resume(block =)`). Consumers: P15, P19.
 
@@ -2770,7 +2830,7 @@ transcript assembly includes the blocks in token estimates, request views and ca
 | `dispatch_tools(run, calls)` | executes a turn's tool calls in source order; for each: lookup (unknown, or not in the tools the session offered the model, the frozen array and every `tool_change` addition -> error result `Tool <name> not found`; D-248), `tool_validate()`, `tool_call` hooks, `perm_check()`, checkpointers' `before`, execute (sequential tools through `reactor_enqueue_tool()`; concurrent ones as reactor work), checkpointers' `after`, `tool_result` hooks; never throws; a `length`/`refusal` stop fails every call unrun; returns `list(results = list(<gptr_tool_result>), terminate = lgl(1))` | P06 |
 | `dispatch_nested(name, input, ctx)` | the nested entry for `peter$...` calls made while an `r` evaluation runs: if the outer code's static analysis listed this function at a level no higher than the level approved for the outer call and `call_risk()` of the actual input is no higher either (IC-78) and reads no registered secret the outer analysis did not show (a member's `env` handing one to a child, D-267), runs without a second prompt; otherwise `perm_check()`; the command of a `sh` or `bg` call (in its `wd`) or the path of a `script` call, as the `r` code that runs it, and the input of a `write` or `edit` call meet the deny and ask rules first, whatever their level, as the literal call would, with the registered secrets its `env` hands the child (review round 6): `nested_rules()` asks every policy named `rules`, `coaching`, `harness_rules` or `fence` and keeps the strictest answer (`perm_strictest()`; allow answers are not applied; D-280, D-281, D-284, IC-89), an ask rule asked in `perm_check()`'s one question with the call's other reasons (its `extra`, D-267), offering no `[a]lways` rule (D-251); records into the outer result's `details$nested` (at most 20); returns the tool result's `value` (or signals the tool's error as an R error of class `gptr_error_tool` inside the model's code) | P10, P18, P22, P23 |
 | `tool_validate(tool, input)` | `schema_validate()` of the tool's `parameters`; `{"INVALID_JSON": raw}` when the final strict parse failed | P06, P18 |
-| `perm_check(call, run, extra = NULL, risk = NULL)` (IC-04, IC-53) | `list(decision = "allow" \| "deny" \| "ask" \| "ask_human" \| "modify", reason = chr(1), input = named list, risk = <gptr_risk> \| NULL, rule = chr(1) \| NULL)`: every `policy` spec's `check(call, ctx)` on `risk %||% call_risk()`, and `extra`, an opinion decided for the call elsewhere (a nested call's ask rule, D-267); `risk` is the classification of the same input made for the `tool_call` payload, which the dispatcher and `mcp_serve_exec()` pass only when every `tool_call` hook record the session sees has a `builtin:` source and none returned `modify`; nested calls, `opts$gate` and forwarded worker requests pass none (one classification per final input, D-359) (deny > ask_human > ask > modify > allow; a throwing policy denies; **no active `mode` policy = ask**, fail closed, unless the run's snapshot has `gptr.unsafe_no_permissions`); a `modify` is re-classified and re-checked once (a second modify denies); an `ask` goes to `permission_request` hooks (first decision; error = deny), then to `ui$permission()` when `gptr_can_prompt()` holds in the run's snapshot; an `ask_human` skips the hooks; without anyone to prompt: `gptr.noninteractive_ask = "stop"` stops the run with status `blocked` (the gateway raises `gptr_error_permission` with `action` and `how_to_allow`, which names where the run's mode came from, `opts$mode_from`, and while knitting says knitting cannot ask instead of "run interactively"), `"deny"` returns a denial the model sees naming why approval was needed (including blocking `risk$flagged` items when present) | P06, P20 (through the injected `opts$gate`, IC-33), P18 (server calls) |
+| `perm_check(call, run, extra = NULL, risk = NULL)` (IC-04, IC-53) | `list(decision = "allow" \| "deny" \| "ask" \| "ask_human" \| "modify", reason = chr(1), input = named list, risk = <gptr_risk> \| NULL, rule = chr(1) \| NULL)`: every `policy` spec's `check(call, ctx)` on `risk %||% call_risk()`, and `extra`, an opinion decided for the call elsewhere (a nested call's ask rule, D-267); `risk` is the classification of the same input made for the `tool_call` payload, which the dispatcher and `mcp_serve_exec()` pass only when every `tool_call` hook record the session sees has a `builtin:` source and none returned `modify`; nested calls, `opts$gate` and forwarded worker requests pass none (one classification per final input, D-359) (deny > ask_human > ask > modify > allow; a throwing policy denies; **no active `mode` policy = ask**, fail closed, unless the run's snapshot has `gptr.unsafe_no_permissions`); a `modify` is re-classified and re-checked once (a second modify denies); an `ask` goes to `permission_request` hooks (first decision; error = deny), then to `ui$permission()` when `gptr_can_prompt()` holds in the run's snapshot; an `ask_human` skips the hooks; without anyone to prompt: `gptr.noninteractive_ask = "stop"` stops the run with status `blocked` (the gateway raises `gptr_error_permission` with `action` and `how_to_allow`, which names where the run's mode came from, `opts$mode_from`, and while knitting says knitting cannot ask instead of "run interactively"), `"deny"` returns a denial the model sees: why approval was needed and the first lines of `format(risk)` | P06, P20 (through the injected `opts$gate`, IC-33), P18 (server calls) |
 | `tool_result_message(result, call)` | the `tool_result` message of §4.4 | P06, P20 (through the injected `opts$tool_result`, IC-33) |
 
 Example calls:
@@ -2796,8 +2856,8 @@ session_enqueue(s, "use TPM", as = "steer", source = "pipe")
 | `context_turn_blocks(s, input)` | `prompt-context.R` | the leading blocks of a later user message (`placement = "turn"` or `"both"` specs: `workspace_changes`, `attached`, mode changes, skill activations); only non-empty blocks; a block whose text hash equals the last one emitted under the same name in this session is skipped (IC-38) | P06 (through the §7.0 services) |
 | `request_build(s, target, extra = NULL)` | `prompt-cache.R` | `list(context, view, tokens_est, components)`: `context` is the adapter context of §8.1 for `target` (a model record): `system`, `tools_json`, `tools`, `messages` (`project_messages()` + the `extra` tail, e.g. the compaction request), `cache_plan` (the `cache_policy` spec's plan for the api), `params`, ids; `view` is the element summary for the prefix guard; `tokens_est` and `components` feed the budget check and the ledger | P06 (through the §7.0 services) |
 | `prefix_guard(s, target, view)` | `prompt-cache.R` | compares with the previous request to the same (provider, model); on a break emits `cache_break`, appends `gptr.cache_break` and acts per `gptr.check_prefix`; resets on `session_tree` | P06 (through the §7.0 services) |
-| `compact_threshold(window, max_output, r_cap = 4000)` | `prompt-compact.R` | `min(window - min(max(30000, 0.10 * window), 0.25 * window), window - max(16384, mo + 2 * r_cap), gptr.compact_at)` with `mo = min(max_output, window / 2)` (`model_output_cap()`; models.dev often gives the whole window as `max_output`) [D-250] | P07 (behind `compact.should`), P28 (`console_context_left()`, IC-77) |
-| `compact_should(s, tokens, idle_s)` | `prompt-compact.R` | `lgl(1)`: threshold or cold rule (the `compact.should` service); the checkpoint compactor's rules never trigger for a CLI model (`type = "cli"`), which compacts its own conversation [D-202] | P06 (through the service) |
+| `compact_threshold(window, max_output, r_cap = 4000)` | `prompt-compact.R` | `min(compact_at(window), window - max(16384, mo + 2 * r_cap))` with `mo = min(max_output, window / 2)` (`model_output_cap()`; models.dev often gives the whole window as `max_output`) [D-250]; `compact_at(window)` is the setting in tokens, and an unknown window counts as 200,000 tokens there and has no second term [D-462] | P07 (behind `compact.should`), P28 (`console_context_left()`, IC-77) |
+| `compact_should(s, tokens)` | `prompt-compact.R` | `lgl(1)`: the threshold (the `compact.should` service); the checkpoint compactor never triggers for a CLI model (`type = "cli"`), which compacts its own conversation [D-202] | P06 (through the service) |
 | `extract_state(entries)` | `prompt-compact.R` | harness state for the checkpoint (user messages incl. steering, objects with creating code, decisions, files, skills, plan) | P07, P16 |
 | `builtin_prompt(gptr)`, `builtin_context(gptr)`, `builtin_compaction(gptr)` | | register P07's sections (`preamble`, `tools`, the closing lines of `rules`, the core of `r_session`, `r_performance`, `modes`, `context`, `addendum`; IC-68), the four `preset` records, the gap `cache_policy`, the default `estimator`, the context blocks `project_instructions` (rendered `trusted="false"` in an untrusted project, IC-52), `environment`, `mode`, `plan`, and the checkpoint `compactor` (with the post-compaction floor check, IC-71) | P02 load |
 
@@ -2842,7 +2902,7 @@ Functions (P08):
 | `route_pass()` | the sentinel a route's `run()` returns to continue routing | P13, P14, P15, P19 |
 | `gateway_defer(expr_fun)` | evaluates `expr_fun()` with deferral on: every `peter()` call made meanwhile behaves as `.run = FALSE` and returns its unstarted session | P19 (`gptr_parallel()` forces its `...` promises inside it) |
 | `gateway_run(call, s = NULL)` | the default System 2 runner used by the `continue`/`new` routes and by other routes: creates the session when `s` is `NULL` (`session_new()` with the resolved model, mode and home; a router model is stored as `router:<name>`, IC-69; without `model =` inside a run, the running session's model; inside a run the model is resolved as the running session sees it and that session's own spec of it is registered for the child, D-210), chooses the evaluation environment by the IC-40 precedence and checks that context symbols are visible there, applies model/mode changes and `session_add_tools()` for `tools =`/`plugins =`/`extensions =` on a continuation, tightens the mode to the running one when `run_current()` is non-NULL (IC-53), runs `egress_check()`, calls `replay_guard()`, builds the input (first message or turn blocks, the prompt, `skills =` preloads, the pending plan once), then `session_run()`/`run_start()`/queue per `.run` and `background`; writes nothing to documents itself | P13 (escalation), P14, P15, P19 |
-| `dot_facts(x)` [leaf] | `list(class, is_session, is_chr1, length, dim, bytes, text)` (`bytes` by `env_snapshot()`'s size rule, D-247; `text` = a `paste0()` copy of character values up to 64 KiB, else `NULL`) | P08 |
+| `dot_facts(x)` [leaf] | `list(class, is_session, is_chr1, length, dim, text)` (a context dot's `bytes`, by `env_snapshot()`'s size rule, D-247, are added once it is chosen, D-470; `text` = a `paste0()` copy of character values up to 64 KiB, else `NULL`) | P08 |
 | `resolve_identifier(expr, arg, envir)` (service `identifier.resolve`) | §6.1.3; returns chr or a spec | P08, P17 (`agents` mask); P02 stores raw expressions and never calls it (IC-34) |
 | `identifier_known(name, arg)` | `lgl(1)`: catalog aliases, registered provider/model/router ids, modes, presets, skill/plugin/extension/agent names (by `arg`) | P08 |
 | `interpolate_prompt(template, envir)` [leaf per value] | §6.1.4 | P08 |
@@ -2853,7 +2913,7 @@ Functions (P08):
 | `home_address(envir)` | chr(1) `rlang::obj_address(envir)` for the pending-plan key (an address string, never a reference) [R2] | P11 |
 | `replay_mode(arg = NULL)` | `chr(1)`: `arg` > `gptr.replay` > `GPTR_REPLAY` > settings > `"auto"`; `"replay"` is forced when `check_running()` and `Sys.getenv("TESTTHAT") != "true"` (examples), unless `arg` is given (IC-45) | P08, P13, P15, P19 |
 | `replay_guard(model, what = "model call")` | in replay mode, signals `gptr_error_not_recorded` before any request to a provider whose record is not `offline = TRUE` (`offline` = no remote model is called: the fake provider and the mock-server and fake-CLI test providers, so tests and examples still run); outside a `.gptr/` workspace its message adds that recorded answers last only for the R session that made them and that `gptr_init(".")` keeps them; `invisible(TRUE)` otherwise | P08 (`gateway_run()`), P13 (cache misses), P19 (team and fan-out children) |
-| `egress_check(provider_id, provider, safety, asker = NULL, context = NULL)` | `invisible(TRUE)` if acknowledged (user settings `egress`), local or offline; acknowledgment is required even with `context = "none"`, which can still send prompts, tool results, `<r_env>` and project instructions. When `gptr_can_prompt()`: shows what automatic context is sent and records the acknowledgement at user scope (an `ask_human`, IC-53); otherwise `gptr_error_egress`. Inside a run (`run_current()` non-`NULL`), when `asker` is given (`gateway_guards()`, `subagent_guards()`), the question starts "The agent's code starts a sub-agent on `<asker>`, which sends its prompt to `<id>`", `asker` being the model of the session that model code starts (D-210) | P08 (`gateway_run()`), P13, P19 |
+| `egress_check(provider_id, provider, safety, asker = NULL, context = NULL)` | `invisible(TRUE)` if acknowledged (user settings `egress`), local or offline; acknowledgment is required even with `context = "none"`, which can still send prompts, tool results, `<r_env>` and project instructions. When `gptr_can_prompt()`: asks with the provider's `label` and origin (D-439) and records the acknowledgement at user scope (an `ask_human`, IC-53); otherwise `gptr_error_egress`. Inside a run (`run_current()` non-`NULL`), when `asker` is given (`gateway_guards()`, `subagent_guards()`), the question starts "The agent's code starts a sub-agent on `<asker>`.", `asker` being the model of the session that model code starts (D-210) | P08 (`gateway_run()`), P13, P19 |
 
 
 Example calls:
@@ -2873,7 +2933,7 @@ v = call_value(call, 1L)
 | `eval_r(code, envir, timeout = NULL, plots = c("auto", "capture", "none"), tee = gptr_has_human(), budget_tokens = gptr_opt("r_output_tokens"), guard = TRUE, rng = NULL, record = TRUE, max_images = gptr_opt("r_max_images"))` | `eval-core.R` | the built-in `evaluator` record `r` (IC-69); parses with `srcfilecopy("<gptr>", code)` under `keep.parse.data = FALSE` (restored), so functions the code defines keep their source lines but no parse table (D-189); `eval_guard()`; evaluates top-level expressions one by one in `envir` with sink capture (cleaned up in `suspendInterrupts()`), calling handlers created in a frame that does not hold `envir` [R2][R3], per-expression `setTimeLimit(elapsed = timeout, transient = TRUE)` (`timeout = NULL`: none with a human present, else `gptr.r_timeout`), symbols printed with `print(<sym>)` in `envir` and every `withVisible()` result cleared in place (`res[1L] = list(NULL)`) before the frame returns [R8, IC-67], plots captured (on `pdf(NULL)` with the display list enabled when no device is open and no human sees one; the prior device restored) and replayed to PNG, at most `max_images` attached (the rest kept in the session's out store), interruptions recorded with `on.exit()`, the agent's L'Ecuyer state swapped in and out by `rng_swap()` (IC-61); text written through `gptr_message_write()` (console controls, the console renderer) reaches the console whatever `tee` is and is never captured (IC-77); the `r` tool, and P18's served `r` during a live run (a CLI route's call; P28 Task 31), tee only for a depth-0 run; a warning is recorded and muffled and, teed, shows as it comes, `Warning: <text>` (at column 4 with the output where the console margin applies, else on stderr), so none waits for R's top level, which a console or a run reaches only when it ends, naming the evaluator's own call (P28 Task 75); in the console margin an R message is a row of the output too, muffled (gptr's own notices show themselves; P28 Task 79); stops at the first error; returns a `gptr_eval_result` (§5.8); never keeps the value | P10 (`r`), P14 (`!expr`), P18 (server `r`) |
 | `rng_swap(state, expr)` [leaf] | `eval-core.R` | saves `.Random.seed` of the global environment (or its absence), assigns the agent's `c(10407L, <6 seeds>)`, evaluates, stores the advanced vector back in `state`, restores or removes the user's; with `with_seed_preserved()` the only code that assigns `.Random.seed` (IC-61) | P09, P19 |
 | `format_eval_result(res, budget_tokens)` | `eval-format.R` | `list(text = chr(1), images = list, truncated = lgl(1), out_id, spill)`: output, messages, warnings, error + trimmed traceback, `[plot N attached]`, state-change lines (`~ pbmc <Seurat> modified`, `+ markers <data.frame 4,211 x 7>`), a status line, head 40% / tail 60% truncation with the `peter$out(<id>)` notice; halves the budget when the session's context exceeds half the compaction threshold (never on a CLI route, D-202) | P10 |
-| `eval_guard(exprs, envir = NULL)` | `eval-guard.R` | `list(blocked = chr, reason = chr(1) \| NULL)` for `q`, `quit`, `readline`, `menu`, `browser`, ... [12 §3.6]; the symbols `q` and `quit` are flagged in any position (a value, a `FUN` argument, `match.fun`, `get`, `do.call`, `base::`; IC-67), a value unless the code assigns it or, looked up from `envir` as R looks up a value, it is bound to data (not a function, promise or active binding; `eval_r()` passes its `envir`, D-252); a literal `[secret:` marker is blocked with the `Sys.getenv()` hint | P09, P18 |
+| `eval_guard(exprs, envir = NULL)` | `eval-guard.R` | `list(blocked = chr, reason = chr(1) \| NULL)` for `q`, `quit`, `readline`, `menu`, `browser`, ... [12 §3.6]; the symbols `q` and `quit` are flagged where they are called or looked up as a function (a `FUN` argument, `match.fun`, `get`, `do.call`, `base::`; IC-67) and as the value of an assignment (`g = q`) unless the code assigns the name or, looked up from `envir` as R looks up a value, it is bound to data (not a function, promise or active binding; `eval_r()` passes its `envir`, D-252); elsewhere a bare `q` is a column or variable (D-436); a literal `[secret:` marker is blocked with the `Sys.getenv()` hint | P09, P18 |
 | `gptr_shim(exprs, envir)` | `eval-guard.R` | rewrites calls headed by `peter`, `gptr_return` to `gptr::` when the symbol `peter` is not visible from `envir`, without binding anything; the recorded code keeps the original text | P09 |
 | `plot_png(recorded, width = gptr.plot_width, height = gptr.plot_height, res = gptr.plot_res)` | `eval-plots.R` | an image block (ragg when installed, else `grDevices::png()`) | P09, P10 (`peter$plot()`) |
 | `env_snapshot(envir)` [R4] | `env-snapshot.R` | df `name`, `kind` (`value`, `promise`, `active`), `address`, `class`, `bytes` (`env_size_of(x, envir, facts)`: the store's size of that object version, which the gate, dot facts and descriptions share, else one `env_snap_size(x, envir)` walk (D-357); `NA` only for promises, active bindings and missing arguments; D-247), `about` (lgl: `bytes` is an estimate, the walk sampled strings past 12.5 million, D-356), `shape`, `fp` (`fingerprint()`); never forces promises or calls active bindings; `.Random.seed` and `.Last.value` excluded; a sized snapshot ends a store generation, as does a read outside one that finds 5,000 current entries, so a size unused for two generations is dropped | P09, P16 |
@@ -3468,7 +3528,7 @@ of `03`. The two plan routes are `type = "cli"` providers whose adapters use `pr
   `-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --tools ""
   --strict-mcp-config --setting-sources "" --disable-slash-commands --mcp-config <file> --permission-prompt-tool
   stdio --permission-mode default --allowedTools mcp__gptr__* --system-prompt-file <file> --model <full id>`, plus
-  `--max-turns <n> --max-budget-usd <x>` when a budget is in force (IC-65, IC-66) (never `--bare`; a CLI whose
+  `--max-turns <n>` and, under a cost limit, `--max-budget-usd <x>` (IC-65, IC-66, D-461) (never `--bare`; a CLI whose
   `-p` defaults to bare is handled by the probe of IC-65; the binary is native, never the `claude.cmd` shim); `<file>` for `--mcp-config` contains
   `{"mcpServers":{"gptr":{"type":"sdk","name":"gptr"}}}`; the system-prompt file holds the session's frozen T0 +
   T1; the child environment is `child_env("cli-claude")` (billing variables removed with a `billing_env` informational notice).
@@ -3556,7 +3616,7 @@ effort. Default 3600."`) only when no human can answer; measured 243 (document, 
 [01 §4.8]). Measured o200k tokens: four tools 729, with `ask` 895, `r` alone 252 (§7.2 of `03`).
 
 ```json
-[{"name":"read","description":"Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.","input_schema":{"type":"object","required":["path"],"properties":{"path":{"type":"string","description":"Path to the file to read (relative or absolute)"},"offset":{"type":"number","description":"Line number to start reading from (1-indexed)"},"limit":{"type":"number","description":"Maximum number of lines to read"}}}},{"name":"r","description":"Run R code in the user's live R session. Objects persist between calls and belong to the user. Returns printed output, messages, warnings, errors with a traceback, and plots as images. Execution stops at the first error. Output beyond about 4000 tokens keeps the first 40% and last 60% and names a peter$out(id) handle for the rest. To set up MCP servers, skills or settings in gptr itself, or find its APIs, use peter$search(\"words\") and peter$help(\"gptr\") inside r; peter$help(\"gptr::name\") gives docs, source = TRUE its definition.","input_schema":{"type":"object","required":["code"],"properties":{"code":{"type":"string","description":"R code to evaluate. May contain several expressions."},"record":{"type":"boolean","description":"Record this code in the user's document (default true). Use false for throwaway inspection."},"note":{"type":"string","description":"One-line decision or rationale, recorded as a '## Decision:' comment."},"timeout":{"type":"number","description":"Seconds; best effort. Default: none when the user is present, else 3600."}}}},{"name":"edit","description":"Edit a single file using exact text replacement. Every edits[].oldText must match a unique, non-overlapping region of the original file. If two changes affect the same block or nearby lines, merge them into one edit instead of emitting overlapping edits. Do not include large unchanged regions just to connect distant changes.","input_schema":{"type":"object","required":["path","edits"],"properties":{"path":{"type":"string","description":"Path to the file to edit (relative or absolute)"},"edits":{"type":"array","items":{"type":"object","required":["oldText","newText"],"properties":{"oldText":{"type":"string","description":"Exact text for one targeted replacement. It must be unique in the original file and must not overlap with any other edits[].oldText in the same call."},"newText":{"type":"string","description":"Replacement text for this targeted edit."}}},"description":"One or more targeted replacements. Each edit is matched against the original file, not incrementally. Do not include overlapping or nested edits. If two changes touch the same block or nearby lines, merge them into one edit instead."}}}},{"name":"write","description":"Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.","input_schema":{"type":"object","required":["path","content"],"properties":{"path":{"type":"string","description":"Path to the file to write (relative or absolute)"},"content":{"type":"string","description":"Content to write to the file"}}}},{"name":"ask","description":"Ask the user one to four questions and wait for the answers, when a decision changes the result and cannot be inferred. The user may always type their own answer. Not for permission to run code: the harness asks for that itself. Answers are visible to the model; use gptr_login(..., scope = \"session\") for credentials.","input_schema":{"type":"object","required":["questions"],"properties":{"questions":{"type":"array","maxItems":4,"items":{"type":"object","required":["id","question"],"properties":{"id":{"type":"string"},"question":{"type":"string"},"type":{"enum":["single","multi","text"]},"options":{"type":"array","maxItems":9,"items":{"type":"string"}},"default":{"type":"string"}}}}}}}]
+[{"name":"read","description":"Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.","input_schema":{"type":"object","required":["path"],"properties":{"path":{"type":"string","description":"Path to the file to read (relative or absolute)"},"offset":{"type":"number","description":"Line number to start reading from (1-indexed)"},"limit":{"type":"number","description":"Maximum number of lines to read"}}}},{"name":"r","description":"Run R code in the user's live R session. Objects persist between calls and belong to the user. Returns printed output, messages, warnings, errors with a traceback, and plots as images. Execution stops at the first error. Output beyond about 4000 tokens keeps the first 40% and last 60% and names a peter$out(id) handle for the rest. To set up MCP servers, skills or settings in gptr itself, or find its APIs, use peter$search(\"words\") and peter$help(\"gptr\") inside r; peter$help(\"gptr::name\") gives docs, source = TRUE its definition.","input_schema":{"type":"object","required":["code"],"properties":{"code":{"type":"string","description":"R code to evaluate. May contain several expressions."},"record":{"type":"boolean","description":"Record this code in the user's document (default true). Use false for throwaway inspection."},"note":{"type":"string","description":"One-line decision or rationale, recorded as a '## Decision:' comment."},"timeout":{"type":"number","description":"Seconds; best effort. Default: none when the user is present, else 3600."}}}},{"name":"edit","description":"Edit a single file using exact text replacement. Every edits[].oldText must match a unique, non-overlapping region of the original file. If two changes affect the same block or nearby lines, merge them into one edit instead of emitting overlapping edits. Do not include large unchanged regions just to connect distant changes.","input_schema":{"type":"object","required":["path","edits"],"properties":{"path":{"type":"string","description":"Path to the file to edit (relative or absolute)"},"edits":{"type":"array","items":{"type":"object","required":["oldText","newText"],"properties":{"oldText":{"type":"string","description":"Exact text for one targeted replacement. It must be unique in the original file and must not overlap with any other edits[].oldText in the same call."},"newText":{"type":"string","description":"Replacement text for this targeted edit."}}},"description":"One or more targeted replacements. Each edit is matched against the original file, not incrementally. Do not include overlapping or nested edits. If two changes touch the same block or nearby lines, merge them into one edit instead."}}}},{"name":"write","description":"Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.","input_schema":{"type":"object","required":["path","content"],"properties":{"path":{"type":"string","description":"Path to the file to write (relative or absolute)"},"content":{"type":"string","description":"Content to write to the file"}}}},{"name":"ask","description":"Ask the user one to four questions and wait for the answers, when a decision changes the result and cannot be inferred. The user may always type their own answer. Not for permission to run code: the harness asks for that itself. Answers are visible to the model; use gptr_setup(\"<provider>\") for provider keys.","input_schema":{"type":"object","required":["questions"],"properties":{"questions":{"type":"array","maxItems":4,"items":{"type":"object","required":["id","question"],"properties":{"id":{"type":"string"},"question":{"type":"string"},"type":{"enum":["single","multi","text"]},"options":{"type":"array","maxItems":9,"items":{"type":"string"}},"default":{"type":"string"}}}}}}}]
 ```
 
 The `extended` preset appends Pi's `grep`, `find` and `ls` (MIT, verbatim [01 §3.6-3.8]; IC-17):
@@ -3695,10 +3755,10 @@ the remaining `r` budget when called inside `r`; a print that must cut shows a l
 
 | Member | Owner | Signature | Returns | Risk (level) |
 |---|---|---|---|---|
-| `read` | P10 | `peter$read(path, offset = NULL, limit = NULL)` | `gptr_lines` | 0 in project, 1 outside, 2 protected |
+| `read` | P10 | `peter$read(path, offset = NULL, limit = NULL)` | `gptr_lines` | 0 in project or `tempdir()`, 1 outside, 2 protected; a file `scan_env_file()` names (`.env`, `.Renviron`, `auth.json`) is a guarded secret read, for the direct tool and for `grep`, `find` and `ls` too [D-472] |
 | `write` | P10 | `peter$write(path, content)` | path, invisibly | 2 in project, 3 outside/protected |
 | `edit` | P10 | `peter$edit(path, edits, replace_all = FALSE)` (`edits` = list of `list(oldText =, newText =)` or a chr(1) patch envelope) | `gptr_patch` | as `write` |
-| `grep` | P10 | `peter$grep(pattern, path = ".", glob = NULL, ignore_case = FALSE, fixed = FALSE, context = 0L, limit = 100L, output = c("content", "files", "count"), sort = c("path", "count", "mtime"))` (`sort` applies to `files` and `count`) | `gptr_matches` (`output = "files"`: `gptr_files`; `"count"`: df `file`, `n`) | 0 (1 outside the project) |
+| `grep` | P10 | `peter$grep(pattern, path = ".", glob = NULL, ignore_case = FALSE, fixed = FALSE, context = 0L, limit = 100L, output = c("content", "files", "count"), sort = c("path", "count", "mtime"))` (`sort` applies to `files` and `count`) | `gptr_matches` (`output = "files"`: `gptr_files`; `"count"`: df `file`, `n`) | 0 (1 outside the project). A search of a folder leaves out its secret files (D-472). |
 | `find` | P10 | `peter$find(pattern, path = ".", sort = c("path", "mtime", "size", "relevance"), type = "file", limit = 1000L)` (`relevance`: exact basename > prefix > substring > subsequence, ties by path; REQ-08) | `gptr_files` | 0 / 1 |
 | `ls` | P10 | `peter$ls(path = ".", sort = c("name", "mtime", "size"), long = FALSE)` | `gptr_files` | 0 / 1 |
 | `help` | P10 | `peter$help(name, package = NULL, budget = 800L, source = FALSE)` | chr: a tool schema for `"<server>/<tool>"`, `"<ns>/<name>"` or a member name; else R help via `tools::Rd2txt()`. `"gptr"` gives a compact package index; `"gptr::name"` resolves a gptr topic. `source = TRUE` returns a gptr function definition as text, with `"gptr:::name"` required for internals; budgeted; `record = FALSE` | 0 |
@@ -3706,6 +3766,7 @@ the remaining `r` budget when called inside `r`; a print that must cut shows a l
 | `describe` | P10 | `peter$describe(x, budget = 150L)` | `gptr_describe(x, budget)`; `record = FALSE` | 0 |
 | `plot` | P10 | `peter$plot(which = NULL, width = 1000L, height = 700L)` | attaches the current device's plot (or stored plot `which`, IC-67) at that size to the running `r` result (about 900 tokens); `invisible(NULL)`; `record = FALSE` | 0 |
 | `out` | P10 (only owner, IC-36) | `peter$out(id, stream = c("stdout", "stderr"), lines = NULL)` | chr (the stored full text from the session store, the process store or the spill file, or `lines` of it); `record = FALSE` | 0 |
+| `compact` | P10 | `peter$compact(focus = NULL)` | chr (what happens next); asks for a compaction with reason `manual` before the running session's next request (a CLI route: before the next prompt); without a run, or in the code of a session record, it changes nothing; `record = FALSE` [D-464] | 0 |
 | `sh` | P22 | `peter$sh(cmd, input = NULL, wd = ".", timeout = 120, env = NULL, merge = FALSE, check = FALSE, max_tokens = NULL)` (`cmd` chr: length > 1 = argv without a shell; length 1 = a command line through `shell_resolve()` when it has shell syntax) | `gptr_cmd` | command classifier (G5 levels), the command read as run in `wd` (a `cd` before it, whose target it reads, and the code a shell or Python runs there; FIX-27 review rounds 3 and 4); computed commands 3 |
 | `script` | P22 | `peter$script(path, args = character(), interpreter = NULL, ...)` | `gptr_cmd` | 3 |
 | `bg` | P22 | `peter$bg(cmd, name = NULL, stdin = FALSE, merge = TRUE)` | `gptr_job` (added to the job table) | 3, or the command classifier's level when higher (D-251); computed commands 3 |
@@ -3764,7 +3825,7 @@ also has `kind`, `name` and `api_version` (the extension API version it was writ
 
 | # | Kind | Resolve / order | Fields (type) | Contract and failure rule | Defined by |
 |---|---|---|---|---|---|
-| 1 | `provider` | first | `id` (= name, `^[a-z0-9][a-z0-9-]*$`), `api` chr(1), `base_url` chr(1)\|NULL, `auth` (chr of environment-variable names, or `function()` returning a handle or `NULL`, or `NULL` for none), `models` list of model records\|NULL (a record's `prices` is a data frame or a list of price records, checked and normalised to the §4.9 df by the `prices.table` service, D-250), `compat` named list, `type` (`chat`, `classifier`, `cli`), `headers` named list of non-secret strings, `discover` `function()` -> df with `id`\|list of sparse model records\|NULL, `status` `function()` -> named list\|NULL (reads cached data only unless `check = TRUE`), `aliases` chr, `local` lgl(1) (loopback server: unknown model ids allowed, no egress acknowledgement), `offline` lgl(1) (no remote model is called: exempt from `replay_guard()`; the fake provider and the mock-server and fake-CLI test providers, IC-45), `rate` `list(requests_per_s, tokens_per_s)`\|NULL (static limits feeding the token bucket, IC-64) | data; `auth` is evaluated per request (INFRA-22); `discover` runs only on explicit refresh, after consent (D-325); NULL is unsupported, an empty result succeeds, and errors retain prior models | P02 |
+| 1 | `provider` | first | `id` (= name, `^[a-z0-9][a-z0-9-]*$`), `api` chr(1), `base_url` chr(1)\|NULL, `auth` (chr of environment-variable names, or `function()` returning a handle or `NULL`, or `NULL` for none), `models` list of model records\|NULL (a record's `prices` is a data frame or a list of price records, checked and normalised to the §4.9 df by the `prices.table` service, D-250), `compat` named list (`base_url_label` names the address `gptr_setup()` asks for, D-440), `type` (`chat`, `classifier`, `cli`), `headers` named list of non-secret strings, `discover` `function()` -> df with `id`\|list of sparse model records\|NULL, `status` `function()` -> named list\|NULL (reads cached data only unless `check = TRUE`), `aliases` chr, `local` lgl(1) (loopback server: unknown model ids allowed, no egress acknowledgement), `offline` lgl(1) (no remote model is called: exempt from `replay_guard()`; the fake provider and the mock-server and fake-CLI test providers, IC-45), `rate` `list(requests_per_s, tokens_per_s)`\|NULL (static limits feeding the token bucket, IC-64), `label` chr(1) (what people read; the id by default, D-440) | data; `auth` is evaluated per request (INFRA-22); `discover` runs only on explicit refresh, after consent (D-325); NULL is unsupported, an empty result succeeds, and errors retain prior models | P02 |
 | 2 | `adapter` | first (name = `api`) | `api`, `transport`, `build`, `parse`, `stream`, `classify`, `capabilities` (§8.1) | never throws after `start` (§8.1); a thrown error becomes `stop_reason = "error"` | P02 |
 | 3 | `model` | first (name = `provider/id`) | the §4.9 record fields (`prices` as for `provider`) | data | P02 |
 | 4 | `router` | first | `route` `function(request, ctx)` -> chr(1) model ref or `list(model, thinking = NULL, state = NULL)`; `description`; `timeout` num(1) (default 2 s) | usable as `model = <name>`; called by P06 before every request and at compaction (IC-69); `request` = `list(prompt, messages (projected, read-only), state, previous, reason = "turn" \| "compaction" \| "direct", session)`; a timeout, an error or a non-registered result falls back to the default model with a diagnostic and a `route` event; System 1 through `ctx$decide()`; each switch appends `model_change` and a `gptr.router` state entry | P02 |
@@ -3849,7 +3910,7 @@ name and semantics follow Pi `1b347794`; `gptr` means gptr-specific. Handlers mu
 | `agent_start`, `agent_end` | pi | notify | `agent_end`: `status`, `reason`, `usage` (the run's rows), `doc` (site or NULL), `turns` | - | P06 |
 | `turn_start`, `turn_end` | pi | notify | `turn_end`: `message` (assistant), `results` (tool results) | - | P06 |
 | `before_request` | gptr | notify, read-only | `provider`, `model`, `request_id`, `view`, `tokens_est` | - (a handler that changes the frozen prefix triggers `cache_break`) | P06 |
-| `request_params` | gptr | patch chain | `provider`, `model`, `params` (only the adapter's `capabilities$request_params` fields, e.g. `service_tier`, `metadata`, `user`) | `list(params)`; patches to other fields are ignored with a diagnostic (IC-69) | P06 |
+| `request_params` | gptr | patch chain | `provider`, `model`, `params` (only the adapter's `capabilities$request_params` fields, e.g. `service_tier`, `metadata`, `user`), `budget` (`turns`, `cost`: what is left for this request of `max_turns` and every budget that applies, `Inf` without a limit; D-461) | `list(params)`; patches to other fields are ignored with a diagnostic (IC-69) | P06 |
 | `message_start`, `message_update`, `message_end` | pi | notify | `role`; update: `index`, `kind` (`text`, `thinking`, `toolcall`), `delta`; end: `message` | - | P06 |
 | `tool_call` | pi | decision, **error = block** | `tool_name`, `tool_call_id`, `input`, `nested`, `parent_tool_call_id`, `risk` | `NULL`, `list(decision = "block", reason)`, or `list(decision = "modify", input)` | P06 |
 | `permission_request` | gptr | first decision, **error = deny** | the §7.11 permission request record | `list(decision = "allow" \| "deny", reason)` | P06 |
@@ -3857,7 +3918,7 @@ name and semantics follow Pi `1b347794`; `gptr` means gptr-specific. Handlers mu
 | `tool_result` | pi | patch chain | `tool_name`, `tool_call_id`, `input`, `content`, `details`, `is_error` | `list(content, details, is_error)` (any subset) | P06 |
 | `queue_update` | pi | notify | one event per item added, taken by the run or withdrawn: `op` (`add`, `take`, `withdraw`), `which` (`steer`, `follow_up`), `text` (the item's redacted text), `source` (IC-55), then `steer` int, `follow_up` int (what the queue holds after the change) | - | P06, P28 |
 | `retry_start`, `retry_end` | gptr | notify | `attempt`, `delay`, `class`; end: `ok` | - | P06 (from P04) |
-| `session_before_compact` | pi | first decision | `reason` (`threshold`, `cold`, `overflow`, `manual`), `tokens` | `list(cancel = TRUE)` or `list(result = <compactor result>)` | P07 |
+| `session_before_compact` | pi | first decision | `reason` (`threshold`, `overflow`, `manual`), `tokens` | `list(cancel = TRUE)` or `list(result = <compactor result>)` | P07 |
 | `session_compact` | pi | notify | `strategy`, `tokens_before`, `summary_tokens` | - | P07 |
 | `session_before_tree` | pi | first decision | `from`, `to`, `plan` (df) | `list(cancel = TRUE, reason)` | P16 |
 | `session_tree` | pi | notify | `from`, `to`, `report` | - | P16 |
@@ -4009,7 +4070,7 @@ Unknown keys are preserved on rewrite and ignored on read.
   checkpoints/                     P16            ignored     blobs, object images, index (§11.14)
   artifacts/<id>/                  P23            partly      app.R and artifact.json committed; vNNN/data/ and run/ ignored (§11.6)
   plans/<YYYY-MM-DD>-<slug>.md     P11            committed   proposed plans
-  transcripts/gptr-session-<YYYYmmdd-HHMMSS>.R  P15  ignored  console transcripts (§11.5; ignored by default, IC-70)
+  transcripts/<YYYYmmddTHHMMSS>_<id>.Rmd  P06      ignored     the record of each session, `sessions/<same name>.jsonl` rendered (§11.4, D-452)
   locks/<sha1 of path_key(document path)>/pid  P15  ignored  document locks (pid + creation time; stale when the pid is dead or after 30 s, IC-71)
 ```
 
@@ -4030,8 +4091,8 @@ transcripts/
 
 User level: `tools::R_user_dir("gptr", "config")` holds `settings.json`, `auth.json` (0600), `trust.json`,
 `mcp.json`, `SYSTEM.md`, `APPEND_SYSTEM.md`, `skills/`, `agents/`, `prompts/`, `extensions/` and
-`projects/<16 hex>.json` (per-project remembered permission answers, transcript target and record consent, keyed
-by `sha256(path_key(root))`, IC-52); `tools::R_user_dir("gptr", "cache")` holds `models.json` + `models.etag`,
+`projects/<16 hex>.json` (per-project remembered permission answers, record consent and a no to the folder question,
+keyed by `sha256(path_key(root))`, IC-52, D-451); `tools::R_user_dir("gptr", "cache")` holds `models.json` + `models.etag`,
 `mcp-tools/`, `mcp-era/`, `procs/` (process tree markers for the orphan sweep, IC-60) and, only with
 `gptr.mcp_debug`, `mcp-logs/` (5 MB rotation; otherwise MCP logs live in `tempdir()/gptr/mcp-logs/`, IC-70). Without a workspace everything session-related lives under `file.path(tempdir(), "gptr")` with
 the same sub-layout (`sessions/`, `cache/`, `checkpoints/`, `artifacts/`, `plans/`); the System 1 cache stays in
@@ -4061,7 +4122,7 @@ level 4. A legacy `.gptr/settings.local.json` contributes only deny/ask addition
 | `context` | chr | `"summary"` | `none`, `names`, `summary` | P07 |
 | `record` | chr | `"ask"` | `off`, `ask`, `auto` | P15 |
 | `replay` | chr | `"auto"` | | P15 |
-| `transcript` | chr | `"ask"` (`"file"`, `"active-document"`, `"off"`); the chosen target is stored in the user-level project file and validated (inside the project, `.R`/`.Rmd`/`.qmd`/`.ipynb`, not a control or protected path; IC-52) | | P15 |
+| `transcript` | chr | `"file"`: the R Markdown record of each session (§11.4); `"active-document"`: also console turns in the IDE's active document, when it is a valid target (inside the project, `.R`/`.Rmd`/`.qmd`/`.ipynb`, not a control or protected path; IC-52); `"off"`: no record; `"ask"` is the former default and means `"file"` (D-454) | | P06, P15 |
 | `plugins` | [chr] | `[]` | | P17 |
 | `filters` | [chr] | `[]` | | P02 |
 | `skills` | `{paths: [chr], budget: int}` | `{budget: 1500}` | | P17 |
@@ -4069,10 +4130,10 @@ level 4. A legacy `.gptr/settings.local.json` contributes only deny/ask addition
 | `subagents` | `{max_depth, max_active, max_workers, max_cli, max_tasks}` (options `gptr.subagents.<key>` are the same knobs, IC-71) | `{max_depth: 1, max_active: 8, max_workers: null, max_cli: 4, max_tasks: 8}` | | P19 |
 | `output_tokens` | int\|null | `null` | | P06 |
 | `plot` | `{width, height, res}` | `{width: 768, height: 512, res: 120}` | | P09 |
-| `budget` | `{tokens, cost, turns}` | `{tokens: 2000000, cost: 5, turns: null}` per top-level call (IC-66); `null` set explicitly disables a limit | | P06 |
+| `budget` | `{tokens, cost, turns}` | `{tokens: null, cost: null, turns: null}` per top-level call (IC-66, D-461); `null` is no limit | | P06 |
 | `cache` | `{ttl: chr}` | `{ttl: "gap"}` | | P07 |
 | `compactor` | chr | `"checkpoint"` | | P07 |
-| `compact_at` | num\|null | `200000` | | P07 |
+| `compact_at` | num\|[num]\|null | `[0.6, 200000]` [D-462] | | P07 |
 | `checkpoint` | chr | `"on"` | | P16 |
 | `undo` | `{capture_max, memory, disk, turns}` (options `gptr.undo.<key>` are the same knobs, D-370) | `{capture_max: 1e8, memory: 1e9, disk: 2e9, turns: 20}` (§3.1) | | P16/P33 |
 | `doc` | `{outputs: lgl, output_lines: int}` | `{outputs: true, output_lines: 12}` | | P15 |
@@ -4095,8 +4156,7 @@ short file lock; never in the project tree, so it cannot arrive by clone:
 ```json
 {"version": 1, "root": "/Users/me/project",
  "permissions": {"allow": ["r(fn:FindNeighbors,FindClusters)"], "ask": [], "deny": []},
- "transcript": {"target": ".gptr/transcripts/gptr-session-20260929-183000.R"},
- "record": {"analysis.R": "auto"}}
+ "record": {"analysis.R": "auto"}, "workspace": false}
 ```
 
 A legacy `.gptr/settings.local.json` of the same shape contributes only its `permissions.deny`/`ask` entries, and
@@ -4115,6 +4175,40 @@ and a `gptr.recovered` entry; readers skip any unparsable line with a diagnostic
 `<file>.lock/` with a file `pid` holding the pid and the process creation time, touched every 10
 minutes while the session is live; a lock is stale when `pid_alive()` (ps) is `FALSE`, or, for a
 holder whose pid and creation time cannot be checked, when its heartbeat is older than 24 h (D-298).
+
+**The record** (D-452): `transcripts/<same name>.Rmd` beside `sessions/`, mode 0600, is the session file rendered;
+the setting `transcript = "off"` keeps none, from the next entry on. The session file wins: the record is written whole
+when the session file is created or opened, after a rewind that restored the workspace, and with the next entry when a
+write failed or the setting was "off"; it is appended to otherwise. It starts with
+`Reruns what gptr ran. Objects you made yourself are not rebuilt.`, a comment naming the session file, and one hidden
+chunk that attaches gptr, switches knitr's chunk references off (a line `<<label>>`, also in a string, is replaced by
+the code of that chunk) and sets knitr's `root.dir` to the header's `cwd`. Then per entry:
+
+| Entry | Lines |
+|---|---|
+| user message | heading `## <turn> · <time>` when it opens a turn, then the text as a `> ` quote (context blocks left out) |
+| steer relay | the person's text as a `> ` quote |
+| assistant message | its text |
+| tool result | `r`: a chunk; any other tool: `<tool>: <path>`, with ` (failed)` for an error and ` (undone)` for one whose work was undone |
+| `gptr.mcp_r`, `gptr.direct` | a chunk |
+| `compaction` | heading `## Compaction · <time>` and the summary |
+| `gptr.rewind` | `Rewound to turn <k>.` (`Rewound the conversation`, `Rewound the workspace`) |
+| `gptr.subagent` | `Sub-agent: <its record>` |
+| all others | nothing |
+
+A chunk holds the code, then its output as `#> ` lines as the model saw it, without the object changes, the traceback,
+the status line and the notes `[plot n attached]` and `[no output]`; code that names `gptr/transcripts` shows no output,
+so that a search does not find the hits of earlier searches. Its fence is longer than any run of
+backticks in the code, and code whose first line starts with `#|` gets a blank line before it. Header `{r}` for code
+that ran; `{r, error=1}` for code that failed (it stops at the failure as it did; `error=TRUE` would go on);
+`{r, eval=FALSE}` for code that was refused, timed out, was interrupted, was undone by a rewind of the workspace, was
+an inspection (`record = false`, all code of plan mode), holds a `[secret:` marker, or names gptr and has the risk
+category `control` (`gptr_setup()`, `gptr_config()`, `options(gptr.mode =)`). A rewind undoes what is not on the path to its target,
+when it restored anything, but not the code that ran before code that stays: that may need it, as after a rewind of the
+conversation alone. A rewind does not undo the person's own line: such a
+`gptr.direct` gets `{r, error=1}`, as it may need what was undone. After code that timed out or was interrupted a second
+chunk holds the expressions that completed. In all other text a fence's `{name` becomes `{.name` and `` `r `` becomes
+`` ` r ``, because knitr finds chunks and inline code by pattern wherever they stand.
 
 ### 11.5 History-document blocks (D-08; report 14 §3 grammar)
 
@@ -4143,6 +4237,7 @@ present:
 | `turn` | recommended | turn number in the session |
 | `value` | optional | the name designated with `gptr_return()` (replay binds `$value` to it): a bare name as written, `.gptr_value_<block id>` for an expression the body assigns, else omitted (one name, never an expression) |
 | `created` | when any | the objects the turn's r calls created, comma separated (IC-49) |
+| `files` | when any | the files the turn's `write` and `edit` calls made, as the calls name them, separated by `, `; a replay names them in a `notice`: "Not rebuilt: <files>" (D-457) |
 | `fork` | forks | `<parent session id>:<turn>` |
 | `plan` | when used | id of the session whose pending plan was consumed |
 | `status` | undone blocks | `undone` |
@@ -4196,12 +4291,13 @@ statement's first line. Ownership: the run of blocks starting at the first non-b
 | `.Rmd` | a separate chunk `` ```{r gptr-<id>} `` directly after the owning chunk (fence and prefix copied), body with the markers, no `#>` lines |
 | `.qmd` | a chunk `` ```{r} `` whose first line is `#| label: gptr-<id>`, same body |
 | `.ipynb` | a code cell `{"cell_type": "code", "execution_count": null, "id": "gptr-<id>", "metadata": {"gptr": {"id", "model", "prompt", "date", "session", "turn", "value"}}, "outputs": [], "source": [...]}` after the calling cell; keys sorted; indentation copied from the file (Jupyter: 1 space); numbers kept as read (gptr writes no float of its own, so Jupyter's Python repr is preserved; D-158); only `source` and `metadata.gptr` change on rewrite; never written while the notebook is open: in Jupyter the block is shown as the cell output and kept pending until `gptr_doc(path, sync = TRUE)` (IC-50) |
-| transcript | `.gptr/transcripts/gptr-session-<YYYYmmdd-HHMMSS>.R`: the replay note (`# source() this file to replay ...`) and `library(gptr)` (at the top of every transcript, whatever its first block, IC-49), then per session a header comment after a blank line (`# gptr session <id> -- started <time>`, `# machine log: <jsonl path>`, or `none kept (gptr_init() keeps session logs in .gptr/)` when the log is in `tempdir()/gptr`, which R deletes at exit), then the first prompt as `s_<6 hex> = peter("...")` and later prompts as `s_<6 hex> \|> peter("...")`, each ending, after the context names, with `model = "<model reference>"` and `mode = "<mode>"` string literals when the turn's differ from what the statement gets without them (D-265), each with its block (IC-49); a harness the first time it is called or coached as `h_<id> = gptr_tailor(peter, <plain-data fixed arguments>, rules = list(...), coaching = list(...))` (`rules =` only for a harness with rules of the person's; with a `# gptr: h_<id> needs fixed arguments that are not recorded: <names>` line for fixed arguments that are not plain data), and its calls as `s_<6 hex> = h_<id>("...", <context labels>)` (IC-87); direct R lines under `# direct R (no model)` with `#>` output, the header ending `created=<names>` when they created objects, a comment line of the code that reads as another entry's first line written with one more `#`; a line that failed, or uses what an undone step made, as `#~ ` lines under `# direct R (no model; <status>)` or `# direct R (no model; uses undone <names>)` (IC-49); slash commands as comments (`# /model opus`) |
+| transcript | an `.R` file bound with `gptr_doc()`, or the active document (§11.2): the replay note (`# source() this file to replay ...`) and `library(gptr)` (at the top of every transcript, whatever its first block, IC-49), then per session a header comment after a blank line (`# gptr session <id> -- started <time>`, `# machine log: <jsonl path>`, or `none kept (gptr_init() keeps session logs in .gptr/)` when the log is in `tempdir()/gptr`, which R deletes at exit), then the first prompt as `s_<6 hex> = peter("...")` and later prompts as `s_<6 hex> \|> peter("...")`, each ending, after the context names, with `model = "<model reference>"` and `mode = "<mode>"` string literals when the turn's differ from what the statement gets without them (D-265), each with its block (IC-49); a harness the first time it is called or coached as `h_<id> = gptr_tailor(peter, <plain-data fixed arguments>, rules = list(...), coaching = list(...))` (`rules =` only for a harness with rules of the person's; with a `# gptr: h_<id> needs fixed arguments that are not recorded: <names>` line for fixed arguments that are not plain data), and its calls as `s_<6 hex> = h_<id>("...", <context labels>)` (IC-87); direct R lines under `# direct R (no model)` with `#>` output, the header ending `created=<names>` when they created objects, a comment line of the code that reads as another entry's first line written with one more `#`; a line that failed, or uses what an undone step made, as `#~ ` lines under `# direct R (no model; <status>)` or `# direct R (no model; uses undone <names>)` (IC-49); slash commands as comments (`# /model opus`) |
 
 **Undone blocks** (G7 §3.8): header `status=undone`, every body line prefixed `#~ `; Rmd/qmd chunks get
 `eval=FALSE` (`#| eval: false`); ipynb `metadata.gptr.status = "undone"` plus `#~ ` source lines. A top-level System 1
 statement gets a one-line block: `#> gptr_decision: 14 TRUE / 6 FALSE (jev-1.13.0, 2026-09-29)` (choices:
-`#> gptr_choice: liver 8, lung 5, other 2 (...)`; scores: `#> gptr_score: mean 1.4 (...)`).
+`#> gptr_choice: liver 8, lung 5, other 2 (...)`; scores: `#> gptr_score: mean 1.4 (...)`). Its header has no
+`session=`. The `document` route passes its call on, which ends in `unknown_model` when the model is unknown (D-457).
 
 ### 11.6 Artifacts (§5.7 of `03`)
 
@@ -4326,12 +4422,12 @@ list(specs, plugins, filters))` (IC-69; the worker re-registers `registry` befor
 `emulate:` prefix) and `s1 = list(s1_max_active, s1_rounds, s1_state_max, s1_max_elements)`.
 P19 calls P05's pure `model_default("system1")` as a named contract edge, then P06's existing
 canonical-reference helper; a reference it cannot resolve ships as written, so only a decision the
-worker asks reports it and a chat-only worker starts (D-323). `key_provider` names only the registered remote chat and configured
-System 1 providers, deduplicated; `child_env(..., provider = chr)` accepts these IDs, retaining
+worker asks reports it and a chat-only worker starts (D-323). `key_provider` names only the chat and configured
+System 1 providers that take a key, deduplicated; `child_env(..., provider = chr)` accepts these IDs, retaining
 scalar compatibility. Equal keys with the same case-insensitive environment name are deduplicated;
 different values for that name from distinct providers are refused without echoing either value.
 Their credentials travel only in the process environment, never in the
-spec or arguments. This local transfer does not request egress consent for an unused role;
+spec or arguments, and a saved key does not travel (D-438, §3.2 `GPTR_WORKER_KEYS`). This local transfer does not request egress consent for an unused role;
 the actual System 1 dispatch keeps its ordinary consent and replay checks before network I/O. The
 child runs `worker_main(spec_path, result_path)`; stdout carries one JSON object per line (the `jsonl` frontend:
 events with Pi names plus `{"type":"ask","id","questions"}`, `{"type":"permission_request","id","request"}`,
@@ -4628,7 +4724,7 @@ class-list pointer). `06-review-resolution.md` lists every change by issue. Main
 | P05 | `gptr_providers`, `gptr_models` |
 | P06 | `gptr_fork`, `gptr_sessions`, `gptr_resume`, `gptr_last`, `gptr_usage` |
 | P07 | `gptr_prompt` |
-| P08 | `peter`, `gptr_init`, `gptr_config`, `gptr_trust`, `gptr_step`, `gptr_wait`, `gptr_steer`, `gptr_cancel`, `gptr_on`, `gptr_return` |
+| P08 | `peter`, `gptr_setup`, `gptr_init`, `gptr_config`, `gptr_trust`, `gptr_step`, `gptr_wait`, `gptr_steer`, `gptr_cancel`, `gptr_on`, `gptr_return` |
 | P09 | `gptr_describe` |
 | P11 | `gptr_permissions`, `gptr_risk` |
 | P13 | `gptr_prob` |
@@ -4671,7 +4767,7 @@ functions, by a function-level allowlist (req-13, cons-2, req-32):
 - *Kernel SDK* (callable from any layer L3-L6 and from L4 built-ins): `session_data()` (read), `session_live()`,
   `session_home()`, `session_append()`, `session_record_initial_model()`, `session_set_model()`,
   `session_set_mode()`, `session_enqueue()`,
-  `session_value_set()`, `session_value_get()`, `session_replay_apply()`, `session_replay_new()`,
+  `session_value_set()`, `session_value_get()`, `session_replay_apply()`, `session_replay_new()`, `session_replay_skip()`,
   `session_replay_bind()`, `replay_lookup()`, `session_run()`, `run_start()`, `run_wait()`, `run_abort()`,
   `run_current()`, `run_eval_env()`, `run_emit()`, `dispatch_nested()`, `perm_check()`,
   `tool_result_message()`, `store_read()`, `store_rebuild()`, `call_value()`, `route_pass()`, `gateway_run()`,
@@ -4720,7 +4816,7 @@ capabilities = list())` with the validator rule: `http_*` and `process_jsonl` ne
 `inprocess` needs `stream`, classifier adapters need `classify`;
 `gptr_provider(id, api, base_url = NULL, auth = NULL, models = NULL, compat = list(), type = c("chat",
 "classifier", "cli"), headers = list(), discover = NULL, status = NULL, aliases = character(), local = FALSE,
-offline = FALSE, rate = NULL)`;
+offline = FALSE, rate = NULL, label = NULL)`;
 `gptr_router(name, route, description = NULL, timeout = 2)`;
 `gptr_prompt_section(name, text, tier = c("T0", "T1"), order = 500L, budget = 300L, parent = NULL)`.
 P02 acceptance adds: every §6.8 example runs.
@@ -4916,8 +5012,8 @@ are always context objects (documented). `.opts$images` (req-36): a list of PNG/
   (<expression>)`, and `value=.gptr_value_<block id>` when no other `gptr_return()` left in the code can run after
   it (one in a later top-level expression or inside a function can), so replay recomputes it. Such a call inside
   another expression is kept as written and records no value (IC-46 says so on replay). `record = FALSE` is set
-  for `out`, `plot`, `help`, `search`, `describe`; with a document bound (when `r` has `record`), the `<r_session>`
-  text tells the model to use them only with `record = false` (D-248).
+  for `out`, `plot`, `help`, `search`, `describe`, `compact`; with a document bound (when `r` has `record`), the
+  `<r_session>` text tells the model to use them only with `record = false` (D-248).
 - Plan-mode runs never record code (`record` forced `FALSE`); their block holds one `## Plan: <plans path>`
   comment (`none kept ...` without `.gptr/`, §11.5).
 - An `r` call that stopped part-way (an error, interrupt or timeout) records its first `n_done` top-level
@@ -5067,7 +5163,7 @@ headless. P15 fixture test with `jupyter.in_kernel` mocked.
 
 **IC-52 Settings the project cannot plant.** (safe-2, safe-3, safe-23, safe-24)
 
-- "Always in this project" rules, the transcript target and per-document record consent live in
+- "Always in this project" rules and per-document record consent live in
   `R_user_dir("gptr", "config")/projects/<first 16 hex of sha256(path_key(root))>.json`, never in the project
   tree. `gptr_permissions(scope = "project")` writes there. An existing `.gptr/settings.local.json` contributes
   only `permissions.deny`/`ask` additions and only in a trusted project; allow, record and transcript keys in it
@@ -5114,7 +5210,7 @@ headless. P15 fixture test with `jupyter.in_kernel` mocked.
    reads only the snapshot.
 3. `risk-functions.csv` gains category `control`, level 4, `ask_human`: `gptr_config`, `gptr_permissions`, `gptr_trust`
    (`trust = TRUE` or `FALSE`), `gptr_init`, `gptr_env`, `gptr_register`, `gptr_reload`, `gptr_on`, `gptr_mcp_add`,
-   `gptr_mcp_remove`, `gptr_mcp_serve`, `gptr_login`, `gptr_logout`, `gptr_doc`, `gptr_cache` (prune, clear),
+   `gptr_mcp_remove`, `gptr_mcp_serve`, `gptr_setup`, `gptr_login`, `gptr_logout`, `gptr_doc`, `gptr_cache` (prune, clear),
    `gptr_scrub` (`dry_run = FALSE`), and `gptr_resume`, `gptr_fork`, `gptr_steer`, `gptr_cancel`, `gptr_rewind` on a
    session other than the running one; `options()` with `gptr.*` names, `Sys.setenv()`/`Sys.unsetenv()` and
    `withr::local_envvar()`/`withr::with_envvar()` of `GPTR_*`, `*_BASE_URL` or R startup names (`R_ENVIRON_USER`,
@@ -5409,8 +5505,8 @@ document are exact.
   billing or online credential validity.
 - **claude** argv adds `--permission-mode default` and `--allowedTools "mcp__gptr__*"`, so the CLI sends no
   `can_use_tool` for gptr's own tools and gating happens once, in the `mcp_message` dispatch (the handler still
-  denies anything else). With a budget in force it adds `--max-turns <remaining turns>` and
-  `--max-budget-usd <remaining cost>` [07 table]. The child environment follows G6 §3.7 verbatim: remove
+  denies anything else). It adds `--max-turns <remaining turns>`, the least of `max_turns` and the budgets that
+  apply, and under a cost limit `--max-budget-usd <remaining cost>` [07 table; D-461]. The child environment follows G6 §3.7 verbatim: remove
   secret-like names, registered values, `^(CLAUDECODE$|CLAUDE_CODE_|CLAUDE_AGENT_SDK_|CLAUDE_PID$)` and
   `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_PROFILE`, `ANTHROPIC_BASE_URL`,
   `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`; keep `CLAUDE_CODE_OAUTH_TOKEN`,
@@ -5453,15 +5549,15 @@ document are exact.
 
 ### 15.7 Budgets, evaluation and tokens
 
-**IC-66 Budgets.** (safe-11) Settings default `budget = {cost: 5, tokens: 2000000, turns: null}` per top-level
-call (per prompt at the console); `budget_near` at 80%; reaching it asks to extend by the same amount
-(`ask_human`) interactively and stops with status `budget` otherwise; `null` set explicitly disables a limit.
+**IC-66 Budgets.** (safe-11) The setting `budget = {tokens, cost, turns}` limits each top-level call (per prompt
+at the console); it holds no limit by default (D-461) and `null` lifts one. `budget_near` at 80%; reaching a limit
+asks to extend it by the same amount (`ask_human`) interactively and stops with status `budget` otherwise.
 The token limit counts the next request's estimated input: when that, not the usage, crosses it, the question and
 the stop say so ("the next request (~3.9k tokens) would exceed the tokens budget of this call (9.0k; used 5.8k)";
 D-251), and an extended budget is checked again before the request is sent.
 A request of unknown cost (a model without prices) counts nothing toward a cost limit (D-025), so a cost
-limit the call sets itself informs once that it is not enforced (`gptr_message_budget_unpriced`, fields
-`budget`, `model`; a team or fan-out says it once; the settings default says nothing; D-251).
+limit informs once per call that it is not enforced (`gptr_message_budget_unpriced`, fields
+`budget`, `model`; a team or fan-out says it once; D-251, D-461).
 Budgets are hierarchical: every request's check walks to the root session and charges the root, and children
 start with `min(<their share>, <root remaining>)`. Caps: `gptr.max_nested_calls` (20 `peter()` calls per `r`
 evaluation; a team or fan-out counts as one) and `gptr.s1_max_elements` (10,000 elements per System 1 call; error
@@ -5617,7 +5713,7 @@ calls and suggests `GPTR_REPLAY=replay`.
 |---|---|---|
 | out store | per session (`live$out`, cap `gptr.out_keep`); `out_put(..., session = NULL)`, `out_get(id, ..., session = NULL)` look in the session, then the process store, then the spill file; ids `o` + 6 hex (RNG-free) | req-27 |
 | artifact line | `print.gptr_artifact` shows `(running in background)` for status `running`; P14's renderer prints `artifact  <id>  ->  <url>   (running in background)` on `artifact_start` (NS-8) | req-22 |
-| `gptr_config()` | `.scope = NULL`: `"project"` when a workspace exists, else `"session"` (NS-9) | req-23 |
+| `gptr_config()` | `.scope = NULL`: `"project"` when a workspace exists and is trusted, else `"session"` (NS-9, D-451) | req-23 |
 | System 1 in `while()` | the `I()` hint claim is dropped (a function cannot see that it is a condition, verified); `s1_batch` is removed; a once-per-session message `s1_split` names `I(x)` when a data frame is split into several states | req-24 |
 | agent names | names equal to a session accessor (`text`, `value`, `values`, `usage`, `cost`, `history`, `messages`, `model`, `mode`, `status`, `reason`, `id`, `kind`, `file`, `turns`, `envir`, `children`, `ext`, `plan`, `last_rewind`, `editor_text`) are rejected; children stay reachable through `[[` and `$children` | cons-23 |
 | REQ-08 sorting | `peter$find(sort = c("path", "mtime", "size", "relevance"))` (fuzzy score); `peter$grep(output = "files", sort = c("path", "count", "mtime"))` | req-30 |
@@ -5625,11 +5721,11 @@ calls and suggests `GPTR_REPLAY=replay`.
 | OAuth | refuse AS metadata without `code_challenge_methods_supported` or without S256; validate `iss` (RFC 9207) when advertised; own callback reader keeping `iss`; state and redirect checks; negative mock cases in P18 [16 §4 item 8, fact-check] | fid-17 |
 | frontmatter | scalars of the string keys (`name`, `description`, `version`, `model`, `tools`, `argument-hint`) keep their source text (YAML 1.1 turns `yes`/`on`/`1.0` into logicals and numbers; verified) | fid-19 |
 | describers | methods for classes of packages outside Suggests (Matrix, SeuratObject, SingleCellExperiment, arrow, ggplot2) use only base generics, `methods::slot()`/`slotNames()`, `attr()`, `dim()`, guarded by `isNamespaceLoaded()`; never `pkg::fun()` | cran-21 |
-| compaction floor | at freeze the post-compaction floor (static prefix + project instructions + re-injection budgets + 634) is compared with the threshold; if it is not below it, skill and project re-injection budgets are cut to 25% of the threshold, and if still not below, the model is refused for the preset with `gptr_error_invalid_argument` suggesting `tools = "minimal"` (`context = "names"` does not lower the floor) [D-250]; an unknown window still checks a finite `compact_at` floor, and an insufficient cap (an unknown window, or a threshold equal to the cap alone) is reported as `arg = "compact_at"` [D-250]; after a threshold compaction, further threshold compactions wait until the context grew by 20% of the threshold (`min(window, threshold)`, D-298), or 20% of the finite effective cap for an unknown window with finite measured current and post-checkpoint counts compared on the same current estimator-multiplier basis (missing multiplier defaults to 1; invalid multiplier/counts provide no growth evidence); a `plan-cli` reply's usage (a turn's sum over the CLI's model calls) anchors no projection and updates no multiplier, and a CLI model triggers neither rule [D-202] | safe-20 |
+| compaction floor | at freeze the post-compaction floor (static prefix + project instructions + re-injection budgets + 634) is compared with the threshold; if it is not below it, skill and project re-injection budgets are cut to 25% of the threshold, and if still not below, the model is refused for the preset with `gptr_error_invalid_argument` suggesting `tools = "minimal"` (`context = "names"` does not lower the floor) where the threshold is above zero [D-250, D-462]; an unknown window checks the floor too unless `compact_at` is infinite, and an insufficient `compact_at` (a threshold equal to it) is reported as `arg = "compact_at"` [D-250]; after a threshold compaction, further threshold compactions wait until the context grew by 20% of the threshold (`min(window, threshold)`, D-298), or 20% of the finite effective cap for an unknown window with finite measured current and post-checkpoint counts compared on the same current estimator-multiplier basis (missing multiplier defaults to 1; invalid multiplier/counts provide no growth evidence); a `plan-cli` reply's usage (a turn's sum over the CLI's model calls) anchors no projection and updates no multiplier, and a CLI model never triggers one [D-202] | safe-20 |
 | concurrent writers | read-modify-write of `auth.json`, settings, trust, MCP and user-level project files (and the OAuth refresh) under one short `mkdir` lock (`<file>.lock/`, pid + creation time, 50 x 100 ms retries); a lock is stale when `pid_alive()` is `FALSE` or it is older than 30 s, never when it has vanished (the taker retries); checkpoint blob GC prunes only blobs unreferenced by every session file of the project and older than `gptr.checkpoint_days`, and skips while another live pid holds a session lock in the project | safe-17 |
 | artifact access | each launch gets a 128-bit token (`openssl::rand_bytes(16)`, else `/dev/urandom` on Unix; on Windows without openssl no token and a notice); the wrapper app rejects sessions whose URL lacks `gptr_token=<hex>`; the handle's URL carries it; static checks flag reads of `secret_file` paths at level 3 | safe-22 |
 | knobs | one knob per limit: options `gptr.subagents.max_depth`, `.max_active`, `.max_workers`, `.max_cli`, `.max_tasks` mirror the settings keys; `gptr.max_active` is HTTP transfers only; `gptr_parallel(max_active = NULL)` defaults to `gptr.subagents.max_active` | cons-20 |
-| enums | message `source` in `prompt`, `pipe`, `steer`, `follow_up`, `repl`, `parent`, `replay`, `extension`, `agent`, `imported`; `child_env` resolves `first`; `project_trust` is a first decision everywhere and `gptr_trust()` emits nothing; the `egress_ack` message is P08's | cons-20 |
+| enums | message `source` in `prompt`, `pipe`, `steer`, `follow_up`, `repl`, `parent`, `replay`, `extension`, `agent`, `imported`; `child_env` resolves `first`; `project_trust` is a first decision everywhere and `gptr_trust()` emits nothing; the `egress_ack` message was P08's (removed by D-439) | cons-20 |
 | names | `setting_get()` is the only reader; `settings_get()` is the `settings.get` implementation; `ns.resolve`; `check_adapter()`; `fake_classify(model, state, questions, opts)` | cons-17 |
 | Suggests generics | `vctrs` methods registered lazily as before; `pkgload::load_all()` appears only inside the generated child-script text of `helper-tracemem.R`, never as package or test code | cons-23 |
 | `gptr_last()` | `the$last` holds the most recent session **strongly** (a shell holds no frames or user objects, so this is copy-safe under R1/R2); the live index stays weak; a replaced session is released normally (a weak reference was collected at the first `gc()`, verified) | cons-12 |
@@ -5917,14 +6013,16 @@ totals line names the model and the context left.
   a tool other than `r` then runs as the agent loop runs it (`tool_run()`: its record's source, the result check),
   in the run's tool frame (`tool_execute_frame()`) when the call is reported (D-192). A reported call, `r` included,
   runs between the checkpointers' `before` and `after` (`checkpoint_before()`, `checkpoint_after()`), as a call of
-  the loop does, so `/undo` restores what it changed (#24); on a CLI route the files checkpointer then records the
-  edits the child made since the turn's start rather than absorbing them: a scanned target gets a pre-image only
-  while it is as the last scan saw it (its hash, or without one its size and time, or its proven absence), else
-  the turn's recording scan records it, and a target no scan observed gets its state just before the call (7.16,
-  D-313). A served `r` call made while a run is live draws
+  the loop does, so `/undo` restores what it changed (#24). The result of a served call that ran, with a live run
+  or without one, passes the session's `tool_result` hooks (`tool_result_hooks()`), and the gate of a call without
+  a run asks each policy with its own extension's state, as the loop does (D-471).
+  On a CLI route the files checkpointer then records the edits the child made since the turn's start rather than
+  absorbing them: a scanned target gets a pre-image only while it is as the last scan saw it (its hash, or without
+  one its size and time, or its proven absence), else the turn's recording scan records it, and a target no scan
+  observed gets its state just before the call (7.16, D-313). A served `r` call made while a run is live draws
   its plots as the loop's `r` tool does (`plots = "auto"`: on the person's device when one is open or a human is
   present), so a CLI route's plots reach the screen (#42); without a run they stay offscreen (`"capture"`). A
-  long-lived claude child keeps the list it read at its start (`listChanged = FALSE`); a tool removed by a refreeze
+  claude child keeps for its run the list it read at its start (`listChanged = FALSE`); a tool removed by a refreeze
   is refused at `tools/call`.
 - The OpenAI-compatible, Responses and Google adapters decide tools with one helper (`adp_tools_on`): a model
   whose `tool_call` is `FALSE` gets no tools (IC-74 unchanged), and when that drops a non-empty array gptr gives one
@@ -5936,8 +6034,8 @@ totals line names the model and the context left.
   reference that starts with a known `provider/` gets suggestions from that provider's references only (D-226). The
   console and MCP edges (`cmd_model()` -> `kernel_model_ref()`, `cmd_model_label()` -> `pcli_default_model()`,
   `mcp_serve_exec()` -> `tool_call_hook`, `tool_run`, `tool_execute_frame`, `checkpoint_before`,
-  `checkpoint_after`, `perm_denial_text` and `perm_refused`, which word a denial and why the call did not run as
-  the loop does, IC-77; `mcp_serve_r()` -> `r_call_new`) are contract edges of the
+  `checkpoint_after`, `tool_result_hooks`, `perm_denial_text` and `perm_refused`, which word a denial and why the
+  call did not run as the loop does, IC-77; `mcp_serve_r()` -> `r_call_new`) are contract edges of the
   layering test (12.2). A served `r` call binds the r tool's marker with the served call as the run's tool
   call, so its nested `peter$` calls pass `dispatch_nested()` as the loop's do (the deny and ask rules on a
   `sh` or `bg` command, the critical and secret guards, the member's own level); with no pump serving it the idle gate
@@ -6450,7 +6548,7 @@ and Task 27 finalised them; `?peter`, `/help` and `vignette("interactive-console
     times, the terminal wrapping it mid-word).
     `console_context_left(u)` is the last request's `1 - (input + cache_read + cache_write_5m +
     cache_write_1h)` over `compact_threshold(window, max_output, gptr.r_output_tokens)` of `prompt_model()`'s
-    record for its `provider/model`, where compaction starts (an unknown window gives `compact_at` alone), as a
+    record for its `provider/model`, where compaction starts, as a
     whole percent from 0; NA where that threshold is infinite, a count is unknown or the route is `plan-cli`
     (D-202). `/context` adds it under the ledger's total, which is gptr's estimate of what it sent and says so
     (`  total (est.)       3,940`; cheat-sheet review R04: unmarked, it sat over a percentage of reported counts):

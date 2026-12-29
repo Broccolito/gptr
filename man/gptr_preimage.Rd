@@ -20,8 +20,8 @@ gptr_preimage(x, name, ctx, ...)
 \item{ctx}{A list: \code{predicted}, what the agent's code is predicted to do to \code{name} (\code{"assign"},
 \code{"modify"}, \code{"byref"}, \code{"remove"} or \code{"none"}); \code{bytes}, the size of \code{x} in bytes (\code{NA} when
 unknown); \code{budget}, the largest copy allowed, in bytes (the setting \code{undo.memory}, see
-\code{\link[=gptr_rewind]{gptr_rewind()}}). When \code{ctx$dry} is \code{TRUE} the
-checkpointer only asks whether a capture is possible and a method must not copy.}
+\code{\link[=gptr_rewind]{gptr_rewind()}}). When \code{ctx$dry} is \code{TRUE}, gptr only asks whether a capture is possible and a
+method must not copy.}
 
 \item{...}{Unused; for methods.}
 }
@@ -30,18 +30,16 @@ A list with \code{mode} (\code{"ref"}, \code{"copy"} or \code{"none"}), \code{re
 \code{"none"}, else \code{NULL}) and \code{copy} (the deep copy for \code{"copy"}, else \code{NULL}).
 }
 \description{
-\code{gptr_preimage()} is the S3 generic the object checkpointer calls for a binding of the
-workspace before a tool call that runs R code. It decides how the value the binding holds now
-is kept, so that a rewind can put it back. Methods are leaf functions: they may read \code{x} but
-must never store it anywhere.
+\code{gptr_preimage()} is the S3 generic gptr calls for an object in the workspace before R code runs,
+to decide how to keep its value so that a rewind can put it back. A method may read \code{x} but must
+never store it anywhere.
 }
 \details{
-The default method keeps value-semantics objects by reference (\code{"ref"}: nothing is copied
-unless the agent edits the object in place) and reports environments (including R6 and
-RefClass objects) and external pointers as not restorable (\code{"none"}). The \code{data.table} method
-returns a deep copy made with \code{data.table::copy()} (\code{"copy"}) when the agent's code is
-predicted to modify the table by reference (\verb{:=}, \verb{set*()}) and the table fits \code{undo.memory}.
-Packages add methods for their own classes with a delayed registration,
+The default method keeps ordinary objects by reference (\code{"ref"}: nothing is copied unless the
+agent edits the object in place) and reports environments (including R6 and RefClass objects) and
+external pointers as not restorable (\code{"none"}). The \code{data.table} method returns a deep copy
+(\code{"copy"}) when the agent's code is predicted to modify the table by reference and the table fits
+\code{undo.memory}. Packages add methods for their own classes with a delayed registration,
 \code{S3method(gptr::gptr_preimage, myclass)}; an R6 class can, for example, return
 \code{x$clone(deep = TRUE)} as \code{"copy"}. This generic is experimental.
 }

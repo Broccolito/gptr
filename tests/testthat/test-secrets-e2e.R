@@ -369,6 +369,33 @@ test_that("auto refuses a secret read beside an empty argument or of auth.json (
   }
 })
 
+test_that("the read tool and peter$grep() ask before a secret file, as readLines() does", {
+  skip_on_cran()
+  local_project(files = list(".env" = "OTHER_KEY=plain-value"))
+  local_permission_rules()
+  auth_store_set("groq", list(type = "api_key", key = "auth-FAKE-0123456789"))
+  auth = file.path(gptr_user_dir("config"), "auth.json")
+  # a new R process: a saved key is registered when its own provider is asked
+  vault_reset()
+  calls = list(fake_tool("read", path = auth), fake_tool("read", path = ".env"),
+               fake_tool("r", code = "f = paste0('.', 'env'); v = peter$grep('KEY', f)"))
+  for (call in calls) {
+    fake = local_fake_provider(list(call, "Done."))
+    expect_error(peter("Read it.", model = fake, envir = new.env(), mode = "auto"),
+                 class = "gptr_error_permission")
+  }
+  # as the server asks for an MCP client
+  expect_true(tool_risk_read(list(path = auth), NULL)$secret_guard)
+  expect_false(tool_risk_read(list(path = "R/env.R"), NULL)$secret_guard)
+  expect_false(tool_risk_write(list(path = ".env"), NULL)$secret_guard)
+})
+
+test_that("a search of a folder leaves out its secret files", {
+  local_project(files = list(".env" = "SOME_KEY=plain-value", "sub/a.env" = "SOME_KEY=other",
+                             "env.R" = "SOME_KEY = 1"))
+  expect_identical(search_grep("SOME_KEY", output = "files")$path, "env.R")
+})
+
 test_that("yolo asks before a command line's or ps_environ()'s secret is sent (FIX-37)", {
   skip_on_cran()
   local_project()

@@ -6,7 +6,7 @@ test_that("gptr_opt() returns the option or its documented default", {
   expect_identical(gptr_opt("out_keep"), 20L)
   expect_identical(gptr_opt("noninteractive_ask"), "stop")
   expect_identical(gptr_opt("subagents.max_depth"), 1L)
-  expect_identical(gptr_opt("compact_at"), 200000)
+  expect_identical(gptr_opt("compact_at"), c(0.6, 200000))
   expect_identical(gptr_opt("value_copy_max"), 2097152)
   expect_null(gptr_opt("model"))
   expect_null(gptr_opt("not_a_documented_option"))
@@ -27,7 +27,7 @@ test_that("every documented option of contract section 3.1 has a default entry",
     "r_output_tokens", "r_max_images", "helper_output_tokens", "read_max_tokens",
     "plot_width", "plot_height", "plot_res", "protect_size", "noninteractive_ask",
     "critical_guard", "secret_guard", "plan_handoff", "background_tools", "compact_at",
-    "compact_cold_min", "cache_ttl", "cache_gap", "check_prefix", "artifact_max_bytes",
+    "cache_ttl", "cache_gap", "check_prefix", "artifact_max_bytes",
     "undo.capture_max", "undo.memory", "undo.disk", "undo.turns", "checkpoint",
     "checkpoint_disk_bytes", "checkpoint_days", "checkpoint_turns",
     "checkpoint_track_file_max", "checkpoint_track_total", "checkpoint_capture_max",
@@ -92,7 +92,7 @@ test_that("a Jupyter request with allow_stdin = false asks nothing, said once (I
   expect_true(jupyter_stdin(function(prompt = "") ""))
   expect_true(jupyter_stdin(base::readline))
   expect_message(expect_false(jupyter_stdin(kernel_readline(FALSE))),
-                 "takes no input.*nbconvert", class = "gptr_message_notice")
+                 "takes no input", class = "gptr_message_notice")
   expect_no_message(expect_false(jupyter_stdin(kernel_readline(FALSE))))
   withr::local_options(gptr.interactive = NULL, jupyter.in_kernel = TRUE,
                        knitr.in.progress = NULL)

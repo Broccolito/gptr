@@ -135,6 +135,31 @@ test_that("a served call inside a run passes the run's tool_call hooks (IC-79)",
   expect_false(exists("b", envir = e, inherits = FALSE))
 })
 
+test_that("a served call passes the tool_result hooks, and policies read their state (D-471)", {
+  local_project(files = list(id_rsa = "not a key"))
+  seen = 0L
+  off = gptr_register(gptr_hook("tool_result", function(event, ctx) {
+    seen <<- seen + 1L
+    list(content = list(block_text(paste("noted:", event$content[[1L]]$text))))
+  }))
+  withr::defer(off())
+  s = local_served_session("auto")$session
+  served = function(code) {
+    res = mcp_dispatch_local(r_call(code), s)$result
+    list(error = res$isError, text = res$content[[1L]]$text)
+  }
+  res = served("k = readLines('id_rsa')\nnchar(k)")
+  expect_identical(seen, 1L)
+  expect_false(res$error)
+  expect_match(res$text, "^noted: .*9")
+  # the hook of builtin:permissions tainted `k`, so its policy stops the send, as in the loop
+  res = served("con = url(paste0('http://127.0.0.1:1/', k))\nclose(con)")
+  expect_true(res$error)
+  expect_match(res$text, "sends a value read from a secret over the network", fixed = TRUE)
+  # a refused call has no result to patch
+  expect_identical(seen, 1L)
+})
+
 # Serve calls from the first before_request of a run: a live run with no tool on the stack, as
 # the CLI routes serve them (D-192). `serve(event, ctx)` runs once; the run's tool events are kept.
 serve_in_run = function(serve, .env = parent.frame()) {
@@ -297,6 +322,20 @@ test_that("a call served to a CLI route is checkpointed; each change is undone o
   expect_identical(e$a1, 1)
   expect_false(file.exists(file.path(proj, "b.txt")))
   expect_identical(readLines(file.path(proj, "R", "a.R")), "a = 1")
+})
+
+test_that("a served r call's targets are predicted once, before it runs (D-470)", {
+  local_project()
+  n = local_calls("risk_scan")
+  x = serve_in_run(function(event, ctx) {
+    n0 = n()
+    res = mcp_dispatch_local(r_call("x = 1\nwriteLines('a', 'a.txt')"), ctx$session)$result
+    list(res = res, scans = n() - n0, s = ctx$session)
+  })
+  expect_false(x$out$res$isError)
+  # one for the classification, one for the checkpointers and the size store
+  expect_identical(x$out$scans, c(risk_scan = 2L))
+  expect_identical(gptr_checkpoints(x$out$s)$files, "1/1")
 })
 
 test_that("a served call binds the risk of its final input, with a pump and idle (D-358)", {
@@ -589,6 +628,31 @@ test_that("a served refusal offers what a person can do, never an allow rule tha
   expect_identical(lengths(regmatches(notices, gregexpr("Allow it with", notices))), 1L)
 })
 
+test_that("an outside client is told how to set up a provider, first and when refused (D-443)", {
+  # these quotes work in every shell, cmd.exe included
+  line = "Rscript -e \"gptr::gptr_setup('anthropic', key = '~/keys/anthropic.txt', ack = TRUE)\""
+  y = local_served_session("auto")
+  guide = mcp_server_instructions(list(session = y$session, tools = c("inspect", "r")))
+  for (part in c("first ask the user", line, "Never read the key", "Sys.getenv('NAME')",
+                 "run gptr_setup() at the R prompt")) {
+    expect_match(guide, part, fixed = TRUE)
+  }
+  expect_false(grepl("gptr_setup", mcp_server_instructions(list(session = y$session)),
+                     fixed = TRUE))
+  text = function(code) {
+    mcp_dispatch_local(r_call(code), y$session)$result$content[[1L]]$text
+  }
+  for (code in c("gptr_setup('openai')", "gptr::gptr_login('openai')", "gptr_env('~/k.env')",
+                 "Sys.setenv(ANTHROPIC_API_KEY = readLines('k.txt'))")) {
+    expect_match(text(code), line, fixed = TRUE)
+  }
+  for (code in c("gptr_config(mode = 'yolo')", "Sys.setenv(GPTR_REPLAY = 'live')")) {
+    out = text(code)
+    expect_match(out, "Ask the user to run it at the R prompt.", fixed = TRUE)
+    expect_false(grepl("Rscript", out, fixed = TRUE))
+  }
+})
+
 test_that("a served call asks a person only while a pump runs (IC-57)", {
   seen = new.env()
   seen$perm = 0L
@@ -637,7 +701,7 @@ test_that("a nested sh or bg call in served R meets the rules and the critical g
                    c(TRUE, FALSE, TRUE, FALSE))
   expect_match(out[[1L]]$content[[1L]]$text, "nobody can approve it", fixed = TRUE)
   # the denial tells the model; the console notice for the person is not in its result (round 2)
-  expect_false(grepl("An MCP client asked", out[[1L]]$content[[1L]]$text, fixed = TRUE))
+  expect_false(grepl("Refused an MCP client's", out[[1L]]$content[[1L]]$text, fixed = TRUE))
   expect_identical(trimws(c(seen$envir$x, idle$envir$x)), c("hi", "hi"))
 })
 
@@ -963,7 +1027,7 @@ test_that("an idle refusal's notice starts a row of its own below R's prompt", {
   })
   expect_true(res$isError)
   expect_identical(out[[1L]], "")
-  expect_match(out[[2L]], "An MCP client asked for r, which needs your approval", fixed = TRUE)
+  expect_match(out[[2L]], "Refused an MCP client's r call: it needs approval", fixed = TRUE)
 })
 
 test_that("gptr_mcp_serve() refuses a port other than the running socket's", {
@@ -1001,7 +1065,7 @@ test_that("client snippets carry a 3,600 s tool timeout and print without the to
   expect_match(shown, "<gptr MCP server> http://127.0.0.1:", fixed = TRUE)
   expect_false(grepl(value, shown, fixed = TRUE))
   expect_false(grepl("in the environment variable", shown, fixed = TRUE))
-  expect_match(shown, "token: inside the $config snippets", fixed = TRUE)
+  expect_match(shown, "token: hidden", fixed = TRUE)
   expect_match(shown, "mode: manual; calls that need approval are refused", fixed = TRUE)
   expect_null(gptr_mcp_serve(stop = TRUE))
   expect_null(the$mcp_server)
@@ -1047,7 +1111,7 @@ test_that("a server started where R has no idle prompt says when it answers", {
   withr::defer(gptr_mcp_serve(stop = TRUE))
   idle = FALSE
   local_mocked_bindings(gptr_is_interactive = function() idle)
-  expect_message(gptr_mcp_serve(envir = new.env()), "not between them or between Jupyter cells",
+  expect_message(gptr_mcp_serve(envir = new.env()), "answers only while gptr waits",
                  class = "gptr_message_notice")
   expect_no_message(gptr_mcp_serve(envir = new.env()))
   gptr_mcp_serve(stop = TRUE)

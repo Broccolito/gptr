@@ -4,97 +4,47 @@
 
 #' Run an agent in this R session
 #'
-#' `peter()` is the single entry point. Give it a quoted prompt and, optionally, the objects the
-#' agent should work on; it returns the agent session, which you can print, query (`$text`,
-#' `$value`, `$usage`) and continue with the pipe. Models, modes, skills, plugins, extensions and
-#' tools may be written as bare names.
+#' Give `peter()` a quoted prompt and, optionally, the objects the agent should work on; it returns
+#' the agent session, which you can print, query (`$text`, `$value`, `$usage`) and continue with the
+#' pipe. Models, modes, skills, plugins, extensions and tools may be written as bare names.
 #'
-#' Conversational agents compute in memory: their R tools use the objects already loaded in
-#' `envir`, and later turns can reuse fitted models and intermediate results without saving and
-#' reloading the dataset. R computes on the full objects, while the model receives size-limited
-#' descriptions, previews and tool output that may include data values. Ordinary R allocations,
-#' file-backed inputs, checkpoints and worker transfers still have their usual costs. See
-#' `vignette("execution-model", package = "gptr")` for these boundaries.
-#'
-#' Agent code runs in this R process: a program it starts with `system()` or `system2()` reads
-#' standard input from your terminal and prints there, out of the agent's sight, so the agent is
-#' told, except under the `"minimal"` preset that sub-agents run, to use `peter$sh()` instead.
+#' The agent's R code works on the objects already loaded in `envir`. The model receives
+#' size-limited descriptions and tool output, which can include data values (see [gptr_egress]).
 #'
 #' The dots take, in order: at most one leading session to continue, the prompt (the first
 #' unnamed string literal, else the first unnamed length-1 character value), and context objects
-#' (unnamed ones are labeled by their expression, named ones by name). Conversational context
-#' bindings refer to objects where they live; descriptions are budgeted separately from
-#' in-memory R computation. Every other argument is matched by its exact name only: a named
-#' object whose name abbreviates one and whose value fits it, such as `mo = "plan"`, or a string
-#' named as an [gptr_agent()] option, such as `export = "fit"`, stays context and warns
-#' (`gptr_warning_partial_name`).
+#' (unnamed ones are labeled by their expression, named ones by name). Every other argument is
+#' matched by its exact name.
 #'
 #' A literal prompt gets `{name}` interpolation from `envir` (atomic vectors of 1 to 50 values;
 #' `{{` and `}}` are literal braces); `.opts = list(interpolate = FALSE)` switches it off.
 #'
-#' Terminal statuses become conditions carrying the session as `$session`: `error` signals
-#' `gptr_error_provider`, `blocked` `gptr_error_permission` (`gptr_error_noninteractive` when the
-#' `ask` tool has no one to answer), `budget` `gptr_error_budget_<kind>` and `max_turns`
-#' `gptr_error_max_turns`. A team (`agents =`) or fan-out (`parallel =`) takes the
-#' status of its first member that did not end idle, with `$reason` naming each such member; when
-#' no member ended idle it signals that member's condition with the team as `$session`. A call
-#' whose model cannot be reached (no egress acknowledgment, replay mode, a disabled provider, a
-#' missing key) is refused before its run: no turn, no model or mode switch, no new
-#' [gptr_last()] and no `$session`. So is a call with an unknown plugin or `skills =` name,
-#' `.opts$images` its model does not take, or a secret-looking prompt you decline to send. A piped
-#' call loads its `extensions`, `plugins` and specs first, since they can define that model, and
-#' unloads them again when it is refused or interrupted before its turn starts; registry filters
-#' (`plugins = "-x"`) stay on the R session only once a call is accepted. `peter()` with no
-#' prompt opens the console when someone can answer, and signals `gptr_error_noninteractive`
-#' otherwise.
-#'
-#' A new interactive console without an explicit or configured model first offers CLI selection
-#' or manual API/Ollama instructions. Selecting an available CLI saves `<route>/default`, the
-#' model that CLI starts with, at user scope; cancellation (choose Cancel or press Enter) or manual
-#' setup returns without starting a session.
-#' Existing sessions, explicit or configured models and `.stdin = TRUE` skip setup. CLI-reported
-#' login is not proof of online access or subscription billing. See
-#' `vignette("interactive-console", package = "gptr")`.
+#' A run that does not finish signals a condition holding the session as `$session`:
+#' `gptr_error_provider` for status `error`, `gptr_error_permission` for `blocked`
+#' (`gptr_error_noninteractive` when the `ask` tool has no one to answer),
+#' `gptr_error_budget_<kind>` for `budget` and `gptr_error_max_turns` for `max_turns`.
 #'
 #' gptr reads as a grammar for Peter, after Peter Naur and Peter Cathcart Wason. In the spirit of
 #' Naur's readable language definitions, gptr records sessions as runnable documents; Wason's
-#' reasoning research with Jonathan Evans inspires its System 1 and System 2 roles. See
-#' `vignette("why-peter", package = "gptr")` for the history and sources. A user object named
-#' `peter` hides the gateway; call `gptr::peter()` then.
+#' reasoning research with Jonathan Evans inspires its System 1 and System 2 roles. A user object
+#' named `peter` hides the function; call `gptr::peter()` then.
 #'
 #' @section Sessions and results:
-#' A pipe such as `session |> peter("Explain the result.")` adds work to the same session
-#' and kept workspace. Use [gptr_fork()] to branch explicitly. The last turn's answer is
-#' `session$text`; `session$value` is the newest R value selected by [gptr_return()] in any turn,
-#' so a turn that selects none keeps it. Agent-created objects remain in `envir`.
+#' A pipe such as `session |> peter("Explain the result.")` adds a turn to the same session
+#' and workspace. Use [gptr_fork()] to branch. `session$text` is the last turn's answer and
+#' `session$value` the newest R value selected by [gptr_return()] in any turn. Objects the agent
+#' creates remain in `envir`.
+#'
+#' Every session is kept as an R Markdown file in `.gptr/transcripts/`, which the agent searches
+#' when you ask about earlier work. Knit the file, or run it with [gptr_source()], to make the
+#' objects again without a model.
 #'
 #' @section Goals and loops in words:
-#' A literal prompt that starts with `/goal` and a space names a condition, one that starts with
-#' `/loop` work to repeat: `peter("/goal raise the silhouette width above 0.4")`. Text computed from
-#' data is never a command and is sent as it is; `{name}` interpolation inside the literal still
-#' works. After each round of a goal a judge, one request to the model without tools in a separate R
-#' process, its usage charged to the session (to the session-less log of [gptr_usage()] before a
-#' document's first round), reads the condition, the round's answer, the tool calls and results of
-#' the rounds so far and, in a document, the printed output of gptr's re-run, and finds the
-#' condition met, not met or impossible; its reason goes to the next round as the judge's
-#' assessment, and a judge that gives no verdict stops the loop with an error. A loop asks no judge.
-#' In a document, where `until` loops, the rounds edit the code above the call as for `until`, keep
-#' every round whose code runs and stop after a round that leaves the file unchanged; a goal the
-#' judge finds met before the first round starts none. At the R console, the `peter>` prompt
-#' (`/goal`, `/loop`) or `Rscript -e`, the rounds are turns of one session, and a round that calls
-#' no tool ends the loop. Every loop stops after `budget$runs` rounds (5 by default) and after a
-#' round that does not leave the session idle. Refused before the first round: an empty condition or
-#' prompt, a leading duration such as `/loop 5m`, `until` with either, and for `/goal` a model the
-#' judge cannot use (a router, another process adapter).
-#'
-#' @section Finding APIs:
-#' Inside agent R code, `peter$search("provider setup")` searches callable members, skills, tools
-#' and gptr's public APIs and help topics; API rows follow the members, skills and tools it finds
-#' and fill the rows they leave free. `peter$help("gptr")` lists the functions and topics;
-#' `peter$help("gptr::gptr_mcp_add")` reads installed help. Add `source = TRUE` for bounded
-#' function-definition text, without executing it. Private source requires an explicit name
-#' such as `peter$help("gptr:::member_help", source = TRUE)`; private functions are not supported
-#' APIs. Documentation and source are loaded on demand rather than added to every prompt.
+#' `peter("/goal raise the silhouette width above 0.4")` works in rounds until a judge finds the
+#' condition met or impossible. The judge is one more request to the model after each round.
+#' `peter("/loop <prompt>")` repeats a prompt. Both need the prompt written out in the call, and
+#' both stop after `budget$runs` rounds (5 by default). In a document the rounds edit the code above
+#' the call, as with `until`. At the console a round that calls no tool ends the loop.
 #'
 #' @usage
 #' peter(..., model = NULL, mode = NULL, skills = NULL, plugins = NULL,
@@ -104,103 +54,72 @@
 #'       prompt = NULL, envir = parent.frame(), background = FALSE,
 #'       budget = NULL, until = NULL, replay = NULL, .opts = list(),
 #'       .run = TRUE, .stdin = FALSE)
-#' @param ... A session to continue, the prompt, and context objects. A decision model reads a
-#'   named object under its name (`text = x`) and any other as `input`, so its answers and cache
-#'   entries never depend on how a variable is named or subset.
+#' @param ... A session to continue, the prompt, and context objects. A System 1 model reads a
+#'   named object under its name (`text = x`) and any other as `input`.
 #' @param model A model name (`sonnet`, `"anthropic/claude-sonnet-5-5"`, `"codex/default"`; an id
 #'   the catalog lacks is written in, see [gptr_models()]), a provider or router spec such as
-#'   [gptr_fake_provider()], or `NULL` for the configured default ([gptr_config()]). A call made by
-#'   the agent's own R code, and a team or fan-out it starts, uses the running session's model
-#'   instead.
+#'   [gptr_fake_provider()], or `NULL` for your default model ([gptr_setup()]). A call made by the
+#'   agent's own R code, and a team or fan-out it starts, uses the running session's model instead.
 #' @param mode One of `plan`, `manual`, `edits`, `auto`, `yolo`; `NULL` for the configured default,
 #'   `auto` unless [gptr_config()] sets another (see [gptr_security]). The plan a `plan` run
-#'   proposes goes once, as a `<plan>` block, to the next top-level `peter()` call from the same
-#'   environment, within an hour and in another mode, whatever that call asks: a script runs the
-#'   plan with `peter("Go ahead.", mode = auto)`. Another `peter()` call first, or a next call
-#'   inside a loop or a run, discards it;
-#'   `options(gptr.plan_handoff = FALSE)` turns the hand-off off. Interactively a `plan` run then
-#'   asks whether to execute the plan: a mode chosen there is the session's, and its next prompt,
-#'   such as `Go ahead.`, runs the plan.
+#'   proposes goes to your next `peter()` call, so `peter("Go ahead.", mode = auto)` runs it.
 #' @param skills,plugins,extensions Names (bare or quoted) of skills to preload, plugins and
 #'   extensions to enable for this session; `extensions` also takes `function(gptr)` factories and
 #'   file paths.
 #' @param tools Tool names, `"+name"`/`"-name"` modifiers, one preset name, or [gptr_tool()] specs.
 #'   A bare tool name adds the tool, like `"+name"`; to narrow the set, choose a preset such as
-#'   `readonly` or remove tools with `"-name"`. A name that is neither a tool nor a preset is
-#'   refused.
+#'   `readonly` or remove tools with `"-name"`.
 #' @param agents A named list of agent definitions for a team (`agent()` means [gptr_agent()]).
-#'   A decision model refuses it and `parallel`: it answers in one call.
 #' @param parallel Fan one list-like context object out over this many concurrent sub-agents.
-#'   Each child gets its element alone as `.x`, a named list of one attached as `.x[["A"]]`;
-#'   `.opts = list(context = "none")`, which would drop it, is refused. A child that succeeds
-#'   keeps only the values it returned with [gptr_return()], so they must be self-contained.
-#' @param choices,levels,threshold System 1 answer shape, for a decision model (`"jev"`,
-#'   `"ollama/clef-flash"`; after `gptr_config(system1 = "emulate:<ref>")`, `model = "jev"` runs
-#'   it through a chat model). The default is a logical `gptr_decision`, TRUE when P(yes) is at
-#'   least `threshold`; `choices` give a `gptr_choice` of labels; ordered `levels` give a
-#'   `gptr_score`, the expected 0-based level (0 to k - 1), whose level probabilities
-#'   `gptr_prob(x, "probabilities")` returns. A conversational model refuses them,
-#'   `min_confidence` and `uncertain` (`threshold` only when it is not 0.5) rather than ignore
-#'   them. `choices` given as a factor, or
-#'   `.opts = list(output = "factor")`, return a plain factor with those levels and no
-#'   probabilities or confidence.
+#'   Each child gets its element in `.x`, a named list of one, and hands back values with
+#'   [gptr_return()].
+#' @param choices,levels,threshold Answer shape, for a System 1 model such as `"jev"` or
+#'   `"ollama/clef-flash"`; a conversational model refuses them. A new call without `model` uses
+#'   your default System 1 model. The default answer is a logical, TRUE when P(yes) is at least
+#'   `threshold`. `choices` gives one of those labels; ordered `levels` give a score, the expected
+#'   0-based level (0 to k - 1). [gptr_prob()] returns the probabilities.
 #' @param min_confidence A number from 0 to 1. An answer whose confidence is below it is
-#'   uncertain, as is an unknown confidence unless it is 0. A decision's confidence is
-#'   `abs(2 * p - 1)`, so 0.8 keeps only P(yes) at most 0.1 or at least 0.9. For choices and
-#'   scores it is the engine's own scale, so a value tuned on Jev abstains differently on Clef
-#'   (see [gptr_prob()]).
+#'   uncertain. Engines scale the confidence of choices and scores differently (see
+#'   [gptr_prob()]).
 #' @param uncertain What an uncertain answer becomes: `NA` (the default), `TRUE` or `FALSE` (yes/no
 #'   only), `function(state, answer)` returning one replacement of the answer's type, or `"stop"`
 #'   for a `gptr_error_s1_uncertain` error. It has no effect without `min_confidence`.
 #' @param prompt An explicit prompt; wins over positional selection.
-#' @param envir Where the agent evaluates R code and creates objects. A call made by the agent's
-#'   own R code without `envir` evaluates in a new environment whose parent is the caller's,
-#'   `res$envir`: it reads the caller's objects and keeps the ones it creates there. A function
-#'   frame (the default inside a function, or `environment()`) serves only that call, so the
-#'   session keeps no workspace for later turns; pass `envir = new.env()` to keep one.
-#' @param background Experimental: return the running session at once (needs later).
+#' @param envir Where the agent evaluates R code and creates objects. Inside a function, pass
+#'   `envir = new.env()` to keep the workspace for later turns.
+#' @param background Experimental: return the running session at once (needs later; see
+#'   [gptr-background]).
 #' @param budget `list(tokens =, cost =, turns =, runs =)` limits for this call. `turns` counts
-#'   model requests, retries and sub-agents' requests included; `session$turns` counts prompts
-#'   instead. `cost` counts priced requests only: a model without prices (such as Codex, or a
-#'   [gptr_provider()] without `prices`) has an unknown cost that counts nothing, so the call says
-#'   once that its cost limit is not enforced; the `tokens` and `turns` limits still apply. `runs`
-#'   caps the rounds of a loop (`until`, `/goal` or `/loop`, default 5) and is ignored by a call
-#'   without one; the other limits apply to each round.
+#'   model requests. `runs` caps the rounds of a loop (default 5), and the other limits apply to
+#'   each round. A model without prices, such as Codex, has no cost limit.
 #' @param until An R expression, such as `auc >= 0.85`, that makes a call in a document an
-#'   improvement loop. Each round Peter edits the code above the call in the file; gptr runs that
-#'   code again in `envir`, without earlier `peter()` calls and their blocks, and evaluates
-#'   `until`. The loop stops when it is `TRUE` (a call where it holds already asks no model), after
-#'   `budget$runs` rounds, after two rounds in a row without improvement, or after a round that
-#'   leaves the file unchanged. When `until` compares a value with a bound, the left side is the
-#'   score (higher is better for `>` and `>=`): gptr keeps a round only when it improves the score
-#'   and otherwise writes the best version of the document back. Put the score on the left: in
-#'   `0.85 <= auc` the score is the constant `0.85`, which no round improves. Only the document is
-#'   written back; other files the model changes, as the session's mode allows, stay changed. A
-#'   loop that ended is not started again while the document stays unchanged; `replay = "live"`
-#'   starts it again. The call must be at the top level of an R Markdown or Quarto chunk, a
-#'   Jupyter notebook cell or a script run with [source()]; the re-runs need a permission mode
-#'   that runs R code without asking (`"auto"` or `"yolo"`). It does not combine with a `/goal` or
-#'   `/loop` prompt. See `vignette("script-as-history", package = "gptr")`.
+#'   improvement loop. Each round Peter edits the code above the call, and gptr runs that code again
+#'   and evaluates `until`. The loop stops when it is `TRUE`, after `budget$runs` rounds, after two
+#'   rounds in a row without improvement, or after a round that leaves the file unchanged. In a
+#'   comparison the left side is the score, and only rounds that improve it are kept. Other files
+#'   the model changes stay changed. The call must be at the top level of an R Markdown or Quarto
+#'   chunk, a Jupyter notebook cell or a script run with [source()], in mode `"auto"` or `"yolo"`.
+#'   See `vignette("script-as-history", package = "gptr")`.
 #' @param replay Document replay mode: `"auto"`, `"replay"`, `"live"` or `"record"`.
 #' @param .opts Rare switches such as `thinking`, `max_turns`, `context`, `returns`, `images`,
 #'   `preset`, and entries named by a plugin namespace. `thinking` applies to this call and to the
-#'   session's later turns; `max_turns` caps this call's model requests.
+#'   session's later turns; `max_turns` caps this call's model requests (50 by default, 200 per
+#'   console prompt).
 #' @param .run `FALSE` builds the session with the prompt queued and returns it (see
-#'   [gptr_step()]). Building checks egress and replay only; [gptr_step()] and [gptr_wait()] check
-#'   the model's provider and key before they start the run. A piped `.run = FALSE` call applies
-#'   its model, mode and tools at once; a [gptr_step()] or [gptr_wait()] that then refuses leaves
-#'   them, with no turn.
-#' @param .stdin Drive the console from piped standard input.
+#'   [gptr_step()]).
+#' @param .stdin Drive the console from piped standard input. With
+#'   `.opts = list(frontend = "jsonl")` each input line is a prompt and events are printed as JSON
+#'   lines.
 #' @return A `gptr_session` for agent work (invisibly when its answer was streamed to the
-#'   console), or a typed System 1 vector for classifier models.
+#'   console), or a typed vector for a System 1 model.
 #' @examples
 #' fake = gptr_fake_provider(list("The data has 32 rows.", "The data has 11 columns."))
 #' session = peter("How many rows does the data have?", mtcars, model = fake)
 #' session$text
 #' session |> peter("And how many columns?")
 #' identical(gptr_last(), session)
-#' @seealso [gptr_security], [gptr_egress] and [gptr_options];
-#'   `vignette("language-models", package = "gptr")` for connecting models and scripted calls.
+#' @seealso [gptr_setup()] to connect a model; [gptr_security], [gptr_egress] and [gptr_options];
+#'   `vignette("language-models", package = "gptr")`.
 #' @export
 peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugins = NULL,
                            extensions = NULL, tools = NULL, agents = NULL, parallel = NULL,
@@ -210,7 +129,8 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
                            budget = NULL, until = NULL, replay = NULL, .opts = list(),
                            .run = TRUE, .stdin = FALSE) {
   # Capture rules R2-R3 (IC-41): this frame holds `...` and the caller frame, so it makes no
-  # closure, handler or match.arg() call, never assigns a formal, and never forces a symbol dot
+  # closure, handler or match.arg() call, never assigns a formal, never forces a symbol dot, and
+  # loops with `while`: a compiled `for` that calls a closure keeps the caller frame referenced
   caller = parent.frame()
   env_given = !missing(envir)
   if (env_given) check_env(envir, "envir")
@@ -252,6 +172,13 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
   }
   p_arg = check_string(prompt, "prompt", null = TRUE)
   sel = select_prompt(nms, facts, kinds, !is.null(p_arg))
+  i = 1L
+  while (i <= length(sel$context)) {
+    j = sel$context[i]
+    facts[[j]]$bytes = env_size_of(if (is.na(sites[j])) ...elt(j) else dot_get(sites[j], caller),
+                                   NULL, fresh = TRUE)
+    i = i + 1L
+  }
   warn_partial_names(nms, facts, sel$context)
   args = gateway_args(parallel, choices, levels, threshold, min_confidence, uncertain, background,
                       budget, replay, .opts, .run, .stdin, substitute(until))
@@ -264,6 +191,8 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
     } else {
       get(paste0(".v", sel$target), envir = values, inherits = FALSE)
     }
+    # this call adds to its history, so a view of the workspace sizes it anew
+    env_size_drop(obj_address_leaf(target))
   }
   prompt_text = p_arg
   if (is.null(prompt_text) && !is.na(sel$prompt)) prompt_text = facts[[sel$prompt]]$text
@@ -286,8 +215,8 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
     }
   }
   if (isTRUE(sel$two)) {
-    gptr_warn(c("peter() got two unnamed strings: the first is the prompt, the second is context.",
-                "Name the prompt (prompt = \"...\") to make this explicit."), "two_prompts")
+    gptr_warn(paste("The second unnamed string was attached as context. Write prompt = \"...\" to",
+                    "be explicit."), "two_prompts")
   }
   # each identifier is resolved where it was written, which a wrapper's `...` passes on
   e = substitute(model)
@@ -321,9 +250,8 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
   # an explicit `mode =` changes a continued session; an inherited one only tightens (IC-53)
   args$mode_given = !is.null(id_mode)
   if (is.null(prompt_text) && !isTRUE(args$stdin) && !gptr_can_prompt()) {
-    gptr_abort(c("peter() without a prompt starts the interactive console and needs a human.",
-                 paste("In scripts pass a prompt, peter(\"...\"); to drive the console from piped",
-                       "input use peter(.stdin = TRUE).")),
+    gptr_abort(paste("peter() without a prompt opens the console, which needs a person. Pass a",
+                     "prompt, or pipe input to peter(.stdin = TRUE)."),
                "noninteractive", what = "console", questions = character())
   }
   labels = dot_labels(exprs, nms)
@@ -360,6 +288,9 @@ gateway_dispatch = function(call) {
   on.exit(call_release(call), add = TRUE)
   cur = run_current()
   if (!is.null(cur)) call$ids$mode = run_mode_tighter(call$ids$mode, cur$mode)
+  # a decision asked without a model goes to the System 1 default (D-442)
+  if (is.null(call$ids$model) && is.null(call$session) && !is.null(call$prompt) &&
+        length(gateway_s1_args(call$args))) call$ids$model = model_default("system1")
   for (r in registry_all("route")) {
     if (!route_matches(r, call)) next
     ev_dispatch("route", ev_new("route", route = r$name, router = NULL,
@@ -375,10 +306,8 @@ gateway_dispatch = function(call) {
                member = "route:console", provided_by = "builtin:console")
   }
   if (identical(gateway_model_type(call$ids$model), "classifier")) {
-    gptr_abort(c(paste0("Model ", gateway_model_label(call$ids$model), " is a decision-only ",
-                        "(System 1) model: peter() sends it to the classifier route, which is not ",
-                        "loaded."),
-                 "Enable builtin:system1, or choose a conversational model for agent work."),
+    gptr_abort(paste0(gateway_model_label(call$ids$model), " is a System 1 model. ",
+                      "Choose a chat model, or enable builtin:system1."),
                "not_available", member = "route:classifier", provided_by = "builtin:system1")
   }
   gptr_abort("No gateway route handled this call.", "internal", detail = "no route matched")
@@ -459,10 +388,8 @@ gateway_readonly = function(field) {
 
 #' @export
 print.gptr_gateway = function(x, ...) {
-  cat(paste("<peter gateway> peter(\"prompt\", objects..., model =, mode =) runs an agent in",
-            "this session"),
-      "members: peter$<tab> (read, edit, write, grep, find, ls, ... when the tools are loaded)",
-      sep = "\n")
+  cat("<peter> peter(\"prompt\", ...) runs an agent in this session; peter() opens the console",
+      "members: peter$<tab>", sep = "\n")
   invisible(x)
 }
 
@@ -526,9 +453,8 @@ gateway_model_ref = function(model, thinking = NULL, session = NULL) {
   if (is.null(model)) model = setting_get("model")
   if (is.null(model)) model = model_default("chat")
   if (is.null(model)) {
-    gptr_abort(c("No model is configured and no provider key was found.",
-                 "Load a key with gptr_env(), set gptr_config(model = ...), or pass model =."),
-               "no_key", provider = NA_character_, variables = character())
+    gptr_abort("No model is set up. Run gptr_setup().", "no_key",
+               provider = NA_character_, variables = character())
   }
   if (!is.character(model) || length(model) != 1L || is.na(model) || !nzchar(model)) {
     gptr_abort("`model` must name one model.", "invalid_argument", arg = "model",
@@ -538,9 +464,8 @@ gateway_model_ref = function(model, thinking = NULL, session = NULL) {
     name = sub("^router:", "", model)
     if (nzchar(name) && !is.null(registry_get("router", name, session = session))) return(model)
     routers = registry_names("router", session = session)
-    gptr_abort(c(paste0("No router named `", name, "` is registered, so `model = \"", model,
-                        "\"` names no model."),
-                 "Register it with gptr_register(gptr_router(...)) or pass the router spec."),
+    gptr_abort(paste0("No router named `", name, "` is registered. Register it with ",
+                      "gptr_register(gptr_router(...))."),
                "unknown_model", ref = model,
                suggestions = if (length(routers)) paste0("router:", routers) else character())
   }
@@ -661,9 +586,9 @@ gateway_filters_apply = function(call) {
   settings_write("session", list(filters = cur))
   registry_filters_set(cur, scope = "session")
   function() {
-    gptr_inform(paste0("The filters ", paste(filters, collapse = ", "), " apply to every later ",
-                       "peter() call of this R session; remove them with ",
-                       "gptr_config(filters = NULL, .scope = \"session\")."), "notice",
+    gptr_inform(paste0("Filters ", paste(filters, collapse = ", "), " stay for this R session. ",
+                       "Remove them with gptr_config(filters = NULL, .scope = \"session\")."),
+                "notice",
                 .once = paste0("call_filters:", paste(cur, collapse = ",")))
   }
 }
@@ -796,10 +721,8 @@ gateway_continue_envir = function(call, s) {
   d = session_data(s)
   here = home_label(call$envir)
   if (startsWith(d$home_label %||% "", "frame of ") && !identical(here, d$home_label)) {
-    gptr_inform(c(paste0("Session ", d$id, " started in the ", d$home_label, ", which it does not ",
-                         "keep, so this turn evaluates in its caller's environment (", here,
-                         ") and cannot see the objects earlier turns created."),
-                  "Start a session with envir = new.env() to keep a workspace for later turns."),
+    gptr_inform(paste0("Session ", d$id, " keeps no workspace, so this turn cannot see objects ",
+                       "from earlier turns. Start it with envir = new.env() to keep one."),
                 "home_not_kept", .once = paste0("home_not_kept:", d$id))
   }
   invisible(call)
@@ -891,10 +814,8 @@ gateway_check_visible = function(call) {
     it = items[[i]]
     if (!identical(it$kind, "symbol")) next
     if (identical(binding_address(it$name, env), it$address)) next
-    gptr_abort(c(paste0("`", it$name, "` is not visible from the environment this session ",
-                        "evaluates in."),
-                 paste0("Pass envir = the environment that holds `", it$name, "`, or pass it as ",
-                        "a named value: peter(..., ", it$name, " = force(", it$name, ")).")),
+    gptr_abort(paste0("`", it$name, "` is not visible to this session. Pass envir =, or pass its ",
+                      "value: peter(..., ", it$name, " = force(", it$name, "))."),
                "invalid_argument", arg = it$name,
                expected = "an object visible from the session's environment")
   }
@@ -990,9 +911,8 @@ gateway_prompt_secrets = function(prompt) {
     ok = isTRUE(gptr_confirm(paste0("The prompt contains a secret-looking value. Send it with the ",
                                     "value replaced by a [secret:...] marker?"), default = TRUE))
     if (!ok) {
-      gptr_abort(c("Not sent: the prompt contains a secret-looking value.",
-                   paste0("Load keys with gptr_env() and refer to them by name; model code ",
-                          "reads them with Sys.getenv(\"NAME\").")),
+      gptr_abort(paste("Not sent: the prompt contains a secret-looking value. Load keys with",
+                       "gptr_env() and refer to them by name."),
                  "invalid_argument", arg = "prompt",
                  expected = "a prompt without secret values", declined = TRUE)
     }
@@ -1197,6 +1117,7 @@ gateway_run = function(call, s = NULL) {
   })
   if (!first) gateway_continue_session(call, s, cur, checked$ref, tools)
   if (is.null(cur)) last_set(s)
+  if (first && is.null(cur)) workspace_ask()
   input = gateway_input(call, s, first, nested, checked)
   if (is.null(input)) return(invisible(s))
   ropts = gateway_run_opts(call, s, cur)
@@ -1315,10 +1236,8 @@ gateway_signal = function(s, run = NULL) {
                error_type = m$raw_stop_reason %||% NA_character_, session = s)
   }
   if (identical(st, "blocked")) {
-    gptr_abort(c(paste0("The run stopped because an action needs approval and nobody can answer: ",
-                        reason),
-                 paste("Allow it with mode = auto, a rule such as",
-                       "gptr_permissions(allow = \"r(level<=1)\"), or run interactively.")),
+    gptr_abort(c(paste0("Stopped: an action needs approval and nobody can answer: ", reason),
+                 "Use mode = auto or a gptr_permissions() rule."),
                "permission", action = reason, tool = NA_character_, risk = NA_integer_,
                how_to_allow = paste("mode = auto, gptr_permissions(allow = ...),",
                                     "or an interactive session"),
@@ -1373,37 +1292,42 @@ route_needs_subagents = function(call) {
   invisible(TRUE)
 }
 
+#' The System 1 arguments that a call gives; a `threshold` of 0.5, its default, is none
+#' @noRd
+gateway_s1_args = function(a) {
+  c(".opts$system1_images", "choices", "levels", "threshold", "min_confidence", "uncertain")[
+    c(length(a$opts$system1_images) > 0L, !is.null(a$choices), !is.null(a$levels),
+      !is.null(a$threshold) && !identical(a$threshold, 0.5), !is.null(a$min_confidence),
+      !is.null(a$uncertain))]
+}
+
 #' Refuses the System 1 arguments in the conversational routes and P19's team and fan-out, which
-#' would drop them silently (IC-74, 07 section 4; D-250): `.opts$system1_images`, `choices`,
-#' `levels`, `min_confidence`, `uncertain`, and a `threshold` other than its default 0.5
+#' would drop them silently (IC-74, 07 section 4; D-250)
 #' @noRd
 route_refuse_s1_args = function(call) {
-  a = call$args
-  if (length(a$opts$system1_images)) {
-    gptr_abort(c(paste0("`.opts$system1_images` holds the images of System 1 decisions; this ",
-                        "call starts a conversation, which would not send them."),
-                 paste0("Use a decision model (a classifier) for them, or attach images to a ",
-                        "conversation with .opts = list(images = ...).")),
-               "invalid_argument", arg = ".opts$system1_images",
+  arg = gateway_s1_args(call$args)[1L]
+  if (is.na(arg)) return(invisible(TRUE))
+  m = call$ids$model
+  if (is.null(m) && is.null(call$session) && is.null(call$args$parallel) &&
+        !length(call$ids$agents) && is.null(model_default("system1"))) {
+    gptr_abort(paste0("`", arg, "` needs a System 1 model, and none is set up. Run ",
+                      "gptr_setup(\"jev\")."),
+               "invalid_argument", arg = arg, expected = "a decision (classifier) model")
+  }
+  if (identical(arg, ".opts$system1_images")) {
+    gptr_abort(paste("`.opts$system1_images` is for System 1 decisions. For a conversation use",
+                     ".opts = list(images = ...)."),
+               "invalid_argument", arg = arg,
                expected = "a decision (classifier) model, or .opts$images")
   }
-  given = c(choices = !is.null(a$choices), levels = !is.null(a$levels),
-            threshold = !is.null(a$threshold) && !identical(a$threshold, 0.5),
-            min_confidence = !is.null(a$min_confidence), uncertain = !is.null(a$uncertain))
-  if (!any(given)) return(invisible(TRUE))
   # a model reference nothing resolves is named as unknown, with its suggestions (D-322)
-  m = call$ids$model
   if (is.character(m) && is.na(gateway_model_type(m))) {
     run_model_resolve(m, if (!is.null(call$session)) session_data(call$session)$id)
   }
-  arg = names(given)[given][1L]
   label = gateway_model_label(call$ids$model)
-  who = if (is.na(label)) "this call" else paste("model", label)
-  gptr_abort(c(paste0("`", arg, "` shapes a System 1 decision; ", who, " is conversational, so ",
-                      "peter() would start a conversation and ignore it."),
-               paste0("Use a decision model (model = \"jev\" or \"ollama/clef-flash\"; after ",
-                      "gptr_config(system1 = \"emulate:<ref>\"), model = \"jev\" runs it ",
-                      "through a chat model), or drop the argument.")),
+  who = if (is.na(label)) "this call uses" else paste(label, "is")
+  gptr_abort(paste0("`", arg, "` is a System 1 argument, but ", who, " a chat model. Use a ",
+                    "System 1 model (model = \"jev\"), or drop it."),
              "invalid_argument", arg = arg, expected = "a decision (classifier) model")
 }
 

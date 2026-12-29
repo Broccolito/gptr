@@ -24,11 +24,9 @@ fast, and never lose or duplicate what is already in memory.
 3. **Do not copy big objects.** `y = x; y$col = ...` copies `x` on write. Prefer
    `data.table` in-place updates (`:=`, `set()`, `setorder()`, `setnames()`), work on column
    subsets, and `rm(tmp); invisible(gc())` large temporaries.
-4. **Probe before `library()` of an unloaded compiled package** when the session holds
-   valuable objects: probe first in an isolated `Rscript --vanilla` process using the current
-   R's absolute executable and explicit library paths. In R 4.4 (and,
-   probably, every release before 4.6.1) one failed `dyn.load()` with a long error can corrupt
-   the session so the *next* package load crashes R.
+4. **Probe before `library()` of an unloaded compiled package** when the session holds valuable
+   objects: load it first in a separate `Rscript --vanilla` process with the same R executable
+   and library paths, because a failed `dyn.load()` can corrupt the session.
 5. **Measure.** `system.time()` for one-off timing, `bench::mark()` to compare, `profvis`
    to find hotspots. Optimise the slowest step only.
 6. **Threads and workers.** Stay within the worker count in `<r_env>`. data.table, arrow,

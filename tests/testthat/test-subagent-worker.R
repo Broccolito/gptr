@@ -719,6 +719,29 @@ test_that("a plugin r member and a fake provider spec work inside a worker (IC-6
   expect_identical(e$v, "hello from the parent")
 })
 
+test_that("a worker process uses a session key of its parent over the saved one", {
+  local_worker_lib()
+  local_user_dirs()
+  withr::local_envvar(TYPESAFE_API_KEY = "env-canary-123456")
+  local_team_fake(worker_script(function(request) {
+    ns = asNamespace("gptr")
+    ns$provider_credential(ns$provider_get("typesafe"))$fp
+  }))
+  local_gptr_options(system1 = "typesafe/jev-latest")
+  used = function() {
+    parent = session_new("fake/fake-1", "auto", home = new.env(), kind = "team")
+    h = start_worker(parent, "which key?")
+    expect_true(run_wait(list(h$run), timeout = 120))
+    h$session$text
+  }
+  fingerprint = function(key) substr(hash_sha256(key), 1L, 6L)
+  expect_identical(used(), fingerprint("env-canary-123456"))
+  auth_store_set("typesafe", list(type = "api_key", key = "saved-canary-123456"))
+  expect_identical(used(), fingerprint("saved-canary-123456"))
+  auth_store_set("typesafe", list(type = "api_key", key = "session-canary-123456"), "session")
+  expect_identical(used(), fingerprint("session-canary-123456"))
+})
+
 # The variable's name is not secret-like, so the secret guard does not stop the read: the test
 # is about R reading ~/.Renviron at start-up, which child_env() prevents (IC-60)
 test_that("a worker never sees a key from ~/.Renviron (P19 acceptance 5)", {

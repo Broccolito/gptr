@@ -180,8 +180,8 @@ skill_roots = function(listing = FALSE) {
 #' `skill_project_synced()` walk the project roots only.
 #' @noRd
 skill_collect = function(roots = skill_roots()) {
-  rows = list()
   specs = list()
+  at = integer()
   seen = character()
   skipped = character()
   for (i in seq_len(nrow(roots))) {
@@ -196,25 +196,21 @@ skill_collect = function(roots = skill_roots()) {
       }
       spec[["source"]] = roots$label[i]
       specs[[length(specs) + 1L]] = spec
-      rows[[length(rows) + 1L]] = data.frame(
-        name = spec[["name"]], description = spec[["description"]], source = roots$label[i],
-        path = spec[["path"]], tokens = as.numeric(spec[["tokens"]]), origin = roots$origin[i],
-        rank = roots$rank[i], reg = roots$reg[i], trusted = roots$trusted[i],
-        dmi = isTRUE(spec[["disable_model_invocation"]]), stringsAsFactors = FALSE
-      )
+      at = c(at, i)
     }
   }
+  col = function(field, type) vapply(specs, function(s) s[[field]], type)
   df = data.frame(
-    name = character(), description = character(), source = character(), path = character(),
-    tokens = numeric(), origin = character(), rank = integer(), reg = character(),
-    trusted = logical(), dmi = logical(), stringsAsFactors = FALSE
+    name = col("name", ""), description = col("description", ""), source = roots$label[at],
+    path = col("path", ""), tokens = col("tokens", 0), origin = roots$origin[at],
+    rank = roots$rank[at], reg = roots$reg[at], trusted = roots$trusted[at],
+    dmi = vapply(specs, function(s) isTRUE(s[["disable_model_invocation"]]), NA),
+    stringsAsFactors = FALSE
   )
-  if (length(rows)) df = do.call(rbind, rows)
   ok = which(df$trusted)
   cand = ok[order(df$rank[ok], ok, method = "radix")]
   winners = cand[!duplicated(df$name[cand])]
   df$visible = seq_len(nrow(df)) %in% winners & !df$dmi
-  rownames(df) = NULL
   list(rows = df, specs = specs, skipped = skipped)
 }
 
@@ -241,26 +237,21 @@ skill_discover = function(scope = "all") {
 #' Discovered skills and agents
 #'
 #' `gptr_skills()` lists the Agent Skills gptr can see: the project's `.gptr/skills`,
-#' `.agents/skills` and `.claude/skills`, the user's skill directories, the skills of gptr and of
-#' attached packages, and those of enabled plugins. Project skills are listed even when the
-#' project is not trusted (their source reads `project (untrusted)`), but only trusted skills
-#' enter the catalog the model sees. `gptr_agents()` lists agent definition files the same way.
-#' Both only read files.
+#' `.agents/skills` and `.claude/skills`, your own skill directories, and the skills of gptr,
+#' attached packages and enabled plugins. `gptr_agents()` lists agent definition files the same way.
+#' The skills of an untrusted project are listed, but the model does not see them.
 #'
-#' A skill is a directory containing `SKILL.md` with a YAML `description` and optional `name`.
-#' Its body is read on demand, or preloaded with `peter(skills = "name")`.
-#' `disable-model-invocation: true` hides it from automatic catalog selection, while explicit
-#' preloading remains available. `allowed-tools` is metadata, not a permission rule. An extension
-#' or a harness can also register a skill with
-#' `gptr_spec("skill", name, description = "...", text = "...")`; such a skill has no files, so
-#' `gptr_skills()`, which reads skill files, does not list it.
+#' A skill is a directory containing `SKILL.md` with a YAML `description` and optional `name`. The
+#' model reads its body when it needs it, or you preload it with `peter(skills = "name")`.
+#' `disable-model-invocation: true` hides a skill from the model; you can still preload it.
+#' `allowed-tools` grants no permission.
 #'
 #' @param scope One of `"all"`, `"project"`, `"user"` or `"packages"`.
 #' @return `gptr_skills()`: a `gptr_skills` data frame with columns `name`, `description`,
 #'   `source`, `path`, `tokens` (catalog cost) and `visible`. `gptr_agents()`: a `gptr_agents`
 #'   data frame with columns `name`, `description`, `model`, `backend`, `source` and `path`.
 #' @seealso [gptr_agent], [gptr_plugins], [gptr_trust];
-#'   `vignette("skills-and-plugins", package = "gptr")` for skills, templates and agent files.
+#'   `vignette("extending-gptr", package = "gptr")` for skills, templates and agent files.
 #' @examples
 #' gptr_skills("packages")
 #' @export
@@ -455,9 +446,7 @@ skill_body = function(name, session = NULL) {
     hit = df[df$origin == "project" & !df$trusted & res_norm(df$name) == res_norm(name), ,
              drop = FALSE]
     if (nrow(hit)) {
-      gptr_abort(paste0("This skill belongs to a project that is not trusted; trust it with ",
-                        "gptr_trust(\".\", trust = TRUE) to use its skills."), "untrusted",
-                 what = "skill",
+      gptr_abort(untrusted_text(paste("Skill", name)), "untrusted", what = "skill",
                  path = hit$path[1L], origin = "project")
     }
     f = attr(df, "skipped")

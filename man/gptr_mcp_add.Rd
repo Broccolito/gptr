@@ -28,7 +28,8 @@ gptr_mcp_remove(name, scope = c("user", "project"))
 \item{url}{The endpoint of a Streamable HTTP server.}
 
 \item{env, headers}{Named character vectors: environment variables of a stdio server, HTTP
-headers of an HTTP server. Write secrets as \verb{$\{VAR\}} placeholders. For a stdio server,
+headers of an HTTP server. Write secrets as \verb{$\{VAR\}} placeholders, which gptr fills from the
+environment when it connects and never stores. For a stdio server,
 \code{gptr_login("mcp:<name>", slot = "VAR")} can fill a declared secret entry instead; the
 credential is kept per its \code{scope} and passed only to that server's process.}
 
@@ -36,26 +37,19 @@ credential is kept per its \code{scope} and passed only to that server's process
 \code{"direct"} (declared as tools), \code{"deferred"} (found through \code{peter$search()}) or
 \code{"hidden"}.}
 
-\item{timeout}{Seconds per request; progress notifications from the server extend it.}
+\item{timeout}{Seconds per request, extended by the server's progress notifications.}
 
-\item{scope}{\code{"user"} (default) or \code{"project"}. Project scope requires a \verb{.gptr/}
-workspace created with \code{\link[=gptr_init]{gptr_init()}}. Trust the project before using its servers
-(see \code{\link[=gptr_trust]{gptr_trust()}}); \code{gptr_mcp_add()} neither initializes a workspace nor grants trust.}
+\item{scope}{\code{"user"} (default) or \code{"project"}. Project scope needs a \verb{.gptr/} folder
+(\code{\link[=gptr_init]{gptr_init()}}), and its servers are used only once you trust the project (\code{\link[=gptr_trust]{gptr_trust()}}).}
 }
 \value{
 \code{gptr_mcp_add()} returns the server spec invisibly; \code{gptr_mcp_remove()} returns
 \code{TRUE} invisibly when a server was removed, else \code{FALSE}.
 }
 \description{
-\code{gptr_mcp_add()} writes a server into gptr's own \code{mcp.json}: the user file under
-\code{tools::R_user_dir("gptr", "config")}, or \code{.gptr/mcp.json} of the project (used only when
-you trust the project). It never edits another harness's files. Give exactly one of
-\code{command} (a server started as a local process speaking stdio) and \code{url} (a Streamable HTTP
-server). Secret values in \code{env} and \code{headers} must be \verb{$\{VAR\}} placeholders: they are
-expanded from the environment when gptr connects and never stored. Adding a server does not
-connect to it; listing its tools with \code{\link[=gptr_mcp]{gptr_mcp()}}, refreshing it or calling a tool may connect,
-and a server with \code{"direct"} exposure (also through the setting \code{mcp.exposure}) is connected
-when a session starts unless its tool list is cached.
+\code{gptr_mcp_add()} writes a server into gptr's own \code{mcp.json}, for you or for one project. Give
+exactly one of \code{command} (a local program that speaks stdio) and \code{url} (a Streamable HTTP
+server). Adding a server does not connect to it.
 }
 \examples{
 proj = tempfile("proj")

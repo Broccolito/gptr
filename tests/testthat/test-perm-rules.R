@@ -139,6 +139,10 @@ test_that("rules read every code-argument row; dynamic or mixed code gets no rul
     expect_identical(rule_match(list(allow = sug), path_call("read", path))$allow, sug)
     expect_identical(rule_match(list(allow = sug), path_call("read", "/z.R"))$allow, character())
   }
+  # no rule but r(secret:) pre-approves a guarded read
+  guarded = path_call("read", ".env")
+  guarded$risk$secret_guard = TRUE
+  expect_null(rule_suggest(guarded))
 })
 
 test_that("sh: and category: rules see a program given by its path", {
@@ -322,6 +326,19 @@ test_that("model code needs a one-shot approval to change rules during a run (IC
   expect_identical(run$signal$control, "gptr_config")
   expect_error(gptr_permissions(allow = "r(level<=3)"), class = "gptr_error_permission")
   expect_s3_class(gptr_permissions(), "gptr_permissions")
+})
+
+test_that("perm_rules_table() lists every scope's rules in one plain table", {
+  local_project(files = list(".gptr/settings.json" = paste0(
+    "{\"permissions\": {\"deny\": [\"r(fn:system)\", \"r(fn:unlink)\"], ",
+    "\"allow\": [\"write(**)\"]}}")))
+  local_permission_rules()
+  the$rules_session = list(allow = c("read", "ls"), ask = character(), deny = "r(level<=1)")
+  want = data.frame(rule = c("read", "ls", "r(level<=1)", "r(fn:system)", "r(fn:unlink)"),
+                    list = c("allow", "allow", "deny", "deny", "deny"),
+                    scope = rep(c("session", "project"), 3:2),
+                    source = rep(c("process", ".gptr/settings.json"), 3:2))
+  expect_identical(perm_rules_table(), want)
 })
 
 test_that("a cloned settings.local.json only tightens, and only when trusted (IC-52)", {

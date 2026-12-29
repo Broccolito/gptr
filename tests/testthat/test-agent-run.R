@@ -831,7 +831,6 @@ test_that("context_tokens() is the last reported total plus the multiplier times
   expect_equal(context_tokens(s), 520)
   session_append(s, entry_message(msg_user(strrep("x", 400))))
   expect_equal(context_tokens(s), 520 + est_tokens(strrep("x", 400), "prose"))
-  expect_gte(context_idle(s), 0)
 })
 
 # ---------------------------------------------------- request shaping: IC-67, IC-69, IC-74
@@ -887,7 +886,7 @@ test_that("an unusable router answer falls back to the default chat model (IC-69
   expect_identical(refs, c("other/other-1", rep("fake/fake-1", 3L), "other/other-1"))
   diag = utils::tail(gptr_registry(diagnostics = TRUE), 4L)
   expect_identical(diag$class, c(rep("router_fallback", 3L), "router_state"))
-  expect_match(diag$message[[1L]], "decision-only", fixed = TRUE)
+  expect_match(diag$message[[1L]], "System 1 model", fixed = TRUE)
   expect_match(diag$message[[2L]], "nowhere/absent", fixed = TRUE)
   ents = session_data(s)$entries
   types = vapply(ents, function(e) e$custom_type %||% e$type, "")
@@ -1825,6 +1824,26 @@ test_that(oracle_title(recovery_recs, "R26"), {
   expect_s3_class(cnd, "gptr_error_context_overflow")
   expect_s3_class(cnd, "gptr_error_provider")
   expect_match(conditionMessage(cnd), "still too large after one compaction", fixed = TRUE)
+})
+
+test_that("each request of a run may recover from one overflow (D-463)", {
+  skip_on_cran()
+  local_permissive()
+  n = new.env()
+  n$calls = 0L
+  local_service("compact.run", function(s, reason, focus = NULL) {
+    n$calls = n$calls + 1L
+    invisible(s)
+  })
+  local_tool("look", function(input, ctx) "seen")
+  fake = local_fake_provider(list(list(overflow = TRUE), fake_tool("look"),
+                                  list(overflow = TRUE), "done"))
+  s = test_session()
+  run_text(s, "hello")
+  expect_identical(n$calls, 2L)
+  expect_length(fake_requests(fake), 4L)
+  expect_identical(s$status, "idle")
+  expect_identical(s$text, "done")
 })
 
 test_that("without a compactor the first overflow is terminal", {

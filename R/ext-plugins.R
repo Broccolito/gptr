@@ -257,8 +257,7 @@ fm_chr_list = function(x, split = "[,[:space:]]+") {
 res_file_sig = function(paths) {
   if (!length(paths)) return("")
   fi = path_info(paths)
-  paste(paths, with_calendar_preserved(format(fi$mtime, "%Y%m%d%H%M%OS6")),
-        fi$size, sep = ":", collapse = "|")
+  paste(paths, sprintf("%.6f", as.numeric(fi$mtime)), fi$size, sep = ":", collapse = "|")
 }
 
 #' Parse a file once per version (path, modification time and size)
@@ -816,9 +815,8 @@ plugin_resolve = function(name) {
     if (length(hit)) return(plugin_from_dir(cl[[hit]], hit, "claude-plugin"))
   }
   if (file.exists(file.path(full, ".claude-plugin", "marketplace.json"))) {
-    gptr_abort(paste0("This path is a plugin marketplace, not a plugin directory. ",
-                      "Choose an individual plugin directory from its marketplace.json ",
-                      "and name that path in `plugins`."),
+    gptr_abort(paste0("This path is a plugin marketplace. Name one plugin directory from its ",
+                      "marketplace.json."),
                "invalid_argument", arg = "name", expected = "an individual plugin directory")
   }
   if (looks_path) {
@@ -826,9 +824,8 @@ plugin_resolve = function(name) {
                       "or resource directories)."), "invalid_argument", arg = "name",
                expected = "a plugin directory")
   }
-  gptr_abort(paste0("No plugin with this name was found: install a package with inst/gptr/, ",
-                    "or use a directory with plugin.json or .claude-plugin/, or ",
-                    ".gptr/plugins/<name>/."), "invalid_argument", arg = "name",
+  gptr_abort(paste0("No plugin with this name was found. Install its package, or pass a directory ",
+                    "with plugin.json."), "invalid_argument", arg = "name",
              expected = "the name or path of a plugin")
 }
 
@@ -1061,10 +1058,8 @@ extension_resolve = function(name) {
 #' @noRd
 extension_enable = function(ext, rank, session = NULL) {
   if (identical(ext$scope, "project") && !trust_ok()) {
-    gptr_inform(paste0("Project extension ", ext$name,
-                       " was not loaded: the project is not trusted; trust it with ",
-                       "gptr_trust(\".\", trust = TRUE)."),
-                "notice", .once = paste0("ext-untrusted:", ext$path))
+    gptr_inform(untrusted_text(paste("Project extension", ext$name)), "notice",
+                .once = paste0("ext-untrusted:", ext$path))
     return(invisible(FALSE))
   }
   st = res_state()
@@ -1120,10 +1115,8 @@ plugin_enable = function(name, rank, session = NULL) {
                code_loaded = code_loaded, provides = character(), specs = list(),
                ids = character(), tokens = 0)
   if (!trusted) {
-    gptr_inform(paste0("Plugin ", p$name, " lives in a project that is not trusted; ",
-                       "its resources and code were not loaded; trust it with ",
-                       "gptr_trust(\".\", trust = TRUE)."),
-                "notice", .once = paste0("plugin-untrusted:", p$path))
+    gptr_inform(untrusted_text(paste("Plugin", p$name)), "notice",
+                .once = paste0("plugin-untrusted:", p$path))
     plugin_entry_save(entry)
     return(invisible(FALSE))
   }
@@ -1291,31 +1284,18 @@ plugin_candidates = function(installed = FALSE) {
 
 #' Plugins known to this session
 #'
-#' Lists the plugins gptr can see: plugins enabled through `peter(plugins = )` or the `plugins`
-#' setting (a settings plugin not enabled yet shows as `lazy`), attached packages that ship
-#' `inst/gptr/`, the project's `.gptr/plugins/` directories and installed Claude Code plugins.
-#' With `installed = TRUE` it also scans every installed package for `inst/gptr/`. Nothing is
-#' loaded or run. A plugin enabled both for the process and for a live session is listed once.
+#' Lists the plugins gptr can see, without loading them: those you enabled, attached packages that
+#' ship `inst/gptr/`, the project's `.gptr/plugins/` directories and installed Claude Code plugins.
 #'
-#' Enable a plugin with `peter(plugins = "name")` or the `plugins` configuration setting.
-#' Packages put resources in `inst/gptr/`; directory plugins use a root `plugin.json`.
-#' R factories activate lazily only when the manifest declares `extension.provides` and does
-#' not request eager activation. Claude bundles contribute declarative resources; their hooks
-#' and executable plugin behavior are not imported.
-#' A marketplace root must be replaced by the path to an individual plugin. A plugin with no
-#' supported declarative resources or R extension code fails activation; details, including
-#' skipped components, are available from `gptr_registry(diagnostics = TRUE)`. An R factory may
-#' intentionally register no resources. Listing an unactivated plugin does not verify its
-#' compatibility, credentials or external programs.
-#' Invalid entries in the `plugins` setting are skipped with a listing footer and a registry
-#' diagnostic, even before activation.
+#' Enable a plugin with `peter(plugins = "name")` or the `plugins` setting. A Claude Code plugin
+#' contributes its skills, commands, agents and MCP servers; its hooks are not imported.
 #'
 #' @param installed `TRUE` to scan every installed package as well.
 #' @return A `gptr_plugins` data frame with columns `name`, `version`, `api`, `kind`
 #'   (`package`, `directory`, `claude-plugin`), `enabled`, `state` (`lazy`, `active`,
 #'   `disabled`, `failed`), `provides`, `tokens` and `path`.
 #' @seealso [gptr_check], [gptr_reload], [gptr_registry];
-#'   `vignette("skills-and-plugins", package = "gptr")` for resource files and plugin manifests.
+#'   `vignette("extending-gptr", package = "gptr")` for resource files and plugin manifests.
 #' @examples
 #' gptr_plugins(installed = TRUE)
 #' @export

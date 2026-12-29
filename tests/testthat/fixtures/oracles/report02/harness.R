@@ -245,13 +245,13 @@ interrupting_run = function(.env = parent.frame()) {
 }
 
 #' A fake compactor (the compact.should/compact.run services of P07) that logs its calls
-local_compactor = function(should = function(s, tokens, idle_s) FALSE, .env = parent.frame()) {
+local_compactor = function(should = function(s, tokens) FALSE, .env = parent.frame()) {
   log = new.env(parent = emptyenv())
   log$calls = list()
   log$tokens = numeric()
-  local_service("compact.should", function(s, tokens, idle_s) {
+  local_service("compact.should", function(s, tokens) {
     log$tokens = c(log$tokens, tokens)
-    should(s, tokens, idle_s)
+    should(s, tokens)
   }, .env = .env)
   local_service("compact.run", function(s, reason, focus = NULL) {
     d = session_data(s)
@@ -278,7 +278,7 @@ compacting_run = function(.env = parent.frame()) {
              .env = .env)
   once = new.env()
   once$done = FALSE
-  log = local_compactor(should = function(s, tokens, idle_s) {
+  log = local_compactor(should = function(s, tokens) {
     if (once$done || session_data(s)$turns < 2L) return(FALSE)
     once$done = TRUE
     TRUE

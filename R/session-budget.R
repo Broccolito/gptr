@@ -111,10 +111,10 @@ usage_double_restore = function(value) {
   number
 }
 
-#' Persist every canonical column; JSON null represents an unknown value
+#' Persist every column of a canonical row (from usage_row_canonical(), which the caller has
+#' called, or usage_add_durable()); JSON null represents an unknown value
 #' @noRd
 usage_row_store = function(row) {
-  row = usage_row_canonical(row)
   stored = as.list(row)
   stored$started = as.numeric(row$started)
   stored = lapply(stored, function(value) if (is.na(value)) NULL else value)
@@ -313,9 +313,7 @@ ledger_mark_cached = function(s, request_id, cache_read) {
 run_budget_limits = function(s, opts, outer) {
   own = as.list(opts$budget %||% list())
   if (!is.null(outer) || !is.null(run_budget_root(s, opts))) return(own)
-  defaults = setting_get("budget", session = s,
-                         default = list(tokens = 2e6, cost = 5, turns = NULL))
-  utils::modifyList(as.list(defaults), own)
+  utils::modifyList(as.list(setting_get("budget", session = s)), own)
 }
 
 #' The live root session named by the run option `root` (04 section 7.6: "the root session id
@@ -426,6 +424,19 @@ budget_check = function(s, estimate = 0) {
   NULL
 }
 
+#' What is left for a run's current request: the least of its `max_turns` and of the turns and cost
+#' of every budget that applies; `Inf` is no limit. A CLI makes many model calls in one request, so
+#' its flags carry this (IC-65, D-461)
+#' @noRd
+run_left = function(run) {
+  left = list(turns = min(run$max_turns - run$loop$turn + 1, Inf), cost = Inf)
+  for (r in run_chain(run)) {
+    used = run_used(r)
+    for (k in names(left)) left[[k]] = min(left[[k]], r$budget[[k]] - used[[k]])
+  }
+  left
+}
+
 #' Emit `budget_near` once per kind when a budget that applies to the run passes 80%
 #' @noRd
 budget_near = function(run) {
@@ -446,13 +457,13 @@ budget_near = function(run) {
   invisible(NULL)
 }
 
-#' Say once per call that its own cost limit is not enforced when a request since the run started
-#' has an unknown cost, which counts nothing (D-025, D-251); the settings default says nothing, and
-#' the runs sharing a team or fan-out pool say it once
+#' Say once per call that its cost limit is not enforced when a request since the run started has an
+#' unknown cost, which counts nothing (D-025, D-251); the runs sharing a team or fan-out pool say it
+#' once
 #' @noRd
 budget_unpriced = function(run) {
-  lim = run$opts$budget$cost
   holder = run$budget_root %||% run
+  lim = holder$budget$cost
   if (is.null(lim) || "cost_unknown" %in% holder$near) return(invisible(NULL))
   u = session_data(run$shell)$usage
   u = u[seq_len(nrow(u)) > run$usage_start & is.na(u$cost), , drop = FALSE]
@@ -460,41 +471,27 @@ budget_unpriced = function(run) {
   holder$near = c(holder$near, "cost_unknown")
   model = paste0(u$provider[[1L]], "/", u$model[[1L]])
   gptr_inform(paste0("The cost budget of this call (", format_cost(lim), ") is not enforced: ",
-                     model, " has no prices, so its cost is unknown; tokens and turns limits ",
-                     "still apply."), "budget_unpriced", budget = lim, model = model)
+                     model, " has no prices."), "budget_unpriced", budget = lim, model = model)
 }
 
 # ---------------------------------------------------------------------------- usage (gptr_usage)
 
 #' Token usage and cost
 #'
-#' Aggregates the usage rows of sessions (children included, each request counted once) and, for
-#' `x = NULL`, of every live session of this process plus the process System 1 log. Reads only.
+#' Sums the tokens and cost of sessions and their children, counting each request once.
 #'
-#' Unknown usage stays unknown: a token count or cost that a provider did not report is `NA`, never
-#' zero, so a group or total that includes it is `NA`. The footer adds the known tokens and the
-#' known cost to a count of the requests whose tokens or cost are unknown (`1.2k tokens in + 1
-#' request of unknown tokens`, `$1.2000 + 1 request of unknown cost`). A known zero, such as the
-#' metered charge of a local model, stays zero. Rows without a session, agent, model or route
-#' (process-level System 1 calls) form the `NA` group. On `claude-cli` models, billed to a Claude
-#' plan, the dollar figures are the CLI's API-equivalent estimate, not a charge; cost limits use
-#' them.
-#'
-#' The detailed component ledger contains estimates; its sum can differ from provider-reported
-#' usage. A run's token budget checks estimated next-input tokens and recorded usage before
-#' requests; cost limits check recorded cost. The next output or an unknown final charge can
-#' exceed a remaining allowance, so these stopping policies are not billing reservations.
-#' Teams and fan-outs count child requests against their shared root budget.
+#' A token count or cost that a provider did not report is `NA`, never zero, and so is a total that
+#' includes it; the footer counts these requests. A Claude plan pays for `claude-cli` models, so
+#' their cost is the CLI's estimate at API prices. Cost limits use that estimate.
 #'
 #' @param x A `gptr_session`, a list of sessions, or `NULL` (every live session of this process
 #'   and the System 1 log).
 #' @param by Grouping of the summary: `"session"`, `"agent"`, `"model"` or `"route"`.
-#' @param detail `FALSE`: a `gptr_usage` data frame (`group`, `requests`, `input`, `output`,
-#'   `cache_read`, `cache_write`, `cost`) with attribute `totals`; `TRUE`: the `gptr_ledger` per
-#'   request and context component (`request_id`, `component`, `tokens`, `cached`) of the
-#'   sessions' own requests, session by session in request order (a child's requests are in the
-#'   child's ledger).
-#' @return A `gptr_usage` or `gptr_ledger` data frame.
+#' @param detail `TRUE` to list the sessions' own requests by context component, with estimated
+#'   token counts, instead of the summary.
+#' @return A `gptr_usage` data frame with columns `group`, `requests`, `input`, `output`,
+#'   `cache_read`, `cache_write` and `cost`, or with `detail = TRUE` a `gptr_ledger` data frame with
+#'   columns `request_id`, `component`, `tokens` and `cached`.
 #' @examples
 #' gptr_usage()
 #' session = peter("hi", model = gptr_fake_provider(list("hello")))

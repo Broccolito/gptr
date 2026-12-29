@@ -165,7 +165,8 @@ rule_suggest = function(call) {
   }
   if (name %in% perm_path_tools) {
     path = rule_call_path(call)
-    if (is.na(path) || risk_path_class(call$input$path) == "control") return(NULL)
+    if (is.na(path) || isTRUE(risk$secret_guard) ||
+          risk_path_class(call$input$path) == "control") return(NULL)
     d = if (grepl("^[~/]", path)) "." else dirname(path)
     return(paste0(name, "(", if (d == ".") path else paste0(d, "/**"), ")"))
   }
@@ -250,12 +251,12 @@ perm_rules_table = function() {
     list("project", ".gptr/settings.local.json", local, if (trusted) ask_deny else character()),
     list("user", "user settings", perm_file_rules(perm_user_file()), perm_lists)
   )
-  do.call(rbind, lapply(src, function(s) {
-    r = s[[3L]][s[[4L]]]
-    n = sum(lengths(r))
-    data.frame(rule = as.character(unlist(r, use.names = FALSE)), list = rep(s[[4L]], lengths(r)),
-               scope = rep(s[[1L]], n), source = rep(s[[2L]], n))
-  }))
+  rules = lapply(src, function(s) s[[3L]][s[[4L]]])
+  n = vapply(rules, function(r) sum(lengths(r)), 0L)
+  col = function(k) rep(vapply(src, function(s) s[[k]], ""), n)
+  list2DF(list(rule = as.character(unlist(rules, use.names = FALSE)),
+               list = as.character(unlist(lapply(rules, function(r) rep(names(r), lengths(r))))),
+               scope = col(1L), source = col(2L)))
 }
 
 #' The rules in effect as list(allow, ask, deny)
@@ -300,40 +301,35 @@ perm_control_guard = function(what) {
 
 #' Manage permission rules
 #'
-#' Lists the permission rules in effect, or adds and removes rules. A rule is `tool` or
-#' `tool(spec)`: a path glob for `read`, `write`, `edit`, `grep`, `find` and `ls`
-#' (`write(results/**)`, relative to the project root; `~/...` for the home; `//...` for other
-#' absolute paths); for `r`, `level<=n`, `fn:name,...` (every flagged function covered),
-#' `category:name,...`, `sh:<command glob>` (`r(sh:git push*)`; a glob ending in ` *` also
-#' matches the command alone, so `r(sh:cat *)` covers `cat` too; a glob matches the command as
-#' written, in any case on macOS and Windows, so it misses options placed before a subcommand, as
-#' in `git -C dir push`), `sql:<keywords>` (`r(sql:select)`) and `secret:NAME` (the only rule
-#' that pre-approves a guarded secret read: an allow rule covers `r` code only when every call it
-#' flags reads one of the named secrets by name, with `Sys.getenv()` or a shell's `$NAME`; it
-#' covers a secret handed to a child through the `env` of `peter$sh()` or `peter$script()` only
-#' when the same code reads that secret by name, while a deny or ask `secret:NAME` rule meets every
-#' such hand-over); MCP tools by name (`mcp__github__*`). A tool name names a tool the model calls,
-#' never a `peter$` member, served or not: `r(fn:peter$script)` names `peter$script()` in `r` code.
-#' Deny rules win over ask rules, which win over allow rules. Deny and ask
-#' rules match any call that [gptr_risk()] flags, a read-only shell command included
-#' (`r(sh:cat *)` denies `peter$sh("cat notes.txt")`); an R function it knows to be read-only,
-#' such as `readLines()`, is not flagged, so `fn:` rules never match it. Allow rules
-#' never loosen plan mode and never pre-approve level-4 (critical or control) actions. In `auto` and
-#' `yolo` mode only an `fn:` rule that names the function, such as `r(fn:system)`, lets `system()`,
-#' `system2()`, `shell()`, `shell.exec()`, `pipe()`, `processx::run()` (`r(fn:run)`) or
-#' `data.table::fread(cmd =)` run a command the code computes, which those modes otherwise refuse
-#' (see [gptr_security]).
+#' Lists the permission rules in effect, or adds and removes rules. Deny rules win over ask rules,
+#' which win over allow rules. Allow rules never loosen `plan` mode and never pre-approve a level 4
+#' action ([gptr_risk()] explains the levels).
 #'
-#' Scopes: `"session"` is this R process; `"project"` is the user-level file
-#' \file{projects/<hash>.json} in `tools::R_user_dir("gptr", "config")`, personal and never
-#' inside the project tree; `"user"` is the user settings file. The listing also shows the
-#' shared project rules of `.gptr/settings.json` (an untrusted project contributes only `deny`
-#' and `ask` rules) and the `deny`/`ask` rules of a legacy `.gptr/settings.local.json` in a
-#' trusted project.
+#' @section Rules:
+#' A rule is a tool name, or a tool name with a condition in parentheses:
+#' - `write(results/**)`: a path glob for `read`, `write`, `edit`, `grep`, `find` and `ls`, relative
+#'   to the project root. `~/...` is your home and `//...` any other absolute path.
+#' - `r(level<=1)`: R code up to that risk level.
+#' - `r(fn:saveRDS)`: R code that calls the function.
+#' - `r(category:install)`: R code of that risk category.
+#' - `r(sh:git push*)`: shell commands, matched as written, so `git -C dir push` does not match.
+#' - `r(sql:select)`: SQL by its first word.
+#' - `r(secret:NAME)`: R code that reads this secret by name. Only this rule pre-approves reading a
+#'   registered secret.
+#' - `mcp__github__*`: MCP tools by name.
 #'
-#' Called from model code during a run, adding or removing rules needs an allowing permission
-#' decision (a person's, in every mode but `yolo`; see [gptr_security]); otherwise it signals
-#' `gptr_error_permission`.
+#' Separate several functions, categories, SQL words or secrets with commas. An allow rule applies
+#' when it covers every call that [gptr_risk()] flags, a deny or ask rule when it matches one.
+#' Functions known to be read-only, such as `readLines()`, are not flagged, so no `fn:` rule matches
+#' them.
+#'
+#' A rule such as `r(fn:system)` also lets `system()` run a command the code computes, which `auto`
+#' and `yolo` otherwise refuse and no `sh:` rule checks.
+#'
+#' @section Scopes:
+#' `"session"` lasts for this R process. `"project"` is your own file for this project, kept in your
+#' user directory. `"user"` applies to all your projects. The listing also shows the rules in the
+#' project's `.gptr/settings.json`; an untrusted project contributes only `deny` and `ask` rules.
 #'
 #' @param allow,ask,deny Character vectors of rules to add to that list, or `NULL`.
 #' @param remove Character vector of rules to remove from every list of `scope`, or `NULL`.

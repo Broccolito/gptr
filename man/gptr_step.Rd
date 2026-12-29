@@ -16,21 +16,13 @@ gptr_step(s, turns = 1L)
 \code{max_turns} signals the condition documented in \code{\link[=peter]{peter()}}.
 }
 \description{
-Starts the queued input of an idle session (built with \code{.run = FALSE}, or given a follow-up
-with \code{\link[=gptr_steer]{gptr_steer()}}) and pumps it until \code{turns} model turns have ended or the run settles. A
-running session is advanced the same way; a waiting background session is left as it is
-(\code{\link[=gptr_wait]{gptr_wait()}} continues it, see \link{gptr-background}).
+Starts the queued input of an idle session, such as one built with \code{peter(..., .run = FALSE)},
+and runs it until \code{turns} model turns have ended or it finishes.
 }
 \details{
-\code{.run = FALSE} builds a session without making its model request; \code{\link[=gptr_step]{gptr_step()}} or
-\code{\link[=gptr_wait]{gptr_wait()}} starts it. Supply an explicit workspace with \verb{envir =} when results must
-remain available outside the function that creates the session.
-
-A session left running after its turns is not paused: its run continues, tool calls
-included, during any later blocking gptr call at top level, such as another \code{peter()} call,
-\code{\link[=gptr_source]{gptr_source()}}, or \code{\link[=gptr_wait]{gptr_wait()}} or \code{\link[=gptr_step]{gptr_step()}} on another session. In mode \code{"auto"} such a
-call can thus run the session's R code and write its files. Call \code{\link[=gptr_wait]{gptr_wait()}} on the session
-to finish its run first, or \code{\link[=gptr_cancel]{gptr_cancel()}} to stop it.
+A session left running after its turns is not paused. Its run continues, tool calls included,
+during any later blocking gptr call, such as another \code{\link[=peter]{peter()}} call. Call \code{\link[=gptr_wait]{gptr_wait()}} to finish
+it first, or \code{\link[=gptr_cancel]{gptr_cancel()}} to stop it.
 }
 \examples{
 session = peter("Plan the analysis", model = gptr_fake_provider(list("Plan: ...")),

@@ -407,7 +407,7 @@ test_that("a loop with a decision-only model is refused before any round", {
                                 "until = score >= 0.3)"))
   writeLines(lines, rmd)
   res = loop_knit(rmd)
-  expect_match(res$md, "decision-only (classifier) model", fixed = TRUE)
+  expect_match(res$md, "is a System 1 model", fixed = TRUE)
   expect_identical(readLines(rmd), lines)
   expect_length(fake_requests(judge), 0L)
 })

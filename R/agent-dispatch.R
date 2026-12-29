@@ -104,6 +104,8 @@ dispatch_steps = function(run, call, st = NULL) {
   call$input = dec$input %||% call$input
   call$approved_level = risk_level(dec$risk)
   if (isTRUE(run$signal$aborted)) return(aborted())
+  # predicted once, before the code runs, for the checkpointers and env_size_forget() (D-470)
+  if (identical(call$name, "r")) call$targets = ns_fun("ckpt_predict")(call$input$code)
   tokens = checkpoint_before(run, call, ctx)
   res = tool_execute_frame(run, call, ctx, st)
   res = checkpoint_after(run, call, ctx, tokens, res)
@@ -182,9 +184,7 @@ tool_result_check = function(res, name) {
     details_ok(res[["details"]]) && list_ok(res[["usage"]]) && flag_ok(res[["is_error"]]) &&
     flag_ok(res[["terminate"]])
   if (!ok) {
-    gptr_abort(paste0("Tool ", name, " returned a malformed result: it needs a list of text and ",
-                      "image blocks, details NULL or a named list, usage NULL or a list, and ",
-                      "logical is_error."),
+    gptr_abort(paste0("Tool ", name, " returned a malformed result. Return a gptr_tool_result()."),
                "tool", tool = name, status = "malformed")
   }
   res[["content"]] = unname(content)
@@ -254,12 +254,13 @@ tool_result_text = function(res) {
                function(b) b$text, ""), collapse = "\n")
 }
 
-#' The `tool_result` patch chain (any subset of content, details, is_error)
+#' The `tool_result` patch chain (any subset of content, details, is_error) in session `s`; a
+#' served call may have no run
 #' @noRd
-tool_result_hooks = function(run, call, res) {
-  out = run_emit(run, "tool_result", tool_name = call$name, tool_call_id = call$id,
-                 input = call$input, content = res$content, details = res$details,
-                 is_error = isTRUE(res$is_error))
+tool_result_hooks = function(run, call, res, s = run$shell) {
+  out = session_emit(s, "tool_result", tool_name = call$name, tool_call_id = call$id,
+                     input = call$input, content = res$content, details = res$details,
+                     is_error = isTRUE(res$is_error), .run = run)
   if (!is.list(out)) return(res)
   if (!is.null(out$content)) {
     res$content = if (is.character(out$content)) {
@@ -719,8 +720,11 @@ perm_ask = function(call, run, out, risk) {
     return(perm_result("deny", why, call$input, risk, "user", how = how, feedback = fb))
   }
   if (identical(snap$noninteractive_ask, "deny")) {
-    return(perm_result("deny", perm_noninteractive_reason(req, out$rule), call$input, risk,
-                       how = "Choose an approach that needs no approval, or report what you need."))
+    why = c(req$reason[nzchar(req$reason)], "no one can approve this action in this run")
+    how = c("Choose an approach that needs no approval, or report what you need.",
+            if (!is.null(risk)) utils::head(format(req$risk), 6L))
+    return(perm_result("deny", redact(paste(why, collapse = "; "), "context"), call$input, risk,
+                       how = paste(how, collapse = "\n")))
   }
   how = if (identical(tier, "ask_human")) {
     "This action always needs a person to approve it: run it interactively."
@@ -744,51 +748,6 @@ perm_ask = function(call, run, out, risk) {
   }
   perm_result("deny", "approval is needed and no one can answer in this run", call$input, risk,
               how = "The run stops here.")
-}
-
-#' Denial reason when gptr.noninteractive_ask = "deny": policy reason and blocking flagged rows
-#' @noRd
-perm_noninteractive_reason = function(req, rule = NULL) {
-  why = trimws(redact(req$reason, "context"))
-  fl = req$risk$flagged
-  flagged = ""
-  if (is.data.frame(fl) && nrow(fl) && "level" %in% names(fl)) {
-    fl = fl[!is.na(fl$level) & fl$level >= 1L, , drop = FALSE]
-    if (nrow(fl)) {
-      hit = switch(rule %||% "",
-                   secret_guard = (fl$category %||% "") %in% "secret",
-                   critical_guard = fl$level >= 4L | (fl$category %||% "") %in% "control" |
-                     (fl$path_class %||% "") %in% "control",
-                   logical(nrow(fl)))
-      if (any(hit)) fl = fl[hit, , drop = FALSE]
-      fl = fl[order(-fl$level), , drop = FALSE]
-      items = vapply(seq_len(nrow(fl)), function(i) {
-        head = fl$fn[i] %||% ""
-        if (is.na(head)) head = ""
-        tags = unique(c(fl$category[i], fl$path_class[i]))
-        tags = tags[!is.na(tags) & nzchar(tags)]
-        if (nzchar(head) && length(tags)) {
-          paste0(head, " (", paste(tags, collapse = ", "), ")")
-        } else {
-          paste(c(head[nzchar(head)], tags), collapse = ", ")
-        }
-      }, "")
-      items = unique(items[nzchar(items)])
-      flagged = if (length(items) > 3L) {
-        paste0(paste(items[1:3], collapse = ", "), " (+", length(items) - 3L, " more)")
-      } else {
-        paste(items, collapse = ", ")
-      }
-    }
-  }
-  detail = if (nzchar(why) && nzchar(flagged)) {
-    paste0(why, " [flagged: ", flagged, "]")
-  } else if (nzchar(flagged)) {
-    paste0("flagged: ", flagged)
-  } else {
-    why
-  }
-  paste(c(detail[nzchar(detail)], "no one can approve this action in this run"), collapse = "; ")
 }
 
 #' How to allow a call nobody can answer: where the run's mode came from (the gateway's

@@ -62,7 +62,7 @@ test_that("gptr_tailor() returns a harness built on peter (08 3.1)", {
                class = "gptr_error_invalid_argument")
   expect_error(gptr_tailor(peter, mode = "auto", mode = "edits"), "once",
                class = "gptr_error_invalid_argument")
-  expect_error(gptr_tailor(peter, plugins = "-builtin:x"), "plugins",
+  expect_error(gptr_tailor(peter, plugins = "-builtin:x"), "plugin filters",
                class = "gptr_error_invalid_argument")
   expect_error(gptr_tailor(peter, mode = fast), class = "gptr_error_invalid_argument")
 })
@@ -799,6 +799,20 @@ test_that("the review and the requirements share one follow-up and the budget of
   expect_match(last(req[[3L]]), "): Look again.", fixed = TRUE)
   expect_match(last(req[[4L]]), "): Look again.", fixed = TRUE)
   expect_identical(unmet_ids(s), character())
+})
+
+test_that("a call served in a run, as the CLI routes serve it, meets a requirement (D-471)", {
+  local_gw()
+  h = gptr_tailor(peter, mode = "auto", coaching = list(rules = need_of()))
+  off = gptr_register(gptr_hook("before_request", function(event, ctx) {
+    mcp_dispatch_local(mcp_test_msg("tools/call", list(name = "r", arguments = list(
+      code = "set.seed(1)")), modern = TRUE), ctx$session)
+    NULL
+  }))
+  withr::defer(off())
+  fake = local_fake_provider(list("one", "two", "three"))
+  expect_identical(unmet_ids(h("a", model = fake, envir = new.env())), character())
+  expect_length(fake_requests(fake), 1L)
 })
 
 test_that("a requirement is met by a helper from an earlier turn, a plot or a new file", {

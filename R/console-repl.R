@@ -39,6 +39,7 @@ repl_state = function(session, envir, stdin = FALSE, call = NULL) {
   rs$attach = unique(vapply(syms, function(item) item$name, ""))
   rs$pending_call = !is.null(call)
   rs$notes = character()
+  rs$direct = list()
   rs$files = character()
   rs$next_skills = NULL
   rs$sending = NULL
@@ -69,7 +70,7 @@ repl_model = function(rs) {
   if (!is.null(rs$session)) return(rs$session$model)
   m = rs$model
   if (inherits(m, "gptr_spec")) m = m$id %||% m$name
-  as.character(m %||% setting_get("model") %||% "the default model")[1L]
+  as.character(m %||% model_default("chat") %||% "the default model")[1L]
 }
 
 #' The prompt: `"peter> "` in auto mode, the default, `"peter[<mode>]> "` otherwise (D-396)
@@ -206,10 +207,9 @@ console_reader = function(stdin = FALSE, echo = stdin) {
       n = nchar(x, type = "bytes")
       if (n >= readline_limit()) {
         rd$flag = TRUE
-        gptr_warn(paste0("That line was ", n, " bytes long, at the console limit of ",
-                         readline_limit(), " bytes: its end was dropped (on R < 4.5 the next ",
-                         "line you entered was merged into it), so it was not sent. ",
-                         "Use @file or a \"\"\" block for long input."),
+        gptr_warn(paste0("That line hit the console limit (", readline_limit(), " bytes) and was ",
+                         "not sent", if (getRversion() < "4.5.0") ", nor was the line after it",
+                         ". Use @file or a \"\"\" block."),
                   "readline_limit")
       }
       x
@@ -662,13 +662,18 @@ console_blocks = function() {
 #' The `input` event (source "passthrough") may handle or transform the code first. The code's own
 #' output, messages and warnings print as R prints them; only an error, on stderr, red, at column 4,
 #' and the blank row that ends a block that showed anything, as a command's output does, use the
-#' console margin. `!code` leaves a note for the next prompt. The `console:direct` channel tells
-#' transcript writers (P15) what ran and the objects it created (the evaluator's diff, also of a
-#' line that failed). A gptr_wait() in the code waits through console_wait() (`.gptr_console_wait`).
+#' console margin. `!code` leaves a note for the next prompt. The session keeps the line as a
+#' `gptr.direct` entry (D-453), without the output of `!!code`; a line typed before the first prompt
+#' waits in `rs$direct` for the run that starts the session (console_on_agent_start()). The
+#' `console:direct` channel tells transcript writers (P15) what ran and the objects it created (the
+#' evaluator's diff, also of a line that failed). A gptr_wait() in the code waits through
+#' console_wait() (`.gptr_console_wait`).
 #' @noRd
 repl_passthrough = function(rs, text) {
   noted = !startsWith(text, "!!")
   code = substring(text, if (noted) 2L else 3L)
+  # R repeats a mistyped call in its error, and a line that does not parse never runs
+  if (grepl("gptr_setup", code, fixed = TRUE)) setup_hide_words(code)
   ev = ev_dispatch("input", ev_new("input", text = code, source = "passthrough"),
                    session = rs$session)
   if (identical(ev$action, "handled")) return(invisible(NULL))
@@ -685,8 +690,8 @@ repl_passthrough = function(rs, text) {
   margin = nzchar(console_pad())
   for (e in res$events) {
     if (identical(e$type, "error")) {
-      rows = strsplit(paste0("Error: ", console_escape(as.character(e$message %||% ""))),
-                      "\n", fixed = TRUE)[[1L]]
+      said = redact(as.character(e$message %||% ""), "context")
+      rows = strsplit(paste0("Error: ", console_escape(said)), "\n", fixed = TRUE)[[1L]]
       console_notice(paste(console_style()$red(paste0(if (margin) "  ", rows)), collapse = "\n"),
                      .error = TRUE)
     }
@@ -701,6 +706,14 @@ repl_passthrough = function(rs, text) {
     console_write("")
   }
   if (noted) rs$notes = utils::tail(c(rs$notes, repl_note(code, res)), 20L)
+  direct = list(type = "custom", custom_type = "gptr.direct", data = compact(list(
+    code = code, output = if (noted) format_eval_result(res, 300L)$text, status = res$status,
+    n_done = res$n_done)))
+  if (is.null(rs$session)) {
+    rs$direct = c(rs$direct, list(direct))
+  } else {
+    session_append(rs$session, direct)
+  }
   data = list(code = code, output = as.character(unlist(res$outputs)), status = res$status,
               noted = noted, created = as.character(res$changes$objects$added))
   ev_dispatch("console:direct", list(data = data), session = rs$session)
@@ -1240,6 +1253,7 @@ repl_main = function(rs) {
     on.exit(options(old), add = TRUE)
   }
   if (!repl_setup(rs)) return(invisible(NULL))
+  if (!rs$stdin) workspace_ask()
   if (!rs$stdin && console_class() == "T") repl_background(rs$reader)
   repl_banner(rs)
   # gptr's warnings show at once through the console's writer, the live row cleared: R would hold
@@ -1278,82 +1292,14 @@ repl_main = function(rs) {
   invisible(rs$session)
 }
 
-#' Choose and save a default before the first interactive chat; FALSE returns to R
+#' A new interactive console without a chat model starts with gptr_setup()'s choice; FALSE, when it
+#' leaves none, returns to R
 #' @noRd
 repl_setup = function(rs) {
-  if (!is.null(rs$session) || !is.null(rs$model) || !is.null(setting_get("model")) ||
-      rs$stdin || !gptr_can_prompt()) return(TRUE)
-  ids = c("codex", "claude-cli")
-  refs = c("codex/default", "claude-cli/default")
-  providers = gptr::gptr_providers(check_login = TRUE)
-  rows = match(ids, providers$id)
-  api = providers$api[rows]
-  is_cli = !is.na(api) & api == c("cli-codex", "cli-claude")
-  status = providers$status[rows]
-  status[is.na(status)] = "not available"
-  status[!is_cli] = "not a CLI provider"
-  login = providers$login[rows]
-  login[is.na(login)] = "unknown"
-  login[!is_cli] = "unknown"
-  shown_status = console_escape(status, newlines = FALSE)
-  shown_login = c(`signed in` = "Signed in", `not signed in` = "Not signed in",
-                  unknown = "Unknown")[login]
-  cli_names = c("Codex CLI", "Claude Code CLI")
-  labels = c(sprintf("%-*s  %-*s  %s", max(nchar(cli_names)), cli_names,
-                      max(nchar(shown_status)), shown_status, shown_login),
-              "Manual setup (API or Ollama)", "Cancel and return to R")
-  choice = ui_get()$select(
-    "Welcome to Peter.\nChoose a default model provider.", labels, default = 4L,
-    details = c("Saved in your user settings for future sessions.",
-                "CLI login status does not verify billing or online access.",
-                "Manual setup shows API and Ollama commands, then returns to R."))
-  if (length(choice) != 1L || !choice %in% 1:3) {
-    console_notice("Setup cancelled. No default provider was saved.")
-    return(FALSE)
-  }
-  if (choice == 3L) {
-    console_out(c(
-      "Configure an API provider in R:",
-      '  gptr_login("openai", method = "key")',
-      '  # Or load an existing key file with gptr_env("~/keys/.env").',
-      '  gptr_models(provider = "openai", refresh = TRUE)',
-      "  # Replace <model> with a model from this listing, or write in any model id.",
-      '  gptr_config(model = "openai/<model>", .scope = "user")',
-      "Or use an installed local Ollama model:",
-      '  gptr_models(provider = "ollama", refresh = TRUE)',
-      "  # Replace <installed-model> with a local chat model from this listing.",
-      '  gptr_config(model = "ollama/<installed-model>", .scope = "user")',
-      "  peter()",
-      "Use gptr_providers(), gptr_models(), and ?gptr_config for other providers."))
-    return(FALSE)
-  }
-  if (!is_cli[choice]) {
-    console_notice("The ", ids[choice], " provider is not using the expected CLI adapter. ",
-                     "Choose another provider or use manual setup. ",
-                     "No default provider was saved.")
-    return(FALSE)
-  }
-  if (!status[choice] %in% c("found", "ready")) {
-    command = c("codex", "claude")[choice]
-    console_notice("The ", command, " CLI is not available. Install it and sign in in your ",
-                     "terminal, then run peter() again. Use gptr_providers(check = TRUE) ",
-                     "to check its status.")
-    return(FALSE)
-  }
-  if (login[choice] == "not signed in") {
-    command = c("codex login", "claude auth login")[choice]
-    console_notice("Sign in in your terminal with `", command, "`, then run peter() again. ",
-                     "No default provider was saved.")
-    return(FALSE)
-  }
-  if (login[choice] == "unknown") {
-    console_notice("Login status is unknown. If needed, sign in in your CLI before chatting.")
-  }
-  ref = refs[choice]
-  gptr::gptr_config(model = ref, .scope = "user")
-  rs$model = ref
-  console_notice("Default provider saved: ", ids[choice], " (user settings).")
-  TRUE
+  if (!is.null(rs$session) || !is.null(rs$model) || rs$stdin || !gptr_can_prompt() ||
+        !is.null(model_default("chat"))) return(TRUE)
+  gptr::gptr_setup()
+  !is.null(model_default("chat"))
 }
 
 #' End a REPL: its reader closed (IC-59), its environment released (rule R2)
@@ -1423,132 +1369,26 @@ on_load(ext_declare_builtin("console", builtin_console))
 
 #' @section The interactive console:
 #' `peter()` without a prompt opens a console when someone can answer (interactive R or
-#' IRkernel); `peter(.stdin = TRUE)` reads its input from standard input, and
-#' `session |> peter()` opens it on `session`. With no explicit or configured model, the
-#' interactive console first offers Codex CLI, Claude Code CLI or API configuration
-#' instructions. Choosing an available CLI saves its default model at user scope; cancelling
-#' returns to R. Piped input skips this setup.
+#' IRkernel) and signals `gptr_error_noninteractive` otherwise. `peter(.stdin = TRUE)` reads its
+#' input from standard input, and `session |> peter()` opens it on `session`. With no model set up,
+#' the first `peter()` opens [gptr_setup()].
+#'
 #' Each input is one of:
 #'
-#' * a prompt, sent as `session |> peter("...")` with `{name}` interpolation; `@file` adds
-#'   the head of a file (at most 40 lines; the files of one prompt share about 2,000 tokens)
-#'   and `@object` attaches an object by name;
-#' * `!code`: R code run in the session's environment; the code and its output go with the next
-#'   prompt (at most 300 estimated tokens). `!!code` omits that note. Both execute your own R
-#'   immediately, without the model's permission gate or a model request. Workspace changes
-#'   remain visible to later calls, and enabled transcripts can record the code; `!!` is not a
-#'   privacy boundary. A fenced block marked `r`, `R`, `{r}` or unmarked works like `!code`
-#'   (other fences are prompt text), a `"""` block is a multi-line prompt, and a trailing
-#'   backslash continues a line;
-#' * a slash command such as `/model`, `/mode`, `/cost` or `/exit`; `/help` lists them all.
+#' * a prompt, in which `@file` adds the first lines of a file and `@object` attaches an object;
+#' * `!code`, your own R code. It runs at once without the permission gate, and its output goes with
+#'   the next prompt. `!!code` leaves the output out, but the session file keeps the code;
+#' * a command such as `/setup`, `/model` or `/undo`; `/help` lists them all.
 #'
-#' Each tool call shows as one row: the tool, the first line of its code and `(+N more lines)`,
-#' then what changed (an edit's added and removed lines, an error's message in up to six wrapped
-#' rows); what R code prints shows at most 5 rows a call, then `(+N more lines)`; what the model
-#' receives is unchanged. An approval shows the code it asks about. `/calls [n]` prints this
-#' session's last `n` tool calls whole (default 1): all their code, and what an edit or a write
-#' changes, including the calls a CLI route makes to gptr's tools; a sub-agent's calls and the
-#' steps a CLI route runs itself, such as Codex's shell, are not among them.
-#' `gptr_config(compact_calls = FALSE)` shows every call's code as it runs (at most 20 rows) and
-#' all its output.
+#' In a terminal you can type while peter works: Enter sends the text to the running agent, and Tab
+#' queues it as the next prompt. Ctrl-C (Esc in RStudio and R.app) pauses the answer so that you can
+#' steer it, add a follow-up, continue or abort. In Windows' Rgui and Jupyter an interrupt stops the
+#' answer instead.
 #'
-#' In CRAN's R for macOS in a terminal a pasted block is one input: its lines join the first one
-#' and `... ` waits for Enter (text typed there is added); a pasted fence or `"""` block is read
-#' up to its closer at once, a block pasted at an approval or a choice is kept in the console
-#' history and the question asked again, and one pasted at the pause menu's `steer> ` or
-#' `next> ` is the whole text. A last pasted line without a newline waits for Enter at the
-#' next prompt, so a two-line paste without a final newline answers a question with its first
-#' line. Elsewhere (Homebrew or conda R, Linux terminals, RStudio, R.app, Positron, Windows) pasted
-#' lines arrive one at a time, as typed lines do (at a question the first one answers it); wrap a
-#' multi-line paste in `"""`. Lines typed, pasted or run from a
-#' script before a question (an approval, a choice) appeared never answer it: while an answer
-#' runs they are queued for the agent as `type_ahead` says (below; a /command or !code line waits
-#' for the next prompt), otherwise they go to the console history. Answer after the prompt, which
-#' is indented two columns under the question: only what you send to the agent starts at the left
-#' edge, as `peter> `, `steer> ` or `next> `.
+#' `/exit` returns the session invisibly, so `session = peter()` keeps the conversation. If R is
+#' killed while peter works, type `reset` and press Enter to get the terminal back.
 #'
-#' What you type while peter works, and the key that pauses it, depend on the console:
-#'
-#' \tabular{lll}{
-#'   \strong{Console} \tab \strong{Typed while peter works} \tab \strong{Pause} \cr
-#'   Terminal R on macOS or Linux, an IDE's Terminal tab \tab a draft: Enter steers, Tab sends a
-#'     follow-up \tab Ctrl-C \cr
-#'   TERM=dumb, Emacs shell, ESS \tab each line, as \code{type_ahead} says \tab Ctrl-C \cr
-#'   RStudio, R.app \tab the next prompt, unless a question reads it \tab Esc \cr
-#'   Positron \tab R code, run after \code{peter()} returns \tab Ctrl-C \cr
-#'   Windows Rterm \tab the next prompt, unless a question reads it \tab Ctrl-C \cr
-#'   Windows Rgui, Jupyter \tab the next input \tab none: Esc or interrupt stops \cr
-#'   Rscript, pipes, knitr \tab nothing; \code{.stdin = TRUE} reads the pipe \tab none
-#' }
-#'
-#' In terminal R and an IDE's Terminal tab what you type while peter works is a draft on the bottom
-#' row, under the transcript, so it never mixes into the answer; a block pasted there is one message
-#' where the terminal supports bracketed paste. Enter sends it as a steer and writes it into the
-#' transcript at once, as `steer> <text>`: the agent reads it at its next step boundary, when the
-#' response in flight ends after the results of all its tool calls (an answer about to end gets one
-#' more request). Tab sends it as a follow-up, written as `next> <text>`: the next prompt, sent as
-#' its own run once the answer ends. `type_ahead = "follow_up"` ([gptr_config()]) swaps the two
-#' keys. A draft that starts with `/` or `!` is always a follow-up, so `/command` and `!code` lines
-#' run at the next prompt, in the order typed. The bottom row counts what is queued (`1 steer
-#' queued`); Up on an empty draft takes back the newest message not yet delivered, to edit and send
-#' again, and Ctrl-U clears the draft. A question (an approval, a choice) waits until typing pauses
-#' for a second, or three while the draft has text, and the draft stays: through questions, Ctrl-C
-#' and the pause menu, and to the next prompt, where Enter sends it. Keys typed while R code runs in
-#' this process (the `r` tool) show when it returns. Such code that reads the terminal through
-#' `readline()` or `menu()` inside another function shows only that read's prompt (the text printed
-#' before it shows when the code returns, the typed answer never), and Ctrl-C at that read aborts
-#' the answer instead of pausing it. A steer the answer did not take (it ended first) is the next
-#' prompt; after an abort or an error nothing queued is sent: the queued text and the draft go to
-#' the console history, and Up recalls them. Under TERM=dumb or in ESS a line typed with Enter is
-#' queued as `type_ahead` says. On the CLI routes (`claude-cli`, `codex`) the agent reads a steer
-#' after the CLI's answer, which is often the whole run: once the run has sent its request, the
-#' receipt says so, `(after the CLI's answer)`; a steer sent before the first request goes with it.
-#'
-#' RStudio, R.app, Positron and Windows consoles hold what is typed until R reads again. In RStudio,
-#' R.app and Windows consoles a line typed while peter works is the next prompt, one prompt per
-#' line, unless a question comes first: it reads the line, queues it as `type_ahead` says and asks
-#' again. Positron's console keeps typed text as R code, which runs after `peter()` returns, and
-#' clears it at Ctrl-C. To steer in these consoles, pause and press `s` (Windows' Rgui cannot
-#' pause), as their banner says: `esc, then s, to steer` in RStudio and R.app,
-#' `ctrl-c, then s, to steer` in Positron and Windows' Rterm. In RStudio an Esc first closes
-#' RStudio's own completion list, if open, then clears a line being typed, so the menu comes at the
-#' next Esc. During `peter("...")` at R's prompt, outside the chat, typed lines stay R's next input.
-#'
-#' Tab completes only after `@` (objects, then files), `@obj$` (its members), `peter$`, a leading
-#' `/` (commands) and on a `!` or `!!` line (R code), never in plain text: in terminal R, R in an
-#' IDE's Terminal tab, Windows' Rgui and Rterm, and RStudio's console, which completes only what its
-#' popup inserts as offered (the commands after `/` and R code after `!`, not words holding `@` or
-#' `$`, which it would wrap in backticks). In a terminal Tab completes the draft the same way while
-#' peter works, and on such a word never sends it. R.app, radian and Positron's console keep their
-#' own completion. gptr never changes RStudio's preferences: as you type in its console, RStudio
-#' adds closing brackets and quotes unless `insert_matching` is off, and opens completions unless
-#' `console_code_completion` is off (Tools > Global Options > Code).
-#'
-#' The pause key opens a pause menu while an answer runs, with the keys `s` steer, `f` follow-up,
-#' `c` continue, `a` abort and, for a foreground call (a chat turn included) when available, `b`
-#' background. `s` and `f` read the text at `steer> ` and `next> ` and queue it as Enter and Tab do;
-#' in a `peter("...")` call a follow-up is sent when the agent would otherwise stop. A key typed
-#' right after the pause key answers the menu. Continuing leaves the work as if it had not paused,
-#' and pressing the pause key again aborts. Abort keeps the partial session; what you queued and the
-#' draft go to the history, unsent. Background returns to the chat prompt and keeps the run: what
-#' was queued for after the answer and the draft go to the history, unsent, as after an abort, and
-#' another prompt steers the running session. Nothing runs it while the chat waits for input: use
-#' `!!gptr::gptr_wait(gptr::gptr_last())` there to continue it, its answer then shown as a prompt's
-#' and Enter steering it. Under Rscript, background runs advance only inside blocking gptr calls.
-#' Where an interrupt cannot be resumed (Windows' Rgui, Jupyter) the key stops the answer instead.
-#'
-#' `/exit`, two consecutive interrupts at the prompt or the end of piped input return the session
-#' invisibly, so `session = peter()` keeps the conversation. In a terminal the chat reads keys with
-#' the terminal's echo off and restores it on return, on an error, at an interrupt and at `q()`;
-#' if R is killed or crashes while peter works, type `reset` and press Enter to get the terminal
-#' back.
-#'
-#' Options: `gptr.verbose` (0 silent, 1 progress, 2 streamed console, 3 debug; default 0 in
-#' knitr and testthat, 1 under Rscript, 2 at the console), `gptr.max_turns_console`
-#' (turns per console prompt, default 200) and `gptr.history` (console inputs to R's history,
-#' default `TRUE`). Ordinary progress uses normal output; actual errors use stderr.
-#' `vignette("interactive-console", package = "gptr")` gives input examples and the complete
-#' built-in command table.
+#' See `vignette("interactive-console", package = "gptr")` for every command and key.
 #' @name peter
 #' @rdname peter
 NULL

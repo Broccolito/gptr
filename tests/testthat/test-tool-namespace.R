@@ -901,7 +901,7 @@ local_nested_dispatch = function(seen = new.env(), .env = parent.frame()) {
 }
 
 caps = c("read", "edit", "write", "grep", "find", "ls")
-members = c(caps, "help", "search", "describe", "plot", "out")
+members = c(caps, "help", "search", "describe", "plot", "out", "compact")
 
 test_that("builtin:tools registers one spec per capability, direct and member form (IC-37)", {
   skip_on_cran()
@@ -918,8 +918,7 @@ test_that("builtin:tools registers one spec per capability, direct and member fo
                      ls = "r"))
   expect_true(all(members %in% ns_names("")))
   expect_identical(vapply(members, function(n) isTRUE(registry_get("tool", n)$record), NA),
-                   stats::setNames(!(members %in% c("help", "search", "describe", "plot", "out")),
-                                   members))
+                   stats::setNames(members %in% caps, members))
   expect_identical(registry_get("tool", "read")$guidelines,
                    "Use read to examine files instead of readLines() or cat() in r.")
   expect_identical(registry_get("tool", "write")$guidelines,
@@ -1016,7 +1015,8 @@ test_that("builtin:tools registers fragments, the plugins section, a search sour
   helpers = paste(
     "- Helpers are R functions on the peter object and return R values: peter$grep(pattern,",
     "path), peter$find(pattern, path, sort), peter$ls(path), peter$describe(x).",
-    "peter$search(\"words\") and peter$help(name) find more."
+    "peter$search(\"words\") and peter$help(name) find more. peter$compact(focus) replaces the",
+    "conversation so far by a checkpoint, for example after a phase."
   )
   out = paste(
     "- Long output is cut to its head and tail; the notice names peter$out(id) for the rest.",
@@ -1201,6 +1201,7 @@ test_that("risk levels follow contract 9.4 and the control and instructions clas
   expect_identical(lvl(tool_risk_read, "R/a.R"), 0L)
   expect_identical(lvl(tool_risk_read, "skill:demo/SKILL.md"), 0L)
   expect_identical(lvl(tool_risk_read, file.path(R.home(), "elsewhere.txt")), 1L)
+  expect_identical(lvl(tool_risk_read, tempfile()), 0L)
   expect_identical(lvl(tool_risk_read, ".env"), 2L)
   expect_identical(lvl(tool_risk_write, "R/a.R"), 2L)
   expect_identical(lvl(tool_risk_write, tempfile()), 2L)

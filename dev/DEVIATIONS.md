@@ -11736,3 +11736,369 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Amends: INFRA-25 (the final text parsed as JSON).
 - Contract-visible: 04's `.opts$returns`.
 - Tests: test-agent-run.
+
+## D-435 - A write into a directory has the class of a file in it (2026-12-28)
+- Rule: in `risk_target()` the class `critical` (the project, home, tempdir(), a drive root) holds
+  only for a delete. A read or a write of such a directory has the class of a file inside it, so
+  `unzip("a.zip")` in the project is level 2, into home or `/` level 3. `untar()` and `unzip()`
+  read as plain writes; only `list = TRUE` without `tar =`, `unzip =` or `extras =` is a read.
+  An unattended denial shows `format(risk)`.
+- Replaces: the special cases of PRs #150, #151, #153 and #155.
+- Accepted loss: `untar(f, tar = "<command>")` is a level-2 write; `chmod -R` on the project runs
+  in `auto`.
+- Tests: test-perm-classify, test-perm-gate, test-agent-dispatch.
+
+## D-436 - A bare q is a column, not a call (2026-12-28)
+- Rule: `eval_guard()` flags `q` and `quit` where they are called, looked up as a function or given
+  another name (`g = q`), not as any other value.
+- Amends: IC-67.
+- Tests: test-eval-guard, test-eval-core.
+
+## D-437 - gptr_setup(): one call sets up any provider (2026-12-28)
+- Rule: `gptr_setup()` (`auth-setup.R`, export 67) asks for or takes address, consent, key and default
+  model, in that order, for every provider, the CLIs included, so the consent names the address that is
+  used. `/setup` calls it. A key is text or the path of a file: a `.env` value of one of the provider's
+  variables, else the one line of a file, without its quotes, when that assigns nothing. `=` at the end
+  of a line is base64 padding, no assignment. A path that names no file (from its start, or `.txt`,
+  `.env` or `.key` at its end) and the name of a variable are refused as a key; an error repeats neither.
+- A call that stops before the key is stored (consent declined, cancelled, key refused, error) puts back
+  the address and the key there were.
+- `Set up:` names a provider with a key, and one that needs none when a default model names it.
+- From model code only `provider` may be given, and a person must be present. This holds for
+  `gptr_setup()`; in `yolo` mode model code can write the same settings with `gptr_config()`, as before.
+- Every value given as `key` is registered for redaction first. So is each word of a `!` line that names
+  `gptr_setup` when it can be a key (20 characters or more that are no variable, address, provider or
+  model), because R repeats a mistyped call in its error and a line that does not parse never runs. The
+  lines of a wrong key file are not registered.
+- Contract-visible: 04 `gptr_setup()`; message class `setup`; `TRUE` carries `model` when a chat model
+  was saved, which `/setup` reads to switch the open session.
+- Tests: test-auth-setup, test-console-commands, test-console-repl (no key in the session file, the
+  document or the requests), test-env-history.
+
+## D-438 - A key saved with gptr_setup() comes first (2026-12-28)
+- Rule (the maintainer's decision): `provider_credential()` takes the `auth` function, a key set up for
+  this R session, the saved key (`auth.json` or its keyring reference), the vault (`gptr_env()`, a trusted
+  project's `.env`), then the environment. A saved key for another address, or a store that cannot be
+  read, leaves the last two. While a saved or session key is used, one in the environment is redacted
+  too. A key that the check answers with 401 or 403 is not stored, and the one before it stays.
+- Workers and coaching children use the key of their parent: `child_env_provider_key()` asks
+  `provider_credential()`, sends nothing for a saved key, which the child reads itself, and any other in
+  the environment. `GPTR_WORKER_KEYS` names the provider and variable of each key sent, and
+  `child_env_keys()` makes it the child's session key, before its own `auth.json` and `.env`, and removes
+  the variable, which another provider may read. This holds for local providers that take a key (vLLM)
+  too. A key bound to another origin is no longer an error there but is not sent, as in the parent.
+- `gptr_logout()` takes the names that `gptr_setup()` takes, so `gptr_logout("jev")` removes the key of
+  `typesafe`.
+- Replaces: vault > credential store > environment. Amends: D-315; 03 sections 6.13 and 8; 04 sections
+  3.2, 6.2, 7.5 and 11.11.
+- Tests: test-auth-setup, test-auth-childenv, test-subagent-worker, test-gptr-child, test-provider-bedrock.
+
+## D-439 - Short consent and errors that name the call (2026-12-28)
+- Rule: the consent question names the provider's label, its origin and what goes there in one
+  sentence, with variants for a listing, a sub-agent, `context = "none"` and a System 1 provider;
+  `?gptr_egress` has the whole list. `how_to_ack` is `gptr_setup("<id>", ack = TRUE)`. A missing key,
+  address or model names the provider and the `gptr_setup()` call, not variables. The `egress_ack`
+  message is gone: the question already says "from now on".
+- Amends: IC-71 (`egress_ack`), D-210, D-307.
+- Tests: test-gptr-config, test-provider-registry, test-provider-model-discovery.
+
+## D-440 - Provider labels; gptr_login() shares the setup path (2026-12-28)
+- Rule: `gptr_provider()` takes `label`, by default the id. `compat$base_url_label` names the address a
+  provider needs (Azure, Bedrock, vLLM). `gptr_login()` for a provider asks as `gptr_setup()` does,
+  without the network check and the model step; it refuses a provider that takes no key. The load-time
+  callback `provider_target` is gone.
+- Contract-visible: 04 `gptr_provider()`, section 9 provider row, `gptr_login()`.
+- Tests: test-provider-registry, test-auth-setup, test-auth-oauth.
+
+## D-441 - The first peter() starts, or offers every provider (2026-12-28)
+- Rule: a new interactive console opens without a question when `model_default("chat")` finds a model,
+  an installed Claude Code or Codex included, and its banner names that model. Otherwise it runs
+  `gptr_setup()` and returns to R when that leaves no model. The menu of two CLIs, its login probes and
+  the printed manual setup are gone. Enter still cancels the choice.
+- Contract-visible: 03 section 6.17, 04 sections 6.1.1 and 7.5.
+- Tests: test-console-setup.
+
+## D-442 - A decision asked without a model goes to the System 1 default (2026-12-28)
+- Rule: a `peter()` call with a prompt and `choices`, `levels`, `min_confidence`, `uncertain`, a
+  `threshold` other than 0.5 or `.opts$system1_images`, without `model =` and without a session, uses
+  `model_default("system1")` when there is one, an `emulate:` setting included. The provider's consent is
+  asked as before. Without a default the error names `gptr_setup("jev")`. On a session or with a chat
+  `model =`, `agents =` or `parallel =`, the refusal of D-250 stays.
+- Amends: IC-74, D-250.
+- Contract-visible: 04 section 6.1.1.
+- Tests: test-gptr-gateway.
+
+## D-443 - An outside agent is told how to set up a provider (2026-12-28)
+- Rule: the MCP server's instructions for a client served `r` or `inspect` end with a guide: ask the user
+  for consent, never read the key, run `gptr_setup()` through `Rscript` with the key file's path or
+  `Sys.getenv("NAME")`, and without a shell ask the user. The idle refusal of code that calls
+  `gptr_setup()`, `gptr_login()` or `gptr_env()`, or that sets a provider's key variable, gives the guide
+  instead of "run it at the R prompt". The bridge's own instructions do not change.
+- Contract-visible: 04 `gptr_mcp_serve()`.
+- Tests: test-mcp-server.
+
+## D-444 - A short name sets up its provider (2026-12-28)
+- Rule: `gptr_setup("sonnet")`, a chat name without a slash, sets up the provider and proposes that model
+  in the yes/no question, so it replaces no default unasked; without a person none is saved. `jev`,
+  `emulate:<ref>` and `provider/model` name the model as before. A name that resolves to nothing, such as
+  `claude`, gives a person the choice of providers; otherwise, or with `key` or `url` given, it is an error
+  that ends "Run gptr_setup() to choose one."
+- Amends: D-437.
+- Contract-visible: 04 `gptr_setup()`.
+- Tests: test-auth-setup.
+
+## D-445 - `providers` merges by provider id (2026-12-28)
+- Rule: `gptr_config(providers = list(vllm = ...))` replaces the entry of `vllm` in the scope and keeps the
+  others, `list(vllm = NULL)` removes it and `providers = NULL` removes all. It replaced the whole list,
+  which dropped the addresses that `gptr_setup()` had saved. The previous value returned has `NULL` for a
+  provider that was not there, so passing it back restores the scope.
+- Contract-visible: 04 `gptr_config()`.
+- Tests: test-gptr-config.
+
+## D-446 - Setup settles whether a model takes tools (2026-12-28)
+- Rule: when `gptr_setup()` saves a default chat model whose `tool_call` is unknown (a listing without it, or
+  a model written in on a local server such as vLLM), it asks "Does <model> support tool calls?" with yes as
+  the default, which a script gets, and adds `list(id =, tool_call =)` to `providers.<id>.models` in the user
+  settings. Without it such a model was sent no tools, so Peter could not run code.
+- Amends: D-437; IC-74's rule that nothing grants tool calls to a local model unasked stays.
+- Contract-visible: 04 `gptr_setup()`.
+- Tests: test-auth-setup.
+
+## D-451 - The folder question (2026-12-28)
+- Rule: before the first run of a top-level session and before the first prompt of a console that
+  does not read `.stdin`, a present person is asked once per project whether its sessions are kept
+  in `.gptr/`; Enter is yes. Never in the home folder, at a file system root or in `tempdir()`. Yes
+  creates `.gptr/` with `.gitignore` only, no is remembered (`workspace: false`, user-level project
+  file). `workspace_create()` serves `gptr_init()` too, which adds a package source's
+  `.Rbuildignore` line for the folder it was given and says so, instead of a second question.
+- `gptr_config()` without `.scope` writes to the project only when it is trusted, else to this R
+  session. The folder no longer means that somebody decided on trust, and a setting such as `budget`
+  was saved to a file that did not count.
+- Amends: contract 6.2 (`gptr_init()` offered the line), IC-71 (`.scope = NULL`).
+- Not asked for a named team or fan-out that opens a project's first session.
+- Contract-visible: 04 section 6.2, 03 section 6.1.
+- Tests: test-gptr-config.
+
+## D-452 - The R Markdown record of a session (2026-12-28)
+- Rule: `.gptr/transcripts/<stamp>_<id>.Rmd` equals `.gptr/sessions/<stamp>_<id>.jsonl` rendered
+  (one test). The store writes it: whole when it creates or opens the session file and after a
+  rewind that restored the workspace, appended to otherwise. A write that fails is a registry
+  diagnostic, never an error, and the next entry writes the record whole. Rendering is in contract
+  11.4.
+- `{r, error=1}`, not `error=TRUE`: knitr's TRUE goes on to the code after the failure, which never
+  ran (checked with knitr 1.52: a file was made).
+- Code that timed out is shown with `eval=FALSE`, and a second chunk holds what completed, so a
+  rerun neither hangs nor loses the objects.
+- A chunk counts as undone by the rule of `ckpt_wanted()`: not on the path to the target of the last
+  rewind that restored the workspace. What the workspace held when a chunk that stays ran is kept too,
+  so a rerun may make an object more than the session had, not one less (120 random sequences of
+  turns and rewinds, with and without compaction: the only other differences were in objects that
+  `gptr_rewind()` said it had not restored).
+- Code that holds a `[secret:` marker, or that names gptr and has the risk category `control`, is
+  shown with `eval=FALSE`, a person's own `!` line too. A rerun saved the marker of a `gptr_setup()`
+  line as the provider's key, put back old settings and removed permission rules, and one by the
+  agent stopped there, as such calls need a person. The whole chunk is shown: an object that the
+  same code made is missing, and a later chunk that needs it is named as failed.
+- knitr's chunk references are off in the record: a string holding the line `<<unnamed-chunk-2>>`
+  made the knit run half of another chunk as code.
+- Limits: Quarto includes a file that the text names in a shortcode, also inside a string of a chunk,
+  so the help says not to render a record with it. HTML in a prompt or an answer is HTML in the
+  knitted page. knitr puts the working directory back after each chunk, `gptr_source()` does not.
+- The `History:` line of a first message is written before the file is, so it names a record that a
+  read-only `.gptr/transcripts/` then refuses. Later texts name none.
+- Cost: 0.2 ms CPU per `r` call, 1% of a call of the fake provider (40 calls, 9 pairs with
+  `transcript = "off"`: 142.0 against 140.5 ms on a loaded machine); 14 ms to write the whole record
+  of 40 calls again.
+- Contract-visible: 04 sections 4.6, 11.1 and 11.4; 03 section 3.2 (file table) and 6.1.
+- Tests: test-session-record.
+
+## D-453 - `!` lines and served R in the session file (2026-12-28)
+- Rule: a console `!code` line is a `gptr.direct` entry; `!!code` keeps no output there, as it is
+  kept from the model. A line typed before the first prompt enters after `gptr.frozen`, before the
+  prompt. A served `r` call of a run is a `gptr.mcp_r` entry with or without a document, also when
+  it failed before its first expression completed, and holds the text of its output, without what a
+  `tool_result` hook changes in it (D-471): the entry is written before the hooks run. Before, a
+  console session on a CLI route held no R code at all.
+- Amends: D-373.
+- Left out: steps outside `r` on a CLI route (its own shell and file tools, gptr's served `write`
+  and `edit`) are in no session file, so the record does not name them.
+- Contract-visible: 04 section 4.6.
+- Tests: test-session-record, test-mcp-recording.
+
+## D-454 - No console transcript menu (2026-12-28)
+- Rule: `transcript` defaults to `"file"`, the record of D-452. The question where to record the
+  console, the `.R` file it made and the remembered target are gone: console turns are written as
+  `peter()` calls only into a `gptr_doc()` binding or, with `"active-document"`, the IDE's document.
+  `"ask"` stays valid and means `"file"`.
+- Migration: `transcript.target` in the user-level project file is ignored, also as write consent.
+- Amends: IC-49, IC-52 and cheat-sheet review R10 (`doc.site`).
+- Contract-visible: 04 sections 7.0, 11.1, 11.2, 11.3, 11.5 and 15 (IC-52); 03 sections 6.1 and 6.9.
+- Tests: test-doc-locate, test-doc-replay, test-doc-io, test-doc-blocks.
+
+## D-455 - `gptr_source()` runs a session record (2026-12-28)
+- Rule: contract 6.4. Knitting and `gptr_source()` make the same objects (one test for both). Before,
+  an `.Rmd` was refused.
+- New condition `record_chunk`. The record says ` (undone)` after a `write` or `edit` that was undone,
+  so that it is not named as missing.
+- Sub-agents: the design's record ran a nested `peter()` call again, which asked a model. The stored
+  child session answers now, from a copy of its file: the original may be open in another process.
+  In the record of a fork, so do the children that its sources started before the fork. A child from a
+  turn after the point a fork was cut at counts too, which matters only if its prompt is the same.
+- A record that is running is not run again by its own code. A resumed session is told to run its
+  record, that call is in the record from then on, and each later run nested until the stack was full.
+- `replay_mode()` is "replay" in the code of a record unless "live" is asked for, so that knitting one
+  asks no System 1 model either.
+- Left out: a team or fan-out in the session's code stops the run (`not_recorded`); a file the code
+  changed with `peter$edit()` holds the edit already, so that call fails when the record runs again.
+- Contract-visible: 04 sections 2.2, 6.4 and 11.4.
+- Tests: test-session-record, test-doc-replay.
+
+## D-456 - Looking back in the record (2026-12-28)
+- Rule: `<environment>` names the session's record by its full path (`History:`), which holds after
+  `setwd()`; the checkpoint names it again, and a session resumed after a restart is told once that
+  its objects may be gone and which chunks made them. The agent searches the file with the tools it has; there is no new tool and no new sentence
+  in the system prompt.
+- The checkpoint gives the path instead of "the History file": a fork reuses the environment block of
+  its source, whose record ends where the fork begins.
+- The model is told with a queued `reminder` (contract 4.3), not a context block: a block with the
+  same text would be dropped at the second restart.
+- `read` and `grep` of a path in `tempdir()` are level 0, as `readLines()` of it was already. At
+  level 1 plan mode refused the record of a session without a workspace, and manual mode asked.
+- The budget of `<environment>` is 250 tokens (100): two temporary paths did not fit.
+- Contract-visible: 04 section 6.5; 03 sections 5.1, 6.8.1, 12.1 and 12.2.
+- Tests: test-session-record, test-tool-namespace.
+
+## D-457 - Three replay repairs (2026-12-28)
+- A replayed script that rewinds kept undoing: the undone block added no turn, so the
+  `gptr_rewind()` after it undid the turn before, and wrote that into the script. Now the turns of
+  the undone blocks count for that rewind, and a rewind of a replayed session in replay mode writes
+  to no document. A first turn that was undone leaves the empty session, not `NULL`, for the rewind
+  to work on.
+- The block of a System 1 call is not replayed as a chat turn: when its model is unknown the call
+  ends in `unknown_model`; it gave an empty session. The block is known by its summary line and by
+  having no `session=`, which alone is not enough: the key is only recommended for chat blocks.
+- `files=` in a block header names the files that `write` and `edit` made, which a replay names
+  (`Not rebuilt: ...`). Blocks recorded before have none.
+- Limit: a fork made from a turn that was undone later starts from what the script made, without it.
+- Contract-visible: 04 sections 6.5, 7.6, 11.5 and 12.2.
+- Tests: test-doc-replay.
+
+## D-461 - No default limit on tokens or cost (2026-12-28)
+- Rule: the setting `budget` holds no limit by default; `settings_core()` (`R/gptr-config.R`) is the
+  one place that says so. A limit set for a project, a user, this R process or one call works as
+  before, sub-agents, teams and the CLI flags included. `budget$runs` and `max_turns` stay.
+- The claude route: a child process still serves one run and ends with it, now with or without a
+  budget (`pcli_hook_end()`). D-101 let a child without budget flags live across runs. With no
+  limit by default every session would have kept one: its watcher holds the session, which was then
+  never collected, and a finished `peter()` call left a process until R ended.
+- The CLI flags: `run_left()` gives the least of the run's `max_turns` and of every budget that
+  applies (the call's, the settings', a root's), and the event `request_params` carries it as
+  `budget`. So a call's own `budget` and `max_turns` reach `--max-turns`, `--max-budget-usd` and
+  the codex step cap, as D-149 proposed; the plugin's own count of requests and cost is gone. One
+  request on the claude route is a whole CLI run, which the 50 turns of a call now stop too.
+- A cost limit from the settings is now always the person's own, so it also says once per call that
+  a model without prices does not count toward it (`budget_unpriced()`). D-251 kept it silent.
+- Amends: IC-66 (safe-11's ceiling of 2e6 tokens and 5 USD), D-025, D-101 item 1, D-149, D-251;
+  contract 2.2, 8.5, 10.4.
+- Tests: test-session-budget, test-gptr-config, test-cli-claude, test-cli-common.
+
+## D-462 - Compaction starts at a share of the window or a number of tokens (2026-12-28)
+- Rule: `compact_at` takes several numbers, `c(0.6, 200000)` by default. Each up to 1 is a share of
+  the model's window, a larger one is tokens, and the earliest counts. `NULL`, `NA` and `Inf` are
+  never. An unknown window counts as 200,000 tokens. `compact_threshold()` is the smaller of that and
+  the room for the model's answer, so `Inf` still compacts where a known window is nearly full.
+- Deleted: the 10% to 25% reserve, which 60% always precedes; the cold rule with
+  `gptr.compact_cold_min`, `context_idle()` and the reason `"cold"`; the argument `idle_s` of the
+  service `compact.should` and the `reason` attribute of its answer.
+- A JSON array that mixes whole and other numbers is read as a numeric vector.
+- The refusal of a model whose window the room for the answer fills, such as one of 16,384 tokens,
+  no longer offers `tools = "minimal"`: that preset was refused too.
+- Amends: D-067, D-250, D-298, IC-71; contract 3.1, 7.0, 7.7, 11.2; architecture 6.11.
+- Tests: test-prompt-compact, test-prompt-sections, test-gptr-config, test-console-render.
+
+## D-463 - A checkpoint request that fits, one recovery per request (2026-12-28)
+- Rule: `compact_trim()` drops the oldest messages after the first from the checkpoint request until
+  its calibrated estimate is below the target's window less the 2,048 tokens of the answer; no tool
+  result is left without its call. A request the provider still rejects as too long is asked again
+  over half the tokens just sent, until only the first message is left. A CLI model's request is
+  never cut. The harness state (objects, files, the user's messages) still covers everything.
+- A run recovers from an overflow once per request (`run_begin_request()`), not once per run; a
+  second overflow of the same request still ends it (INFRA-26, R26).
+- A rejected checkpoint request counts as zero tokens (`run_unbilled(msg, err)`), so the
+  compaction's usage stays known.
+- Amends: report 02 sections 2.8 to 2.9 (C-33), IC-74's sum of checkpoint usage; architecture 6.11.
+- Tests: test-prompt-compact, test-agent-run.
+
+## D-464 - The agent compacts with peter$compact(focus) (2026-12-28)
+- Rule: the member sets the session's `compact_asked`; `run_compact_check()` takes it before the
+  next request, with the reason `"manual"` and the focus, whatever the size of the conversation. The
+  run goes on from the checkpoint. On a CLI route a run is one request, so it comes before the next
+  prompt. On the other routes a run that stops first (`max_turns`, a budget, an abort) drops the
+  request. In a sub-agent it compacts the sub-agent. Without a run, or in the code of a session
+  record that an agent runs, it changes nothing and says so.
+- Harmless: risk level 0, allowed in plan mode, never recorded.
+- `compact_checkpoint()` yields a manual request too when a run asked for it (`compact_defer`).
+- The `<r_session>` helpers line names it in one sentence of about 25 tokens.
+- Contract-visible: 04 section 9.4, IC-48; 03 sections 4.2, 6.11, 7.3.
+- Tests: test-prompt-compact, test-cli-claude, test-perm-classify, test-tool-namespace,
+  test-northstar.
+
+## D-470 - A speed pass deletes repeated work (2026-12-28)
+- Rule: work that one request repeated is done once; no cache is added, and decisions, records and
+  outputs are unchanged. `dev/bench/perf/run.R --only=PERF-10` counts it.
+- The targets of an `r` call (`ckpt_predict()`) are predicted once, before the code runs, as
+  `call$targets`; the checkpointers and `env_size_forget()` read them there.
+- `risk_scan()` reads the risk table once, and `risk_target()` classes a directory's guard children
+  in one `path_class()` call. `dev/bench/perf/corpus.R` compares the classifier's answers to 1,624
+  code strings with those before this entry.
+- Only a context dot is sized, not the prompt or the session a call continues (`dot_facts()` has no
+  `bytes`): that session's stored size is dropped, and a workspace view that holds it sizes it
+  anew. Amends 6.1.1 and 7.8.
+- `entries_path()` is `entry_path()`, the walker the prompt uses. A leaf that is not in the
+  transcript is `gptr_error_internal`, not an empty path; no session reaches that, as `store_read()`
+  repairs the parents of a damaged file. In a file that repeats an id the first entry counts, for
+  the prompt as before and now for the views too. A walk costs the length of the transcript, not of
+  the path: with 5,000 entries 2.0 ms in place of 5.5, also when rewinds left 60 of them on the
+  path (0.06 before).
+- `usage_row_store()` takes a canonical row: its callers have it from `usage_row_canonical()` or
+  `usage_add_durable()`.
+- Tests: test-agent-dispatch, test-perm-classify, test-gptr-capture, test-session-object,
+  test-session-usage-durable, test-utils-size.
+
+## D-471 - A served call passes the tool_result hooks (2026-12-28)
+- Rule: `mcp_serve_exec()` ends with `tool_result_hooks()`, with a live run or without one, and
+  `mcp_gate_idle()` asks each policy inside `ctx_with_source()`, as `perm_strictest()` does. Before,
+  R served over MCP (`gptr_mcp_serve()`, the CLI routes) could read a key file and then send its
+  value over the network in `auto`, which the agent loop stops: no hook marked the name as secret,
+  and the idle gate read no policy's state.
+- Amends: IC-79 (contract 15.9). Fixes a permission bypass.
+- Contract-visible: a hook on `tool_result` sees and may patch served results; a call reported in a
+  live run emits `checkpoint`, and its result carries the note on objects that cannot be undone. On
+  a CLI route a served call now meets a tailored harness's `require` rule (08 section 3.2), which
+  before was reminded of twice and recorded as unmet.
+- Tests: test-mcp-server, test-gptr-tailor.
+
+## D-472 - A secret file is one in any case (2026-12-28)
+- Rule: `scan_secret_path_re` ignores case itself, so every reader agrees. Two of four did not:
+  `system("cat server.PEM")` and `file.info("server.PEM")` were level 0 and
+  `readLines("server.PEM")` level 3; on macOS and Windows all name the file `server.pem`.
+- The path tools (`read`, `grep`, `find`, `ls`) carry the same `secret_guard` as `r` code. The direct
+  `read` tool gave a model, or a client of `gptr_mcp_serve()`, the keys in gptr's `auth.json` and in a
+  `.env` in `auto`, which `readLines()` of them did not. A guarded read suggests no `read(...)` rule,
+  as none pre-approves it. A search of a folder (`grep_candidates()`) leaves these files out.
+- Contract-visible: shell text or a read target that names a secret file in another case is
+  level 3, on Linux too; 9.4 `read`.
+- Tests: test-perm-classify, test-secrets-e2e, test-perm-rules.
+
+## D-473 - The work left after the speed pass (2026-12-29)
+- Rule: as D-470. `risk_scan()` makes the context of its path classes (`path_class_context()`, eight
+  resolved paths) once, when it meets a path, and hands it to `path_class()`.
+- `fingerprint_sample()` hashes the bits of the 64 numbers it samples: an edit in place below the
+  15th digit is now seen. Strings are still compared as text.
+- `kill_all()` leaves the processes that carry gptr's marker to `proc_cleanup_record()`, which reads
+  the process table for them once, and again only when it had something to kill. Measured alone,
+  with the fake CLIs: a claude call 0.35 to 0.28 s of gptr's CPU; a codex call gains on a busy
+  machine and not on a quiet one (0.18 s both), so not the 22% that commit fbc5c118 states.
+- `ckpt_gc()`, once per session, reads the session files only while a blob old enough to delete is
+  left unreferenced, not all of them each time. A session file it need not read can be unreadable.
+- Tests: test-ckpt-files, test-perm-classify, test-proc-supervise, test-utils-hash.

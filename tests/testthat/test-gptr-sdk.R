@@ -119,7 +119,7 @@ test_that("a turn started from queued input says once that the bound document mi
   expect_no_message(more())
   local_doc_binding(file.path(getwd(), "analysis.R"))
   withr::with_options(list(gptr.replay = "replay"), expect_no_message(more()))
-  expect_message(more(), "not recorded in the bound document", class = "gptr_message_notice")
+  expect_message(more(), "this turn starts from queued input", class = "gptr_message_notice")
   expect_no_message(more())
   expect_length(fake_requests(fake), 5L)
 })
