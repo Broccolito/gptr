@@ -1037,6 +1037,7 @@ gptr_fork = function(s, at = NULL, envir = c("overlay", "shared")) {
   # the last entry the fork copied: the cut itself unless it is a label, which store_fork() drops
   fd$fork_of = list(id = d$id, entry = fd$leaf, turn = cut$turn, file = d$file)
   fd$turns = cut$turn
+  fd$replaying = d$replaying
   fd$frozen = fork_frozen(d, fd)
   fd$rules = d$rules
   fd$last_text = final_text(entries_path(fd)) %||% NA_character_
@@ -1317,11 +1318,16 @@ replay_adopt = function(s, block, header, doc) {
 #' become the session's notes, in place of an earlier block's, which replay_note_take() keeps from
 #' reaching the model twice; only a call that returns before its run ends (`doc$running`) keeps
 #' them, until gptr_wait(), gptr_step(turns = Inf) or a live run: a script steers only a run it
-#' left going. Each replay sets them anew (a script sourced again sends them again).
+#' left going. Each replay sets them anew (a script sourced again sends them again). Until a live
+#' run the session is `replaying`: gptr_compact() then waits for that run, and a block replayed
+#' first drops its request, which the block's own run has met.
 #' @noRd
 replay_notes_add = function(s, doc) {
   notes = Filter(function(st) st$type %in% c("steer", "follow_up"), doc$steps %||% list())
   d = session_data(s)
+  d$replaying = TRUE
+  live = session_live(s)
+  live$compact_asked = NULL
   d$replay_notes = vapply(notes, function(st) st$text, "")
   for (which in c("steer", "follow_up")) {
     items = d$queue[[which]]
@@ -1578,6 +1584,7 @@ replay_notice = function(s) {
   d = session_data(s)
   d$replay_tip = NULL
   d$replay_notes = NULL
+  d$replaying = NULL
   if (!identical(d$history_source, "reconstructed")) return(invisible(NULL))
   gptr_inform(paste0("session ", d$id, " continues from a history reconstructed from its ",
                      "document; earlier tool calls and answers are approximate"),

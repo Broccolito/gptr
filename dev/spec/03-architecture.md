@@ -378,7 +378,7 @@ declares, if any.
 | `prompt-compact.R` | L3 | compaction trigger, in-conversation checkpoint, harness state extraction | compaction | P07 |
 | `gptr-gateway.R` | L6 | `peter()` dispatch and route lookup; the `gptr_gateway` methods `$`, `[[`, `.DollarNames`, `$<-`, `print` (through the `ns.resolve`/`ns.names` services [IC-36]); routes `nested`, `continue`, `new` and core settings | gateway | P08 |
 | `gptr-capture.R` | L6 | copy-safe base-R capture: dot facts via leaves, prompt selection, identifier resolution, `{identifier}` interpolation | - | P08 |
-| `gptr-sdk.R` | L6 | `gptr_step()`, `gptr_wait()`, `gptr_steer()`, `gptr_cancel()`, `gptr_on()`, `gptr_return()` | - | P08 |
+| `gptr-sdk.R` | L6 | `gptr_step()`, `gptr_wait()`, `gptr_steer()`, `gptr_compact()`, `gptr_cancel()`, `gptr_on()`, `gptr_return()` | - | P08 |
 | `gptr-config.R` | L6 | settings layers, `gptr_config()`, `gptr_init()`, `gptr_trust()`, egress acknowledgement, settings I/O used by `gptr_permissions()`, `replay_mode()` and `replay_guard()` | - | P08 |
 | `gptr-tailor.R` | L6 | `gptr_tailor()` and the harness object (`gptr_harness`): the call rewrite to `peter()`, merged fixed arguments, `$coaching`/`$record`/`$report`, `print()`, `dir =`; coaching validation, text checks and hash; never and require rules and their matching; the keyed coaching factory and the finish hook [IC-83, IC-85, IC-89] | - | P29 |
 | `gptr-child.R` | L6 | coaching jobs, each in its own R process: `coach_run_jobs()` on the worker pool (two at once per plan account), the `child` entry `child_main()`, the fence, the event stream and its line reader, the plain JSON transport `plain_encode()`/`plain_decode()` read in the safe direction [IC-86] | - | P29 |
@@ -823,12 +823,13 @@ data frame; with `id` it returns a `gptr_artifact` handle, opening (`open = TRUE
 `version`, or stopping (`stop = TRUE`) it. `gptr_export()` writes a deterministic copy of a recorded
 document, its blocks' R (`"r"`) or its Peter statements (`"peter"`) (04 section 6.4; D-258).
 
-**Session SDK** (14)
+**Session SDK** (15)
 
 ```r
 gptr_step(s, turns = 1L)
 gptr_wait(x, timeout = Inf)
 gptr_steer(s, text, as = c("steer", "follow_up"))
+gptr_compact(s, focus = NULL)
 gptr_cancel(x)
 gptr_fork(s, at = NULL, envir = c("overlay", "shared"))
 gptr_on(s, event, handler, matcher = NULL)
@@ -930,7 +931,7 @@ gptr_backend(name, start, poll = NULL, cancel, capabilities = list())
 | Setup and status | 11 | `gptr_setup`, `gptr_init`, `gptr_config`, `gptr_env`, `gptr_trust`, `gptr_login`, `gptr_logout`, `gptr_providers`, `gptr_models`, `gptr_permissions`, `gptr_scrub` |
 | Discovery and MCP | 7 | `gptr_skills`, `gptr_agents`, `gptr_plugins`, `gptr_mcp`, `gptr_mcp_add`, `gptr_mcp_remove`, `gptr_mcp_serve` |
 | Documents and artifacts | 6 | `gptr_doc`, `gptr_source`, `gptr_blocks`, `gptr_cache`, `gptr_artifacts`, `gptr_export` |
-| Session SDK | 14 | `gptr_step`, `gptr_wait`, `gptr_steer`, `gptr_cancel`, `gptr_fork`, `gptr_on`, `gptr_parallel`, `gptr_sessions`, `gptr_resume`, `gptr_last`, `gptr_jobs`, `gptr_usage`, `gptr_rewind`, `gptr_checkpoints` |
+| Session SDK | 15 | `gptr_step`, `gptr_wait`, `gptr_steer`, `gptr_compact`, `gptr_cancel`, `gptr_fork`, `gptr_on`, `gptr_parallel`, `gptr_sessions`, `gptr_resume`, `gptr_last`, `gptr_jobs`, `gptr_usage`, `gptr_rewind`, `gptr_checkpoints` |
 | Agent-side | 7 | `gptr_return`, `gptr_describe`, `gptr_prob`, `gptr_risk`, `gptr_prompt`, `gptr_redact`, `gptr_preimage` |
 | Extension API | 8 | `gptr_api`, `gptr_register`, `gptr_registry`, `gptr_reload`, `gptr_check`, `gptr_fake_provider`, `gptr_tool_result`, `gptr_spec` |
 | Constructors | 11 | `gptr_tool`, `gptr_provider`, `gptr_adapter`, `gptr_router`, `gptr_hook`, `gptr_policy`, `gptr_agent`, `gptr_command`, `gptr_prompt_section`, `gptr_context_block`, `gptr_backend` |

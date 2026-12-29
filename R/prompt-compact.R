@@ -954,13 +954,16 @@ compact_result_ok = function(res) {
 
 #' Compact a session (the compact.run service)
 #' A `session_before_compact` result, else the compactor's (checkpoint fallback), becomes the
-#' entry; dropped operator state is re-appended; a halted run records nothing.
+#' entry; dropped operator state is re-appended; a halted run records nothing. It also meets a
+#' compaction asked for earlier (gptr_compact()).
 #' @noRd
 compact_run = function(s, reason, focus = NULL) {
   reason = check_choice(reason, c("threshold", "overflow", "manual"), "reason")
   check_string(focus, "focus", null = TRUE, empty = TRUE)
-  if (isTRUE(session_live(s)$compacting)) return(invisible(s))
-  run0 = session_live(s)$run
+  live = session_live(s)
+  if (isTRUE(live$compacting)) return(invisible(s))
+  live$compact_asked = NULL
+  run0 = live$run
   d = session_data(s)
   ctx = prompt_ctx(s)
   target = compact_target(s, reason)

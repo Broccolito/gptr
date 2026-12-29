@@ -564,8 +564,8 @@ transcripts check the requirements end to end. INFRA-01..28 map to plans and tes
   steps 1-5 of architecture §4.1.1 with routes looked up in the registry; return visibility; the registration point
   for routes contributed by later plans); `gptr-capture.R` (base-R capture under rules R2-R3, prompt selection,
   identifier resolution table §4.1.3 including `!!` and `I()`, `{identifier}` interpolation); `gptr-sdk.R`
-  (`gptr_step()`, `gptr_wait()`, `gptr_steer()`, `gptr_cancel()`, `gptr_on()`, `gptr_return()`; `gptr_prob()` is
-  P13's, IC-36); `gptr-config.R` (settings layers,
+  (`gptr_step()`, `gptr_wait()`, `gptr_steer()`, `gptr_compact()`, `gptr_cancel()`, `gptr_on()`,
+  `gptr_return()`; `gptr_prob()` is P13's, IC-36); `gptr-config.R` (settings layers,
   `gptr_config()`, `gptr_init()` without a default path, `gptr_trust()`, egress acknowledgement, the settings I/O
   that P11's `gptr_permissions()` uses (contract IC-06), `replay_mode()` and `replay_guard()`); the
   `builtin:gateway` factory registering the routes `nested`, `continue`, `new` and the core `setting` specs
