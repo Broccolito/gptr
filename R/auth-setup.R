@@ -74,12 +74,8 @@ gptr_setup = function(provider = NULL, key = NULL, url = NULL, ack = FALSE, chec
   target = if (!is.null(provider)) setup_target(provider)
   if (is.null(target)) {
     if (!is.null(provider)) {
-      unknown = paste0("Unknown provider or model: ", provider, ".")
-      if (!person || !is.null(key) || !is.null(url)) {
-        gptr_abort(paste(unknown, "Run gptr_setup() to choose one."), "invalid_argument",
-                   arg = "provider", expected = "a provider or a model")
-      }
-      gptr_inform(unknown, "setup")
+      if (!person || !is.null(key) || !is.null(url)) setup_unknown(provider)
+      gptr_inform(paste0("Unknown provider or model: ", provider, "."), "setup")
     }
     rows = setup_status()
     if (!person) return(invisible(TRUE))
@@ -139,6 +135,12 @@ setup_status = function() {
   gptr_inform(paste0("Chat model: ", models[[1L]] %||% "none"), "setup")
   gptr_inform(paste0("System 1 model: ", models[[2L]] %||% "none"), "setup")
   rows
+}
+
+#' @noRd
+setup_unknown = function(x) {
+  setup_abort("provider", paste0("Unknown provider or model: ", x,
+                                 ". Run gptr_setup() to choose one."))
 }
 
 #' What `x` names: the provider record `p`, and for a model its id, the reference to save, the

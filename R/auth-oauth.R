@@ -804,7 +804,7 @@ gptr_login = function(provider, method = c("auto", "oauth", "key"),
     return(invisible(oauth_login_mcp(substring(provider, 5L), method, scope, slot)))
   }
   if (!is.null(slot)) arg_abort(slot, "slot", "NULL for a model provider")
-  p = setup_target(provider)$p
+  p = setup_target(provider)$p %||% setup_unknown(provider)
   if (!length(setup_vars(p))) setup_abort("provider", paste(p$label, "needs no key."))
   if (identical(method, "oauth") && is.null(oauth_builtin_flows()[[p$id]])) {
     gptr_abort(paste0(p$label, " has no sign-in flow in gptr; use method = \"key\"."),
