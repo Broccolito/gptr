@@ -150,16 +150,17 @@ peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugin
   values = new.env(parent = emptyenv())
   i = 1L
   while (i <= n) {
+    first = i == 1L && !nzchar(nms[1L])
     if (!is.na(sites[i])) {
-      facts[[i]] = dot_facts(dot_get(sites[i], caller))
+      facts[[i]] = dot_facts(dot_get(sites[i], caller), first)
       kinds[i] = "symbol"
       addrs[i] = binding_address(sites[i], caller)
     } else if (dot_is_literal(exprs[[i]])) {
-      facts[[i]] = dot_facts(exprs[[i]])
+      facts[[i]] = dot_facts(exprs[[i]], first)
       kinds[i] = "literal"
       assign(paste0(".v", i), exprs[[i]], envir = values)
     } else {
-      facts[[i]] = dot_facts(...elt(i))
+      facts[[i]] = dot_facts(...elt(i), first)
       kinds[i] = "value"
       assign(paste0(".v", i), ...elt(i), envir = values)
     }

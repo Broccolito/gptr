@@ -5,17 +5,24 @@
 
 # ------------------------------------------------------------------ dot facts (leaves)
 
-#' Facts about one dot value (leaf function; contract 7.8; G3 `.leaf_dot`)
+#' Facts about one dot value (leaf function; contract 7.8; G3 `.leaf_dot`). The session a call
+#' continues (`first`: select_prompt()'s target) is no context item, so its size, a walk of its
+#' whole history, is not taken; the stored one is dropped, as the call adds to that history.
 #' @noRd
-dot_facts = function(x) {
+dot_facts = function(x, first = FALSE) {
   chr = is.character(x)
   n = length(x)
+  is_session = inherits(x, "gptr_session")
   list(class = class(x),
-       is_session = inherits(x, "gptr_session"),
+       is_session = is_session,
        is_chr1 = chr && n == 1L && !is.na(x) && (!is.object(x) || inherits(x, c("glue", "AsIs"))),
        length = n,
        dim = dim(x),
-       bytes = env_size_of(x, NULL, fresh = TRUE),
+       bytes = if (first && is_session) {
+         env_size_drop(rlang::obj_address(x))
+       } else {
+         env_size_of(x, NULL, fresh = TRUE)
+       },
        text = if (chr && n <= 65536L && sum(nchar(x, type = "bytes"), na.rm = TRUE) <= 65536L) {
          as_utf8(paste0(x))
        } else {

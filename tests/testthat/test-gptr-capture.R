@@ -1114,3 +1114,29 @@ test_that("a remote native decision endpoint requires consent before model prepa
                      .opts = list(context = "none")), class = "gptr_error_egress")
   expect_false(prepared)
 })
+
+test_that("a continued session is not sized as a dot; the workspace view sizes it anew (D-470)", {
+  local_project()
+  walks = 0L
+  size = env_snap_size
+  local_mocked_bindings(env_snap_size = function(x, ...) {
+    if (inherits(x, "gptr_session")) walks <<- walks + 1L
+    size(x, ...)
+  })
+  e = new.env()
+  turn = function(...) {
+    steps = c(rep(list(list(tool = "r", input = list(code = "x = 1"))), 3L), "Done.")
+    peter(..., model = gptr_fake_provider(steps), envir = e, mode = "auto")
+  }
+  s = turn("Begin.")
+  turn(s, "Again.")
+  expect_identical(walks, 0L)
+  # in the workspace itself, each turn's view holds the history up to that turn
+  e$s = s
+  for (k in 1:3) {
+    before = as.numeric(size(s, e))
+    turn(s, "More.")
+    view = env_view_snapshot(e)
+    expect_gte(view$bytes[view$name == "s"], before)
+  }
+})
