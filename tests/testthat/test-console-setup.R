@@ -1,275 +1,97 @@
-# First-use setup: explicit CLI choice, user-level persistence and no automatic fallback.
+# The first peter() without a session: it opens when a chat model is found, else gptr_setup() asks.
+source(testthat::test_path("fixtures", "cli", "local-fake-cli.R"), local = TRUE)
 
-local_setup_providers = function(status = c("found", "found"),
-                                 login = c("signed in", "signed in"), .env = parent.frame()) {
-  providers = data.frame(id = c("codex", "claude-cli"), api = c("cli-codex", "cli-claude"),
-                         status = status, login = login)
-  local_mocked_bindings(gptr_providers = function(check = FALSE, check_login = FALSE) {
-    stopifnot(!check, check_login)
-    providers
-  }, .env = .env)
+# Nothing is set up: a private user directory, scripted answers, consent given, no provider asked
+local_first_run = function(answers = list(), .env = parent.frame()) {
+  local_gw(workspace = FALSE, .env = .env)
+  local_no_fd0(.env = .env)
+  pcli_cache_clear()
+  withr::defer(pcli_cache_clear(), envir = .env)
+  local_mocked_bindings(gptr_confirm = function(...) TRUE, setup_check = function(...) NULL,
+                        gptr_readline = function(prompt = "", ...) "/exit", .env = .env)
+  local_scripted_ui(answers, .env = .env)
 }
 
-for (choice in 1:2) {
-  test_that(paste("first use saves CLI choice", choice, "and preserves acknowledgements"), {
-    local_gw(workspace = FALSE)
-    local_setup_providers()
-    ui = local_scripted_ui(list(choice))
-    gptr_config(egress = list(codex = "ack"), .scope = "user")
-    rs = repl_state(NULL, new.env())
-    expect_true(repl_setup(rs))
-    expected = c("codex/default", "claude-cli/default")[choice]
-    expect_identical(rs$model, expected)
-    expect_identical(settings_read("user")$model, expected)
-    expect_identical(settings_read("user")$egress, list(codex = "ack"))
-    expect_identical(ui$log$method, "select")
-    expect_match(tolower(ui$log$prompt), "choose a default model provider",
-                  fixed = TRUE)
-    expect_true(repl_setup(repl_state(NULL, new.env())))
-    expect_identical(nrow(ui$log), 1L)
-  })
-}
-
-test_that("API setup gives commands and returns to R without choosing a model", {
-  local_gw(workspace = FALSE)
-  local_setup_providers()
-  local_scripted_ui(list(3L))
-  rs = repl_state(NULL, new.env())
-  result = NULL
-  out = utils::capture.output({
-    result = repl_setup(rs)
-  })
-  expect_false(result)
-  expect_match(paste(out, collapse = "\n"), "gptr_login", fixed = TRUE)
-  expect_match(paste(out, collapse = "\n"), '.scope = "user"', fixed = TRUE)
-  expect_null(rs$model)
-  expect_false(file.exists(settings_path("user")))
-})
-
-test_that("manual setup shows API and local Ollama paths without discovering or saving", {
-  local_gw(workspace = FALSE)
-  local_setup_providers()
-  local_scripted_ui(list(3L))
-  local_mocked_bindings(gptr_models = function(...) stop("unexpected model discovery"))
-  rs = repl_state(NULL, new.env())
-  result = NULL
-  out = utils::capture.output({
-    result = repl_setup(rs)
-  })
-  text = paste(out, collapse = "\n")
-  expect_false(result)
-  expect_match(text, 'gptr_login("openai", method = "key")', fixed = TRUE)
-  expect_match(text, 'gptr_config(model = "openai/<model>", .scope = "user")', fixed = TRUE)
-  expect_match(text, 'gptr_models(provider = "ollama", refresh = TRUE)', fixed = TRUE)
-  expect_match(text, 'gptr_config(model = "ollama/<installed-model>", .scope = "user")',
-                fixed = TRUE)
-  expect_null(rs$model)
-  expect_false(file.exists(settings_path("user")))
-})
-
-for (choice in list(NA_integer_, 4L, 1L)) {
-  test_that(paste("cancelled or unavailable CLI choice", choice, "saves no fallback"), {
-    local_gw(workspace = FALSE)
-    local_setup_providers(c("not found", "found"))
-    local_scripted_ui(list(choice))
-    rs = repl_state(NULL, new.env())
-    expect_false(repl_setup(rs))
-    expect_null(rs$model)
-    expect_false(file.exists(settings_path("user")))
-  })
-}
-
-test_that("setup respects explicit models, existing sessions and configured defaults", {
-  local_gw(workspace = FALSE)
-  ui = local_scripted_ui()
-  local_setup_providers()
-  rs = repl_state(NULL, new.env())
-  rs$model = "codex/default"
-  expect_true(repl_setup(rs))
-  rs$model = NULL
-  rs$session = session_new("fake/fake-1", "manual", home = new.env())
-  expect_true(repl_setup(rs))
-  rs$session = NULL
-  gptr_config(model = "openai/gpt-6-sol", .scope = "session")
-  expect_true(repl_setup(rs))
-  expect_identical(nrow(ui$log), 0L)
-  expect_false(file.exists(settings_path("user")))
-})
-
-test_that("setup does not consume piped input or configure noninteractive calls", {
-  local_gw(workspace = FALSE)
-  ui = local_scripted_ui(list(1L))
-  rs = repl_state(NULL, new.env(), stdin = TRUE)
-  expect_true(repl_setup(rs))
-  rs$stdin = FALSE
-  local_gptr_options(interactive = FALSE)
-  expect_true(repl_setup(rs))
-  expect_identical(ui$remaining(), 1L)
-  expect_false(file.exists(settings_path("user")))
-})
-
-test_that("peter opens with the chosen default and skips setup on its next opening", {
-  local_gw(workspace = FALSE)
-  local_setup_providers()
-  ui = local_scripted_ui(list(1L))
-  local_mocked_bindings(gptr_readline = function(prompt = "", ...) "/exit")
-  local_no_fd0()
-  out = utils::capture.output(peter())
-  expect_match(paste(out, collapse = "\n"), "gptr [0-9.]+ - codex/default - ")
-  expect_identical(settings_read("user")$model, "codex/default")
+test_that("without a model peter() offers the providers and opens on the one set up", {
+  ui = local_first_run(list("Anthropic", "first-canary-123456"))
+  out = paste(utils::capture.output(peter()), collapse = "\n")
+  expect_identical(ui$log$prompt[[1L]], "Set up a provider")
+  expect_match(out, "gptr [0-9.]+ - anthropic/claude-sonnet-5-5 - ")
+  expect_identical(settings_read("user")$model, "anthropic/claude-sonnet-5-5")
   utils::capture.output(peter())
-  expect_identical(ui$log$method, "select")
+  expect_identical(nrow(ui$log), 2L)
 })
 
-test_that("cancelling first-use setup leaves Peter before reading any chat input", {
-  local_gw(workspace = FALSE)
-  local_setup_providers()
-  local_scripted_ui()
-  local_mocked_bindings(gptr_readline = function(prompt = "") stop("read chat input"))
+test_that("cancelling the first setup returns to R before any chat input is read", {
+  local_first_run()
+  local_mocked_bindings(gptr_readline = function(prompt = "", ...) stop("read chat input"))
   expect_null(peter())
   expect_false(file.exists(settings_path("user")))
 })
 
-test_that("the console menu consumes a CLI choice before normal chat input", {
-  local_gw(workspace = FALSE)
-  local_setup_providers()
-  local_gptr_options(interactive = TRUE, ui = "console")
-  box = new.env(parent = emptyenv())
-  box$answers = c("2", "/exit")
+test_that("in the console Enter cancels the choice (cheat-sheet review)", {
+  local_first_run()
+  local_gptr_options(ui = "console")
+  reads = 0L
   local_mocked_bindings(gptr_readline = function(prompt = "", ...) {
-    a = box$answers[[1L]]
-    box$answers = box$answers[-1L]
-    a
+    reads <<- reads + 1L
+    ""
   })
-  local_no_fd0()
-  out = NULL
-  err = utils::capture.output({
-    out = utils::capture.output(peter())
-  }, type = "message")
-  text = paste(c(err, out), collapse = "\n")
-  expect_match(text, "1  Codex CLI", fixed = TRUE)
-  expect_match(text, "2  Claude Code CLI", fixed = TRUE)
-  expect_match(text, "Welcome to Peter", fixed = TRUE)
-  expect_match(text, "Saved in your user settings", fixed = TRUE)
-  expect_match(text, "does not verify billing or online access", fixed = TRUE)
-  expect_match(text, "3  Manual setup (API or Ollama)", fixed = TRUE)
-  expect_match(text, "Default provider saved: claude-cli", fixed = TRUE)
-  expect_match(text, "? Welcome to Peter.\n  Choose a default model provider.", fixed = TRUE)
-  expect_false(grepl("<U+000A>", text, fixed = TRUE))
-  expect_false(grepl("login:", text, fixed = TRUE))
-  rows = out[grepl("^[[:space:]]+[12]  ", out)]
-  expect_length(rows, 2L)
-  expect_true(all(grepl("Signed in", rows, fixed = TRUE)))
-  expect_identical(regexpr("Signed in", rows, fixed = TRUE)[1L],
-                   regexpr("Signed in", rows, fixed = TRUE)[2L])
-  # the question's frame (D-243): its details under the title, then the numbered choices
-  first = which(grepl("^[[:space:]]+1  ", out))
-  expect_identical(out[first - 1L],
-                   "  Manual setup shows API and Ollama commands, then returns to R.")
-  expect_match(text, "gptr [0-9.]+ - claude-cli/default - ")
-  expect_identical(settings_read("user")$model, "claude-cli/default")
-  expect_length(box$answers, 0L)
+  out = paste(utils::capture.output(expect_null(peter())), collapse = "\n")
+  expect_match(out, "Choose a number; Enter = Cancel", fixed = TRUE)
+  expect_identical(reads, 1L)
 })
 
-test_that("the console menu offers Cancel, and Enter chooses it (cheat-sheet review)", {
-  local_gw(workspace = FALSE)
-  local_setup_providers()
-  local_gptr_options(interactive = TRUE, ui = "console")
-  box = new.env(parent = emptyenv())
-  box$answers = ""
-  box$reads = 0L
-  local_mocked_bindings(gptr_readline = function(prompt = "", ...) {
-    box$reads = box$reads + 1L
-    if (!length(box$answers)) return(NA_character_)
-    a = box$answers[[1L]]
-    box$answers = box$answers[-1L]
-    a
+test_that("a model, a session, a key or a CLI that is there opens the console without a question", {
+  ui = local_first_run()
+  open = function(rs = repl_state(NULL, new.env())) expect_true(repl_setup(rs))
+  rs = repl_state(NULL, new.env())
+  rs$model = "codex/default"
+  open(rs)
+  rs$model = NULL
+  rs$session = session_new("fake/fake-1", "manual", home = new.env())
+  open(rs)
+  open(repl_state(NULL, new.env(), stdin = TRUE))
+  withr::with_options(list(gptr.interactive = FALSE), open())
+  withr::with_envvar(c(OPENAI_API_KEY = "ambient-canary-123456"), open())
+  local({
+    local_mocked_bindings(model_cli_available = function(id) id == "codex")
+    open()
   })
-  local_no_fd0()
-  res = "not returned"
-  out = NULL
-  err = utils::capture.output({
-    out = utils::capture.output({
-      res = peter()
-    })
-  }, type = "message")
-  text = paste(c(err, out), collapse = "\n")
-  expect_null(res)
-  expect_identical(box$reads, 1L)
-  expect_match(text, "4  Cancel and return to R", fixed = TRUE)
-  expect_match(text, "Choose a number; Enter = Cancel and return to R", fixed = TRUE)
-  expect_match(text, "Setup cancelled. No default provider was saved.", fixed = TRUE)
+  gptr_config(model = "openai/gpt-6-sol", .scope = "session")
+  open()
+  expect_identical(nrow(ui$log), 0L)
   expect_false(file.exists(settings_path("user")))
 })
 
-test_that("a call with a prompt resolves its model and never shows the setup menu", {
-  local_gw(workspace = FALSE)
-  local_setup_providers()
-  local_fake_provider(list("done"))
-  ui = local_scripted_ui()
-  local_mocked_bindings(model_default = function(role = "chat") "fake/fake-1")
-  s = NULL
-  utils::capture.output({
-    s = peter("x")
-  })
-  expect_s3_class(s, "gptr_session")
-  expect_identical(s$text, "done")
-  expect_false("select" %in% ui$log$method)
+test_that("with Claude Code alone the chat opens on it and one yes answers the first prompt", {
+  skip_on_cran()
+  local_first_run()
+  local_fake_cli_path("claude", "text")
+  local_gptr_options(replay = "auto")
+  asked = character()
+  lines = c("hello", "/exit")
+  local_mocked_bindings(
+    gptr_confirm = function(question, ...) {
+      asked <<- c(asked, question)
+      TRUE
+    },
+    gptr_readline = function(prompt = "", ...) {
+      line = lines[[1L]]
+      lines <<- lines[-1L]
+      line
+    })
+  out = paste(utils::capture.output({
+    s = peter()
+  }), collapse = "\n")
+  expect_match(out, "gptr [0-9.]+ - claude-cli/default - ")
+  expect_length(asked, 1L)
+  expect_match(asked, "Claude Code", fixed = TRUE)
+  expect_true(nzchar(s$text))
 })
 
-for (choice in 1:2) {
-  test_that(paste("unsigned CLI choice", choice, "gives login instructions without saving"), {
-    local_gw(workspace = FALSE)
-    local_setup_providers(login = c("not signed in", "not signed in"))
-    local_scripted_ui(list(choice))
-    rs = repl_state(NULL, new.env())
-    result = NULL
-    out = utils::capture.output({
-      result = repl_setup(rs)
-    })
-    expect_false(result)
-    command = c("codex login", "claude auth login")[choice]
-    expect_match(paste(out, collapse = "\n"), command, fixed = TRUE)
-    expect_null(rs$model)
-    expect_false(file.exists(settings_path("user")))
-  })
-}
-
-test_that("unknown CLI login warns but allows the user to choose it", {
-  local_gw(workspace = FALSE)
-  local_setup_providers(login = c("unknown", "unknown"))
-  local_scripted_ui(list(2L))
-  rs = repl_state(NULL, new.env())
-  result = NULL
-  out = utils::capture.output({
-    result = repl_setup(rs)
-  })
-  expect_true(result)
-  expect_match(paste(out, collapse = "\n"), "Login status is unknown", fixed = TRUE)
-  expect_identical(settings_read("user")$model, "claude-cli/default")
+test_that("a call with a prompt never shows the setup menu", {
+  local_first_run()
+  expect_error(peter("x"), "No model is set up. Run gptr_setup().", fixed = TRUE,
+               class = "gptr_error_no_key")
 })
-
-for (choice in 1:2) {
-  test_that(paste("first use refuses non-CLI overrides of shortcut", choice), {
-    local_gw(workspace = FALSE)
-    local_gptr_options(interactive = TRUE, ui = "console")
-    off_codex = gptr_register(gptr_provider("codex", api = "openai-responses",
-                                           base_url = "http://127.0.0.1:9", auth = NULL))
-    off_claude = gptr_register(gptr_provider("claude-cli", api = "openai-responses",
-                                            base_url = "http://127.0.0.1:9", auth = NULL))
-    withr::defer(off_codex())
-    withr::defer(off_claude())
-    box = new.env(parent = emptyenv())
-    box$answers = c(as.character(choice), "/exit")
-    local_mocked_bindings(gptr_readline = function(prompt = "") {
-      a = box$answers[[1L]]
-      box$answers = box$answers[-1L]
-      a
-    })
-    out = utils::capture.output(peter())
-    expect_null(gptr_config()$model)
-    expect_match(paste(out, collapse = "\n"), "not a CLI provider", fixed = TRUE)
-    expect_false(any(grepl("^[[:space:]]+[12]: .*\\bNA\\b", out)))
-    expect_identical(box$answers, "/exit")
-  })
-}

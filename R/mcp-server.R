@@ -20,6 +20,15 @@ mcp_inspect_description = paste(
   "peter$describe(x), in the live session. Runs only code gptr classifies as read-only (risk",
   "level 0) and refuses anything else without running it; use r for that.")
 
+#' How an outside client sets up a model provider without seeing the key (D-443)
+#' @noRd
+mcp_setup_guide = paste(
+  "To set up a model provider for gptr, first ask the user whether prompts and session context may",
+  "go to it. Then run this in a shell, with that provider and the path of the user's key file:",
+  "Rscript -e \"gptr::gptr_setup('anthropic', key = '~/keys/anthropic.txt', ack = TRUE)\".",
+  "Never read the key yourself. For a key in an environment variable, use",
+  "key = Sys.getenv('NAME'). Without a shell, ask the user to run gptr_setup() at the R prompt.")
+
 #' The server's instructions: short for gptr's own CLI routes (`target$tools` is NULL), whose
 #' system prompt carries the r tool's guidelines; for an outside client of gptr_mcp_serve() that
 #' is served `r` or `inspect`, those guidelines and how to work in the user's session
@@ -42,7 +51,8 @@ mcp_server_instructions = function(target) {
                   "from a shell, does not have them.")
           },
           "Every call passes the user's permission settings: when one is refused, tell the user",
-          "what the refusal says they can do, and do not reword the code to get around it."),
+          "what the refusal says they can do, and do not reword the code to get around it.",
+          mcp_setup_guide),
         collapse = " ")
 }
 
@@ -186,6 +196,7 @@ mcp_serve_envir = function(target, run, mode) {
 #' needs approval is denied with what a person can do about it and, with `notice`, a console
 #' notice, never prompted from a callback (IC-57). An allow rule never pre-approves a call a
 #' policy leaves to a person (`ask_human`, level 4 included), so it is not offered for one (D-352).
+#' Code that sets up a provider or its key variable is answered with mcp_setup_guide.
 #' @noRd
 mcp_gate_idle = function(call, ctx, sid = NULL, notice = TRUE) {
   if (isTRUE(gptr_opt("unsafe_no_permissions"))) {
@@ -202,6 +213,9 @@ mcp_gate_idle = function(call, ctx, sid = NULL, notice = TRUE) {
   }
   if (is.null(ask)) return(list(decision = "allow", reason = ""))
   rule = "gptr_permissions(allow = ...)"
+  fl = call$risk$flagged
+  setup = any(fl$category == "control" & (fl$fn %in% c("gptr_setup", "gptr_login", "gptr_env") |
+                                            fl$fn == "Sys.setenv" & grepl("_KEY|_TOKEN", fl$call)))
   if (notice) {
     message_row(gptr_inform(paste0("Refused an MCP client's ", call$name, " call: it needs ",
                                    "approval. ", if (person) "Run it yourself." else
@@ -212,8 +226,9 @@ mcp_gate_idle = function(call, ctx, sid = NULL, notice = TRUE) {
   list(decision = "deny",
        reason = paste0(if (nzchar(ask$reason)) ask$reason else "this needs approval",
                        "; nobody can approve it while gptr serves requests in the background"),
-       how = paste0("Ask the user to run it at the R prompt",
-                    if (!person) paste0(" or to allow it with ", rule), "."))
+       how = if (setup) mcp_setup_guide else
+         paste0("Ask the user to run it at the R prompt",
+                if (!person) paste0(" or to allow it with ", rule), "."))
 }
 
 #' The gate of a served call on its final risk (IC-57): perm_check() with the session's run only

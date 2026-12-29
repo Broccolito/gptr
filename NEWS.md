@@ -16,9 +16,15 @@
 * `gptr_setup("openai")`, or `/setup` in the console, sets up any provider in one call, for chat
   and System 1 models alike: it asks for your consent, the address where one is needed and the
   key (hidden, or the path of a file that holds it), checks the key and offers a default model.
+* `peter(question, x, choices = ...)` and the other System 1 arguments use your default System 1
+  model when the call names no model. They were refused.
+* `gptr_config(providers = list(vllm = ...))` keeps the other providers in the scope, such as an
+  address saved by `gptr_setup()`; `list(vllm = NULL)` removes one. It replaced the whole list.
 
 ## Serving R to local agents
 
+* gptr tells an agent connected to `gptr_mcp_serve()` how to set up a provider with your consent
+  and the path of your key file, without reading the key.
 * A served session names the gptr version that runs. After an update without restarting R it
   named the new version.
 * Bridge 1.5.0 (the plugin `gptr` in Claude Code and Codex, the extension `gptr` in Biorouter)

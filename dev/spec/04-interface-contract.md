@@ -1124,21 +1124,14 @@ agent(...))` form (D-322).
    `gptr_error_invalid_argument` naming it, since a conversation would ignore them, but a model reference that
    resolves to nothing (`"jev-1.14.0"`) is `gptr_error_unknown_model` with its suggestions (D-322); a decision
    model serves them, and `model = "jev"` runs through a chat model after
-   `gptr_config(system1 = "emulate:<ref>")`, which alone moves no call to emulation (IC-74, D-250). P19's call of P08's `route_refuse_s1_args()` is a
+   `gptr_config(system1 = "emulate:<ref>")`. A call with a prompt and one of these arguments, without `model =`
+   and without a session, takes `model_default("system1")`; without one the error names `gptr_setup("jev")` (D-442). P19's call of P08's `route_refuse_s1_args()` is a
    contract edge of the layering test (12.2). The `classifier` route, which matches first, refuses `agents`,
    then `parallel`, as `gptr_error_invalid_argument` naming it: a decision model answers in one call.
 
-   The console's first-use setup runs before its banner or chat input only for a new interactive
-   console without an explicit or effective configured model. It offers the expected Codex and
-   Claude CLI adapters, manual API/Ollama instructions and Cancel, which Enter chooses (cheat-sheet
-   review, IC-77). A usable CLI with reported sign-in, or
-   unknown login explicitly selected by the user, saves `codex/default` or `claude-cli/default`
-   through `gptr_config(model = ..., .scope = "user")` and continues. Cancellation, manual setup,
-   unavailable/signed-out CLI or a same-name non-CLI provider returns `NULL` without saving.
-   Existing sessions, explicit/configured models, `.stdin = TRUE` and noninteractive workflows
-   skip setup; prompt-bearing calls retain normal model resolution. Setup preserves unrelated
-   settings, does not grant an egress acknowledgment and never performs inference. Login status
-   is a local CLI report, not proof of subscription billing or online credential validity.
+   A new interactive console without a chat model (`model_default("chat")` is `NULL`) runs `gptr_setup()` before
+   its banner and returns `NULL` when that leaves none (D-441). A session, a model, `.stdin = TRUE` and
+   noninteractive workflows skip it; prompt-bearing calls retain normal model resolution.
 6. **Run**: `.run = FALSE` -> the session with the rendered input queued; `background = TRUE` -> registered with
    the background pump (P21) and returned running; otherwise run to settlement on the reactor under the
    interrupt policy (`console-interrupt.R` when loaded, else abort-only), then return.
@@ -1266,7 +1259,8 @@ list). Keys are the registered `setting` specs (core keys of §11.2 plus plugin 
 setting are stored but never applied, a trusted project's `mode` excepted, and other keys apply only in a
 trusted project, §11.2; `mode = yolo` there is `gptr_error_invalid_argument`, D-250); `"user"` =
 `R_user_dir("gptr", "config")/settings.json`. `egress` is accepted only at user scope. Files are written
-atomically with top-level keys merged. Conditions: `invalid_argument`, `workspace`,
+atomically with top-level keys merged, and `providers` by provider id: an entry is replaced whole and `NULL`
+removes it (D-445). Conditions: `invalid_argument`, `workspace`,
 `invalid_identifier`; after a write to an untrusted project, warning `untrusted_setting` (fields `keys`,
 `path`; once per root and keys) naming the keys its file holds but untrusted cannot apply (those whose
 §11.2 project contribution differs from a trusted one, and `permissions.allow` for permission rules, whose deny
@@ -1342,19 +1336,25 @@ gptr_setup(provider = NULL, key = NULL, url = NULL, ack = FALSE, check = TRUE,
            scope = c("user", "session", "keyring"))
 ```
 
-Sets up one provider in one call (D-437), in this order: consent, address (`compat$base_url_label`), key, check
-(the provider's model list), default model. What is not given is asked by `label` when a person can answer
-(`gptr_can_prompt()` and `has_ui()`), else `gptr_error_noninteractive` names it; missing consent is
-`gptr_error_egress`. `provider`: a provider id or alias, or a model reference (`"openai/gpt-6.2-sol"`, `"jev"`,
-`"emulate:<ref>"`), which becomes the default `model` or `system1` at user scope; `NULL` prints the providers that
-are set up, the chat model and the System 1 model, then offers a choice. `key`: the key, or the path of a file with
-one key of that provider, as a `.env` value or alone; a UI without hidden input takes only a path. `url` fills the
-provider's address template and is saved as `providers.<id>.base_url`. A key the check answers with 401 or 403 is not
-stored; a new key comes before every other one in this session (D-438). The CLI providers use their own sign-in.
-From model code only `provider` may be given (`gptr_error_permission`), the call is a `control` action, and a person
-must be present. Returns `invisible(TRUE)`, with the attribute `model` when a chat model was saved, or
-`invisible(FALSE)` with `status` `"skipped"` or `"cancelled"`. `/setup [provider or model]` calls it at `peter>`,
-and the open session goes on with the chat model saved.
+Sets up one provider in one call (D-437), in this order: address (`compat$base_url_label`), consent, key, check (the
+provider's model list), default model. What is not given is asked by `label` when a person can answer
+(`gptr_can_prompt()` and `has_ui()`), else `gptr_error_noninteractive` names it; missing consent is `gptr_error_egress`.
+`provider`: a provider id or alias, or a model reference (`"openai/gpt-6.2-sol"`, `"jev"`, `"emulate:<ref>"`), which
+becomes the default `model` or `system1` at user scope; a chat name without a slash (`"sonnet"`) sets up its provider
+and only proposes the model (D-444). `NULL` prints the providers that are set up, the chat model and the System 1 model
+(Claude Code and Codex as `(installed)` until a check found them signed in), then offers a choice, as a name that
+resolves to nothing does when a person is present. A chat model saved as the default whose tool support neither the
+catalog nor the server states is asked about, without a person `TRUE`, and declared in `providers.<id>.models` (D-446).
+When a project, option or session setting comes before the default saved, one line names it and its model. `key`: the
+key, or the path of a file with one key of that provider, as a `.env` value or alone; a UI without hidden input takes
+only a path. A path without a file and the name of a variable are refused. `url` (an address, or a region) fills the
+provider's address template and is saved as `providers.<id>.base_url`; a call that is refused, declined or cancelled
+puts the address back. A typed `/skip` is a blank; `/cancel` or an interrupt cancels. A key the check answers with 401
+or 403 is not stored; a new key comes before every other one in this session (D-438). The CLI providers use their own
+sign-in. From model code only `provider` may be given (`gptr_error_permission`), the call is a `control` action, and a
+person must be present. Returns `invisible(TRUE)`, with the attribute `model` when a chat model was saved, or
+`invisible(FALSE)` with `status` `"skipped"` or `"cancelled"`. `/setup [provider or model]` calls it at `peter>`, and
+the open session goes on with the chat model saved.
 Conditions: `invalid_argument`, `noninteractive`, `egress`, `permission`, `provider` (key refused), `unknown_model`,
 `not_available`, `cli_missing`, `missing_package`. Emits `secret_registered`.
 
@@ -1374,8 +1374,8 @@ gptr_logout(provider)
 (PKCE S256, loopback callback when httpuv/later are installed, hidden paste fallback otherwise or
 inside a nested pump or served tool, where loopback callbacks cannot run safely) for providers and MCP
 servers that support it, else masked key entry (`rstudioapi::askForPassword()` when available, else a no-echo
-console read). For a model provider it is `gptr_setup()` without the check and the model (D-440): consent, a missing
-address, then the browser or the key. MCP login refuses a UI that cannot hide input, and its prompt shows the actual
+console read). For a model provider it is `gptr_setup()` without the check and the model (D-440): a missing address,
+consent, then the browser or the key. MCP login refuses a UI that cannot hide input, and its prompt shows the actual
 destination and storage; entry authorizes them. `scope = "session"` holds metadata and vault handles for this R
 process only, with no credential file or global environment export. `"user"` preserves the default
 credential store (`auth.json`, 0600, or an existing keyring reference); `"keyring"` explicitly stores
@@ -1419,8 +1419,6 @@ version and capability probes for CLIs; never a paid request). With both `check 
 `login` column: `signed in`, `not signed in`, or `unknown`; non-CLI providers report `not applicable`.
 Unsupported commands, missing tools and failed checks report `unknown`. Raw account/key output is never
 returned or displayed. A signed-in report does not guarantee online credential validity or quota.
-The first-use console accepts the CLI shortcuts only when their registered APIs are `cli-codex` and
-`cli-claude`, respectively; same-name non-CLI overrides cannot be saved as CLI defaults.
 Conditions: `invalid_argument`. Emits nothing.
 
 ```r
@@ -1584,7 +1582,9 @@ placed in `$config` snippets marked as secret), `$config` (client snippets for C
 Claude Code, Claude Desktop, Cursor with a tool timeout of at least 3,600 s), `$stop()`. One server per process:
 calling again returns the running handle; `stop = TRUE` stops it and returns `invisible(NULL)`. Requests are served
 while the outermost reactor pump runs (`later::run_now(0)` at depth 1, IC-57) or at R's top-level idle prompt, where a
-request that needs approval is denied with how to allow it (never a prompt from a callback). Copy-safety: [R2] (`envir` is held
+request that needs approval is denied with how to allow it (never a prompt from a callback). The instructions of
+a client served `r` or `inspect` say how to set up a provider without reading its key: consent, then `Rscript` with
+`gptr_setup(..., ack = TRUE)`; a refused call that sets a provider up says it again (D-443). Copy-safety: [R2] (`envir` is held
 only while the server runs, in an environment binding reset by `$stop()`). Emits `mcp_serve_start`,
 `mcp_serve_stop` (notify).
 

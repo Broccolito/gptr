@@ -71,9 +71,10 @@
 #'   Each child gets its element in `.x`, a named list of one, and hands back values with
 #'   [gptr_return()].
 #' @param choices,levels,threshold System 1 answer shape, for a decision model such as `"jev"` or
-#'   `"ollama/clef-flash"`; a conversational model refuses them. The default is a logical, TRUE
-#'   when P(yes) is at least `threshold`. `choices` gives one of those labels; ordered `levels` give
-#'   a score, the expected 0-based level (0 to k - 1). [gptr_prob()] returns the probabilities.
+#'   `"ollama/clef-flash"`; a conversational model refuses them. A new call without `model` uses
+#'   your default System 1 model. The default answer is a logical, TRUE when P(yes) is at least
+#'   `threshold`. `choices` gives one of those labels; ordered `levels` give a score, the expected
+#'   0-based level (0 to k - 1). [gptr_prob()] returns the probabilities.
 #' @param min_confidence A number from 0 to 1. An answer whose confidence is below it is
 #'   uncertain. Engines scale the confidence of choices and scores differently (see
 #'   [gptr_prob()]).
@@ -273,6 +274,9 @@ gateway_dispatch = function(call) {
   on.exit(call_release(call), add = TRUE)
   cur = run_current()
   if (!is.null(cur)) call$ids$mode = run_mode_tighter(call$ids$mode, cur$mode)
+  # a decision asked without a model goes to the System 1 default (D-442)
+  if (is.null(call$ids$model) && is.null(call$session) && !is.null(call$prompt) &&
+        length(gateway_s1_args(call$args))) call$ids$model = model_default("system1")
   for (r in registry_all("route")) {
     if (!route_matches(r, call)) next
     ev_dispatch("route", ev_new("route", route = r$name, router = NULL,
@@ -1273,28 +1277,38 @@ route_needs_subagents = function(call) {
   invisible(TRUE)
 }
 
+#' The System 1 arguments that a call gives; a `threshold` of 0.5, its default, is none
+#' @noRd
+gateway_s1_args = function(a) {
+  c(".opts$system1_images", "choices", "levels", "threshold", "min_confidence", "uncertain")[
+    c(length(a$opts$system1_images) > 0L, !is.null(a$choices), !is.null(a$levels),
+      !is.null(a$threshold) && !identical(a$threshold, 0.5), !is.null(a$min_confidence),
+      !is.null(a$uncertain))]
+}
+
 #' Refuses the System 1 arguments in the conversational routes and P19's team and fan-out, which
-#' would drop them silently (IC-74, 07 section 4; D-250): `.opts$system1_images`, `choices`,
-#' `levels`, `min_confidence`, `uncertain`, and a `threshold` other than its default 0.5
+#' would drop them silently (IC-74, 07 section 4; D-250)
 #' @noRd
 route_refuse_s1_args = function(call) {
-  a = call$args
-  if (length(a$opts$system1_images)) {
+  arg = gateway_s1_args(call$args)[1L]
+  if (is.na(arg)) return(invisible(TRUE))
+  m = call$ids$model
+  if (is.null(m) && is.null(call$session) && is.null(call$args$parallel) &&
+        !length(call$ids$agents) && is.null(model_default("system1"))) {
+    gptr_abort(paste0("`", arg, "` needs a System 1 model, and none is set up. Run ",
+                      "gptr_setup(\"jev\")."),
+               "invalid_argument", arg = arg, expected = "a decision (classifier) model")
+  }
+  if (identical(arg, ".opts$system1_images")) {
     gptr_abort(paste("`.opts$system1_images` is for System 1 decisions. For a conversation use",
                      ".opts = list(images = ...)."),
-               "invalid_argument", arg = ".opts$system1_images",
+               "invalid_argument", arg = arg,
                expected = "a decision (classifier) model, or .opts$images")
   }
-  given = c(choices = !is.null(a$choices), levels = !is.null(a$levels),
-            threshold = !is.null(a$threshold) && !identical(a$threshold, 0.5),
-            min_confidence = !is.null(a$min_confidence), uncertain = !is.null(a$uncertain))
-  if (!any(given)) return(invisible(TRUE))
   # a model reference nothing resolves is named as unknown, with its suggestions (D-322)
-  m = call$ids$model
   if (is.character(m) && is.na(gateway_model_type(m))) {
     run_model_resolve(m, if (!is.null(call$session)) session_data(call$session)$id)
   }
-  arg = names(given)[given][1L]
   label = gateway_model_label(call$ids$model)
   who = if (is.na(label)) "this call uses" else paste(label, "is")
   gptr_abort(paste0("`", arg, "` is a System 1 argument, but ", who, " a chat model. Use a ",

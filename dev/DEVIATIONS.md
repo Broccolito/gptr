@@ -11755,11 +11755,20 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Tests: test-eval-guard, test-eval-core.
 
 ## D-437 - gptr_setup(): one call sets up any provider (2026-12-28)
-- Rule: `gptr_setup()` (`auth-setup.R`, export 67) asks for or takes consent, address, key and default
-  model, in that order, for every provider, the CLIs included. `/setup` calls it. A key is text or the
-  path of a file: a `.env` value of one of the provider's variables, else the one line of a file
-  without assignments. A line whose name part is over 64 characters is no assignment, so a base64 key
-  with `=` padding is read. From model code only `provider` may be given, and a person must be present.
+- Rule: `gptr_setup()` (`auth-setup.R`, export 67) asks for or takes address, consent, key and default
+  model, in that order, for every provider, the CLIs included, so the consent names the address that is
+  used. `/setup` calls it. A key is text or the path of a file: a `.env` value of one of the provider's
+  variables, else the one line of a file, without its quotes, when that assigns nothing. `=` at the end
+  of a line is base64 padding, no assignment. A path that names no file (from its start, or `.txt`,
+  `.env` or `.key` at its end) and the name of a variable are refused as a key; an error repeats neither.
+- A call that stops before the key is stored (consent declined, cancelled, key refused, error) puts back
+  the address and the key there were.
+- From model code only `provider` may be given, and a person must be present. This holds for
+  `gptr_setup()`; in `yolo` mode model code can write the same settings with `gptr_config()`, as before.
+- Every value given as `key` is registered for redaction first. So is each word of a `!` line that names
+  `gptr_setup` when it can be a key (20 characters or more that are no variable, address, provider or
+  model), because R repeats a mistyped call in its error and a line that does not parse never runs. The
+  lines of a wrong key file are not registered.
 - Contract-visible: 04 `gptr_setup()`; message class `setup`; `TRUE` carries `model` when a chat model
   was saved, which `/setup` reads to switch the open session.
 - Tests: test-auth-setup, test-console-commands, test-console-repl (no key in the session file, the
@@ -11789,3 +11798,57 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   callback `provider_target` is gone.
 - Contract-visible: 04 `gptr_provider()`, section 9 provider row, `gptr_login()`.
 - Tests: test-provider-registry, test-auth-setup, test-auth-oauth.
+
+## D-441 - The first peter() starts, or offers every provider (2026-12-28)
+- Rule: a new interactive console opens without a question when `model_default("chat")` finds a model,
+  an installed Claude Code or Codex included, and its banner names that model. Otherwise it runs
+  `gptr_setup()` and returns to R when that leaves no model. The menu of two CLIs, its login probes and
+  the printed manual setup are gone. Enter still cancels the choice.
+- Contract-visible: 03 section 6.17, 04 sections 6.1.1 and 7.5.
+- Tests: test-console-setup.
+
+## D-442 - A decision asked without a model goes to the System 1 default (2026-12-28)
+- Rule: a `peter()` call with a prompt and `choices`, `levels`, `min_confidence`, `uncertain`, a
+  `threshold` other than 0.5 or `.opts$system1_images`, without `model =` and without a session, uses
+  `model_default("system1")` when there is one, an `emulate:` setting included. The provider's consent is
+  asked as before. Without a default the error names `gptr_setup("jev")`. On a session or with a chat
+  `model =`, `agents =` or `parallel =`, the refusal of D-250 stays.
+- Amends: IC-74, D-250.
+- Contract-visible: 04 section 6.1.1.
+- Tests: test-gptr-gateway.
+
+## D-443 - An outside agent is told how to set up a provider (2026-12-28)
+- Rule: the MCP server's instructions for a client served `r` or `inspect` end with a guide: ask the user
+  for consent, never read the key, run `gptr_setup()` through `Rscript` with the key file's path or
+  `Sys.getenv("NAME")`, and without a shell ask the user. The idle refusal of code that calls
+  `gptr_setup()`, `gptr_login()` or `gptr_env()`, or that sets a provider's key variable, gives the guide
+  instead of "run it at the R prompt". The bridge's own instructions do not change.
+- Contract-visible: 04 `gptr_mcp_serve()`.
+- Tests: test-mcp-server.
+
+## D-444 - A short name sets up its provider (2026-12-28)
+- Rule: `gptr_setup("sonnet")`, a chat name without a slash, sets up the provider and proposes that model
+  in the yes/no question, so it replaces no default unasked; without a person none is saved. `jev`,
+  `emulate:<ref>` and `provider/model` name the model as before. A name that resolves to nothing, such as
+  `claude`, gives a person the choice of providers; otherwise, or with `key` or `url` given, it is an error
+  that ends "Run gptr_setup() to choose one."
+- Amends: D-437.
+- Contract-visible: 04 `gptr_setup()`.
+- Tests: test-auth-setup.
+
+## D-445 - `providers` merges by provider id (2026-12-28)
+- Rule: `gptr_config(providers = list(vllm = ...))` replaces the entry of `vllm` in the scope and keeps the
+  others, `list(vllm = NULL)` removes it and `providers = NULL` removes all. It replaced the whole list,
+  which dropped the addresses that `gptr_setup()` had saved. The previous value returned has `NULL` for a
+  provider that was not there, so passing it back restores the scope.
+- Contract-visible: 04 `gptr_config()`.
+- Tests: test-gptr-config.
+
+## D-446 - Setup settles whether a model takes tools (2026-12-28)
+- Rule: when `gptr_setup()` saves a default chat model whose `tool_call` is unknown (a listing without it, or
+  a model written in on a local server such as vLLM), it asks "Does <model> support tool calls?" with yes as
+  the default, which a script gets, and adds `list(id =, tool_call =)` to `providers.<id>.models` in the user
+  settings. Without it such a model was sent no tools, so Peter could not run code.
+- Amends: D-437; IC-74's rule that nothing grants tool calls to a local model unasked stays.
+- Contract-visible: 04 `gptr_setup()`.
+- Tests: test-auth-setup.

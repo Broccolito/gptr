@@ -583,9 +583,20 @@ test_that("a key is given by hand, in a .env file or alone in a file", {
   local_setup()
   expect_true(gptr_setup("jev", key = setup_file(paste0("jev-key=", key)), ack = TRUE))
   expect_identical(setup_key_value("typesafe"), key)
-  # a base64 key's padding is no NAME=value line
-  expect_true(gptr_setup("bedrock", key = setup_file(pad), url = "us-east-1", ack = TRUE))
-  expect_identical(setup_key_value("bedrock"), pad)
+  # a base64 key's padding is no NAME=value line, and quotes are not part of a key
+  for (pad in c(pad, substring(pad, 55L), sub("=$", "", pad))) {
+    for (line in c(pad, paste0("\"", pad, "\""), paste0("'", pad, "'"))) {
+      expect_true(gptr_setup("bedrock", key = setup_file(line), url = "us-east-1", ack = TRUE))
+      expect_identical(setup_key_value("bedrock"), pad)
+    }
+  }
+})
+
+test_that("the lines of a wrong file do not become secrets", {
+  local_setup()
+  lines = c("library(gptr)", "summary(fit)", "fit_the_model_again()")
+  expect_error(gptr_setup("openai", key = setup_file(lines), ack = TRUE), "does not hold one")
+  expect_identical(redact(lines, "context"), lines)
 })
 
 test_that("a file without one key of the provider, a missing file and a bad key store nothing", {
@@ -599,10 +610,14 @@ test_that("a file without one key of the provider, a missing file and a bad key 
                        class = "gptr_error_invalid_argument")
     expect_identical(conditionMessage(err), paste0(path, " does not hold one OpenAI API key."))
   }
-  for (path in c("~/no-such-key.txt", "./no-such-key.txt", "../no/key", "/no/key", "C:/no.txt")) {
-    expect_error(gptr_setup("openai", key = path, ack = TRUE), paste0("No file ", path, "."),
-                 fixed = TRUE, class = "gptr_error_invalid_argument")
+  for (path in c("~/no-such-key", "./no-such-key", "../no/key", "/no/key", "C:/no", ".\\no\\key",
+                 "\\\\srv\\share\\key", "keys/no.txt", "no.env")) {
+    err = expect_error(gptr_setup("openai", key = path, ack = TRUE),
+                       class = "gptr_error_invalid_argument")
+    expect_identical(conditionMessage(err), "No file at the path given for the OpenAI API key.")
   }
+  expect_error(gptr_setup("openai", key = "OPENAI_API_KEY", ack = TRUE),
+               "That is the name of a variable, not the OpenAI API key.", fixed = TRUE)
   expect_error(gptr_setup("openai", key = Sys.getenv("GPTR_UNSET_KEY"), ack = TRUE),
                "The OpenAI API key is empty.", fixed = TRUE)
   for (bad in c("blank canary-123456", "caf\u00e9-canary-123456")) {
@@ -616,8 +631,31 @@ test_that("a file without one key of the provider, a missing file and a bad key 
 test_that("a literal key is redacted from the first message on, a wrong provider included", {
   local_setup()
   key = paste0("typo-canary-", strrep("t", 24))
-  expect_error(gptr_setup("opnai", key = key), "Unknown provider or model: opnai", fixed = TRUE)
+  expect_error(gptr_setup("opnai", key = key), "Unknown provider or model: opnai. Run gptr_setup()",
+               fixed = TRUE)
   expect_false(grepl(key, redact(paste("x", key), "context"), fixed = TRUE))
+  # each value of a vector too, and a name that can be a key is hidden and not repeated
+  keys = paste0(c("vector-canary-", "/slash-canary-", "name-canary-"), strrep("u", 24))
+  expect_error(gptr_setup("openai", key = c(keys[1], NA, "b")), "single string")
+  expect_error(gptr_setup("openai", key = keys[2], ack = TRUE), "No file at the path given")
+  err = expect_error(gptr_setup(keys[3], key = "x"), class = "gptr_error_invalid_argument")
+  expect_identical(conditionMessage(err),
+                   "Unknown provider or model. Run gptr_setup() to choose one.")
+  expect_false(any(grepl("canary", redact(paste("x", keys), "context"), fixed = TRUE)))
+})
+
+test_that("the words of a line that can be a key are hidden, its names and addresses are not", {
+  local_setup()
+  key = paste0("word-canary-", strrep("w", 24))
+  keep = c("openrouter", "anthropic/claude-haiku-5-5:high", "emulate:anthropic/claude-haiku-5-5",
+           "azure/my-own-long-deployment", "https://lab.openai.azure.com", "AZURE_OPENAI_API_KEY")
+  expect_false(setup_hide_words(paste0("gptr::gptr_setup('", keep, "') # ", strrep("-", 40),
+                                       collapse = "\n")))
+  keep = c(keep, setup_file(key))
+  setup_hide_words(keep[7])
+  expect_identical(redact(keep, "context"), keep)
+  expect_true(setup_hide_words(paste0("gptr_setup('groq', key=", key, "')")))
+  expect_false(grepl(key, redact(key, "context"), fixed = TRUE))
 })
 
 test_that("a file's path answers the key prompt; a UI that shows typing takes only a file", {
@@ -681,17 +719,68 @@ test_that("an address fills the template, is asked for by its label and binds th
   expect_identical(settings_read("user")$providers$bedrock$base_url,
                    "https://bedrock-runtime.eu-west-1.amazonaws.com/openai/v1")
   # blank keeps the region there is
-  ui = local_setup(list("", key, ""))
-  expect_true(gptr_setup("bedrock"))
-  expect_identical(ui$log$prompt[[1L]], "AWS region")
-  expect_null(settings_read("user")$providers)
+  for (blank in c("", "/skip")) {
+    ui = local_setup(list(blank, key, ""))
+    expect_true(gptr_setup("bedrock"))
+    expect_identical(ui$log$prompt[[1L]], "AWS region")
+    expect_null(settings_read("user")$providers)
+  }
   # any HTTP provider takes an address, a command-line tool none
   expect_true(gptr_setup("openai", key = key, url = "https://proxy.example/v1", ack = TRUE))
   expect_identical(auth_store_get("openai")$resource, "https://proxy.example/v1")
   expect_error(gptr_setup("openai", url = "lab.example"), "Not a valid address", fixed = TRUE)
   expect_error(gptr_setup("azure", url = "lab"), "Not a valid Azure OpenAI endpoint", fixed = TRUE)
+  expect_error(gptr_setup("bedrock", url = "ABSKpastedKey", ack = TRUE), "Not a valid AWS region.",
+               fixed = TRUE)
   expect_error(gptr_setup("codex", url = "https://x.example"), "Codex takes no address",
                fixed = TRUE)
+})
+
+test_that("the region is asked with its default, before the consent that names it", {
+  ui = local_setup(yes = FALSE)
+  shown = NULL
+  typed = "eu-west-1"
+  pick = ui_scripted_spec(ui)
+  pick$input = function(prompt, default = "", secret = FALSE) {
+    shown <<- c(shown, default)
+    typed
+  }
+  withr::local_options(gptr.ui = pick)
+  expect_identical(attr(gptr_setup("bedrock"), "status"), "cancelled")
+  expect_identical(shown, "us-east-1")
+  expect_length(ui$asked, 1L)
+  expect_match(ui$asked, "https://bedrock-runtime.eu-west-1.amazonaws.com", fixed = TRUE)
+  expect_identical(provider_base_url(provider_get("bedrock")),
+                   "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1")
+  withr::local_envvar(AWS_REGION = "eu-north-1", AZURE_OPENAI_ENDPOINT = "https://lab.example/")
+  gptr_setup("bedrock")
+  typed = NA_character_
+  gptr_setup("azure")
+  expect_identical(shown[2:3], c("eu-north-1", "https://lab.example"))
+})
+
+test_that("/cancel, /skip and an interrupt at an address or a model name save nothing", {
+  key = paste0("command-canary-", strrep("c", 24))
+  status = function(id, ...) {
+    ui = local_setup(list(...), .env = parent.frame())
+    res = gptr_setup(id)
+    expect_null(settings_read("user")$providers)
+    expect_null(settings_read("user")$model)
+    attr(res, "status")
+  }
+  for (id in c("bedrock", "azure", "vllm")) expect_identical(status(id, "/cancel"), "cancelled")
+  expect_identical(status("azure", " /Skip "), "skipped")
+  for (name in c("/cancel", "/skip")) {
+    expect_null(status("groq", key, name))
+    expect_identical(setup_key_value("groq"), key)
+  }
+  ui = local_setup()
+  pick = ui_scripted_spec(ui)
+  pick$input = function(...) signalCondition(structure(class = c("interrupt", "condition"), list()))
+  withr::local_options(gptr.ui = pick)
+  expect_identical(attr(gptr_setup("azure"), "status"), "cancelled")
+  withr::local_envvar(GROQ_API_KEY = key)
+  expect_null(setup_choose(setup_target("groq"), NULL, FALSE))
 })
 
 test_that("a server that is not on this machine is asked about once its address is known", {
@@ -703,7 +792,7 @@ test_that("a server that is not on this machine is asked about once its address 
   expect_identical(settings_read("user")$providers$vllm$base_url, "https://gpu.example/v1")
   ui = local_setup(list("http://localhost:9000/v1", "", 2L), ids = c("llama-a", "llama-b"))
   expect_true(gptr_setup("vllm"))
-  expect_null(ui$asked)
+  expect_identical(ui$asked, "Does llama-b support tool calls?")
   expect_identical(settings_read("user")$model, "vllm/llama-b")
   local_setup(error = "HTTP 401")
   withr::local_options(gptr.interactive = FALSE)
@@ -727,6 +816,25 @@ test_that("a refused key is not saved and the one before it stays", {
   withr::local_options(gptr.interactive = FALSE)
   expect_error(gptr_setup("openai", ack = TRUE), "OpenAI refused the key (HTTP 403).",
                fixed = TRUE)
+})
+
+test_that("a call that does not finish leaves the address as it was", {
+  good = paste0("good-canary-", strrep("g", 24))
+  ui = local_setup(list("/cancel"), error = "HTTP 401")
+  auth_store_set("groq", list(type = "api_key", key = good,
+                              endpoint_hash = hash_sha256("https://api.groq.com/openai/v1")))
+  set = function(...) gptr_setup("groq", url = "https://proxy.example/v1", ...)
+  expect_error(set(key = "bad-canary-123456", ack = TRUE), "The key was not saved.", fixed = TRUE)
+  expect_identical(setup_key_value("groq"), good)
+  gptr_config(providers = list(groq = list(base_url = "https://old.example/v1", enabled = TRUE)),
+              .scope = "user")
+  before = settings_read("user")$providers
+  expect_error(set(key = "bad-canary-123456", ack = TRUE), class = "gptr_error_provider")
+  expect_identical(settings_read("user")$providers, before)
+  expect_identical(attr(set(), "status"), "cancelled")
+  expect_identical(settings_read("user")$providers, before)
+  expect_error(set(key = "", ack = TRUE), "is empty", fixed = TRUE)
+  expect_identical(settings_read("user")$providers, before)
 })
 
 test_that("the messages after storing tell what was checked", {
@@ -792,6 +900,43 @@ test_that("a System 1 reference saves the System 1 model, a chat reference the c
   expect_identical(settings_read("user")$model, "anthropic/claude-haiku-5-5:high")
 })
 
+test_that("a chat alias sets up its provider and only proposes its model (D-444)", {
+  key = paste0("alias-canary-", strrep("a", 24))
+  ref = model_canonical("sonnet")$ref
+  ui = local_setup(list(key))
+  expect_true(gptr_setup("sonnet"))
+  expect_identical(ui$log$prompt, "Anthropic API key (or the path of a file that holds it)")
+  expect_identical(ui$asked[[2L]], paste0("Use ", ref, " as your default chat model?"))
+  expect_identical(settings_read("user")$model, ref)
+  gemini = model_canonical("gemini:high")$ref
+  local_setup(list(key))
+  expect_true(gptr_setup("gemini:high"))
+  expect_identical(settings_read("user")$model, paste0(gemini, ":high"))
+  # a no, or nobody to ask, leaves the default there is
+  gptr_config(model = "openai/gpt-6-luna", .scope = "user")
+  local_mocked_bindings(gptr_confirm = function(...) FALSE)
+  local_scripted_ui(list(""))
+  expect_true(gptr_setup("gemini"))
+  withr::local_options(gptr.interactive = FALSE)
+  expect_true(gptr_setup("sonnet", key = key, ack = TRUE))
+  expect_identical(settings_read("user")$model, "openai/gpt-6-luna")
+})
+
+test_that("an unknown name gives a person the choice, a script an error (D-444)", {
+  ui = local_setup()
+  withr::local_options(gptr.quiet = FALSE)
+  out = utils::capture.output({
+    res = gptr_setup("claude")
+  })
+  expect_identical(out[[1L]], "Unknown provider or model: claude.")
+  expect_identical(ui$log$prompt, "Set up a provider")
+  expect_identical(attr(res, "status"), "cancelled")
+  withr::local_options(gptr.interactive = FALSE)
+  err = expect_error(gptr_setup("claude"), class = "gptr_error_invalid_argument")
+  expect_identical(conditionMessage(err),
+                   "Unknown provider or model: claude. Run gptr_setup() to choose one.")
+})
+
 test_that("without a reviewed default the listed models are offered, else a name is asked", {
   key = paste0("offer-canary-", strrep("f", 24))
   ui = local_setup(list(key, 1L), ids = c("model-a", "model-b"))
@@ -805,6 +950,65 @@ test_that("without a reviewed default the listed models are offered, else a name
   ui = local_setup(list(key, 3L), ids = c("model-a", "model-b"))
   expect_true(gptr_setup("groq"))
   expect_null(settings_read("user")$model)
+})
+
+test_that("a model whose tool support is unknown is asked about, and the answer is kept (D-446)", {
+  url = "http://localhost:9000/v1"
+  tools = function(ref) model_resolve(ref)$tool_call
+  ui = local_setup()
+  expect_true(gptr_setup("vllm/llama-a", url = url))
+  expect_identical(ui$asked, "Does llama-a support tool calls?")
+  expect_identical(settings_read("user")$providers$vllm,
+                   list(base_url = url, models = list(list(id = "llama-a", tool_call = TRUE))))
+  expect_true(tools("vllm/llama-a"))
+  # once known it is not asked again; another model is added
+  expect_true(gptr_setup("vllm/llama-a"))
+  expect_length(ui$asked, 1L)
+  local_mocked_bindings(gptr_confirm = function(...) FALSE)
+  expect_true(gptr_setup("vllm/llama-b"))
+  expect_false(tools("vllm/llama-b"))
+  expect_true(tools("vllm/llama-a"))
+  # a listed model without the fact counts as unknown, a known one is not asked about
+  catalog_discovered_set("groq", list(list(provider = "groq", id = "new-chat", name = "new-chat")))
+  local_mocked_bindings(gptr_confirm = function(question, default) default)
+  expect_true(gptr_setup("groq/new-chat", key = "tools-canary-123456", ack = TRUE))
+  expect_true(tools("groq/new-chat"))
+  expect_true(gptr_setup("openai/gpt-6-luna", key = "tools-canary-123456", ack = TRUE))
+  expect_named(settings_read("user")$providers, c("vllm", "groq"))
+})
+
+test_that("a setting that comes before the saved default is named", {
+  local_setup()
+  withr::local_options(gptr.quiet = FALSE)
+  gptr_config(model = "openai/gpt-6-sol", .scope = "session")
+  said = function() {
+    utils::capture.output(gptr_setup("anthropic/claude-haiku-5-5", key = "wins-canary-123456",
+                                     ack = TRUE))
+  }
+  saved = "Default chat model: anthropic/claude-haiku-5-5"
+  expect_identical(utils::tail(said(), 2L),
+                   c(saved, paste("This session's default is still openai/gpt-6-sol: the session",
+                                  "setting `model` comes first.")))
+  expect_identical(settings_read("user")$model, "anthropic/claude-haiku-5-5")
+  gptr_config(model = NULL, .scope = "session")
+  expect_identical(utils::tail(said(), 1L), saved)
+  withr::local_options(gptr.model = "openai/gpt-6-sol")
+  expect_match(utils::tail(said(), 1L), "the option setting `model` comes first", fixed = TRUE)
+})
+
+test_that("the choice of a chat model leaves out decision models", {
+  ui = local_setup(list("Skip"), ids = c("clef-flash", "qwen3:1.7b"))
+  shown = NULL
+  pick = ui_scripted_spec(ui)
+  pick$select = function(title, choices, ...) {
+    shown <<- choices
+    1L
+  }
+  withr::local_options(gptr.ui = pick)
+  local_mocked_bindings(gptr_confirm = function(...) TRUE)
+  expect_true(gptr_setup("ollama"))
+  expect_identical(shown, c("qwen3:1.7b", "Skip"))
+  expect_identical(settings_read("user")$model, "ollama/qwen3:1.7b")
 })
 
 test_that("a local Ollama model that is not installed names the command that installs it", {
@@ -836,11 +1040,17 @@ test_that("a command-line tool is set up when signed in; else its command is nam
   withr::local_options(gptr.interactive = FALSE)
   expect_identical(utils::capture.output(gptr_setup("codex", ack = TRUE)),
                    "Not checked (sign-in status unknown).")
+  # it has no key to speak of
+  local_setup(yes = FALSE)
+  withr::local_options(gptr.quiet = FALSE)
+  expect_identical(utils::capture.output(gptr_setup("claude-cli")), "Cancelled.")
 })
 
 test_that("without arguments it shows what is set up and offers the providers, ready ones first", {
   ui = local_setup()
   withr::local_options(gptr.quiet = FALSE)
+  pcli_cache_clear()
+  withr::defer(pcli_cache_clear())
   local_mocked_bindings(model_cli_available = function(id) id == "codex")
   withr::local_envvar(OPENAI_API_KEY = "ambient-canary-123456")
   shown = NULL
@@ -853,12 +1063,21 @@ test_that("without arguments it shows what is set up and offers the providers, r
   out = utils::capture.output({
     res = gptr_setup()
   })
-  expect_identical(out, c("Set up: Codex, OpenAI", "Chat model: openai/gpt-6.2-sol",
+  expect_identical(out, c("Set up: Codex (installed), OpenAI", "Chat model: openai/gpt-6.2-sol",
                           "System 1 model: none"))
   expect_identical(attr(res, "status"), "cancelled")
-  expect_identical(shown[1:3], c("Codex (ready)", "OpenAI (ready)", "Amazon Bedrock"))
+  expect_identical(shown[1:3], c("Codex (installed)", "OpenAI (ready)", "Amazon Bedrock"))
   expect_identical(shown[length(shown)], "Cancel")
   expect_false(any(grepl("worker", shown, fixed = TRUE)))
+  # as the default model it is still only installed, until its sign-in check has passed
+  withr::local_envvar(OPENAI_API_KEY = NA)
+  gptr_setup()
+  expect_identical(shown[[1L]], "Codex (installed)")
+  local_mocked_bindings(pcli_find = function(cli) cli,
+                        pcli_login_status = function(cli) "signed in")
+  gptr_setup("codex")
+  gptr_setup()
+  expect_identical(shown[[1L]], "Codex (ready)")
   withr::local_options(gptr.interactive = FALSE)
   expect_true(gptr_setup())
 })
@@ -871,8 +1090,8 @@ test_that("model code names only the provider, needs a grant and a person", {
   withr::defer(assign("executing", old, envir = reg))
   reg$executing = c(old, t1 = "u1")
   touched = FALSE
-  for (call in expression(gptr_setup("vllm", url = {touched = TRUE}),
-                          gptr_setup("openai", key = {touched = TRUE}),
+  for (call in expression(gptr_setup("vllm", url = (touched = TRUE)),
+                          gptr_setup("openai", key = (touched = TRUE)),
                           gptr_setup("openai", ack = TRUE), gptr_setup("openai", check = FALSE),
                           gptr_setup("openai", scope = "session"))) {
     ext_control_grant("u1", "gptr_setup")

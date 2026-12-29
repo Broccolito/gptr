@@ -235,7 +235,8 @@ P13's typed decision leaves use P06's `budget_check()`, `usage_add_durable()` an
 `usage_row_store()` as named edges to charge and persist completed attempts in their owning
 session and ancestors, and `session_by_id()` to recover an ID-backed context's owner; they
 create no conversational session per decision. The console uses P06's `kernel_model_ref()`
-as its pure conversational-model validation boundary, including before its first prompt.
+as its pure conversational-model validation boundary, including before its first prompt, and
+P05's `model_default("chat")` to see whether a first run needs a setup (D-441).
 
 Rules that keep this honest:
 
@@ -442,7 +443,7 @@ declares, if any.
 | `mcp-namespace.R` | L4 | `peter$mcp$<server>$<tool>()`, budgeted signature catalog, lazy connect | mcp | P18 |
 | `mcp-server.R` | L4 | MCP dispatcher over the session's tools; claude `sdk` transport; loopback HTTP; `gptr_mcp_serve()` | - | P18 |
 | `auth-oauth.R` | L0 | PKCE S256, loopback or paste callback, locked refresh; `gptr_login()`, `gptr_logout()` | - | P18 |
-| `auth-setup.R` | L6 | `gptr_setup()`: consent, address, key, check and default model of one provider (D-437) | - | P08 |
+| `auth-setup.R` | L6 | `gptr_setup()`: address, consent, key, check and default model of one provider (D-437) | - | P08 |
 | `subagent-backends.R` | L4 | backends `inline`, `worker` (Rscript/processx), `cli`; limits; `auto` rule | subagents | P19 |
 | `subagent-team.R` | L4 | teams (`agents =`), fan-out (`parallel =`, through the internal `gptr_map()`), `gptr_parallel()` | - | P19 |
 | `subagent-worker.R` | L4 | `worker_main()` run inside fixed Rscript/processx children (JSONL events out, answers in) | - | P19 |
@@ -2170,13 +2171,9 @@ than HTML/JS for the same app (20 apps, 5 levels) and a full rewrite costs 3.9x 
 
 ### 6.17 Console and front ends [18]
 
-- **First-use setup**: before the banner/input of a new interactive console, when neither an
-  explicit nor an effective configured model exists, offer Codex CLI, Claude Code CLI and manual
-  API/Ollama instructions. A usable CLI with reported sign-in, or an explicitly accepted unknown
-  state, persists its default model at user scope before continuing. Cancel, manual instructions,
-  missing CLI, reported signed-out state or a same-name non-CLI override returns to R without
-  changing settings. Existing sessions, explicit/configured models, stdin and noninteractive
-  workflows skip this step. Setup does not acknowledge context sharing or issue a model request.
+- **First-use setup** [D-441]: a new interactive console opens at once when `model_default("chat")` finds a
+  model: a saved one, a provider with a key, or an installed CLI. Otherwise `gptr_setup()` offers the
+  providers before the banner, and the console returns to R when that leaves no model.
 - **REPL** (`frontend` "console"): `readline()` when interactive, one persistent `file("stdin")` under
   `.stdin = TRUE`; input grammar: natural language, `/command`, `!expr` (evaluated in `envir`, added to the
   next prompt's context within 300 tokens [IC-73]) and `!!expr` (not added), fenced ```` ```r ```` blocks, `"""` multi-line prompts,

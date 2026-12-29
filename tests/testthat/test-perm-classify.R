@@ -24,8 +24,8 @@ test_that("gptr's configuration exports and hooks are level 4 control rows (IC-5
   tab = risk_table("functions")
   control = c("gptr_config", "gptr_permissions", "gptr_init", "gptr_env",
               "gptr_register", "gptr_reload", "gptr_on", "gptr_mcp_add", "gptr_mcp_remove",
-              "gptr_mcp_serve", "gptr_setup", "gptr_login", "gptr_logout", "gptr_doc", "gptr_resume",
-              "gptr_fork", "gptr_steer", "gptr_cancel", "gptr_rewind")
+              "gptr_mcp_serve", "gptr_setup", "gptr_login", "gptr_logout", "gptr_doc",
+              "gptr_resume", "gptr_fork", "gptr_steer", "gptr_cancel", "gptr_rewind")
   for (f in control) {
     row = risk_lookup(f, "gptr", tab)
     expect_identical(row$level, 4L, label = f)

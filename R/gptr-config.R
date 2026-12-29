@@ -149,11 +149,11 @@ settings_check_object = function(value, name, fields = NULL) {
 }
 
 #' Checks the `providers` setting: an object of provider objects whose `local_only`, when given,
-#' is TRUE or FALSE (07 section 5)
+#' is TRUE or FALSE (07 section 5); a NULL one is removed
 #' @noRd
 settings_check_providers = function(value, name) {
   settings_check_object(value, name)
-  for (id in names(value)) {
+  for (id in names(Filter(Negate(is.null), value))) {
     arg = paste0(name, ".", id)
     entry = settings_check_object(value[[id]], arg)
     check_flag(entry[["local_only"]], paste0(arg, ".local_only"), null = TRUE)
@@ -346,11 +346,13 @@ settings_file_update = function(path, fun) {
   })
 }
 
-#' Merges a patch at top level; a NULL value removes the key
+#' Merges a patch at top level, and `providers` by provider id (D-445); a NULL value removes the key
 #' @noRd
 settings_merge_top = function(cur, patch) {
   for (k in names(patch)) {
-    if (is.null(patch[[k]])) cur[[k]] = NULL else cur[k] = list(patch[[k]])
+    v = patch[[k]]
+    if (identical(k, "providers") && !is.null(v)) v = settings_merge_top(cur[[k]], v)
+    if (is.null(v)) cur[[k]] = NULL else cur[k] = list(v)
   }
   cur
 }
@@ -1389,9 +1391,10 @@ settings_model_warn = function(patch, scope) {
 #' or `record`.
 #'
 #' `model`, `small_model`, `system1`, `mode` and `preset` take bare names, as in `mode = plan`.
-#' `NULL` removes a setting. A list such as `providers` replaces the whole list in that scope, and
-#' fields you leave out come from the scopes below it. Unset, `small_model` is a smaller model of
-#' the default provider. Relative paths in `plugins` and `skills` start at the project root.
+#' `NULL` removes a setting. `providers` changes only the providers it names, and
+#' `list(vllm = NULL)` removes one. Any other list replaces the whole list in that scope, and fields
+#' you leave out come from the scopes below it. Unset, `small_model` is a smaller model of the
+#' default provider. Relative paths in `plugins` and `skills` start at the project root.
 #'
 #' `egress`, the providers you allow data to go to, can be set only at user scope. `mode = yolo` and
 #' `providers = list(ollama = list(local_only = FALSE))`, which allows Ollama's cloud models, can be
@@ -1454,6 +1457,9 @@ gptr_config = function(..., .scope = NULL) {
     if (!is.null(cur[[keys[i]]])) prev[keys[i]] = list(cur[[keys[i]]])
     i = i + 1L
   }
+  # NULL for a provider that is new in the scope, so the previous value removes it again
+  new = setdiff(names(patch$providers), names(prev$providers))
+  if (!is.null(prev$providers)) prev$providers[new] = list(NULL)
   settings_write(scope, patch)
   # 04 10.1: a filter path (P02 refuses per IC-53); files go through gateway_filters_sync()
   if ("filters" %in% keys) {

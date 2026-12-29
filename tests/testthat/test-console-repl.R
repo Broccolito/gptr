@@ -937,6 +937,15 @@ test_that("a key in a !gptr_setup() line reaches no session file, document or re
   expect_identical(secret_value(auth_store_get("groq")$key, "https://api.groq.com"), keys[1])
   console_send(rs, "go on")
   run(paste0("!gptr_setup('groq', key = '", keys[3], "', check = 1)"))
+  # lines that never reach gptr_setup(), or that it refuses; each has a key of its own
+  lines = c("!gptr_setup('groq', key = '@'))", "!gptr_setup('groq', key = '@",
+            "!gptr_setup('groq', key = @')", "!!gptr_setup('groq', kye = '@')",
+            "!gptr_setup('groq', kye = '@')", "!gptr_setup('groq', key = c('@', 'b'))",
+            "!gptr_setup('groq', key = '/@')", "!gptr_setup('@')")
+  for (i in seq_along(lines)) {
+    key = paste0("bang-canary-", strrep(LETTERS[i], 20))
+    shown = c(shown, run(sub("@", key, lines[i], fixed = TRUE)), rs$notes)
+  }
   console_send(rs, "and on")
   files = list.files(x$root, recursive = TRUE, all.files = TRUE, full.names = TRUE)
   expect_true(any(grepl("sessions/", files, fixed = TRUE)))

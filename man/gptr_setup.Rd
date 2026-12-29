@@ -16,7 +16,9 @@ gptr_setup(
 \arguments{
 \item{provider}{A provider such as \code{"openai"} (\code{\link[=gptr_providers]{gptr_providers()}} lists them), or a model such
 as \code{"openai/gpt-6.2-sol"}, \code{"jev"} or \code{"emulate:anthropic/claude-haiku-5-5"}, which becomes the
-default chat or System 1 model. \code{NULL} shows the status and a choice of providers.}
+default chat or System 1 model. A short name such as \code{"sonnet"} sets up its provider, and you
+are asked whether that model becomes the default. \code{NULL} shows the status and a choice of
+providers.}
 
 \item{key}{The API key, or the path of a file that holds it.}
 
@@ -39,15 +41,19 @@ Invisibly \code{TRUE}, with the attribute \code{model} when a default chat model
 \description{
 Asks for what the provider needs and stores it: your consent that prompts and session context may
 go there, its address where it has one of your own (Azure OpenAI, Amazon Bedrock, an
-OpenAI-compatible server), its API key, and the model to use by default. It works for chat models
-and System 1 models, and for Claude Code and Codex, which use their own sign-in. In the console
-of \code{\link[=peter]{peter()}}, type \verb{/setup}.
+OpenAI-compatible server), its API key, and the model to use by default. When the server does not
+say whether that model supports tool calls, which Peter needs to run R code, you are asked, and a
+script gets yes. It works for chat models and System 1 models, and for Claude Code and Codex,
+which use their own sign-in. In the console of \code{\link[=peter]{peter()}}, type \verb{/setup}.
 }
 \details{
 Without arguments it shows what is set up and lets you choose a provider. At the prompt for a
 key, type the key, which is hidden, or the path of a file that holds it: a file with the key
 alone, or a \code{.env} file. Where a front end cannot hide typing, only a path is accepted. The new
-key is used at once, before one from the environment.
+key is used at once, before one from the environment, until this R session ends; in later
+sessions one from the environment comes first. Each provider has a key of its own, so Jev on
+OpenRouter asks for the OpenRouter key again. A blank answer skips a question or keeps what is
+there, and \verb{/cancel} stops.
 
 A script gives the answers as arguments. A key written in code stays in the script and in R's
 history, so give the path of a file or \code{Sys.getenv("NAME")} instead. When a model's code calls

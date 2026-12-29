@@ -643,12 +643,12 @@ oauth_need_hidden = function() {
   ui
 }
 
-#' One answer read through the UI (P11: rstudioapi::askForPassword() or a no-echo read) without
-#' its blanks: "" for a blank or /skip, NA for /cancel, a dismissal or an interrupt. The questions'
-#' commands, in any case, are never stored as a credential.
+#' One answer read through the UI (a secret: rstudioapi::askForPassword() or a no-echo read) without
+#' its blanks: "" for a blank or /skip, NA for /cancel, a dismissal or an interrupt. These commands,
+#' in any case, are never stored as a credential.
 #' @noRd
-oauth_read = function(ui, what, secret = TRUE) {
-  v = tryCatch(ui$input(what, secret = secret), error = function(e) {
+oauth_read = function(ui, what, secret = TRUE, default = "") {
+  v = tryCatch(ui$input(what, default = default, secret = secret), error = function(e) {
     gptr_abort("Credential input failed; no credential was stored.", "not_available",
                member = "credential input", provided_by = "UI backend")
   }, interrupt = function(e) NA_character_)
@@ -693,13 +693,14 @@ oauth_login_prompt = function(what, destination, key, scope, entry = TRUE) {
             "\nContinuing authorizes this destination and storage.")
 }
 
-#' A safe, distinguishable result for an unfinished login, said to the person and the model
+#' A safe, distinguishable result for an unfinished login, said to the person and the model; a NULL
+#' `label` is a provider that takes no credential
 #' @noRd
 oauth_login_incomplete = function(value, key, label = key) {
   status = if (is.na(value)) "cancelled" else "skipped"
   gptr_inform(paste0(if (is.na(value)) "Cancelled" else "Skipped",
-                     ": no credential was stored for ", label, "."), "login", key = key,
-              status = status)
+                     if (!is.null(label)) paste0(": no credential was stored for ", label), "."),
+              "login", key = key, status = status)
   invisible(structure(FALSE, status = status))
 }
 
@@ -745,8 +746,9 @@ oauth_login_store = function(key, rec, scope) {
 #' which also checks the key and sets your default model. `gptr_logout()` removes a credential.
 #'
 #' You sign in with the browser where the server or provider supports it. Otherwise you type the
-#' credential, which is hidden and never reaches the model; leave it blank to skip, or type
-#' `/cancel`. Without the packages 'httpuv' and 'later', paste the address the browser ends on.
+#' credential, which is hidden and never reaches the model. Leave it blank to keep what is stored,
+#' or type `/cancel`. Without the packages 'httpuv' and 'later', paste the address the browser ends
+#' on.
 #'
 #' Rgui, Rterm on Windows, R.app, Jupyter and Emacs cannot hide typing. There a provider's key is
 #' read from a file whose path you give, and an MCP login is refused: log in once in RStudio,
@@ -788,7 +790,7 @@ gptr_login = function(provider, method = c("auto", "oauth", "key"),
     return(invisible(oauth_login_mcp(substring(provider, 5L), method, scope, slot)))
   }
   if (!is.null(slot)) arg_abort(slot, "slot", "NULL for a model provider")
-  p = setup_target(provider)$p
+  p = setup_target(provider)$p %||% setup_unknown(provider)
   if (!length(setup_vars(p))) setup_abort("provider", paste(p$label, "needs no key."))
   if (identical(method, "oauth") && is.null(oauth_builtin_flows()[[p$id]])) {
     gptr_abort(paste0(p$label, " has no sign-in flow in gptr; use method = \"key\"."),

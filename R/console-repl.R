@@ -69,7 +69,7 @@ repl_model = function(rs) {
   if (!is.null(rs$session)) return(rs$session$model)
   m = rs$model
   if (inherits(m, "gptr_spec")) m = m$id %||% m$name
-  as.character(m %||% setting_get("model") %||% "the default model")[1L]
+  as.character(m %||% model_default("chat") %||% "the default model")[1L]
 }
 
 #' The prompt: `"peter> "` in auto mode, the default, `"peter[<mode>]> "` otherwise (D-396)
@@ -668,6 +668,8 @@ console_blocks = function() {
 repl_passthrough = function(rs, text) {
   noted = !startsWith(text, "!!")
   code = substring(text, if (noted) 2L else 3L)
+  # R repeats a mistyped call in its error, and a line that does not parse never runs
+  if (grepl("gptr_setup", code, fixed = TRUE)) setup_hide_words(code)
   ev = ev_dispatch("input", ev_new("input", text = code, source = "passthrough"),
                    session = rs$session)
   if (identical(ev$action, "handled")) return(invisible(NULL))
@@ -684,8 +686,8 @@ repl_passthrough = function(rs, text) {
   margin = nzchar(console_pad())
   for (e in res$events) {
     if (identical(e$type, "error")) {
-      rows = strsplit(paste0("Error: ", console_escape(as.character(e$message %||% ""))),
-                      "\n", fixed = TRUE)[[1L]]
+      said = redact(as.character(e$message %||% ""), "context")
+      rows = strsplit(paste0("Error: ", console_escape(said)), "\n", fixed = TRUE)[[1L]]
       console_notice(paste(console_style()$red(paste0(if (margin) "  ", rows)), collapse = "\n"),
                      .error = TRUE)
     }
@@ -1277,82 +1279,14 @@ repl_main = function(rs) {
   invisible(rs$session)
 }
 
-#' Choose and save a default before the first interactive chat; FALSE returns to R
+#' A new interactive console without a chat model starts with gptr_setup()'s choice; FALSE, when it
+#' leaves none, returns to R
 #' @noRd
 repl_setup = function(rs) {
-  if (!is.null(rs$session) || !is.null(rs$model) || !is.null(setting_get("model")) ||
-      rs$stdin || !gptr_can_prompt()) return(TRUE)
-  ids = c("codex", "claude-cli")
-  refs = c("codex/default", "claude-cli/default")
-  providers = gptr::gptr_providers(check_login = TRUE)
-  rows = match(ids, providers$id)
-  api = providers$api[rows]
-  is_cli = !is.na(api) & api == c("cli-codex", "cli-claude")
-  status = providers$status[rows]
-  status[is.na(status)] = "not available"
-  status[!is_cli] = "not a CLI provider"
-  login = providers$login[rows]
-  login[is.na(login)] = "unknown"
-  login[!is_cli] = "unknown"
-  shown_status = console_escape(status, newlines = FALSE)
-  shown_login = c(`signed in` = "Signed in", `not signed in` = "Not signed in",
-                  unknown = "Unknown")[login]
-  cli_names = c("Codex CLI", "Claude Code CLI")
-  labels = c(sprintf("%-*s  %-*s  %s", max(nchar(cli_names)), cli_names,
-                      max(nchar(shown_status)), shown_status, shown_login),
-              "Manual setup (API or Ollama)", "Cancel and return to R")
-  choice = ui_get()$select(
-    "Welcome to Peter.\nChoose a default model provider.", labels, default = 4L,
-    details = c("Saved in your user settings for future sessions.",
-                "CLI login status does not verify billing or online access.",
-                "Manual setup shows API and Ollama commands, then returns to R."))
-  if (length(choice) != 1L || !choice %in% 1:3) {
-    console_notice("Setup cancelled. No default provider was saved.")
-    return(FALSE)
-  }
-  if (choice == 3L) {
-    console_out(c(
-      "Configure an API provider in R:",
-      '  gptr_login("openai", method = "key")',
-      '  # Or load an existing key file with gptr_env("~/keys/.env").',
-      '  gptr_models(provider = "openai", refresh = TRUE)',
-      "  # Replace <model> with a model from this listing, or write in any model id.",
-      '  gptr_config(model = "openai/<model>", .scope = "user")',
-      "Or use an installed local Ollama model:",
-      '  gptr_models(provider = "ollama", refresh = TRUE)',
-      "  # Replace <installed-model> with a local chat model from this listing.",
-      '  gptr_config(model = "ollama/<installed-model>", .scope = "user")',
-      "  peter()",
-      "Use gptr_providers(), gptr_models(), and ?gptr_config for other providers."))
-    return(FALSE)
-  }
-  if (!is_cli[choice]) {
-    console_notice("The ", ids[choice], " provider is not using the expected CLI adapter. ",
-                     "Choose another provider or use manual setup. ",
-                     "No default provider was saved.")
-    return(FALSE)
-  }
-  if (!status[choice] %in% c("found", "ready")) {
-    command = c("codex", "claude")[choice]
-    console_notice("The ", command, " CLI is not available. Install it and sign in in your ",
-                     "terminal, then run peter() again. Use gptr_providers(check = TRUE) ",
-                     "to check its status.")
-    return(FALSE)
-  }
-  if (login[choice] == "not signed in") {
-    command = c("codex login", "claude auth login")[choice]
-    console_notice("Sign in in your terminal with `", command, "`, then run peter() again. ",
-                     "No default provider was saved.")
-    return(FALSE)
-  }
-  if (login[choice] == "unknown") {
-    console_notice("Login status is unknown. If needed, sign in in your CLI before chatting.")
-  }
-  ref = refs[choice]
-  gptr::gptr_config(model = ref, .scope = "user")
-  rs$model = ref
-  console_notice("Default provider saved: ", ids[choice], " (user settings).")
-  TRUE
+  if (!is.null(rs$session) || !is.null(rs$model) || rs$stdin || !gptr_can_prompt() ||
+        !is.null(model_default("chat"))) return(TRUE)
+  gptr::gptr_setup()
+  !is.null(model_default("chat"))
 }
 
 #' End a REPL: its reader closed (IC-59), its environment released (rule R2)

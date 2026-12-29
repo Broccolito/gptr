@@ -1622,6 +1622,32 @@ test_that("a project never relaxes the protected local-only control by gptr_conf
   expect_true(settings_local_only("ollama"))
 })
 
+test_that("gptr_config(providers = ) changes the providers it names and keeps the others (D-445)", {
+  skip_on_cran()
+  local_gw()
+  gptr_trust(project_root(), trust = TRUE)
+  url = function(id) paste0("https://", id, ".example/v1")
+  entry = function(id) list(base_url = url(id))
+  for (scope in c("user", "project", "session")) {
+    held = function() settings_read(scope)$providers
+    expect_null(gptr_config(providers = list(azure = entry("lab")), .scope = scope)$providers)
+    old = gptr_config(providers = list(vllm = entry("gpu"), openai = entry("proxy")),
+                      .scope = scope)
+    expect_identical(held()$azure$base_url, url("lab"))
+    expect_identical(held()$vllm$base_url, url("gpu"))
+    # one provider's entry is replaced whole, and NULL removes it
+    gptr_config(providers = list(vllm = list(enabled = FALSE)), .scope = scope)
+    expect_identical(held()$vllm, list(enabled = FALSE))
+    gptr_config(providers = list(openai = NULL), .scope = scope)
+    expect_setequal(names(held()), c("azure", "vllm"))
+    # the previous value puts the scope back
+    gptr_config(providers = old$providers, .scope = scope)
+    expect_identical(names(held()), "azure")
+    gptr_config(providers = NULL, .scope = scope)
+    expect_null(held())
+  }
+})
+
 test_that("gptr_config() sets providers and egress only as whole objects (IC-74)", {
   skip_on_cran()
   local_gw()
