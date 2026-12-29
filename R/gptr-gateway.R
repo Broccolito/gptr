@@ -9,44 +9,21 @@
 #' `$value`, `$usage`) and continue with the pipe. Models, modes, skills, plugins, extensions and
 #' tools may be written as bare names.
 #'
-#' Conversational agents compute in memory: their R tools use the objects already loaded in
-#' `envir`, and later turns can reuse fitted models and intermediate results without saving and
-#' reloading the dataset. R computes on the full objects, while the model receives size-limited
-#' descriptions, previews and tool output that may include data values. Ordinary R allocations,
-#' file-backed inputs, checkpoints and worker transfers still have their usual costs. See
-#' `vignette("execution-model", package = "gptr")` for these boundaries.
-#'
-#' Agent code runs in this R process: a program it starts with `system()` or `system2()` reads
-#' standard input from your terminal and prints there, out of the agent's sight, so the agent is
-#' told, except under the `"minimal"` preset that sub-agents run, to use `peter$sh()` instead.
+#' The agent's R code works on the objects already loaded in `envir`. The model receives
+#' size-limited descriptions and tool output, which can include data values (see [gptr_egress]).
 #'
 #' The dots take, in order: at most one leading session to continue, the prompt (the first
 #' unnamed string literal, else the first unnamed length-1 character value), and context objects
-#' (unnamed ones are labeled by their expression, named ones by name). Conversational context
-#' bindings refer to objects where they live; descriptions are budgeted separately from
-#' in-memory R computation. Every other argument is matched by its exact name only: a named
-#' object whose name abbreviates one and whose value fits it, such as `mo = "plan"`, or a string
-#' named as an [gptr_agent()] option, such as `export = "fit"`, stays context and warns
-#' (`gptr_warning_partial_name`).
+#' (unnamed ones are labeled by their expression, named ones by name). Every other argument is
+#' matched by its exact name.
 #'
 #' A literal prompt gets `{name}` interpolation from `envir` (atomic vectors of 1 to 50 values;
 #' `{{` and `}}` are literal braces); `.opts = list(interpolate = FALSE)` switches it off.
 #'
-#' Terminal statuses become conditions carrying the session as `$session`: `error` signals
-#' `gptr_error_provider`, `blocked` `gptr_error_permission` (`gptr_error_noninteractive` when the
-#' `ask` tool has no one to answer), `budget` `gptr_error_budget_<kind>` and `max_turns`
-#' `gptr_error_max_turns`. A team (`agents =`) or fan-out (`parallel =`) takes the
-#' status of its first member that did not end idle, with `$reason` naming each such member; when
-#' no member ended idle it signals that member's condition with the team as `$session`. A call
-#' whose model cannot be reached (no egress acknowledgment, replay mode, a disabled provider, a
-#' missing key) is refused before its run: no turn, no model or mode switch, no new
-#' [gptr_last()] and no `$session`. So is a call with an unknown plugin or `skills =` name,
-#' `.opts$images` its model does not take, or a secret-looking prompt you decline to send. A piped
-#' call loads its `extensions`, `plugins` and specs first, since they can define that model, and
-#' unloads them again when it is refused or interrupted before its turn starts; registry filters
-#' (`plugins = "-x"`) stay on the R session only once a call is accepted. `peter()` with no
-#' prompt opens the console when someone can answer, and signals `gptr_error_noninteractive`
-#' otherwise.
+#' A run that does not finish signals a condition holding the session as `$session`:
+#' `gptr_error_provider` for status `error`, `gptr_error_permission` for `blocked`
+#' (`gptr_error_noninteractive` when the `ask` tool has no one to answer),
+#' `gptr_error_budget_<kind>` for `budget` and `gptr_error_max_turns` for `max_turns`.
 #'
 #' A new interactive console without an explicit or configured model first offers CLI selection
 #' or manual API/Ollama instructions. Selecting an available CLI saves `<route>/default`, the
@@ -69,32 +46,11 @@
 #' so a turn that selects none keeps it. Agent-created objects remain in `envir`.
 #'
 #' @section Goals and loops in words:
-#' A literal prompt that starts with `/goal` and a space names a condition, one that starts with
-#' `/loop` work to repeat: `peter("/goal raise the silhouette width above 0.4")`. Text computed from
-#' data is never a command and is sent as it is; `{name}` interpolation inside the literal still
-#' works. After each round of a goal a judge, one request to the model without tools in a separate R
-#' process, its usage charged to the session (to the session-less log of [gptr_usage()] before a
-#' document's first round), reads the condition, the round's answer, the tool calls and results of
-#' the rounds so far and, in a document, the printed output of gptr's re-run, and finds the
-#' condition met, not met or impossible; its reason goes to the next round as the judge's
-#' assessment, and a judge that gives no verdict stops the loop with an error. A loop asks no judge.
-#' In a document, where `until` loops, the rounds edit the code above the call as for `until`, keep
-#' every round whose code runs and stop after a round that leaves the file unchanged; a goal the
-#' judge finds met before the first round starts none. At the R console, the `peter>` prompt
-#' (`/goal`, `/loop`) or `Rscript -e`, the rounds are turns of one session, and a round that calls
-#' no tool ends the loop. Every loop stops after `budget$runs` rounds (5 by default) and after a
-#' round that does not leave the session idle. Refused before the first round: an empty condition or
-#' prompt, a leading duration such as `/loop 5m`, `until` with either, and for `/goal` a model the
-#' judge cannot use (a router, another process adapter).
-#'
-#' @section Finding APIs:
-#' Inside agent R code, `peter$search("provider setup")` searches callable members, skills, tools
-#' and gptr's public APIs and help topics; API rows follow the members, skills and tools it finds
-#' and fill the rows they leave free. `peter$help("gptr")` lists the functions and topics;
-#' `peter$help("gptr::gptr_mcp_add")` reads installed help. Add `source = TRUE` for bounded
-#' function-definition text, without executing it. Private source requires an explicit name
-#' such as `peter$help("gptr:::member_help", source = TRUE)`; private functions are not supported
-#' APIs. Documentation and source are loaded on demand rather than added to every prompt.
+#' `peter("/goal raise the silhouette width above 0.4")` works in rounds until a judge finds the
+#' condition met or impossible. The judge is one more request to the model after each round.
+#' `peter("/loop <prompt>")` repeats a prompt. Both need the prompt written out in the call, and
+#' both stop after `budget$runs` rounds (5 by default). In a document the rounds edit the code above
+#' the call, as with `until`. At the console a round that calls no tool ends the loop.
 #'
 #' @usage
 #' peter(..., model = NULL, mode = NULL, skills = NULL, plugins = NULL,
@@ -105,8 +61,7 @@
 #'       budget = NULL, until = NULL, replay = NULL, .opts = list(),
 #'       .run = TRUE, .stdin = FALSE)
 #' @param ... A session to continue, the prompt, and context objects. A decision model reads a
-#'   named object under its name (`text = x`) and any other as `input`, so its answers and cache
-#'   entries never depend on how a variable is named or subset.
+#'   named object under its name (`text = x`) and any other as `input`.
 #' @param model A model name (`sonnet`, `"anthropic/claude-sonnet-5-5"`, `"codex/default"`; an id
 #'   the catalog lacks is written in, see [gptr_models()]), a provider or router spec such as
 #'   [gptr_fake_provider()], or `NULL` for the configured default ([gptr_config()]). A call made by
@@ -114,82 +69,49 @@
 #'   instead.
 #' @param mode One of `plan`, `manual`, `edits`, `auto`, `yolo`; `NULL` for the configured default,
 #'   `auto` unless [gptr_config()] sets another (see [gptr_security]). The plan a `plan` run
-#'   proposes goes once, as a `<plan>` block, to the next top-level `peter()` call from the same
-#'   environment, within an hour and in another mode, whatever that call asks: a script runs the
-#'   plan with `peter("Go ahead.", mode = auto)`. Another `peter()` call first, or a next call
-#'   inside a loop or a run, discards it;
-#'   `options(gptr.plan_handoff = FALSE)` turns the hand-off off. Interactively a `plan` run then
-#'   asks whether to execute the plan: a mode chosen there is the session's, and its next prompt,
-#'   such as `Go ahead.`, runs the plan.
+#'   proposes goes to your next `peter()` call, so `peter("Go ahead.", mode = auto)` runs it.
 #' @param skills,plugins,extensions Names (bare or quoted) of skills to preload, plugins and
 #'   extensions to enable for this session; `extensions` also takes `function(gptr)` factories and
 #'   file paths.
 #' @param tools Tool names, `"+name"`/`"-name"` modifiers, one preset name, or [gptr_tool()] specs.
 #'   A bare tool name adds the tool, like `"+name"`; to narrow the set, choose a preset such as
-#'   `readonly` or remove tools with `"-name"`. A name that is neither a tool nor a preset is
-#'   refused.
+#'   `readonly` or remove tools with `"-name"`.
 #' @param agents A named list of agent definitions for a team (`agent()` means [gptr_agent()]).
-#'   A decision model refuses it and `parallel`: it answers in one call.
 #' @param parallel Fan one list-like context object out over this many concurrent sub-agents.
-#'   Each child gets its element alone as `.x`, a named list of one attached as `.x[["A"]]`;
-#'   `.opts = list(context = "none")`, which would drop it, is refused. A child that succeeds
-#'   keeps only the values it returned with [gptr_return()], so they must be self-contained.
-#' @param choices,levels,threshold System 1 answer shape, for a decision model (`"jev"`,
-#'   `"ollama/clef-flash"`; after `gptr_config(system1 = "emulate:<ref>")`, `model = "jev"` runs
-#'   it through a chat model). The default is a logical `gptr_decision`, TRUE when P(yes) is at
-#'   least `threshold`; `choices` give a `gptr_choice` of labels; ordered `levels` give a
-#'   `gptr_score`, the expected 0-based level (0 to k - 1), whose level probabilities
-#'   `gptr_prob(x, "probabilities")` returns. A conversational model refuses them,
-#'   `min_confidence` and `uncertain` (`threshold` only when it is not 0.5) rather than ignore
-#'   them. `choices` given as a factor, or
-#'   `.opts = list(output = "factor")`, return a plain factor with those levels and no
-#'   probabilities or confidence.
+#'   Each child gets its element in `.x`, a named list of one, and hands back values with
+#'   [gptr_return()].
+#' @param choices,levels,threshold System 1 answer shape, for a decision model such as `"jev"` or
+#'   `"ollama/clef-flash"`; a conversational model refuses them. The default is a logical, TRUE
+#'   when P(yes) is at least `threshold`. `choices` gives one of those labels; ordered `levels` give
+#'   a score, the expected 0-based level (0 to k - 1). [gptr_prob()] returns the probabilities.
 #' @param min_confidence A number from 0 to 1. An answer whose confidence is below it is
-#'   uncertain, as is an unknown confidence unless it is 0. A decision's confidence is
-#'   `abs(2 * p - 1)`, so 0.8 keeps only P(yes) at most 0.1 or at least 0.9. For choices and
-#'   scores it is the engine's own scale, so a value tuned on Jev abstains differently on Clef
-#'   (see [gptr_prob()]).
+#'   uncertain. Engines scale the confidence of choices and scores differently (see
+#'   [gptr_prob()]).
 #' @param uncertain What an uncertain answer becomes: `NA` (the default), `TRUE` or `FALSE` (yes/no
 #'   only), `function(state, answer)` returning one replacement of the answer's type, or `"stop"`
 #'   for a `gptr_error_s1_uncertain` error. It has no effect without `min_confidence`.
 #' @param prompt An explicit prompt; wins over positional selection.
-#' @param envir Where the agent evaluates R code and creates objects. A call made by the agent's
-#'   own R code without `envir` evaluates in a new environment whose parent is the caller's,
-#'   `res$envir`: it reads the caller's objects and keeps the ones it creates there. A function
-#'   frame (the default inside a function, or `environment()`) serves only that call, so the
-#'   session keeps no workspace for later turns; pass `envir = new.env()` to keep one.
-#' @param background Experimental: return the running session at once (needs later).
+#' @param envir Where the agent evaluates R code and creates objects. Inside a function, pass
+#'   `envir = new.env()` to keep the workspace for later turns.
+#' @param background Experimental: return the running session at once (needs later; see
+#'   [gptr-background]).
 #' @param budget `list(tokens =, cost =, turns =, runs =)` limits for this call. `turns` counts
-#'   model requests, retries and sub-agents' requests included; `session$turns` counts prompts
-#'   instead. `cost` counts priced requests only: a model without prices (such as Codex, or a
-#'   [gptr_provider()] without `prices`) has an unknown cost that counts nothing, so the call says
-#'   once that its cost limit is not enforced; the `tokens` and `turns` limits still apply. `runs`
-#'   caps the rounds of a loop (`until`, `/goal` or `/loop`, default 5) and is ignored by a call
-#'   without one; the other limits apply to each round.
+#'   model requests. `runs` caps the rounds of a loop (default 5), and the other limits apply to
+#'   each round. A model without prices, such as Codex, has no cost limit.
 #' @param until An R expression, such as `auc >= 0.85`, that makes a call in a document an
-#'   improvement loop. Each round Peter edits the code above the call in the file; gptr runs that
-#'   code again in `envir`, without earlier `peter()` calls and their blocks, and evaluates
-#'   `until`. The loop stops when it is `TRUE` (a call where it holds already asks no model), after
-#'   `budget$runs` rounds, after two rounds in a row without improvement, or after a round that
-#'   leaves the file unchanged. When `until` compares a value with a bound, the left side is the
-#'   score (higher is better for `>` and `>=`): gptr keeps a round only when it improves the score
-#'   and otherwise writes the best version of the document back. Put the score on the left: in
-#'   `0.85 <= auc` the score is the constant `0.85`, which no round improves. Only the document is
-#'   written back; other files the model changes, as the session's mode allows, stay changed. A
-#'   loop that ended is not started again while the document stays unchanged; `replay = "live"`
-#'   starts it again. The call must be at the top level of an R Markdown or Quarto chunk, a
-#'   Jupyter notebook cell or a script run with [source()]; the re-runs need a permission mode
-#'   that runs R code without asking (`"auto"` or `"yolo"`). It does not combine with a `/goal` or
-#'   `/loop` prompt. See `vignette("script-as-history", package = "gptr")`.
+#'   improvement loop. Each round Peter edits the code above the call, and gptr runs that code again
+#'   and evaluates `until`. The loop stops when it is `TRUE`, after `budget$runs` rounds, after two
+#'   rounds in a row without improvement, or after a round that leaves the file unchanged. In a
+#'   comparison the left side is the score, and only rounds that improve it are kept. Other files
+#'   the model changes stay changed. The call must be at the top level of an R Markdown or Quarto
+#'   chunk, a Jupyter notebook cell or a script run with [source()], in mode `"auto"` or `"yolo"`.
+#'   See `vignette("script-as-history", package = "gptr")`.
 #' @param replay Document replay mode: `"auto"`, `"replay"`, `"live"` or `"record"`.
 #' @param .opts Rare switches such as `thinking`, `max_turns`, `context`, `returns`, `images`,
 #'   `preset`, and entries named by a plugin namespace. `thinking` applies to this call and to the
 #'   session's later turns; `max_turns` caps this call's model requests.
 #' @param .run `FALSE` builds the session with the prompt queued and returns it (see
-#'   [gptr_step()]). Building checks egress and replay only; [gptr_step()] and [gptr_wait()] check
-#'   the model's provider and key before they start the run. A piped `.run = FALSE` call applies
-#'   its model, mode and tools at once; a [gptr_step()] or [gptr_wait()] that then refuses leaves
-#'   them, with no turn.
+#'   [gptr_step()]).
 #' @param .stdin Drive the console from piped standard input.
 #' @return A `gptr_session` for agent work (invisibly when its answer was streamed to the
 #'   console), or a typed System 1 vector for classifier models.

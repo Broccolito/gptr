@@ -1423,132 +1423,28 @@ on_load(ext_declare_builtin("console", builtin_console))
 
 #' @section The interactive console:
 #' `peter()` without a prompt opens a console when someone can answer (interactive R or
-#' IRkernel); `peter(.stdin = TRUE)` reads its input from standard input, and
-#' `session |> peter()` opens it on `session`. With no explicit or configured model, the
-#' interactive console first offers Codex CLI, Claude Code CLI or API configuration
-#' instructions. Choosing an available CLI saves its default model at user scope; cancelling
-#' returns to R. Piped input skips this setup.
+#' IRkernel) and signals `gptr_error_noninteractive` otherwise. `peter(.stdin = TRUE)` reads its
+#' input from standard input, and `session |> peter()` opens it on `session`. With no explicit or
+#' configured model, the interactive console first offers Codex CLI, Claude Code CLI or API
+#' configuration instructions. Choosing an available CLI saves its default model at user scope;
+#' cancelling returns to R. Piped input skips this setup.
+#'
 #' Each input is one of:
 #'
-#' * a prompt, sent as `session |> peter("...")` with `{name}` interpolation; `@file` adds
-#'   the head of a file (at most 40 lines; the files of one prompt share about 2,000 tokens)
-#'   and `@object` attaches an object by name;
-#' * `!code`: R code run in the session's environment; the code and its output go with the next
-#'   prompt (at most 300 estimated tokens). `!!code` omits that note. Both execute your own R
-#'   immediately, without the model's permission gate or a model request. Workspace changes
-#'   remain visible to later calls, and enabled transcripts can record the code; `!!` is not a
-#'   privacy boundary. A fenced block marked `r`, `R`, `{r}` or unmarked works like `!code`
-#'   (other fences are prompt text), a `"""` block is a multi-line prompt, and a trailing
-#'   backslash continues a line;
-#' * a slash command such as `/model`, `/mode`, `/cost` or `/exit`; `/help` lists them all.
+#' * a prompt, in which `@file` adds the first lines of a file and `@object` attaches an object;
+#' * `!code`, your own R code. It runs at once without the permission gate, and its output goes with
+#'   the next prompt. `!!code` leaves the output out, but a transcript can still record the code;
+#' * a command such as `/model`, `/mode` or `/undo`; `/help` lists them all.
 #'
-#' Each tool call shows as one row: the tool, the first line of its code and `(+N more lines)`,
-#' then what changed (an edit's added and removed lines, an error's message in up to six wrapped
-#' rows); what R code prints shows at most 5 rows a call, then `(+N more lines)`; what the model
-#' receives is unchanged. An approval shows the code it asks about. `/calls [n]` prints this
-#' session's last `n` tool calls whole (default 1): all their code, and what an edit or a write
-#' changes, including the calls a CLI route makes to gptr's tools; a sub-agent's calls and the
-#' steps a CLI route runs itself, such as Codex's shell, are not among them.
-#' `gptr_config(compact_calls = FALSE)` shows every call's code as it runs (at most 20 rows) and
-#' all its output.
+#' In a terminal you can type while peter works: Enter sends the text to the running agent, and Tab
+#' queues it as the next prompt. Ctrl-C (Esc in RStudio and R.app) pauses the answer so that you can
+#' steer it, add a follow-up, continue or abort. In Windows' Rgui and Jupyter an interrupt stops the
+#' answer instead.
 #'
-#' In CRAN's R for macOS in a terminal a pasted block is one input: its lines join the first one
-#' and `... ` waits for Enter (text typed there is added); a pasted fence or `"""` block is read
-#' up to its closer at once, a block pasted at an approval or a choice is kept in the console
-#' history and the question asked again, and one pasted at the pause menu's `steer> ` or
-#' `next> ` is the whole text. A last pasted line without a newline waits for Enter at the
-#' next prompt, so a two-line paste without a final newline answers a question with its first
-#' line. Elsewhere (Homebrew or conda R, Linux terminals, RStudio, R.app, Positron, Windows) pasted
-#' lines arrive one at a time, as typed lines do (at a question the first one answers it); wrap a
-#' multi-line paste in `"""`. Lines typed, pasted or run from a
-#' script before a question (an approval, a choice) appeared never answer it: while an answer
-#' runs they are queued for the agent as `type_ahead` says (below; a /command or !code line waits
-#' for the next prompt), otherwise they go to the console history. Answer after the prompt, which
-#' is indented two columns under the question: only what you send to the agent starts at the left
-#' edge, as `peter> `, `steer> ` or `next> `.
+#' `/exit` returns the session invisibly, so `session = peter()` keeps the conversation. If R is
+#' killed while peter works, type `reset` and press Enter to get the terminal back.
 #'
-#' What you type while peter works, and the key that pauses it, depend on the console:
-#'
-#' \tabular{lll}{
-#'   \strong{Console} \tab \strong{Typed while peter works} \tab \strong{Pause} \cr
-#'   Terminal R on macOS or Linux, an IDE's Terminal tab \tab a draft: Enter steers, Tab sends a
-#'     follow-up \tab Ctrl-C \cr
-#'   TERM=dumb, Emacs shell, ESS \tab each line, as \code{type_ahead} says \tab Ctrl-C \cr
-#'   RStudio, R.app \tab the next prompt, unless a question reads it \tab Esc \cr
-#'   Positron \tab R code, run after \code{peter()} returns \tab Ctrl-C \cr
-#'   Windows Rterm \tab the next prompt, unless a question reads it \tab Ctrl-C \cr
-#'   Windows Rgui, Jupyter \tab the next input \tab none: Esc or interrupt stops \cr
-#'   Rscript, pipes, knitr \tab nothing; \code{.stdin = TRUE} reads the pipe \tab none
-#' }
-#'
-#' In terminal R and an IDE's Terminal tab what you type while peter works is a draft on the bottom
-#' row, under the transcript, so it never mixes into the answer; a block pasted there is one message
-#' where the terminal supports bracketed paste. Enter sends it as a steer and writes it into the
-#' transcript at once, as `steer> <text>`: the agent reads it at its next step boundary, when the
-#' response in flight ends after the results of all its tool calls (an answer about to end gets one
-#' more request). Tab sends it as a follow-up, written as `next> <text>`: the next prompt, sent as
-#' its own run once the answer ends. `type_ahead = "follow_up"` ([gptr_config()]) swaps the two
-#' keys. A draft that starts with `/` or `!` is always a follow-up, so `/command` and `!code` lines
-#' run at the next prompt, in the order typed. The bottom row counts what is queued (`1 steer
-#' queued`); Up on an empty draft takes back the newest message not yet delivered, to edit and send
-#' again, and Ctrl-U clears the draft. A question (an approval, a choice) waits until typing pauses
-#' for a second, or three while the draft has text, and the draft stays: through questions, Ctrl-C
-#' and the pause menu, and to the next prompt, where Enter sends it. Keys typed while R code runs in
-#' this process (the `r` tool) show when it returns. Such code that reads the terminal through
-#' `readline()` or `menu()` inside another function shows only that read's prompt (the text printed
-#' before it shows when the code returns, the typed answer never), and Ctrl-C at that read aborts
-#' the answer instead of pausing it. A steer the answer did not take (it ended first) is the next
-#' prompt; after an abort or an error nothing queued is sent: the queued text and the draft go to
-#' the console history, and Up recalls them. Under TERM=dumb or in ESS a line typed with Enter is
-#' queued as `type_ahead` says. On the CLI routes (`claude-cli`, `codex`) the agent reads a steer
-#' after the CLI's answer, which is often the whole run: once the run has sent its request, the
-#' receipt says so, `(after the CLI's answer)`; a steer sent before the first request goes with it.
-#'
-#' RStudio, R.app, Positron and Windows consoles hold what is typed until R reads again. In RStudio,
-#' R.app and Windows consoles a line typed while peter works is the next prompt, one prompt per
-#' line, unless a question comes first: it reads the line, queues it as `type_ahead` says and asks
-#' again. Positron's console keeps typed text as R code, which runs after `peter()` returns, and
-#' clears it at Ctrl-C. To steer in these consoles, pause and press `s` (Windows' Rgui cannot
-#' pause), as their banner says: `esc, then s, to steer` in RStudio and R.app,
-#' `ctrl-c, then s, to steer` in Positron and Windows' Rterm. In RStudio an Esc first closes
-#' RStudio's own completion list, if open, then clears a line being typed, so the menu comes at the
-#' next Esc. During `peter("...")` at R's prompt, outside the chat, typed lines stay R's next input.
-#'
-#' Tab completes only after `@` (objects, then files), `@obj$` (its members), `peter$`, a leading
-#' `/` (commands) and on a `!` or `!!` line (R code), never in plain text: in terminal R, R in an
-#' IDE's Terminal tab, Windows' Rgui and Rterm, and RStudio's console, which completes only what its
-#' popup inserts as offered (the commands after `/` and R code after `!`, not words holding `@` or
-#' `$`, which it would wrap in backticks). In a terminal Tab completes the draft the same way while
-#' peter works, and on such a word never sends it. R.app, radian and Positron's console keep their
-#' own completion. gptr never changes RStudio's preferences: as you type in its console, RStudio
-#' adds closing brackets and quotes unless `insert_matching` is off, and opens completions unless
-#' `console_code_completion` is off (Tools > Global Options > Code).
-#'
-#' The pause key opens a pause menu while an answer runs, with the keys `s` steer, `f` follow-up,
-#' `c` continue, `a` abort and, for a foreground call (a chat turn included) when available, `b`
-#' background. `s` and `f` read the text at `steer> ` and `next> ` and queue it as Enter and Tab do;
-#' in a `peter("...")` call a follow-up is sent when the agent would otherwise stop. A key typed
-#' right after the pause key answers the menu. Continuing leaves the work as if it had not paused,
-#' and pressing the pause key again aborts. Abort keeps the partial session; what you queued and the
-#' draft go to the history, unsent. Background returns to the chat prompt and keeps the run: what
-#' was queued for after the answer and the draft go to the history, unsent, as after an abort, and
-#' another prompt steers the running session. Nothing runs it while the chat waits for input: use
-#' `!!gptr::gptr_wait(gptr::gptr_last())` there to continue it, its answer then shown as a prompt's
-#' and Enter steering it. Under Rscript, background runs advance only inside blocking gptr calls.
-#' Where an interrupt cannot be resumed (Windows' Rgui, Jupyter) the key stops the answer instead.
-#'
-#' `/exit`, two consecutive interrupts at the prompt or the end of piped input return the session
-#' invisibly, so `session = peter()` keeps the conversation. In a terminal the chat reads keys with
-#' the terminal's echo off and restores it on return, on an error, at an interrupt and at `q()`;
-#' if R is killed or crashes while peter works, type `reset` and press Enter to get the terminal
-#' back.
-#'
-#' Options: `gptr.verbose` (0 silent, 1 progress, 2 streamed console, 3 debug; default 0 in
-#' knitr and testthat, 1 under Rscript, 2 at the console), `gptr.max_turns_console`
-#' (turns per console prompt, default 200) and `gptr.history` (console inputs to R's history,
-#' default `TRUE`). Ordinary progress uses normal output; actual errors use stderr.
-#' `vignette("interactive-console", package = "gptr")` gives input examples and the complete
-#' built-in command table.
+#' See `vignette("interactive-console", package = "gptr")` for every command and key.
 #' @name peter
 #' @rdname peter
 NULL
