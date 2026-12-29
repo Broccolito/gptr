@@ -11794,3 +11794,13 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   and `edit`) are in no session file, so the record does not name them.
 - Contract-visible: 04 section 4.6.
 - Tests: test-session-record, test-mcp-recording.
+
+## D-454 - No console transcript menu (2026-12-28)
+- Rule: `transcript` defaults to `"file"`, the record of D-452. The question where to record the
+  console, the `.R` file it made and the remembered target are gone: console turns are written as
+  `peter()` calls only into a `gptr_doc()` binding or, with `"active-document"`, the IDE's document.
+  `"ask"` stays valid and means `"file"`.
+- Migration: `transcript.target` in the user-level project file is ignored, also as write consent.
+- Amends: IC-49, IC-52 and cheat-sheet review R10 (`doc.site`).
+- Contract-visible: 04 sections 7.0, 11.1, 11.2, 11.3, 11.5 and 15 (IC-52); 03 sections 6.1 and 6.9.
+- Tests: test-doc-locate, test-doc-replay, test-doc-io, test-doc-blocks.

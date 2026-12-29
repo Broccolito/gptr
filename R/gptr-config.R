@@ -52,7 +52,7 @@ settings_core = function() {
         choices = c("off", "ask", "auto"), tighten = c("off", "ask", "auto")),
     rec("replay", "auto", "choice", "Document replay mode.",
         choices = c("auto", "replay", "live", "record")),
-    rec("transcript", "ask", "choice", "Console transcript target.",
+    rec("transcript", "file", "choice", "The R Markdown record of each session.",
         choices = c("ask", "file", "active-document", "off")),
     rec("plugins", character(), "chrs", "Plugins enabled for every session."),
     rec("filters", character(), "chrs", "Registry filters such as -builtin:mcp."),

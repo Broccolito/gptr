@@ -9,6 +9,9 @@
 * Every session is also kept as an R Markdown file in `.gptr/transcripts/`: your prompts, the R code
   that ran with its output, your `!` lines and the answers. Knit it to do the work again without a
   model. `gptr_config(transcript = "off")` keeps none.
+* gptr no longer asks where to record a console session. The answer a project remembered is no longer
+  read: to keep a console session as `peter()` calls, as before, bind a script with `gptr_doc()`.
+  The `.R` files in `.gptr/transcripts/` stay as they are.
 * A session on the `claude-cli` and `codex` routes now holds the R code the agent ran, also when no
   document records it.
 

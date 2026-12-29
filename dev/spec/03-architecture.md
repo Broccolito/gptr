@@ -1179,7 +1179,7 @@ Layers, lowest to highest: package defaults < user `R_user_dir("gptr", "config")
 `.gptr/settings.json` (an untrusted project contributes only tightening of `mode`, `permissions`, `context` and
 `record`; a trusted one every key, with tighten-type keys other than `mode` still only tightening and never
 `mode = yolo` [D-250]; `egress` is read from the user file only) < the user-level project file
-`R_user_dir("gptr", "config")/projects/<hash>.json` (remembered permission answers, transcript target, record
+`R_user_dir("gptr", "config")/projects/<hash>.json` (remembered permission answers and record
 consent; never in the project tree [IC-52]) < `options(gptr.*)` < `gptr_config(.scope = "session")` < call
 arguments. Safety options are snapshotted per run [IC-53]. Keys: `model`, `small_model`, `system1`, `mode`,
 `preset`, `tools{enable, disable}`, `permissions{allow, ask, deny}`, `context`, `record`, `replay`,
@@ -1766,10 +1766,9 @@ not executed keeps `read` and `r` in every mode (D-251).
   artifacts/<id>/                      app.R + artifact.json committed; vNNN/data and run/ gitignored
   plans/<date>-<slug>.md               proposed plans
   transcripts/<stamp>_<id>.Rmd         the record of each session (gitignored by default, D-452)
-  transcripts/gptr-session-<ts>.R      console transcripts when no document is bound (gitignored by default)
 tools::R_user_dir("gptr", "config")    settings.json, auth.json (0600), trust.json (with trust fingerprints),
                                        mcp.json, egress acks, projects/<hash>.json (per-project remembered answers,
-                                       transcript target, record consent [IC-52])
+                                       record consent [IC-52])
 tools::R_user_dir("gptr", "cache")     refreshed model catalog (ETag), MCP tool and era caches, procs/ (tree
                                        markers for the orphan sweep), pruned by gptr_cache("prune"); pending/
                                        (sidecars of documents outside a `.gptr/` project, never pruned [IC-51])
@@ -1860,9 +1859,9 @@ examples of R CMD check; tests use offline fake and mock providers and may pass 
 Calls nested in loops and functions have no block: they run live on re-source, or fail with "not recorded" under
 `replay`; block-nested calls and team children replay from the S2 cache [IC-47].
 
-**Console transcripts.** An interactive session without a bound document asks once per project where to record
-(the IDE's active document, a new `.gptr/transcripts/gptr-session-<ts>.R`, or nowhere), remembered in the
-user-level project file and validated (inside the project, an R/Rmd/qmd/ipynb file, not a control path) [IC-52].
+**Console transcripts.** Every session has its R Markdown record in `.gptr/transcripts/` (D-452). Console turns
+are written as `peter()` calls only into a document bound with `gptr_doc()`, or into the IDE's active document with
+`transcript = "active-document"` (inside the project, an R/Rmd/qmd/ipynb file, not a control path) [IC-52, D-454].
 The first prompt is recorded as `s_<hex> = peter("...")` and later prompts as `s_<hex> |> peter("...")`; a
 statement also names `model = "<ref>"` and `mode = "<mode>"` when its turn ran with values the
 statement would not otherwise get (D-265), so the transcript re-sources as one steered session

@@ -306,26 +306,20 @@ doc_project_get = function() {
   if (is.list(x)) x else list()
 }
 
-#' Set one entry of a top-level object (`record` or `transcript`) of the user-level project file,
-#' keeping its other entries; a value that is not a JSON object is replaced. P08's
-#' settings_write() merges top-level keys only, so the read-modify-write is serialised by a P15
-#' lock beside the file (`<file>.doc-lock`); when another live process still holds it after 1 s
-#' the update goes ahead without it rather than being dropped.
+#' Remember the write consent of document `rel` ("auto" or "off") in the `record` object of the
+#' user-level project file, whose other entries stay; a value that is not a JSON object is
+#' replaced. P08's settings_write() merges top-level keys only, so the read-modify-write is
+#' serialised by a P15 lock beside the file (`<file>.doc-lock`); when another live process still
+#' holds it after 1 s the update goes ahead without it rather than being dropped.
 #' @noRd
-doc_project_update = function(key, name, value) {
+doc_project_update = function(rel, value) {
   lock = doc_lock_acquire(paste0(doc_project_file(), ".doc-lock"))
   on.exit(if (!is.null(lock)) unlink(lock, recursive = TRUE, force = TRUE), add = TRUE)
-  cur = doc_project_get()[[key]]
+  cur = doc_project_get()[["record"]]
   if (!is.list(cur) || (length(cur) && is.null(names(cur)))) cur = list()
-  cur[[name]] = value
-  settings_write("user_project", stats::setNames(list(cur), key))
+  cur[[rel]] = value
+  settings_write("user_project", list(record = cur))
   invisible(value)
-}
-
-#' Remember the console transcript target ("off" or a project-relative path)
-#' @noRd
-doc_project_transcript = function(target) {
-  doc_project_update("transcript", "target", target)
 }
 
 # ---- IDE queries (report 14 sections 2.1.4-2.1.6; rstudioapi is a Suggests package) ------------

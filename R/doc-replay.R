@@ -6,8 +6,8 @@
 # P08's replay_mode(). Layer L4.
 
 #' Write consent for a document (IC-45): the gptr_doc() binding of this process, `record =
-#' "auto"` (option or user setting; `record` only tightens in a project), a remembered answer or
-#' transcript target in the user-level project file, or an interactive yes (remembered)
+#' "auto"` (option or user setting; `record` only tightens in a project), a remembered answer in
+#' the user-level project file, or an interactive yes (remembered)
 #' @noRd
 doc_consent = function(path, ask = TRUE) {
   key = path_key(path)
@@ -16,16 +16,13 @@ doc_consent = function(path, ask = TRUE) {
   rec = doc_setting("record", "ask")
   if (identical(rec, "off")) return(FALSE)
   if (identical(rec, "auto")) return(TRUE)
-  pf = doc_project_get()
   rel = doc_rel(path)
-  remembered = doc_project_entry(pf, "record", rel)
+  remembered = doc_project_entry(rel)
   if (identical(remembered, "auto")) return(TRUE)
   if (identical(remembered, "off")) return(FALSE)
-  target = doc_remembered_target(pf)
-  if (!is.null(target) && identical(path_key(target), key)) return(TRUE)
   if (!ask || !gptr_can_prompt()) return(FALSE)
   yes = isTRUE(gptr_confirm(paste0("Record gptr blocks into ", rel, "?")))
-  doc_project_update("record", rel, if (yes) "auto" else "off")
+  doc_project_update(rel, if (yes) "auto" else "off")
   yes
 }
 
@@ -46,31 +43,15 @@ doc_consent_possible = function(path) {
   if (doc_consent(path, ask = FALSE)) return(TRUE)
   rec = doc_setting("record", "ask")
   if (identical(rec, "off") || !gptr_can_prompt()) return(FALSE)
-  remembered = doc_project_entry(doc_project_get(), "record", doc_rel(path))
-  !identical(remembered, "off")
+  !identical(doc_project_entry(doc_rel(path)), "off")
 }
 
-#' One entry of a top-level object (`record` or `transcript`) of the user-level project file
-#' `pf`; NULL when that key is absent or is not a JSON object (doc_project_update() replaces
-#' such a value, so a reader ignores it)
+#' The remembered write consent of document `rel`; NULL for none, also when `record` in the
+#' user-level project file is not a JSON object (doc_project_update() replaces such a value)
 #' @noRd
-doc_project_entry = function(pf, key, name) {
-  obj = if (is.list(pf)) pf[[key]] else NULL
-  if (!is.list(obj) || is.null(names(obj)) || !rlang::is_string(name)) return(NULL)
-  obj[[name]]
-}
-
-#' The remembered console transcript target of the user-level project file `pf` as an absolute
-#' path; NULL for none, `"off"`, or a target IC-52 does not allow (doc_target_valid(): one
-#' outside the project root, without a document extension, or on a control, protected, critical
-#' or instructions path)
-#' @noRd
-doc_remembered_target = function(pf = doc_project_get()) {
-  target = doc_project_entry(pf, "transcript", "target")
-  if (!rlang::is_string(target) || !nzchar(target) || identical(target, "off")) return(NULL)
-  full = tryCatch(doc_abs(target), error = function(e) NULL)
-  if (is.null(full) || !doc_target_valid(full)) return(NULL)
-  full
+doc_project_entry = function(rel) {
+  obj = doc_project_get()[["record"]]
+  if (is.list(obj) && !is.null(names(obj))) obj[[rel]]
 }
 
 #' Refuse a control-category export called from model code during a run unless the dispatcher
@@ -511,9 +492,7 @@ doc_replay_team = function(call, site, mode) {
 # ---- the `document` route (IC-45..IC-47) --------------------------------------------------------
 
 #' Could a console call be recorded at all? Not with `.opts$record = FALSE`, in replay mode or
-#' under `record = "off"`;
-#' the route asks the transcript question only then (an answer that cannot take effect would
-#' still be remembered)
+#' under `record = "off"`
 #' @noRd
 doc_console_may_record = function(call) {
   if (isFALSE(call$args$opts$record)) return(FALSE)
@@ -543,9 +522,8 @@ doc_touch = function(call, site, where, keep) {
 }
 
 #' The route's match(): a call located in a document (top-level, or directly inside an agent
-#' block), or a console call with a transcript target (asked once per project when a human can
-#' answer and the call could be recorded); never a call made from model code. Recovers a dead
-#' process's deferred writes for that document first (doc_touch()) and keeps the site in
+#' block), or a console call with a transcript target; never a call made from model code. Recovers a
+#' dead process's deferred writes for that document first (doc_touch()) and keeps the site in
 #' `call$doc` for run(); a console site gets `default_model`, TRUE when the call starts a session
 #' naming no model by name (D-265). Outside a Jupyter kernel, a call in no document while
 #' gptr_doc() binds a notebook, which takes only its own cells' calls (IC-49), says so once.
@@ -558,7 +536,6 @@ doc_route_match = function(call) {
     site = doc_console_site(session_id = if (is.null(s)) NULL else session_data(s)$id,
                             template = call$template %||% call$prompt,
                             context_labels = doc_context_labels(call$context),
-                            ask = doc_console_may_record(call),
                             harness = doc_console_harness(call), args = args_hash(call$interp))
     if (!is.null(site)) assign("top_level", TRUE, envir = call)
   }
@@ -655,9 +632,8 @@ doc_names_head = function(expr, envir) {
 
 #' doc.site: the document a session records into (its replayed block's document, the site of
 #' its current run; without a session, as P10's peter$edit() member calls it, the site of the
-#' innermost running call), else the process binding of gptr_doc() while its directory exists,
-#' else, outside a run where a person can answer, the transcript the project remembers, which the
-#' next console call records into (never a new one), as list(path, format), or NULL
+#' innermost running call), else the process binding of gptr_doc() while its directory exists, as
+#' list(path, format), or NULL
 #' @noRd
 doc_site_service = function(session) {
   d = if (is.null(session)) NULL else session_data(session)$doc
@@ -666,9 +642,6 @@ doc_site_service = function(session) {
   if (is.null(d$path)) {
     d = the$doc_binding
     if (!is.null(d$path) && !dir.exists(dirname(d$path))) return(NULL)
-  }
-  if (is.null(d$path) && is.null(run) && gptr_can_prompt() && !is.null(doc_remembered_target())) {
-    d = doc_console_site()
   }
   if (is.null(d$path)) NULL else list(path = d$path, format = d$format)
 }
@@ -1556,7 +1529,7 @@ doc_console_append = function(lines, session = NULL, out = NULL) {
     live$held = c(live$held, list(list(lines, out)))
     return(NULL)
   }
-  target = doc_transcript_target(ask = FALSE)
+  target = doc_transcript_target()
   fmt = doc_format_of(target)
   if (identical(fmt, "r")) {
     doc_transcript_append(target, c(lines, out), session = session)

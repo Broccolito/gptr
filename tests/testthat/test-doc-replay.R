@@ -22,13 +22,10 @@ test_that("write consent comes from the binding, record = auto, a remembered ans
     local_doc_binding(f)
     expect_true(doc_consent(f))
   })
-  doc_project_update("record", "a.R", "auto")
+  doc_project_update("a.R", "auto")
   expect_true(doc_consent(f))
-  doc_project_update("record", "a.R", "off")
+  doc_project_update("a.R", "off")
   expect_false(doc_consent(f))
-  t = file.path(proj, ".gptr", "transcripts", "t.R")
-  doc_project_transcript(".gptr/transcripts/t.R")
-  expect_true(doc_consent(t))
 })
 
 test_that("an interactive yes is asked once and remembered per document", {
@@ -127,37 +124,18 @@ test_that("an unreadable or non-object S2 file is a miss", {
   expect_null(s2_get(k))
 })
 
-test_that("a project file whose record or transcript entry is not an object is ignored", {
+test_that("a project file whose record entry is not an object is ignored", {
   proj = local_project()
   f = file.path(proj, "a.R")
   writeLines("x = 1", f)
   local_gptr_options(record = NULL, interactive = FALSE)
-  settings_write("user_project", list(transcript = "a.R", record = "auto"))
+  settings_write("user_project", list(record = "auto"))
   expect_false(doc_consent(f))
   expect_false(doc_consent_possible(f))
   local({
     local_gptr_options(interactive = TRUE)
     expect_true(doc_consent_possible(f))
   })
-  settings_write("user_project", list(transcript = list(target = c("a.R", "b.R"))))
-  expect_false(doc_consent(f))
-  expect_false(doc_consent_possible(f))
-})
-
-test_that("a remembered transcript target is consent only where IC-52 allows a target", {
-  proj = local_project()
-  local_gptr_options(record = NULL, interactive = FALSE)
-  out = file.path(dirname(proj), "outside.R")
-  doc_project_transcript("../outside.R")
-  expect_false(doc_consent(out))
-  doc_project_transcript(path_norm(out))
-  expect_false(doc_consent(out))
-  for (rel in c(".gptr/extensions/x.R", ".secrets/x.R", ".gptr/skills/x.R", "notes.txt")) {
-    doc_project_transcript(rel)
-    expect_false(doc_consent(file.path(proj, rel)), label = rel)
-  }
-  doc_project_transcript("analysis.R")
-  expect_true(doc_consent(file.path(proj, "analysis.R")))
 })
 
 # ---- Task 12: replay decisions and replaying fresh blocks (IC-45, IC-46, IC-47, IC-74) --------
@@ -724,7 +702,7 @@ test_that("agent_end writes the block of an idle run with a document site", {
 test_that("console turns become one steered session in the transcript (IC-49)", {
   proj = local_project()
   local_gptr_options(record = "auto", model = "fake/fake-1", mode = "auto")
-  doc_project_transcript(".gptr/transcripts/t.R")
+  local_doc_binding(".gptr/transcripts/t.R", "transcript")
   s = doc_test_session(list(doc_test_turn("fit = lm(mpg ~ wt, data = mtcars)", prompt = "fit"),
                             doc_test_turn("p = predict(fit)", prompt = "predict")))
   for (k in 1:2) {
@@ -747,7 +725,7 @@ test_that("a console transcript records a run that ended aborted, at max_turns o
     origin_text = "use base graphics"))
   for (status in c("aborted", "error", "max_turns", "blocked", "budget")) {
     rel = paste0(".gptr/transcripts/", status, ".R")
-    doc_project_transcript(rel)
+    local_doc_binding(rel, "transcript")
     t1 = doc_test_turn("fit = lm(mpg ~ wt, data = mtcars)", prompt = "fit", answer = "Partly")
     t1[[4L]]$message$stop_reason = "aborted"
     s = doc_test_session(list(c(t1[1:3], list(relay), t1[4]),
@@ -895,7 +873,7 @@ test_that("a rewind makes abandoned blocks inert and notes it in the console tra
   seg = doc_render_block("abc123", list(model = "m", prompt = "p", sha = doc_body_sha(body)), body)
   writeLines(c("peter(\"p\")", seg), f)
   t = file.path(proj, ".gptr", "transcripts", "t.R")
-  doc_project_transcript(".gptr/transcripts/t.R")
+  local_doc_binding(".gptr/transcripts/t.R", "transcript")
   dir.create(dirname(t), recursive = TRUE)
   writeLines("library(gptr)", t)
   s = doc_test_session(list(doc_test_turn("x = 1", prompt = "p")))
@@ -923,7 +901,7 @@ test_that("a rewind makes abandoned blocks inert and notes it in the console tra
 test_that("direct R lines and slash commands of the console enter the transcript", {
   proj = local_project()
   local_gptr_options(record = "auto", model = "fake/fake-1", mode = "auto")
-  doc_project_transcript(".gptr/transcripts/t.R")
+  local_doc_binding(".gptr/transcripts/t.R", "transcript")
   # the payloads of P14's console:direct and console:command channels
   expect_null(doc_on_console_direct(list(data = list(
     code = "summary(fit)$r.squared", output = "[1] 0.7528", status = "ok", noted = TRUE)),
@@ -985,7 +963,7 @@ test_that("an R Markdown transcript loads gptr and keeps direct R lines as chunk
 test_that("what the console records while its session runs in the background follows its block", {
   proj = local_project()
   local_gptr_options(record = "auto", model = "fake/fake-1", mode = "auto")
-  doc_project_transcript(".gptr/transcripts/t.R")
+  local_doc_binding(".gptr/transcripts/t.R", "transcript")
   t = file.path(proj, ".gptr", "transcripts", "t.R")
   s = doc_test_session(list(doc_test_turn("n = 1", prompt = "go bg")))
   # the pause menu's [b] sent the run to the background: its block is written when it ends
@@ -1044,33 +1022,22 @@ doc_console_call = function(prompt = "fit a model") {
            args = list(replay = NULL), sys_call = call("peter", prompt, quote(mtcars)), nframe = 0L)
 }
 
-test_that("a console call asks once where to record and keeps the transcript site", {
-  local_project()
+test_that("a console call with a bound transcript keeps its site; without one there is none", {
+  proj = local_project()
   local_gptr_options(record = "auto", replay = "auto", interactive = TRUE)
-  testthat::local_mocked_bindings(doc_command_args = function() "R")
-  asked = new.env()
-  asked$n = 0L
-  has = ext_service_has
-  # without a UI backend (P11's ui.get) the console asks a yes/no question
-  testthat::local_mocked_bindings(
-    ext_service_has = function(name) !identical(name, "ui.get") && has(name),
-    gptr_readline = function(prompt = "") {
-      asked$n = asked$n + 1L
-      "y"
-    }
-  )
+  testthat::local_mocked_bindings(doc_command_args = function() "R",
+                                  gptr_readline = function(prompt = "") stop("asked"))
   call = doc_console_call()
+  expect_false(doc_route_match(call))
+  expect_null(call$doc)
+  local_doc_binding(".gptr/transcripts/t.R", "transcript")
   expect_true(doc_route_match(call))
   expect_true(call$top_level)
   expect_true(call$doc$console)
   expect_identical(call$doc$context_labels, "mtcars")
   expect_s3_class(doc_route_run(call), "gptr_route_pass")
   expect_identical(call$doc$format, "transcript")
-  expect_match(call$doc$path, "/[.]gptr/transcripts/gptr-session-[0-9]{8}-[0-9]{6}[.]R$")
-  again = doc_console_call("predict")
-  expect_true(doc_route_match(again))
-  expect_identical(again$doc$path, call$doc$path)
-  expect_identical(asked$n, 1L)
+  expect_identical(call$doc$path, path_norm(file.path(proj, ".gptr", "transcripts", "t.R")))
 })
 
 test_that("a failing sidecar recovery never turns a replay into a live call", {
@@ -1129,7 +1096,7 @@ test_that("doc.edit never changes a hand-edited block, also through a loose matc
 test_that("a rewind and a redo of a console turn keep the transcript format of its block", {
   proj = local_project()
   local_gptr_options(record = "auto")
-  doc_project_transcript(".gptr/transcripts/t.R")
+  local_doc_binding(".gptr/transcripts/t.R", "transcript")
   t = file.path(proj, ".gptr", "transcripts", "t.R")
   dir.create(dirname(t), recursive = TRUE)
   body = "fit = 1"
@@ -1177,7 +1144,7 @@ test_that("a score summary gives its mean, or NA when every element is NA", {
 test_that("a direct R line that failed or was interrupted is inert, so the transcript re-sources", {
   proj = local_project()
   local_gptr_options(record = "auto")
-  doc_project_transcript(".gptr/transcripts/t.R")
+  local_doc_binding(".gptr/transcripts/t.R", "transcript")
   t = file.path(proj, ".gptr", "transcripts", "t.R")
   direct = function(data) doc_on_console_direct(list(data = data), list(session = NULL))
   # P14's payload: status "ok", "error", "interrupt" or "timeout"
@@ -1235,7 +1202,7 @@ doc_source_lines = function(lines) {
 test_that("a direct R line records what it created, also when it failed (IC-49)", {
   proj = local_project()
   local_gptr_options(record = "auto")
-  doc_project_transcript(".gptr/transcripts/t.R")
+  local_doc_binding(".gptr/transcripts/t.R", "transcript")
   t = file.path(proj, ".gptr", "transcripts", "t.R")
   direct = function(data) doc_on_console_direct(list(data = data), list(session = NULL))
   direct(list(code = "m = 1; n = 2", output = character(), status = "ok", created = c("m", "n")))
@@ -1325,7 +1292,7 @@ test_that("the undone names a direct R line uses are written escaped (review rou
   # and so does the notice that says which lines a rescan switched
   proj = local_project()
   local_gptr_options(record = "auto", quiet = FALSE)
-  doc_project_transcript(".gptr/transcripts/t.R")
+  local_doc_binding(".gptr/transcripts/t.R", "transcript")
   t = file.path(proj, ".gptr", "transcripts", "t.R")
   dir.create(dirname(t), recursive = TRUE)
   writeLines(c(failed, "", doc_direct_header(NULL), code), t)
@@ -1338,7 +1305,7 @@ test_that("the undone names a direct R line uses are written escaped (review rou
 test_that("a comment in a direct R line shaped like another entry stays in its section (FIX-31)", {
   proj = local_project()
   local_gptr_options(record = "auto")
-  doc_project_transcript(".gptr/transcripts/t.R")
+  local_doc_binding(".gptr/transcripts/t.R", "transcript")
   t = file.path(proj, ".gptr", "transcripts", "t.R")
   dir.create(dirname(t), recursive = TRUE)
   direct = function(code, created) {
@@ -1382,7 +1349,7 @@ test_that("a comment in a direct R line shaped like another entry stays in its s
 test_that("a rewind switches dependent direct R lines off, says which, and a redo back on", {
   proj = local_project()
   local_gptr_options(record = "auto", quiet = FALSE)
-  doc_project_transcript(".gptr/transcripts/t.R")
+  local_doc_binding(".gptr/transcripts/t.R", "transcript")
   t = file.path(proj, ".gptr", "transcripts", "t.R")
   dir.create(dirname(t), recursive = TRUE)
   writeLines(doc_direct_fixture(t), t)
@@ -1785,39 +1752,6 @@ test_that("console /undo, /undo, /redo, /redo bring back both turns' blocks (FIX
   expect_identical(status(), c("live", "undone", "live"))
   expect_identical(sourced(), list(a = 1, b = 3))
   expect_length(fake_requests(x$fake), 6L)
-})
-
-test_that("a console call asks nothing when it cannot be recorded (record off, replay mode)", {
-  local_project()
-  testthat::local_mocked_bindings(doc_command_args = function() "R")
-  asked = new.env()
-  asked$n = 0L
-  has = ext_service_has
-  # without a UI backend (P11's ui.get) the console asks a yes/no question
-  testthat::local_mocked_bindings(
-    ext_service_has = function(name) !identical(name, "ui.get") && has(name),
-    gptr_readline = function(prompt = "") {
-      asked$n = asked$n + 1L
-      "y"
-    }
-  )
-  local_gptr_options(record = "off", replay = "auto", interactive = TRUE)
-  call = doc_console_call()
-  expect_false(doc_route_match(call))
-  expect_null(call$doc)
-  local_gptr_options(record = "auto", replay = "replay")
-  expect_false(doc_route_match(doc_console_call()))
-  local_gptr_options(replay = "auto")
-  call = doc_console_call()
-  call$args = list(replay = "replay")
-  expect_false(doc_route_match(call))
-  expect_identical(asked$n, 0L)
-  expect_null(doc_project_entry(doc_project_get(), "transcript", "target"))
-  # the question was not used up: asked once recording is possible
-  call = doc_console_call()
-  expect_true(doc_route_match(call))
-  expect_true(call$doc$console)
-  expect_identical(asked$n, 1L)
 })
 
 test_that("an undone team block gives the undone notice and is logged as skipped (G7 3.8)", {
@@ -2844,27 +2778,17 @@ doc_e2e_call = function(..., prompt) {
   as.call(c(list(as.name("peter")), list(...), list(prompt)))
 }
 
-test_that("per-call record FALSE does not ask for or remember a console transcript", {
+test_that("per-call record FALSE leaves a bound console transcript alone", {
   x = local_doc_e2e(list(fake_text("Done.")))
   local_gptr_options(interactive = TRUE)
-  asked = new.env(parent = emptyenv())
-  asked$n = 0L
-  has = ext_service_has
-  testthat::local_mocked_bindings(
-    doc_command_args = function() "R",
-    ext_service_has = function(name) !identical(name, "ui.get") && has(name),
-    gptr_readline = function(prompt = "") {
-      asked$n = asked$n + 1L
-      "y"
-    }
-  )
+  testthat::local_mocked_bindings(doc_command_args = function() "R")
+  t = file.path(x$root, ".gptr", "transcripts", "t.R")
+  local_doc_binding(t, "transcript")
   s = eval(doc_e2e_call(.opts = list(record = FALSE, context = "none"),
                          prompt = "Answer without recording"), new.env(parent = globalenv()))
   expect_identical(s$status, "idle")
   expect_length(fake_requests(x$fake), 1L)
-  expect_identical(asked$n, 0L)
-  expect_null(doc_project_entry(doc_project_get(), "transcript", "target"))
-  expect_false(dir.exists(file.path(x$root, ".gptr", "transcripts")))
+  expect_false(file.exists(t))
 })
 
 test_that("per-call record FALSE prevents writes to an explicitly bound document", {

@@ -1918,7 +1918,7 @@ doc_upsert = function(site, block_lines, block_id = NULL) {
 doc_upsert_fallback = function(site, up, backend) {
   failed = list(action = "failed", block_id = NULL, lines = NULL, backend = backend)
   if (isTRUE(site$console)) return(failed)
-  target = tryCatch(doc_transcript_target(ask = FALSE), error = function(e) NULL)
+  target = tryCatch(doc_transcript_target(), error = function(e) NULL)
   if (is.null(target) || identical(path_key(target), path_key(site$path)) ||
       !identical(doc_format_of(target), "r")) {
     return(failed)
