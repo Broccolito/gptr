@@ -859,7 +859,7 @@ resume_note = function(s) {
            if (!is.null(record)) sprintf(prompt_text("restarted_history"), record))
   prompt_pending_add(s, msg_operator("reminder", paste(note, collapse = " ")))
   gptr_inform(paste0("Objects are not restored.", if (!is.null(record)) {
-    paste0(" gptr_source(\"", record_of(s, getwd()), "\") rebuilds them.")
+    paste0(" gptr_source(\"", record, "\") rebuilds them.")
   }), "notice")
   s
 }

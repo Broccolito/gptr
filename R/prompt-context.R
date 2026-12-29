@@ -428,7 +428,7 @@ context_provide_environment = function(ctx, budget) {
                    "when R exits; cite this full path; gptr_init() keeps artifacts)")
     }
   }
-  history = if (!is.null(ctx$session)) record_of(ctx$session, root)
+  history = if (!is.null(ctx$session)) record_of(ctx$session)
   lines = c(paste0("Date: ", with_calendar_preserved(format(Sys.Date(), "%Y-%m-%d"))),
             paste0("Working directory: ", wd),
             if (!is.null(doc$path)) paste0("Document: ", path_rel(doc$path, root)),

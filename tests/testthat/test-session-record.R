@@ -362,8 +362,12 @@ test_that("sub-agents of a record answer from their own sessions, and rebuild th
 
 test_that("the agent finds in the record what a checkpoint left out, and a new session does", {
   skip_on_cran()
-  for (kept in c(TRUE, FALSE)) {
-    local_project(gptr = kept)
+  for (place in c("root", "folder", "temporary")) {
+    local_project(gptr = place != "temporary")
+    if (place == "folder") {
+      dir.create("analysis")
+      withr::local_dir("analysis")
+    }
     fake = gptr_fake_provider(function(req) {
       if (length(req$last_results)) return(msg_text(req$last_results[[1L]]))
       if (grepl("^<compaction_request>", req$last_user)) return("The data were read.")
