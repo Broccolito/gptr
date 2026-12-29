@@ -927,7 +927,7 @@ test_that("with gptr.noninteractive_ask = 'deny' the model receives a denial (IC
   txt = msg_text(res)
   expect_match(txt, "^Permission denied")
   expect_match(txt, "mode manual, risk level 3 (dangerous)", fixed = TRUE)
-  expect_match(txt, "[flagged: unlink (file_delete, workspace)]", fixed = TRUE)
+  expect_match(txt, "\n  [3] file_delete  unlink(", fixed = TRUE)
   expect_match(txt, "no one can approve this action in this run", fixed = TRUE)
   expect_true(file.exists(file.path(root, "data", "keep.csv")))
 
@@ -944,9 +944,8 @@ test_that("with gptr.noninteractive_ask = 'deny' the model receives a denial (IC
   expect_identical(s_auto$status, "idle")
   txt_auto = msg_text(fake_requests(fake_auto)[[2]]$last_results[[1]])
   expect_match(txt_auto, "a critical action (level 4)", fixed = TRUE)
-  expect_match(txt_auto, "[flagged: file.remove (file_delete, outside)]", fixed = TRUE)
-  expect_false(grepl("writeLines", txt_auto, fixed = TRUE))
-  expect_false(grepl("unlink", txt_auto, fixed = TRUE))
+  # the call that needs approval comes first
+  expect_match(txt_auto, "risk 4 (critical)\n  [4] file_delete  file.remove(", fixed = TRUE)
 
   local_vault()
   withr::local_envvar(DENY_GATE_SECRET = "sk-gate-secret-1234")
@@ -957,8 +956,7 @@ test_that("with gptr.noninteractive_ask = 'deny' the model receives a denial (IC
   peter("Read secret.", model = fake_sec, envir = new.env(), mode = "auto")
   txt_sec = msg_text(fake_requests(fake_sec)[[2]]$last_results[[1]])
   expect_match(txt_sec, "reads a registered secret or dumps the environment", fixed = TRUE)
-  expect_match(txt_sec, "[flagged: secret_env_registered (secret)]", fixed = TRUE)
-  expect_false(grepl("unlink", txt_sec, fixed = TRUE))
+  expect_match(txt_sec, "[3] secret       secret_env_registered", fixed = TRUE)
   expect_false(grepl("sk-gate-secret-1234", txt_sec, fixed = TRUE))
 })
 
