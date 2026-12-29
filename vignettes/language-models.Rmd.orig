@@ -369,7 +369,7 @@ session$status
 declared
 tools, first message and token estimates; it does not report the current request's budgets.
 Catalog prices and estimates are planning aids, and missing usage remains unknown. See
-[Token efficiency](token-efficiency.html) for limits and
+[Execution model](execution-model.html) for limits and
 [Record, replay and export](script-as-history.html) for recording and replay that removes
 repeated model calls.
 
