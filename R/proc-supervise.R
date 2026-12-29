@@ -366,6 +366,8 @@ proc_cleanup_record = function(rec) {
   known = length(ct) == 1L && is.finite(ct)
   child = if (known) proc_identity(rec$pid, ct) else list(handle = NULL, alive = NA)
   signal_child = known && isTRUE(child$alive)
+  # the child was gone and nothing carried its marker: there is nothing to kill or to look for again
+  settled = isFALSE(child$alive) && !length(tree) && !isTRUE(attr(tree, "unavailable"))
   if (signal_child && !inherits(try(ps::ps_kill(child$handle), silent = TRUE), "try-error")) {
     signalled = c(signalled, list(child$handle))
   }
@@ -379,7 +381,7 @@ proc_cleanup_record = function(rec) {
   tree_pids = vapply(tree, function(h) tryCatch(ps::ps_pid(h), error = function(e) NA_integer_), 1L)
   if (rec$pid %in% tree_pids) killed = 0L
   killed = killed + sum(tree_killed)
-  survivors = proc_tree(rec$marker)
+  survivors = if (settled) tree else proc_tree(rec$marker)
   clear = !isTRUE(attr(survivors, "unavailable")) &&
     !any(vapply(survivors, function(h) !isFALSE(proc_handle_alive(h)), logical(1)))
   complete = clear && (!known || isFALSE(child$alive))
@@ -405,10 +407,10 @@ proc_children = function(p) {
 #' Kill a child process and its whole tree
 #'
 #' Record the live process's descendants, interrupt, wait `grace` seconds, `kill_tree()`
-#' (processx's marker) and gptr's marker, on Windows `taskkill /F /T /PID` while the process
-#' still lives, `$kill()` (the process group on Unix), then the recorded descendants; then wait
-#' at most 2 s for the process and those the kills signalled to stop running, and the marker
-#' cleanup for those it signals itself (Windows `TerminateProcess()` is asynchronous, and
+#' (processx's marker), on Windows `taskkill /F /T /PID` while the process still lives, `$kill()`
+#' (the process group on Unix), then the recorded descendants; then wait at most 2 s for the
+#' process and those the kills signalled to stop running, and proc_cleanup_record() for the
+#' processes that carry gptr's marker (Windows `TerminateProcess()` is asynchronous, and
 #' processx reads the exit code before the process is gone; D-019, D-180). The descendants are
 #' found by parent link before the interrupt: on macOS ps reads no environment of a system
 #' binary (`/bin/sh`, `sleep`), so neither marker finds them, and once the interrupt has ended
@@ -429,10 +431,6 @@ kill_all = function(p, grace = 2) {
   }
   killed = tryCatch(p$kill_tree(), error = function(e) NULL)
   rec = proc_record(pid, process = p)
-  if (!is.null(rec)) {
-    killed = c(killed, suppressWarnings(tryCatch(ps::ps_kill_tree(rec$marker),
-                                                 error = function(e) NULL)))
-  }
   if (is_windows() && isTRUE(tryCatch(p$is_alive(), error = function(e) FALSE))) {
     tk = file.path(Sys.getenv("SystemRoot", "C:/Windows"), "System32", "taskkill.exe")
     try({

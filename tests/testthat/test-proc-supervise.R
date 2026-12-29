@@ -142,6 +142,39 @@ test_that("kill_all() leaves no descendant", {
                                   toString(survivors())))
 })
 
+test_that("kill_all() reads the process table for a marker again only after a kill", {
+  skip_on_cran()
+  local_proc_state()
+  tree = list()
+  scans = 0L
+  local_mocked_bindings(
+    proc_create_time = function(pid) 10,
+    proc_identity = function(...) list(handle = NULL, alive = FALSE),
+    proc_handle_alive = function(handle) FALSE,
+    proc_kill_signalled = function(handles) handles,
+    proc_tree = function(marker) {
+      scans <<- scans + 1L
+      if (scans == 1L) tree else list()
+    }, .package = "gptr"
+  )
+  tree_kills = character()
+  local_mocked_bindings(ps_kill_tree = function(marker, ...) tree_kills <<- c(tree_kills, marker),
+                        .package = "ps")
+  p = list(get_pid = function() 42L, is_alive = function() FALSE, kill_tree = function() NULL,
+           kill = function() NULL)
+  for (n in 0:1) {
+    tree = rep(list(list(pid = 43L)), n)
+    scans = 0L
+    marker = proc_marker_new()
+    proc_mark(p, marker, "synthetic")
+    expect_true(kill_all(p, grace = 0))
+    expect_null(proc_record(42L))
+    expect_identical(scans, 1L + n)
+  }
+  # its own scan of the table; proc_cleanup_record() kills what carries the marker
+  expect_false(any(startsWith(tree_kills, "GPTR_PROC_")))
+})
+
 test_that("proc_sweep() kills the trees of markers whose parent process is gone", {
   local_proc_state()
   skip_on_cran()

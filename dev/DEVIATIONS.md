@@ -11794,4 +11794,6 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   resolved paths) once, when it meets a path, and hands it to `path_class()`.
 - `fingerprint_sample()` hashes the bits of the 64 numbers it samples: an edit in place below the
   15th digit is now seen. Strings are still compared as text.
-- Tests: test-perm-classify, test-utils-hash.
+- `kill_all()` leaves the processes that carry gptr's marker to `proc_cleanup_record()`, which reads
+  the process table for them once, and again only when it had something to kill.
+- Tests: test-perm-classify, test-proc-supervise, test-utils-hash.
