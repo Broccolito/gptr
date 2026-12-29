@@ -430,6 +430,21 @@ test_that("gptr_source() stops at the first chunk that fails and names it", {
   expect_error(gptr_source("report.Rmd"), class = "gptr_error_invalid_argument")
 })
 
+test_that("the agent that runs a record gets its objects, not its compactions", {
+  skip_on_cran()
+  local_project()
+  fake = gptr_fake_provider(list(fake_tool("r", code = "a = 1; peter$compact()"), "## Goal\n- a",
+                                 "Done."))
+  s = peter("make a", model = fake, mode = "auto", envir = new.env())
+  expect_true("## Goal" %in% record_text(s))
+  fake = gptr_fake_provider(list(
+    fake_tool("r", code = paste0("gptr_source('", record_file(s), "')")), "Rebuilt."))
+  s2 = peter("rebuild it", model = fake, mode = "auto", envir = new.env())
+  expect_identical(session_home(s2)$a, 1)
+  expect_identical(s2$text, "Rebuilt.")
+  expect_length(fake_requests(fake), 2L)
+})
+
 test_that("a record that runs itself again runs once", {
   skip_on_cran()
   local_project()

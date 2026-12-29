@@ -197,8 +197,8 @@ arch_kernel_sdk = function() {
 # names gptr_setup() with P08's setup_hide_words() (D-437). It asks P08's folder question,
 # workspace_ask(), before its first prompt (D-451). gptr_source() runs a session record: it reads
 # P06's record_id() and gives the peter() calls in its code the sessions of record_child(), and
-# P08's replay_mode() asks P15's doc_record_of() whether such code runs, which asks no model
-# (D-455).
+# P08's replay_mode() and P10's peter$compact() ask P15's doc_record_of() whether such code runs,
+# which asks no model and for no compaction (D-455, D-464).
 arch_contract_edges = function() {
   gptr_child = c("subagent_schedule", "subagent_limit", "worker_registry", "worker_registry_apply",
                  "worker_spec_revive", "worker_key_provider", "perm_rules_effective",
@@ -209,7 +209,7 @@ arch_contract_edges = function() {
                     "subagent", "subagent", "s1", "s1", "s1", "console", "s1", "subagent",
                     "subagent", rep("gptr", length(gptr_child)), "mcp", "mcp", rep("catalog", 4L),
                     "console", "auth", "auth", "auth", "console", "console", "console", "doc", "doc",
-                    "gptr"),
+                    "gptr", "tool"),
     callee = c("code_targets", "session_new", "session_new", "tool_call_hook", "tool_run",
                "tool_execute_frame", "checkpoint_before", "checkpoint_after", "tool_result_hooks",
                "perm_denial_text", "perm_refused", "r_call_new", "call_risk", "model_canonical",
@@ -220,7 +220,7 @@ arch_contract_edges = function() {
                gptr_child, "trust_holds", "trust_carry", "egress_check", "egress_safety",
                "replay_guard", "replay_mode", "entries_path", "provider_credential",
                "provider_base_url", "bedrock_handle", "model_default", "setup_hide_words",
-               "workspace_ask", "record_id", "record_child", "doc_record_of")
+               "workspace_ask", "record_id", "record_child", "doc_record_of", "doc_record_of")
   )
 }
 

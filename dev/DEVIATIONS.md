@@ -12027,7 +12027,8 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   next request, with the reason `"manual"` and the focus, whatever the size of the conversation. The
   run goes on from the checkpoint. On a CLI route a run is one request, so it comes before the next
   prompt. On the other routes a run that stops first (`max_turns`, a budget, an abort) drops the
-  request. In a sub-agent it compacts the sub-agent. Without a run it changes nothing and says so.
+  request. In a sub-agent it compacts the sub-agent. Without a run, or in the code of a session
+  record that an agent runs, it changes nothing and says so.
 - Harmless: risk level 0, allowed in plan mode, never recorded.
 - `compact_checkpoint()` yields a manual request too when a run asked for it (`compact_defer`).
 - The `<r_session>` helpers line names it in one sentence of about 25 tokens.

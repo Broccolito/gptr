@@ -1236,13 +1236,14 @@ member_out = function(id, stream = c("stdout", "stderr"), lines = NULL) {
 }
 
 #' `peter$compact(focus = NULL)`: ask for a compaction before the next request of the running
-#' session (run_compact_check()), or before the next prompt on a CLI route (D-464)
+#' session (run_compact_check()), or before the next prompt on a CLI route (D-464); the code of a
+#' session record asks for none
 #' @noRd
 member_compact = function(focus = NULL) {
   check_string(focus, "focus", null = TRUE)
   s = ns_current_session()
   live = if (!is.null(s)) session_live(s)
-  if (is.null(live$run)) {
+  if (is.null(live$run) || !is.null(doc_record_of())) {
     return(new_gptr_text("No agent is running here, so there is nothing to compact."))
   }
   live$compact_asked = list(focus = focus)
