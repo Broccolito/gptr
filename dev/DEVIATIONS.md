@@ -12085,7 +12085,7 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - The path tools (`read`, `grep`, `find`, `ls`) carry the same `secret_guard` as `r` code. The direct
   `read` tool gave a model, or a client of `gptr_mcp_serve()`, the keys in gptr's `auth.json` and in a
   `.env` in `auto`, which `readLines()` of them did not. A guarded read suggests no `read(...)` rule,
-  as none pre-approves it.
+  as none pre-approves it. A search of a folder (`grep_candidates()`) leaves these files out.
 - Contract-visible: shell text or a read target that names a secret file in another case is
   level 3, on Linux too; 9.4 `read`.
 - Tests: test-perm-classify, test-secrets-e2e, test-perm-rules.

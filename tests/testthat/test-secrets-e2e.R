@@ -390,6 +390,12 @@ test_that("the read tool and peter$grep() ask before a secret file, as readLines
   expect_false(tool_risk_write(list(path = ".env"), NULL)$secret_guard)
 })
 
+test_that("a search of a folder leaves out its secret files", {
+  local_project(files = list(".env" = "SOME_KEY=plain-value", "sub/a.env" = "SOME_KEY=other",
+                             "env.R" = "SOME_KEY = 1"))
+  expect_identical(search_grep("SOME_KEY", output = "files")$path, "env.R")
+})
+
 test_that("yolo asks before a command line's or ps_environ()'s secret is sent (FIX-37)", {
   skip_on_cran()
   local_project()

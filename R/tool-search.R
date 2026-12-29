@@ -180,6 +180,7 @@ grep_candidates = function(root, glob = NULL, sort = "path") {
                 skipped_big = 0L, mtime = info$mtime))
   }
   w = walk_files(root, type = "file", hidden = TRUE)
+  w = w[!scan_env_file(w$path), , drop = FALSE]  # to search one, name it (D-472)
   if (!is.null(glob) && nzchar(glob)) {
     gl = trimws(strsplit(glob, ",(?![^{]*})", perl = TRUE)[[1L]])
     gl = gl[nzchar(gl)]
