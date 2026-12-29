@@ -154,11 +154,9 @@ child_env_put = function(out, values) {
   out
 }
 
-#' The key a provider's worker needs, as a named character vector (empty when none is found);
-#' a `bedrock-converse` key pair travels with its key id and session token (IC-80). The order is
-#' provider_credential()'s: the vault, a session login (it lives only in this process, so it
-#' travels under the provider's first key variable; the worker reads a remembered one from
-#' auth.json itself), then the environment
+#' The key that provider_credential() finds, under the variable that a worker reads it from, as a
+#' named character vector; empty without one, and for a saved key, which the worker reads from the
+#' store itself. A `bedrock-converse` key pair travels with its key id and session token (IC-80)
 #' @noRd
 child_env_provider_key = function(provider) {
   spec = tryCatch(registry_get("provider", provider), error = function(e) NULL)
@@ -166,38 +164,26 @@ child_env_provider_key = function(provider) {
     gptr_abort("`provider` must name a registered provider.", "invalid_argument",
                arg = "provider", expected = "a registered provider id")
   }
-  if (is.function(spec[["auth"]])) {
-    h = spec[["auth"]]()
-    if (!inherits(h, "gptr_secret")) return(character())
-    origin = spec[["base_url"]] %||% secret_bound_origin(h)
-    return(stats::setNames(secret_value(h, origin), h[["name"]]))
+  h = tryCatch(provider_credential(spec), gptr_error = function(e) NULL)
+  if (is.null(h)) return(character())
+  base = provider_base_url(spec)
+  vars = setup_vars(spec)
+  record = length(vars) && identical(h[["name"]], auth_secret_name(provider, "key"))
+  handles = list()
+  if (!record) handles[[h[["name"]]]] = h
+  if (record && auth_store_scope(provider) == "session") handles[[vars[[1L]]]] = h
+  if (identical(spec[["api"]], "bedrock-converse")) {
+    for (nm in c("AWS_ACCESS_KEY_ID", "AWS_SESSION_TOKEN")) handles[[nm]] = bedrock_handle(nm, base)
   }
-  # the vault, else the environment (registered on the way)
-  one = function(nm) {
-    h = secret_lookup(nm)
-    if (!is.null(h)) {
-      return(stats::setNames(secret_value(h, spec[["base_url"]] %||% secret_bound_origin(h)), nm))
-    }
-    v = Sys.getenv(nm)
-    if (!nzchar(v)) return(character())
-    h = secret_register(as_utf8(v), nm, source = "environment")
-    stats::setNames(secret_value(h, spec[["base_url"]]), nm)
+  vapply(handles, secret_value, "", origin = base)
+}
+
+#' In a worker, make each key that child_env() forwarded the session key of its provider
+#' @noRd
+child_env_keys = function() {
+  for (x in strsplit(strsplit(Sys.getenv("GPTR_WORKER_KEYS"), ",")[[1L]], "=")) {
+    auth_store_set(x[[1L]], list(type = "api_key", key = Sys.getenv(x[[2L]])), "session")
   }
-  pair = if (identical(spec[["api"]], "bedrock-converse")) {
-    c("AWS_ACCESS_KEY_ID", "AWS_SESSION_TOKEN")
-  }
-  vars = as.character(spec[["auth"]])
-  key = character()
-  if (identical(auth_store_scope(provider), "session")) {
-    h = tryCatch(provider_credential(spec), gptr_error_no_key = function(e) NULL)
-    if (inherits(h, "gptr_secret")) {
-      key = stats::setNames(secret_value(h, provider_base_url(spec)), vars[[1L]])
-    }
-  }
-  for (nm in vars) if (!length(key) && !is.null(secret_lookup(nm))) key = one(nm)
-  for (nm in vars) if (!length(key)) key = one(nm)
-  if (!length(key)) return(character())
-  c(key, unlist(lapply(pair, one)))
 }
 
 #' The complete environment of a child process for one profile (processx form, no NA)
@@ -247,6 +233,7 @@ child_env = function(profile, pass = character(), set = character(), provider = 
   out = child_env_put(out, as.list(spec[["set"]] %||% character()))
   out = child_env_put(out, as.list(set))
   keys = structure(character(), names = character())
+  session = character()
   for (pid in unique(provider)) {
     values = child_env_values(child_env_provider_key(pid))
     at = match(toupper(names(values)), toupper(names(keys)))
@@ -256,7 +243,10 @@ child_env = function(profile, pass = character(), set = character(), provider = 
                  arg = "provider", expected = "unambiguous provider credentials")
     }
     keys = child_env_put(keys, as.list(values))
+    own = intersect(setup_vars(registry_get("provider", pid)), names(values))
+    if (length(own)) session = c(session, paste0(pid, "=", own))
   }
+  if (length(session)) keys[["GPTR_WORKER_KEYS"]] = paste(session, collapse = ",")
   out = child_env_put(out, as.list(keys))
   # IC-60 overrides the plan snippet: every profile neutralises both user startup files,
   # including explicit `set`. Only R_ENVIRON has the documented explicit-pass exception.

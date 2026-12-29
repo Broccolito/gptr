@@ -591,6 +591,22 @@ test_that("a run's child is unattended, inline and gated; a login token reaches 
   expect_identical(child_env_profile("cli-claude")$set, builtin$set)
 })
 
+test_that("a run's child uses the key its parent forwarded over a saved one", {
+  skip_on_cran()
+  local_project()
+  local_user_dirs()
+  auth_store_set("openai", list(type = "api_key", key = "saved-canary-123456"))
+  withr::local_envvar(OPENAI_API_KEY = "session-canary-123456",
+                      GPTR_WORKER_KEYS = "openai=OPENAI_API_KEY")
+  seen = withr::local_tempfile()
+  fake = gptr_fake_provider(function(request) {
+    saveRDS(provider_credential(provider_get("openai"))$fp, seen)
+    "done"
+  }, name = "keyfake")
+  child_local(list(id = "k", role = "run", prompt = "Hi.", model = fake))
+  expect_identical(readRDS(seen), substr(hash_sha256("session-canary-123456"), 1L, 6L))
+})
+
 test_that("a coach's child has no tool and answers in its schema; a tool call voids it", {
   skip_on_cran()
   local_project()

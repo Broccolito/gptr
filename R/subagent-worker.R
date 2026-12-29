@@ -303,6 +303,7 @@ worker_main = function(spec_path, result_path) {
   secret_register_batch("parent", function() {
     for (x in spec$secrets) secret_register(x$value, x$name, source = "parent", active = FALSE)
   })
+  child_env_keys()
   io = worker_io_open()
   on.exit(close(io$input), add = TRUE)
   io$parent = spec$parent

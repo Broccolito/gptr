@@ -421,6 +421,7 @@ its roxygen `?gptr_options` section (P25 assembles the page).
 | `GPTR_REPLAY` | P08 `replay_mode()` | replay mode below the option (`replay`, `auto`, `live`, `record`) |
 | `GPTR_LIVE_TESTS` | tests | `"true"` enables `test-live-*.R` |
 | `GPTR_SUBAGENT_DEPTH`, `GPTR_WORKER` | P19 | set in worker children; `GPTR_WORKER = "1"` marks a worker process |
+| `GPTR_WORKER_KEYS` | P03 `child_env_keys()` | set by `child_env(provider =)` in worker and coaching children: `<provider id>=<variable>`, comma-separated, for each forwarded key, which the child takes as its session key (D-438) |
 | `GPTR_MCP_TOKEN` | P18 | the variable `gptr_mcp_serve()`'s Codex snippet reads its bearer token from; gptr sets it in no process (IC-79) |
 | `GPTR_SHELL_CMD` | P22 (Windows cmd route) | set in the outer cmd child to the quoted line its inner cmd runs; reserved: a caller may not set it (D-229) |
 | Provider keys | P05 (vault discovery, P03) | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `DEEPSEEK_API_KEY`, `MISTRAL_API_KEY`, `TOGETHER_API_KEY`, `XAI_API_KEY`, `CEREBRAS_API_KEY`, `FIREWORKS_API_KEY`, `VLLM_API_KEY`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT` (not secret), `AWS_BEARER_TOKEN_BEDROCK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` (`bedrock-converse` records, IC-80), `TYPESAFE_API_KEY` (aliases `jev-key`, `JEV_KEY`, `JEV_API_KEY`, `TYPESAFE_KEY` through `gptr_env()`) |
@@ -1351,7 +1352,7 @@ key, or the path of a file with one key of that provider, as a `.env` value or a
 only a path. A path without a file and the name of a variable are refused. `url` (an address, or a region) fills the
 provider's address template and is saved as `providers.<id>.base_url`; a call that is refused, declined or cancelled
 puts the address back. A typed `/skip` is a blank; `/cancel` or an interrupt cancels. A key the check answers with 401
-or 403 is not stored; a new key comes before every other one in this session (D-438). The CLI providers use their own
+or 403 is not stored; a stored key comes before the vault and the environment (D-438). The CLI providers use their own
 sign-in. From model code only `provider` may be given (`gptr_error_permission`), the call is a `control` action, and a
 person must be present. Returns `invisible(TRUE)`, with the attribute `model` when a chat model was saved, or
 `invisible(FALSE)` with `status` `"skipped"` or `"cancelled"`. `/setup [provider or model]` calls it at `peter>`, and
@@ -2688,7 +2689,7 @@ reactor_pump(until = function() done, slice_ms = 100L)
 | `handoff_transform(messages, target)` | `provider-transform.R` | same model: keeps signatures and opaque blocks; otherwise thinking becomes text (or is dropped when `target` lacks reasoning replay), opaque blocks dropped, tool ids normalised to the target api's rules (Mistral 9 chars, etc.) | P06, P20 |
 | `provider_get(id)` | `provider-registry.R` | `<spec:provider>` or `NULL` | P05, P08, P13, P20 |
 | `adapter_get(api)` | `provider-registry.R` | `<spec:adapter>` or `gptr_error_not_available` | P06, P13, P20 |
-| `provider_credential(provider)` | `provider-registry.R` | a handle bound to the provider's configured origin, resolved in the order explicit > a key set up in this session (D-438) > vault > credential store > keyring > environment table (§8 of `03`); `NULL` for providers without auth; `gptr_error_no_key` otherwise | P05, P08, P13 |
+| `provider_credential(provider)` | `provider-registry.R` | a handle bound to the provider's configured origin, resolved in the order `auth` function > session key > saved key (credential store, keyring) > vault > environment table (D-438, §8 of `03`); `NULL` for providers without auth; `gptr_error_no_key` otherwise | P05, P08, P13 |
 | `provider_ready(model, provider, safety = NULL, prepare = FALSE, replay = NULL)` | `provider-registry.R` | a disabled provider is `gptr_error_not_available`, then `provider_preflight()`; `prepare = TRUE` inventories the globally registered provider after consent using `catalog_inventory()`, or goes through `model_prepare()` for native Ollama evidence; scoped provider records do not populate the global catalog | P05, P08 |
 | `catalog_inventory(provider, safety = NULL, refresh = FALSE, replay = NULL)` | `catalog-models.R` | provider listing after egress/replay checks under the caller's effective `replay` override; five-minute process cache for success/failure, explicit refresh bypasses it; endpoint/header hashes and native API credential fingerprints bind cached results; an attempt is recorded before advisory I/O so reentrant preparation reuses it, ordinary offline metadata reads never unlock keyring; failed advisory discovery preserves the prior catalog (§6.2) | P05, P08, P13, P20 |
 | `provider_stream(model, context, opts, emit, done, run = NULL)` | `provider-registry.R` | starts one model request on the reactor through the model's adapter (§8.1); returns the transfer/task id; calls `emit(ev)` for every INFRA-02 event and `done(msg)` exactly once with the final assistant message; never throws after it returns (INFRA-02) | P06, P07 (compaction), P13 (emulation) |
@@ -4362,7 +4363,7 @@ System 1 providers, deduplicated; `child_env(..., provider = chr)` accepts these
 scalar compatibility. Equal keys with the same case-insensitive environment name are deduplicated;
 different values for that name from distinct providers are refused without echoing either value.
 Their credentials travel only in the process environment, never in the
-spec or arguments. This local transfer does not request egress consent for an unused role;
+spec or arguments, and a saved key does not travel (D-438, §3.2 `GPTR_WORKER_KEYS`). This local transfer does not request egress consent for an unused role;
 the actual System 1 dispatch keeps its ordinary consent and replay checks before network I/O. The
 child runs `worker_main(spec_path, result_path)`; stdout carries one JSON object per line (the `jsonl` frontend:
 events with Pi names plus `{"type":"ask","id","questions"}`, `{"type":"permission_request","id","request"}`,

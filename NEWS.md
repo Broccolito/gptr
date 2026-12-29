@@ -16,6 +16,7 @@
 * `gptr_setup("openai")`, or `/setup` in the console, sets up any provider in one call, for chat
   and System 1 models alike: it asks for your consent, the address where one is needed and the
   key (hidden, or the path of a file that holds it), checks the key and offers a default model.
+  The saved key comes before one from the environment.
 * `peter(question, x, choices = ...)` and the other System 1 arguments use your default System 1
   model when the call names no model. They were refused.
 * `gptr_config(providers = list(vllm = ...))` keeps the other providers in the scope, such as an

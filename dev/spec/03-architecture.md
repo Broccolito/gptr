@@ -2051,10 +2051,9 @@ the parent's model, without an automatic downgrade or provider switch.
 Workers snapshot the parent's effective System 1 role and its `s1_max_active`, `s1_rounds`,
 `s1_state_max` and `s1_max_elements` options. Only credentials of the designated chat and
 System 1 providers are forwarded, through the worker environment; unrelated providers' keys
-are omitted. A `scope = "session"` login, which exists only in the parent process, is forwarded
-under the provider's first key variable while it matches the configured endpoint, ahead of an
-environment variable as in the parent; a remembered one the worker reads from `auth.json` itself,
-so no further secret enters its environment [D-315].
+are omitted. A worker uses the key its parent uses: a saved one it reads from `auth.json` or the
+keyring itself, so none travels; any other is forwarded, and `GPTR_WORKER_KEYS` names its provider
+and variable, so the worker takes it as its session key [D-315, D-438].
 Local credential forwarding requires no separate egress acknowledgment. Each
 actual System 1 dispatch retains its ordinary consent and replay guards before network I/O.
 
@@ -2741,8 +2740,10 @@ anchor. The compaction request and checkpoint block are G4 §3.6's verbatim text
 
 Providers are data records bound to one of a closed set of wire adapters (INFRA-17); an OpenAI-compatible host
 is added by data alone; plugins may add adapters through `gptr_adapter()`. Credentials resolve per request in
-this order: an explicit argument (registered as a handle) > a key set up in this session (D-438) > the vault (`gptr_env()`, ambient environment
-variables) > the credential store (`gptr_login()`) > keyring references; every handle is origin-bound (§6.5).
+this order (D-438): the record's `auth` function > a key set up for this R session (`scope = "session"`) > the
+saved key (`auth.json` or its keyring reference) > the vault (`gptr_env()`, a trusted project's `.env`) > the
+environment; every handle is origin-bound (§6.5). A saved key for another address, or a store that cannot be read,
+leaves the vault and the environment.
 The first use of each provider requires the egress acknowledgement (§6.10).
 
 ### 8.1 Native API providers (v1)

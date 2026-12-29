@@ -49,9 +49,8 @@ which use their own sign-in. In the console of \code{\link[=peter]{peter()}}, ty
 \details{
 Without arguments it shows what is set up and lets you choose a provider. At the prompt for a
 key, type the key, which is hidden, or the path of a file that holds it: a file with the key
-alone, or a \code{.env} file. Where a front end cannot hide typing, only a path is accepted. The new
-key is used at once, before one from the environment, until this R session ends; in later
-sessions one from the environment comes first. Each provider has a key of its own, so Jev on
+alone, or a \code{.env} file. Where a front end cannot hide typing, only a path is accepted. The saved
+key comes before one from the environment. Each provider has a key of its own, so Jev on
 OpenRouter asks for the OpenRouter key again. A blank answer skips a question or keeps what is
 there, and \verb{/cancel} stops.
 

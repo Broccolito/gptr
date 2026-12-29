@@ -11774,13 +11774,20 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Tests: test-auth-setup, test-console-commands, test-console-repl (no key in the session file, the
   document or the requests), test-env-history.
 
-## D-438 - A key set up in this session comes first (2026-12-28)
-- Rule: `provider_credential()` and the workers' environment read this session's credential record
-  before the vault. `gptr_setup()` keeps such a record when a key that `gptr_env()` or the environment
-  loaded would come before the one just stored; the next R session has the order of 03 section 8 again.
-  A key that the check answers with 401 or 403 is not stored, and the one before it stays.
-- Amends: 03 section 8, 04 section 7.5.
-- Tests: test-auth-setup, test-auth-childenv.
+## D-438 - A key saved with gptr_setup() comes first (2026-12-28)
+- Rule (the maintainer's decision): `provider_credential()` takes the `auth` function, a key set up for
+  this R session, the saved key (`auth.json` or its keyring reference), the vault (`gptr_env()`, a trusted
+  project's `.env`), then the environment. A saved key for another address, or a store that cannot be
+  read, leaves the last two. A key that the check answers with 401 or 403 is not stored, and the one
+  before it stays.
+- Workers and coaching children use the key of their parent: `child_env_provider_key()` asks
+  `provider_credential()`, sends nothing for a saved key, which the child reads itself, and any other in
+  the environment. `GPTR_WORKER_KEYS` names the provider and variable of each key sent, and
+  `child_env_keys()` makes it the child's session key, before its own `auth.json` and `.env`. A key bound
+  to another origin is no longer an error there but is not sent, as in the parent.
+- Replaces: vault > credential store > environment. Amends: D-315; 03 sections 6.13 and 8; 04 sections
+  3.2, 7.5 and 11.11.
+- Tests: test-auth-setup, test-auth-childenv, test-subagent-worker, test-gptr-child, test-provider-bedrock.
 
 ## D-439 - Short consent and errors that name the call (2026-12-28)
 - Rule: the consent question names the provider's label, its origin and what goes there in one
