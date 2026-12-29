@@ -11915,7 +11915,8 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Rule: a console `!code` line is a `gptr.direct` entry; `!!code` keeps no output there, as it is
   kept from the model. A line typed before the first prompt enters after `gptr.frozen`, before the
   prompt. A served `r` call of a run is a `gptr.mcp_r` entry with or without a document, also when
-  it failed before its first expression completed, and holds the text the model saw. Before, a
+  it failed before its first expression completed, and holds the text of its output, without what a
+  `tool_result` hook changes in it (D-471): the entry is written before the hooks run. Before, a
   console session on a CLI route held no R code at all.
 - Amends: D-373.
 - Left out: steps outside `r` on a CLI route (its own shell and file tools, gptr's served `write`

@@ -674,7 +674,7 @@ has `type`, `id` (8 hex), `parentId` (id or `null` for the first entry), `timest
 | `gptr.image_elision` | P06 | `{images: [ids]}`: older images projected as omitted (IC-67) |
 | `gptr.scrub` | P03 | `{date, secrets, count}`: `gptr_scrub()` rewrote this file (IC-70) |
 | `gptr.ext` | P02 | `{plugin, state}`: a plugin's JSON-able per-session state (`ctx$state()` persistence) |
-| `gptr.mcp_r` | P18 | `{code, record, status, text, outputs, n_done, value}`: an `r` call served over MCP, of a CLI route or an outside agent; `text`: what the model saw; `n_done` only when `status` is not `"ok"` (D-453) |
+| `gptr.mcp_r` | P18 | `{code, record, status, text, outputs, n_done, value}`: an `r` call served over MCP, of a CLI route or an outside agent; `text`: its output, before the `tool_result` hooks; `n_done` only when `status` is not `"ok"` (D-453) |
 | `gptr.direct` | P14 | `{code, output, status, n_done}`: the person's `!code` line; a `!!code` line has no `output` (D-453) |
 | `gptr.budget` | P06 | `{kind, budget, used, estimate}` when a budget stops a run (`estimate`: the next request's estimated input tokens) |
 

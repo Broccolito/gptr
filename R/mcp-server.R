@@ -396,7 +396,7 @@ mcp_inspect_refusal = function(name, risk, tools, st = NULL) {
 #' decides each first (the marker's `gate`, mcp_nested_gate()). During a run its plots are drawn
 #' and its printed output shown as the loop's `r` tool does ("auto", tee for a depth-0 run with a
 #' human; P28 Task 31), else offscreen and silent (#42). A call records a `gptr.mcp_r` entry, with
-#' the `text` the model saw, where mcp_r_recording() says so; `inspect` is history but not code
+#' its `text` before the hooks, where mcp_r_recording() says so; `inspect` is history but not code
 #' unless it changed objects, as the r tool's `record = false` (IC-48). With no run, a gptr_doc()
 #' binding gets what ran as the console's direct R line (console:direct, D-373).
 #' @noRd
