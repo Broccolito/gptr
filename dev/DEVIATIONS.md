@@ -11761,7 +11761,7 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   `call$targets`; the checkpointers and `env_size_forget()` read them there.
 - `risk_scan()` reads the risk table once, and `risk_target()` classes a directory's guard children
   in one `path_class()` call, or each alone when that call fails. `fixtures/perm/corpus.json` holds
-  the classifier's answers to 1,627 code strings; a change that means to move one records it again
+  the classifier's answers to 1,624 code strings; a change that means to move one records it again
   with `GPTR_RECORD_BATTERY=true`.
 - The session a call continues is not sized as a dot (`dot_facts(first = TRUE)`): its stored size
   is dropped, and a workspace view that holds the session sizes it anew. Amends 7.8's dot facts.

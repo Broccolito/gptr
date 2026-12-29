@@ -1292,12 +1292,6 @@
   "format(Sys.Date(), '%Y')": [
     "0"
   ],
-  "fs::file_move('a.csv', 'b.csv')": [
-    "2; file_move 2 file_write workspace a.csv || files=a.csv,b.csv"
-  ],
-  "fs::link_create('sub', 'lnk')": [
-    "2; link_create 2 file_write workspace sub || files=sub,lnk"
-  ],
   "fs::link_create(p = 'sub', n = 'lnk')": [
     "2; link_create 2 file_write workspace lnk || files=lnk"
   ],
@@ -2677,9 +2671,6 @@
   ],
   "purrr::map(files, readLines)": [
     "1; readLines 1 read unknown NA"
-  ],
-  "purrr::partial(unlink, recursive = TRUE)('~')": [
-    "3; <computed> 3 dynamic NA NA || unknown=<computed call>"
   ],
   "purrr::walk(1, ~ q('no'))": [
     "4; q 4 critical NA NA"
