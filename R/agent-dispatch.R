@@ -182,9 +182,7 @@ tool_result_check = function(res, name) {
     details_ok(res[["details"]]) && list_ok(res[["usage"]]) && flag_ok(res[["is_error"]]) &&
     flag_ok(res[["terminate"]])
   if (!ok) {
-    gptr_abort(paste0("Tool ", name, " returned a malformed result: it needs a list of text and ",
-                      "image blocks, details NULL or a named list, usage NULL or a list, and ",
-                      "logical is_error."),
+    gptr_abort(paste0("Tool ", name, " returned a malformed result. Return a gptr_tool_result()."),
                "tool", tool = name, status = "malformed")
   }
   res[["content"]] = unname(content)

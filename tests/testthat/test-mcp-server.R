@@ -637,7 +637,7 @@ test_that("a nested sh or bg call in served R meets the rules and the critical g
                    c(TRUE, FALSE, TRUE, FALSE))
   expect_match(out[[1L]]$content[[1L]]$text, "nobody can approve it", fixed = TRUE)
   # the denial tells the model; the console notice for the person is not in its result (round 2)
-  expect_false(grepl("An MCP client asked", out[[1L]]$content[[1L]]$text, fixed = TRUE))
+  expect_false(grepl("Refused an MCP client's", out[[1L]]$content[[1L]]$text, fixed = TRUE))
   expect_identical(trimws(c(seen$envir$x, idle$envir$x)), c("hi", "hi"))
 })
 
@@ -963,7 +963,7 @@ test_that("an idle refusal's notice starts a row of its own below R's prompt", {
   })
   expect_true(res$isError)
   expect_identical(out[[1L]], "")
-  expect_match(out[[2L]], "An MCP client asked for r, which needs your approval", fixed = TRUE)
+  expect_match(out[[2L]], "Refused an MCP client's r call: it needs approval", fixed = TRUE)
 })
 
 test_that("gptr_mcp_serve() refuses a port other than the running socket's", {
@@ -1001,7 +1001,7 @@ test_that("client snippets carry a 3,600 s tool timeout and print without the to
   expect_match(shown, "<gptr MCP server> http://127.0.0.1:", fixed = TRUE)
   expect_false(grepl(value, shown, fixed = TRUE))
   expect_false(grepl("in the environment variable", shown, fixed = TRUE))
-  expect_match(shown, "token: inside the $config snippets", fixed = TRUE)
+  expect_match(shown, "token: hidden", fixed = TRUE)
   expect_match(shown, "mode: manual; calls that need approval are refused", fixed = TRUE)
   expect_null(gptr_mcp_serve(stop = TRUE))
   expect_null(the$mcp_server)
@@ -1047,7 +1047,7 @@ test_that("a server started where R has no idle prompt says when it answers", {
   withr::defer(gptr_mcp_serve(stop = TRUE))
   idle = FALSE
   local_mocked_bindings(gptr_is_interactive = function() idle)
-  expect_message(gptr_mcp_serve(envir = new.env()), "not between them or between Jupyter cells",
+  expect_message(gptr_mcp_serve(envir = new.env()), "answers only while gptr waits",
                  class = "gptr_message_notice")
   expect_no_message(gptr_mcp_serve(envir = new.env()))
   gptr_mcp_serve(stop = TRUE)

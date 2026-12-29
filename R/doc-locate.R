@@ -161,9 +161,9 @@ doc_site_jupyter = function(call, ph, call0) {
   sites = Filter(Negate(is.null), lapply(list.files(getwd(), "[.]ipynb$", full.names = TRUE), hit))
   if (length(sites) < 2L) return(if (length(sites)) sites[[1L]])
   names = vapply(sites, function(s) basename(s$path), "")
-  gptr_inform(paste0("gptr did not record or replay this call: several notebooks in the working ",
-                     "directory hold it (", paste(names, collapse = ", "), "). Run ",
-                     "gptr_doc(\"<notebook>.ipynb\") in this kernel to name the one it runs."),
+  gptr_inform(paste0("Not recorded or replayed: several notebooks here hold this call (",
+                     paste(names, collapse = ", "), "). Name yours with ",
+                     "gptr_doc(\"<notebook>.ipynb\")."),
               "notice", .once = paste0("doc_jupyter_many:", path_key(getwd())))
   list(kind = "jupyter", path = NULL)
 }

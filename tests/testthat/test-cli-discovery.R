@@ -216,7 +216,7 @@ test_that("Codex runs keep the user's model provider through -c, never its crede
   local_mocked_bindings(pcli_probe = function(path) list(resume = TRUE),
                         pcli_notice = function(cli) invisible(NULL))
   expect_message(pcli_discover("codex"),
-                 "experimental_bearer_token of your Codex model provider lm", fixed = TRUE)
+                 "experimental_bearer_token of your Codex provider lm", fixed = TRUE)
   route = c("-c", 'model_provider="lm"', "-c", 'openai_base_url="http://127.0.0.1:11434/v1"',
             "-c", 'model_catalog_json="/home/user/catalog.json"',
             "-c", paste0('model_providers={"lm"={"name"="LM",',
@@ -245,7 +245,7 @@ test_that("Codex runs keep the user's model provider through -c, never its crede
                gateway_oauth = list(credential_export = list(command = "token")), later = 1)
   expect_message({
     gw = pcli_codex_route(list(model_provider = "gw", model_providers = list(gw = table)))
-  }, "query_params, auth, http_headers, gateway_oauth, later of your Codex model provider gw",
+  }, "query_params, auth, http_headers, gateway_oauth, later of your Codex provider gw",
   fixed = TRUE)
   expect_identical(gw$args, c("-c", 'model_provider="gw"', "-c", paste0(
     'model_providers={"gw"={"name"="GW","base_url"="https://gw.example/v1",',
@@ -259,11 +259,11 @@ test_that("Codex runs keep the user's model provider through -c, never its crede
                                 model_provider = "q", model_providers = list(q = list(
                                   name = "Q", base_url = "http://me@127.0.0.1:1/v1",
                                   model_catalog_url = "https://gw.example/m?by=a@b"))))
-  }, "base_url, openai_base_url of your Codex model provider q", fixed = TRUE)
+  }, "base_url, openai_base_url of your Codex provider q", fixed = TRUE)
   expect_identical(url$args, c("-c", 'model_provider="q"', "-c", paste0(
     'model_providers={"q"={"name"="Q","model_catalog_url"="https://gw.example/m?by=a@b"}}')))
   expect_message(pcli_codex_route(list(openai_base_url = "https://u:pw@gw.example/v1")),
-                 "openai_base_url of your Codex model provider openai", fixed = TRUE)
+                 "openai_base_url of your Codex provider openai", fixed = TRUE)
   # each variable once, and only a name a shell can set
   heads = list(A = "P_KEY", B = "bad name", C = "X=1", D = "p_org", E = "p_ORG")
   expect_identical(pcli_codex_route(list(model_provider = "p", model_providers = list(

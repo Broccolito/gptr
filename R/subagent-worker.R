@@ -388,9 +388,8 @@ worker_registry = function(sids) {
     user = is.null(rec$session) && identical(rec$source, "user")
     if (identical(rec$state, "lazy") || !(scoped || user)) next
     if (worker_unserialisable(rec$spec)) {
-      gptr_abort(paste0("The ", rec$kind, " `", rec$name, "` cannot be sent to a worker (it ",
-                        "holds an external pointer or a connection); run this agent with ",
-                        "backend = \"inline\"."),
+      gptr_abort(paste0("The ", rec$kind, " `", rec$name, "` holds a pointer or connection and ",
+                        "cannot be sent to another process. Use backend = \"inline\"."),
                  "invalid_argument", arg = "backend", expected = "serialisable registry records")
     }
     specs[[length(specs) + 1L]] = list(spec = rec$spec, session = scoped)

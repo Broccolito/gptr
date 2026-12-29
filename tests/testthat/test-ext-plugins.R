@@ -1179,7 +1179,7 @@ test_that("configured marketplace paths explain their omission before plugin act
   expect_identical(tail(diag$source, 1L), "user")
   msg = paste(tail(diag$message, 1L), collapse = "")
   expect_match(msg, "downloads/posit-skills", fixed = TRUE)
-  expect_match(msg, "Choose an individual plugin directory", fixed = TRUE)
+  expect_match(msg, "Name one plugin directory", fixed = TRUE)
   out = paste(utils::capture.output(print(pl)), collapse = "\n")
   expect_match(out, "gptr_registry(diagnostics = TRUE)", fixed = TRUE)
   expect_identical(attr(gptr_plugins(), "footer"), attr(pl, "footer"))

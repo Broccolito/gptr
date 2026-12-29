@@ -160,7 +160,7 @@ test_that("a starting run that needs approval stops the call before any coach", 
   writer = gptr_fake_provider(list(fake_tool("r", code = "writeLines('2', 'mean.txt')"), "Done."),
                               name = "writer")
   expect_error(gptr_coach("Average x.", x, model = writer, mode = "manual", coach = coach_fake()),
-               "stopped for an approval", class = "gptr_error_permission")
+               "the starting run needed approval", class = "gptr_error_permission")
   expect_identical(log$calls, list("start1"))
 })
 

@@ -765,10 +765,10 @@ scrub_rewrite = function(found) {
   files = unique(found$file)
   skipped = files[!vapply(files, scrub_rewrite_file, logical(1))]
   if (length(skipped)) {
-    gptr_inform(c(paste0("gptr_scrub() did not rewrite ", length(skipped),
-                         " file(s) (binary content, changed files, or existing writer locks):"),
+    gptr_inform(c(paste0("gptr_scrub() skipped ", length(skipped),
+                         " file(s) (binary, changed or locked):"),
                   paste0("  ", skipped),
-                  "Close writers and resolve stale locks, then run gptr_scrub() again."),
+                  "Close writers, remove stale locks (<file>.lock, .gptr/locks) and run it again."),
                 "notice")
   }
   invisible(NULL)

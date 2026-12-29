@@ -253,8 +253,8 @@ child_job_check = function(job) {
   check_list(job$args, "args", named = TRUE, null = TRUE)
   bad = names(Filter(worker_unserialisable, c(job$objects, job$args, list(model = job$model))))
   if (length(bad)) {
-    gptr_abort(paste0("`", bad[[1L]], "` cannot be sent to a coaching run: it holds an external ",
-                      "pointer or a connection."),
+    gptr_abort(paste0("`", bad[[1L]], "` holds a pointer or connection and cannot be sent to ",
+                      "another process."),
                "invalid_argument", arg = bad[[1L]], expected = "objects that can cross processes")
   }
   invisible(job)

@@ -526,9 +526,9 @@ mcp_connect = function(spec) {
   name = as.character(spec$name %||% "server")
   transport = mcp_transport(spec)
   if (identical(transport, "sse")) {
-    gptr_abort(paste0("MCP server ", name, " uses the old HTTP+SSE transport, which gptr does ",
-                      "not support; use its Streamable HTTP endpoint (often the same URL ending ",
-                      "in /mcp)."), c("mcp_protocol", "mcp"), server = name, code = NA_integer_)
+    gptr_abort(paste0("MCP server ", name, " uses the old HTTP+SSE transport. Use its Streamable ",
+                      "HTTP endpoint (often the URL ending in /mcp)."), c("mcp_protocol", "mcp"),
+               server = name, code = NA_integer_)
   }
   if (!isTRUE(transport %in% c("stdio", "http"))) {
     gptr_abort(paste0("MCP server ", name, " needs a command (stdio) or a url (Streamable HTTP)."),

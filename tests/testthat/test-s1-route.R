@@ -967,7 +967,7 @@ test_that("a decision model refuses agents = and parallel = before any request (
   x = list(a = "fine", b = "broken")
   cnd = expect_error(peter("Is it fine?", x, model = judge,
                            agents = list(a = agent(model = "fake/fake-1"))),
-                     "a decision model answers in one call", fixed = TRUE,
+                     "which a decision model does not use", fixed = TRUE,
                      class = "gptr_error_invalid_argument")
   expect_identical(cnd$arg, "agents")
   cnd = expect_error(peter("Is it fine?", x, model = judge, parallel = 2),

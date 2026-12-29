@@ -92,7 +92,7 @@ test_that("a Jupyter request with allow_stdin = false asks nothing, said once (I
   expect_true(jupyter_stdin(function(prompt = "") ""))
   expect_true(jupyter_stdin(base::readline))
   expect_message(expect_false(jupyter_stdin(kernel_readline(FALSE))),
-                 "takes no input.*nbconvert", class = "gptr_message_notice")
+                 "takes no input", class = "gptr_message_notice")
   expect_no_message(expect_false(jupyter_stdin(kernel_readline(FALSE))))
   withr::local_options(gptr.interactive = NULL, jupyter.in_kernel = TRUE,
                        knitr.in.progress = NULL)

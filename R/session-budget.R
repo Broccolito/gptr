@@ -460,8 +460,7 @@ budget_unpriced = function(run) {
   holder$near = c(holder$near, "cost_unknown")
   model = paste0(u$provider[[1L]], "/", u$model[[1L]])
   gptr_inform(paste0("The cost budget of this call (", format_cost(lim), ") is not enforced: ",
-                     model, " has no prices, so its cost is unknown; tokens and turns limits ",
-                     "still apply."), "budget_unpriced", budget = lim, model = model)
+                     model, " has no prices."), "budget_unpriced", budget = lim, model = model)
 }
 
 # ---------------------------------------------------------------------------- usage (gptr_usage)

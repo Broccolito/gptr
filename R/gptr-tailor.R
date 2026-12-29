@@ -125,8 +125,7 @@ harness_spec = function(h) {
   }
   spec = if (is.function(h) && inherits(h, "gptr_harness")) attr(h, "gptr_harness", exact = TRUE)
   if (!is.list(spec)) {
-    gptr_abort(c("A harness starts from peter or another harness, never from another function.",
-                 "To change peter's arguments or coaching, use gptr_tailor(peter, ...)."),
+    gptr_abort("A harness starts from peter or another harness: gptr_tailor(peter, ...).",
                "invalid_argument", arg = "x", expected = "peter or a gptr_harness")
   }
   spec
@@ -162,8 +161,7 @@ harness_spec_check = function(spec, fresh = TRUE) {
 harness_plugins_check = function(plugins) {
   p = as.character(unlist(Filter(is.character, gateway_list(plugins))))
   if (any(grepl("^[+-]", p))) {
-    gptr_abort(c("A harness cannot fix plugin filters such as \"-name\" in `plugins`: they change",
-                 "every later call of this R session. Pass them in a call instead."),
+    gptr_abort("A harness cannot fix plugin filters such as \"-name\". Pass them in a call.",
                "invalid_argument", arg = "plugins", expected = "plugin names without + or -")
   }
   invisible(plugins)
@@ -348,9 +346,7 @@ harness_call = function(fn, call, envir) {
 #' Refuses changing a harness in place
 #' @noRd
 harness_readonly = function(field) {
-  gptr_abort(c("A harness is read-only.",
-               paste0("Make a new one instead: gptr_tailor(h, ...) with the arguments or the ",
-                      "coaching = list(...) you want.")),
+  gptr_abort("A harness is read-only. Make a new one: gptr_tailor(h, ...).",
              "readonly", object = "gptr_harness", field = as.character(field)[1L])
 }
 

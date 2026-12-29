@@ -325,7 +325,7 @@ test_that("the access token is 128 random bits from openssl, else /dev/urandom o
   if (is_windows()) {
     withr::local_options(gptr.quiet = FALSE)
     rlang::local_bindings(once = new.env(parent = emptyenv()), .env = the)
-    expect_message(expect_identical(artifact_token(), ""), "without an access token",
+    expect_message(expect_identical(artifact_token(), ""), "add an access token",
                    class = "gptr_message_notice")
     expect_no_message(expect_identical(artifact_token(), ""))
   } else {

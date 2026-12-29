@@ -203,10 +203,9 @@ mcp_gate_idle = function(call, ctx, sid = NULL, notice = TRUE) {
   if (is.null(ask)) return(list(decision = "allow", reason = ""))
   rule = "gptr_permissions(allow = ...)"
   if (notice) {
-    message_row(gptr_inform(paste0("An MCP client asked for ", call$name, ", which needs your ",
-                                   "approval; it was refused. ",
-                                   if (person) "Run it yourself if you want it." else
-                                     paste0("Allow it with ", rule, " or run it yourself.")),
+    message_row(gptr_inform(paste0("Refused an MCP client's ", call$name, " call: it needs ",
+                                   "approval. ", if (person) "Run it yourself." else
+                                     paste0("Allow it with ", rule, ".")),
                             "notice"),
                 row = reactor_depth() == 0L)
   }
@@ -505,6 +504,15 @@ mcp_token_lookup = function(authorization) {
   rec
 }
 
+#' Refuse new work while the server's stop is unconfirmed
+#' @noRd
+mcp_stopping_check = function() {
+  if (isTRUE(the$mcp_server$stopping)) {
+    gptr_abort("The MCP server is stopping. Run gptr_mcp_serve(stop = TRUE) again first.",
+               "not_available", member = "mcp_serve")
+  }
+}
+
 #' The bearer token bound to `session` on the running server (contract 7.18): `the$mcp_tokens`
 #' maps its sha256 to list(id, ref (a weak reference to the session), handle, tools), never its
 #' value. The value (openssl::rand_bytes(24), hex) is a secret bound to the server's origin and
@@ -512,10 +520,7 @@ mcp_token_lookup = function(authorization) {
 #' session's shutdown.
 #' @noRd
 mcp_serve_token = function(session, tools = mcp_default_tools()) {
-  if (isTRUE(the$mcp_server$stopping)) {
-    gptr_abort("The MCP server is stopping; retry its stop before serving new requests.",
-               "not_available", member = "mcp_serve")
-  }
+  mcp_stopping_check()
   url = the$mcp_server$url
   sid = session_data(session)$id
   value = rand_hex(24L)
@@ -537,10 +542,7 @@ mcp_serve_token = function(session, tools = mcp_default_tools()) {
 mcp_serve_start = function(port = NULL) {
   st = the$mcp_server
   if (!is.null(st)) {
-    if (isTRUE(st$stopping)) {
-      gptr_abort("The MCP server is stopping; retry its stop before serving new requests.",
-                 "not_available", member = "mcp_serve")
-    }
+    mcp_stopping_check()
     if (!is.null(port) && port != st$port) {
       arg_abort(port, "port", paste0("NULL or ", st$port, ", the port the MCP server listens on"))
     }
@@ -729,10 +731,9 @@ mcp_advertise = function(st, label) {
     }
   }, error = function(e) conditionMessage(e))
   if (!is.null(why)) {
-    gptr_abort(paste0("The MCP server runs at ", st$url, ", but local clients cannot find it: ",
-                      "its discovery record was not written (", redact(why, "context"), "). ",
-                      "Retry with gptr_mcp_serve(advertise = TRUE), or stop the server with ",
-                      "gptr_mcp_serve(stop = TRUE)."), "io", path = path)
+    gptr_abort(paste0("The MCP server runs at ", st$url, " but could not advertise itself (",
+                      redact(why, "context"), "). Retry with gptr_mcp_serve(advertise = TRUE)."),
+               "io", path = path)
   }
   st$record = path
   invisible(path)
@@ -884,10 +885,7 @@ gptr_mcp_serve = function(tools = c("inspect", "r", "read", "edit", "write"),
 mcp_serve_open = function(envir, mode, tools = mcp_default_tools(), port = NULL,
                           advertise = FALSE) {
   ext_control_guard("gptr_mcp_serve")
-  if (isTRUE(the$mcp_server$stopping)) {
-    gptr_abort("The MCP server is stopping; retry its stop before serving new requests.",
-               "not_available", member = "mcp_serve")
-  }
+  mcp_stopping_check()
   st = the$mcp_server
   if (is.null(st$handle)) {
     st = mcp_serve_start(port)
@@ -900,9 +898,8 @@ mcp_serve_open = function(envir, mode, tools = mcp_default_tools(), port = NULL,
     st$user = list(key = tok$key, session = s, tools = tools)
     st$handle = mcp_handle_new(st, tok, mcp_serve_stop)
     if (!gptr_is_interactive()) {
-      gptr_inform(paste("R has no idle prompt in a script, document or Jupyter kernel: the MCP",
-                        "server answers only during gptr waits such as peter$sh() or",
-                        "gptr_wait(), not between them or between Jupyter cells."), "notice")
+      gptr_inform(paste("No idle R prompt here: the MCP server answers only while gptr waits",
+                        "(gptr_wait(), peter$sh())."), "notice")
     }
   }
   if (!isFALSE(advertise)) mcp_advertise(st, advertise)
@@ -920,12 +917,10 @@ mcp_serve_open = function(envir, mode, tools = mcp_default_tools(), port = NULL,
 print.gptr_mcp_handle = function(x, ...) {
   st = if (identical(the$mcp_server$handle, x)) the$mcp_server
   mode = if (!is.null(st$user$session)) {
-    paste0("mode: ", session_data(st$user$session)$mode, "; calls that need approval are ",
-           "refused (stop the server and start it with gptr_mcp_serve(mode = ) to change it)")
+    paste0("mode: ", session_data(st$user$session)$mode, "; calls that need approval are refused")
   }
   msg_verbatim(c(paste0("<gptr MCP server> ", x$url),
-                 paste0("token: inside the $config snippets, printed redacted (as.character() ",
-                        "gives the text; $config$codex passes it as ", x$token_env, ")"),
+                 "token: hidden; as.character(x$config$<client>) shows it",
                  mode,
                  if (!is.null(st$record)) paste0("advertised to local clients: ", st$record),
                  paste0("config: ", paste(names(x$config), collapse = ", ")),
@@ -960,9 +955,9 @@ format.gptr_mcp_snippet = function(x, ...) {
 #' @noRd
 print.gptr_mcp_snippet = function(x, ...) {
   note = if (is.list(x)) {
-    "(the token is hidden; $args are the codex options, $env the child's environment)"
+    "(token hidden; $args: the codex options, $env: its environment)"
   } else {
-    "(the token is hidden; as.character() gives the text to paste)"
+    "(token hidden; as.character() shows it)"
   }
   msg_verbatim(c(format(x), note))
   invisible(x)

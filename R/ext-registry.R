@@ -609,8 +609,8 @@ ext_control_guard = function(what) {
       return(invisible(TRUE))
     }
   }
-  gptr_abort(paste0(what, "() changes gptr's configuration and cannot be called from model code ",
-                    "while a run executes a tool, unless the user approved that call."),
+  gptr_abort(paste0(what, "() changes gptr's configuration, so model code cannot call it without ",
+                    "your approval."),
              "permission", action = what, tool = "r", risk = 4L,
              how_to_allow = paste0("run ", what, "() yourself at the R console"), session = NULL)
 }

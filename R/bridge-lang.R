@@ -284,11 +284,8 @@ bridge_py_main = function() {
       what = if (managed) "RETICULATE_PYTHON=managed asks reticulate to download a Python" else
         "Python is not configured"
       gptr_abort(c(paste0(what, " for peter$py()."),
-                   paste("Set RETICULATE_PYTHON to a Python executable (or start R from an",
-                         "activated virtual environment), or run",
-                         "reticulate::use_python(\"<path>\") and then reticulate::py_config()",
-                         "before the first call; gptr never lets reticulate download a managed",
-                         "Python.")),
+                   paste("Set RETICULATE_PYTHON to a Python executable, or run",
+                         "reticulate::use_python(\"<path>\") and reticulate::py_config() first.")),
                  "not_available", member = "py", provided_by = "reticulate")
     }
     main = reticulate::import_main(convert = FALSE)

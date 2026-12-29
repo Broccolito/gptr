@@ -120,8 +120,8 @@ gptr_coach = function(..., harness = peter, check = NULL, coach = NULL, k = 1L,
   gptr_inform(paste0("gptr_coach() starts ", count, ", each in its own R process."), "notice")
   coach_plan_notice(models$kinds, n)
   if (is.null(coach) && k == 1L) {
-    gptr_inform(paste0("Coaching with the runs' own model at k = 1 is untested; k = 2 or a ",
-                       "stronger coach = model may help."), "notice", .once = "gptr_coach_defaults")
+    gptr_inform(paste("Coaching with the runs' own model at k = 1 is untested. Try k = 2 or a",
+                      "stronger coach."), "notice", .once = "gptr_coach_defaults")
   }
   if (is.null(check)) {
     gptr_inform(paste0("Without check =, gptr_coach() can judge only whether a run finished and ",
@@ -331,8 +331,8 @@ coach_objects_write = function(path, objects, caller, ...) {
   }
   bad = names(out)[vapply(out, worker_unserialisable, NA)]
   if (length(bad)) {
-    gptr_abort(paste0("`", bad[[1L]], "` cannot be sent to a coaching run: it holds an external ",
-                      "pointer or a connection."),
+    gptr_abort(paste0("`", bad[[1L]], "` holds a pointer or connection and cannot be sent to ",
+                      "another process."),
                "invalid_argument", arg = bad[[1L]], expected = "objects that can cross processes")
   }
   save_rds(out, path, refhook = worker_refhook)
@@ -422,8 +422,8 @@ coach_plan_notice = function(kinds, n) {
                             who, " use shares."), reading)
   }
   if (!length(lines)) return(invisible(NULL))
-  gptr_inform(c(lines, paste("On Claude Code, dollar figures are what the same tokens would cost",
-                             "on the API, not charges; Codex reports tokens only.")), "notice")
+  gptr_inform(c(lines, paste("Claude Code dollar figures are what the tokens would cost on the",
+                             "API. Codex reports tokens only.")), "notice")
 }
 
 # ---- the loop (08 section 3.4) -------------------------------------------------------------------
@@ -516,9 +516,9 @@ coach_loop = function(x) {
   if (!is.null(why)) return(out("stopped", why))
   s0 = st$results[starts]
   if (all(vapply(s0, function(r) identical(r$status, "blocked"), NA))) {
-    gptr_abort(c(paste0("The starting run stopped for an approval, so gptr did not coach: ",
-                        s0[[1L]]$error %||% "a step needed approval", "."),
-                 "Runs are unattended: pass mode = \"auto\", or allow the step with your rules."),
+    gptr_abort(paste0("Not coached: the starting run needed approval (",
+                      s0[[1L]]$error %||% "no reason given", "). Pass mode = \"auto\", or allow ",
+                      "the step with a rule."),
                "permission", action = "gptr_coach", tool = "gptr_coach", risk = 4L,
                how_to_allow = "pass mode = \"auto\" to gptr_coach()")
   }

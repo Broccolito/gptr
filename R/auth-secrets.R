@@ -418,9 +418,8 @@ secret_late_check = function(value, name) {
   }
   if (length(counts)) {
     gptr_warn(paste0(
-      name, " was registered after it had reached ", length(counts), " live session(s) (",
-      sum(counts), " occurrence(s)). What was already sent to a model cannot be withdrawn: ",
-      "rotate the key, and run gptr_scrub() to find and clean files that captured it."
+      name, " was registered after ", length(counts), " live session(s) had seen it. Rotate the ",
+      "key, then find copies in files with gptr_scrub()."
     ), "secret_late", counts = counts)
   }
   invisible(NULL)

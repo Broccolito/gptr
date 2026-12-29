@@ -671,9 +671,7 @@ test_that("[b]ackground hands a foreground run to bg.register (P21) and resumes"
   # dim rows in the menu's words, the service's notice one of their terms (visual round 3), and
   # the blank row before the prompt
   ext_service_set("bg.register", function(session) {
-    gptr_inform(c("Background sessions are experimental.",
-                  "See help(\"gptr-background\") for the consoles where they are supported."),
-                "notice")
+    gptr_inform("Background sessions are experimental (?\"gptr-background\").", "notice")
     invisible(session)
   }, provided_by = "test")
   local_menu_answers("b")

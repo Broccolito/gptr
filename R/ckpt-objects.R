@@ -946,7 +946,7 @@ ckpt_state_undo = function(ck, fragment, force = FALSE, dry = FALSE) {
   gone = "not closed (another R process made this checkpoint)"
   for (n in ckpt_chr(fragment$envvars)) {
     out = ckpt_item(out, paste("environment variable", n), FALSE,
-                    "not restored (gptr never sets environment variables; use Sys.setenv())")
+                    "not restored (use Sys.setenv())")
   }
   if (isTRUE(fragment$locale)) {
     out = ckpt_item(out, "locale", NA, "changed by the turn; left as is (see Sys.setlocale())")
@@ -985,8 +985,7 @@ ckpt_state_undo = function(ck, fragment, force = FALSE, dry = FALSE) {
     out = ckpt_item(out, item, FALSE, "not restored (closed by the turn; it cannot be reopened)")
   }
   if (isTRUE(fragment$rng)) {
-    out = ckpt_item(out, "RNG state", NA,
-                    "advanced by the turn; left as is (gptr never sets .Random.seed)")
+    out = ckpt_item(out, "RNG state", NA, "advanced by the turn; left as is")
   }
   out
 }

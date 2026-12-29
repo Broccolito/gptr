@@ -88,9 +88,8 @@ doc_control_guard = function(what) {
     sig$control = ok[-i]
     return(invisible(TRUE))
   }
-  gptr_abort(c(paste0(what, "() changes what gptr records and was called from model code ",
-                      "during a run."),
-               "Only you can make this change: call it yourself outside the run."),
+  gptr_abort(paste0(what, "() was called from model code. Only you can change what gptr records: ",
+                    "call it outside the run."),
              "permission", action = what, tool = run$tool_call[["name"]] %||% "r", risk = 4L,
              how_to_allow = "call it yourself outside peter(), or approve the r call when asked",
              session = run$session)
@@ -181,24 +180,20 @@ doc_decide = function(site, prompt_hash, args_hash, mode) {
   can_regen = !identical(site$driver %||% "base", "base")
   regen = function() {
     if (can_regen) return("regenerate")
-    gptr_warn(paste0("Block ", b$id, " of ", rel, " was not regenerated: under source() or ",
-                     "Rscript the recorded code runs anyway, so it was replayed. Use ",
-                     "gptr_source() or run the call interactively to regenerate it."),
-              "replay_downgraded")
+    gptr_warn(paste0("Block ", b$id, " of ", rel, " was replayed: source() and Rscript run the ",
+                     "recorded code. Use gptr_source() to regenerate it."), "replay_downgraded")
     "replay"
   }
   stale_error = function() {
-    gptr_abort(c(paste0("Block ", b$id, " of ", rel, " is stale: its prompt or interpolated ",
-                        "values changed since it was recorded."),
-                 "Run with replay = \"auto\" or \"record\" to regenerate it."),
+    gptr_abort(paste0("Block ", b$id, " of ", rel, " is stale: its prompt or values changed. Run ",
+                      "with replay = \"auto\"."),
                c("stale_block", "not_recorded"), document = site$path, block = b$id)
   }
   switch(state,
     none = {
       if (identical(mode, "replay")) {
-        gptr_abort(c(paste0("The ", if (isTRUE(site$coach)) "gptr_coach" else "peter",
-                            "() call in ", rel, " has no recorded block and replay mode is on."),
-                     "Run it once with replay = \"auto\" to record it."),
+        gptr_abort(paste0("The ", if (isTRUE(site$coach)) "gptr_coach" else "peter", "() call in ",
+                          rel, " has no recorded block. Run it once with replay = \"auto\"."),
                    "not_recorded", document = site$path,
                    prompt = substr(site$template %||% "", 1L, 60L))
       }
@@ -226,9 +221,8 @@ doc_decide = function(site, prompt_hash, args_hash, mode) {
       if (isTRUE(site$coach) && identical(mode, "auto")) {
         if (!can_regen) return(regen())
         if (gptr_can_prompt()) return("ask")
-        gptr_warn(paste0("Block ", b$id, " of ", rel, " is stale; it was replayed, because no ",
-                         "one can confirm coaching again. Run with replay = \"record\" to coach ",
-                         "again."), "replay_downgraded")
+        gptr_warn(paste0("Block ", b$id, " of ", rel, " is stale and was replayed. Run with ",
+                         "replay = \"record\" to coach again."), "replay_downgraded")
         return("replay")
       }
       regen()
@@ -295,9 +289,8 @@ doc_replay_no_value = function(site, block, code, s) {
   }
   ex = tryCatch(doc_parse_text(code, keep_source = FALSE), error = function(e) NULL)
   if (!"gptr_return" %in% all.names(ex)) return(invisible(NULL))
-  gptr_inform(paste0("No recorded value for block ", block$id, " of ", doc_rel(site$path), ": a ",
-                     "document records gptr_return() only as a top-level call, so $value is not ",
-                     "replayed."), "notice",
+  gptr_inform(paste0("No recorded value for block ", block$id, " of ", doc_rel(site$path),
+                     ": only a top-level gptr_return() is recorded."), "notice",
               .once = paste0("doc_no_value:", path_key(site$path), ":", block$id))
 }
 
@@ -330,10 +323,8 @@ doc_used_early = function(site, id, body, created, replay = FALSE) {
   where = if (identical(site$format, "ipynb")) "cell" else "chunk"
   withCallingHandlers(
     gptr_inform(paste0("Block ", id, " of ", doc_rel(site$path), " makes ",
-                       paste(used, collapse = ", "), ", which its calling ", where, " uses after ",
-                       "the call. The block's code is in the ", where, " after that one, so when ",
-                       "the document runs again those lines run before it: use what it makes ",
-                       "from a later ", where, "."), "notice",
+                       paste(used, collapse = ", "), ", which this ", where, " uses. A rerun ",
+                       "makes it after this ", where, ", so use it from a later one."), "notice",
                 .once = paste0("doc_used_early:", path_key(site$path), ":", id)),
     gptr_message_notice = function(m) {
       if (replay && is_knitting()) cat(conditionMessage(m), file = stderr())
@@ -451,9 +442,8 @@ doc_run_block_nested = function(call, site, mode) {
   }
   if (is.null(rec)) {
     if (identical(mode, "replay")) {
-      gptr_abort(c(paste0("The peter() call inside block ", site$in_block, " of ", rel,
-                          " has no cached answer and replay mode is on."),
-                   "Run the document once with replay = \"auto\" to cache it."), "not_recorded",
+      gptr_abort(paste0("The peter() call in block ", site$in_block, " of ", rel, " has no cached ",
+                        "answer. Run the document once with replay = \"auto\"."), "not_recorded",
                  document = site$path, prompt = substr(site$template %||% "", 1L, 60L))
     }
     return(route_pass())
@@ -565,9 +555,8 @@ doc_route_match = function(call) {
   b = the$doc_binding$path
   if (is.null(site) && identical(doc_format_of(b), "ipynb") &&
         !isTRUE(getOption("jupyter.in_kernel"))) {
-    gptr_inform(paste0("gptr did not record this call: console calls are not recorded into a ",
-                       "notebook (", doc_rel(b), "). Bind an .R, .Rmd or .qmd file with ",
-                       "gptr_doc() for a transcript."), "notice",
+    gptr_inform(paste0("Not recorded: console calls do not go into a notebook (", doc_rel(b),
+                       "). Bind an .R, .Rmd or .qmd file with gptr_doc()."), "notice",
                 .once = paste0("doc_console_notebook:", path_key(b)))
   }
   if (is.null(site) || is.null(site$path)) return(FALSE)
@@ -587,8 +576,7 @@ doc_route_match = function(call) {
 #' @noRd
 doc_skip_undone = function(site) {
   gptr_inform(paste0("Block ", site$block$id, " of ", doc_rel(site$path), " was undone by ",
-                     "/rewind; edit or delete the prompt, or run it with replay = \"record\" ",
-                     "to regenerate it."), "notice")
+                     "/rewind. Edit its prompt, or run with replay = \"record\"."), "notice")
   doc_source_log(site$path, site$block$id, "skipped")
   invisible(NULL)
 }
@@ -604,10 +592,9 @@ doc_keep = function(call, site, mode) {
   ok = may && doc_consent_possible(site$path)
   b = the$doc_binding$path
   if (may && !ok && rlang::is_string(b)) {
-    gptr_inform(paste0("gptr did not record this call: it is in ", doc_rel(site$path), ", but ",
-                       "gptr_doc() bound ", doc_rel(b), ". Calls are recorded into the document ",
-                       "that holds them; run gptr_doc(",
-                       doc_str_literal(path_rel(site$path, getwd())), ") to record them there."),
+    gptr_inform(paste0("Not recorded: this call is in ", doc_rel(site$path), ", but gptr_doc() ",
+                       "bound ", doc_rel(b), ". Run gptr_doc(",
+                       doc_str_literal(path_rel(site$path, getwd())), ") to record it."),
                 "notice", .once = paste0("doc_other_binding:", path_key(site$path)))
   } else if (may && !ok && identical(mode, "record")) {
     doc_no_consent(site$path)
@@ -1117,9 +1104,9 @@ doc_coach_service = function(call) {
   site = doc_touch(call, site, "doc.coach", top)
   site$name = doc_coach_target(site, call)
   if (is.null(site$name) || is.null(start)) {
-    gptr_inform(paste0("gptr did not record a gptr_coach() call in ", doc_rel(site$path), ": a ",
-                       "coaching call is recorded only as `<name> = gptr_coach(...)`, with ",
-                       "`harness` missing or a name."), "notice",
+    gptr_inform(paste0("Not recorded: write the coaching call in ", doc_rel(site$path),
+                       " as `<name> = gptr_coach(...)`, with `harness` omitted or a variable ",
+                       "name."), "notice",
                 .once = paste0("doc_coach_shape:", path_key(site$path)))
     return(out("none"))
   }

@@ -500,7 +500,7 @@ test_that("the detail view's keys read as the question's; it skips a fence shown
   # the console's interrupt key as its banner and live row name it, the words in one column
   keys = c("    y       yes", "    a       always in this session: r(fn:write.csv)",
            "    p       always in this project: r(fn:write.csv)",
-           "    n       no (type n <what to do instead> to tell peter)",
+           "    n       no; n <text> tells peter what to do instead",
            "    ctrl-c  abort the run")
   expect_identical(utils::tail(ui_permission_detail(req), 5L), keys)
   # the console printed this call's line with its code: ? leaves the fence out
@@ -522,7 +522,7 @@ test_that("the detail view's keys read as the question's; it skips a fence shown
                    "    \033[1mctrl-c\033[22m  \033[38;5;244mabort the run\033[39m")
   local_mocked_bindings(front_end = function() "rstudio")
   expect_identical(utils::tail(cli::ansi_strip(ui_permission_detail(req)), 2L),
-                   c("    n    no (type n <what to do instead> to tell peter)",
+                   c("    n    no; n <text> tells peter what to do instead",
                      "    esc  abort the run"))
   skip_if_not_installed("rstudioapi")
   shown = NULL

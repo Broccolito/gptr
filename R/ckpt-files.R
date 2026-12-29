@@ -157,8 +157,7 @@ ckpt_gc = function(root = workspace_root(create = FALSE), days = gptr_opt("check
   bytes = sum(file.size(c(blobs[keep], objects)), na.rm = TRUE)
   if (bytes > gptr_opt("checkpoint_disk_bytes")) {
     gptr_inform(paste0("The checkpoint store ", store, " holds ", env_fmt_bytes(bytes),
-                       ", above gptr.checkpoint_disk_bytes; gptr deletes only blobs that no ",
-                       "session file references once they are gptr.checkpoint_days days old."),
+                       ", above gptr.checkpoint_disk_bytes."),
                 "notice", .once = paste0("ckpt-disk:", store))
   }
   invisible(list(deleted = sum(dead), skipped = FALSE))

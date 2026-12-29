@@ -206,10 +206,9 @@ console_reader = function(stdin = FALSE, echo = stdin) {
       n = nchar(x, type = "bytes")
       if (n >= readline_limit()) {
         rd$flag = TRUE
-        gptr_warn(paste0("That line was ", n, " bytes long, at the console limit of ",
-                         readline_limit(), " bytes: its end was dropped (on R < 4.5 the next ",
-                         "line you entered was merged into it), so it was not sent. ",
-                         "Use @file or a \"\"\" block for long input."),
+        gptr_warn(paste0("That line hit the console limit (", readline_limit(), " bytes) and was ",
+                         "not sent", if (getRversion() < "4.5.0") ", nor was the line after it",
+                         ". Use @file or a \"\"\" block."),
                   "readline_limit")
       }
       x

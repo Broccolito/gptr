@@ -80,9 +80,8 @@ s1_question_choice = function(instructions, choices, max_options) {
   }
   bad = opts[opts %in% s1_logical_labels]
   if (length(bad)) {
-    gptr_abort(c(paste0("Choice labels that if() reads as TRUE or FALSE are not allowed: ",
-                        paste(bad, collapse = ", "), "."),
-                 "Use words such as \"yes\" and \"no\", or ask a yes/no question without choices."),
+    gptr_abort(paste0("Choice labels cannot read as TRUE or FALSE: ", paste(bad, collapse = ", "),
+                      ". Use \"yes\" and \"no\", or ask without choices."),
                c("s1_labels", "s1"), labels = bad)
   }
   criteria = vector("list", length(opts))
