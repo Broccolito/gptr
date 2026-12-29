@@ -11769,3 +11769,14 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   `usage_add_durable()`.
 - Tests: test-agent-dispatch, test-perm-battery, test-perm-classify, test-gptr-capture,
   test-session-usage-durable.
+
+## D-471 - A served call passes the tool_result hooks (2026-12-28)
+- Rule: `mcp_serve_exec()` ends with `tool_result_hooks()`, with a live run or without one, and
+  `mcp_gate_idle()` asks each policy inside `ctx_with_source()`, as `perm_strictest()` does. Before,
+  R served over MCP (`gptr_mcp_serve()`, the CLI routes) could read a key file and then send its
+  value over the network in `auto`, which the agent loop stops: no hook marked the name as secret,
+  and the idle gate read no policy's state.
+- Amends: IC-79 (contract 15.9). Fixes a permission bypass.
+- Contract-visible: a hook on `tool_result` sees and may patch served results; a call reported in a
+  live run emits `checkpoint`, and its result carries the note on objects that cannot be undone.
+- Tests: test-mcp-server.

@@ -5917,11 +5917,13 @@ totals line names the model and the context left.
   a tool other than `r` then runs as the agent loop runs it (`tool_run()`: its record's source, the result check),
   in the run's tool frame (`tool_execute_frame()`) when the call is reported (D-192). A reported call, `r` included,
   runs between the checkpointers' `before` and `after` (`checkpoint_before()`, `checkpoint_after()`), as a call of
-  the loop does, so `/undo` restores what it changed (#24); on a CLI route the files checkpointer then records the
-  edits the child made since the turn's start rather than absorbing them: a scanned target gets a pre-image only
-  while it is as the last scan saw it (its hash, or without one its size and time, or its proven absence), else
-  the turn's recording scan records it, and a target no scan observed gets its state just before the call (7.16,
-  D-313). A served `r` call made while a run is live draws
+  the loop does, so `/undo` restores what it changed (#24). The result of a served call that ran, with a live run
+  or without one, passes the session's `tool_result` hooks (`tool_result_hooks()`), and the gate of a call without
+  a run asks each policy with its own extension's state, as the loop does (D-471).
+  On a CLI route the files checkpointer then records the edits the child made since the turn's start rather than
+  absorbing them: a scanned target gets a pre-image only while it is as the last scan saw it (its hash, or without
+  one its size and time, or its proven absence), else the turn's recording scan records it, and a target no scan
+  observed gets its state just before the call (7.16, D-313). A served `r` call made while a run is live draws
   its plots as the loop's `r` tool does (`plots = "auto"`: on the person's device when one is open or a human is
   present), so a CLI route's plots reach the screen (#42); without a run they stay offscreen (`"capture"`). A
   long-lived claude child keeps the list it read at its start (`listChanged = FALSE`); a tool removed by a refreeze
@@ -5936,8 +5938,8 @@ totals line names the model and the context left.
   reference that starts with a known `provider/` gets suggestions from that provider's references only (D-226). The
   console and MCP edges (`cmd_model()` -> `kernel_model_ref()`, `cmd_model_label()` -> `pcli_default_model()`,
   `mcp_serve_exec()` -> `tool_call_hook`, `tool_run`, `tool_execute_frame`, `checkpoint_before`,
-  `checkpoint_after`, `perm_denial_text` and `perm_refused`, which word a denial and why the call did not run as
-  the loop does, IC-77; `mcp_serve_r()` -> `r_call_new`) are contract edges of the
+  `checkpoint_after`, `tool_result_hooks`, `perm_denial_text` and `perm_refused`, which word a denial and why the
+  call did not run as the loop does, IC-77; `mcp_serve_r()` -> `r_call_new`) are contract edges of the
   layering test (12.2). A served `r` call binds the r tool's marker with the served call as the run's tool
   call, so its nested `peter$` calls pass `dispatch_nested()` as the loop's do (the deny and ask rules on a
   `sh` or `bg` command, the critical and secret guards, the member's own level); with no pump serving it the idle gate

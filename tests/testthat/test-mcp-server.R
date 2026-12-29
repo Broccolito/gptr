@@ -135,6 +135,31 @@ test_that("a served call inside a run passes the run's tool_call hooks (IC-79)",
   expect_false(exists("b", envir = e, inherits = FALSE))
 })
 
+test_that("a served call passes the tool_result hooks, and policies read their state (D-471)", {
+  local_project(files = list(id_rsa = "not a key"))
+  seen = 0L
+  off = gptr_register(gptr_hook("tool_result", function(event, ctx) {
+    seen <<- seen + 1L
+    list(content = list(block_text(paste("noted:", event$content[[1L]]$text))))
+  }))
+  withr::defer(off())
+  s = local_served_session("auto")$session
+  served = function(code) {
+    res = mcp_dispatch_local(r_call(code), s)$result
+    list(error = res$isError, text = res$content[[1L]]$text)
+  }
+  res = served("k = readLines('id_rsa')\nnchar(k)")
+  expect_identical(seen, 1L)
+  expect_false(res$error)
+  expect_match(res$text, "^noted: .*9")
+  # the hook of builtin:permissions tainted `k`, so its policy stops the send, as in the loop
+  res = served("con = url(paste0('http://127.0.0.1:1/', k))\nclose(con)")
+  expect_true(res$error)
+  expect_match(res$text, "sends a value read from a secret over the network", fixed = TRUE)
+  # a refused call has no result to patch
+  expect_identical(seen, 1L)
+})
+
 # Serve calls from the first before_request of a run: a live run with no tool on the stack, as
 # the CLI routes serve them (D-192). `serve(event, ctx)` runs once; the run's tool events are kept.
 serve_in_run = function(serve, .env = parent.frame()) {

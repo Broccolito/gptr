@@ -256,12 +256,13 @@ tool_result_text = function(res) {
                function(b) b$text, ""), collapse = "\n")
 }
 
-#' The `tool_result` patch chain (any subset of content, details, is_error)
+#' The `tool_result` patch chain (any subset of content, details, is_error) in session `s`; a
+#' served call may have no run
 #' @noRd
-tool_result_hooks = function(run, call, res) {
-  out = run_emit(run, "tool_result", tool_name = call$name, tool_call_id = call$id,
-                 input = call$input, content = res$content, details = res$details,
-                 is_error = isTRUE(res$is_error))
+tool_result_hooks = function(run, call, res, s = run$shell) {
+  out = session_emit(s, "tool_result", tool_name = call$name, tool_call_id = call$id,
+                     input = call$input, content = res$content, details = res$details,
+                     is_error = isTRUE(res$is_error), .run = run)
   if (!is.list(out)) return(res)
   if (!is.null(out$content)) {
     res$content = if (is.character(out$content)) {
