@@ -935,16 +935,16 @@ test_that("with gptr.noninteractive_ask = 'deny' the model receives a denial (IC
     "x = 1 + 1",
     "writeLines('ok', 'notes.txt')",
     "unlink('old.txt')",
-    "untar('archive.tar', exdir = '/')",
+    "file.remove('/gptr-no-such-folder/x.txt')",
     sep = "\n"
   )
   fake_auto = local_fake_provider(list(fake_tool("r", code = code), "Blocked."),
                                   name = "fake-auto")
-  s_auto = peter("Unpack archive.", model = fake_auto, envir = new.env(), mode = "auto")
+  s_auto = peter("Tidy up.", model = fake_auto, envir = new.env(), mode = "auto")
   expect_identical(s_auto$status, "idle")
   txt_auto = msg_text(fake_requests(fake_auto)[[2]]$last_results[[1]])
   expect_match(txt_auto, "a critical action (level 4)", fixed = TRUE)
-  expect_match(txt_auto, "[flagged: untar (file_write, critical)]", fixed = TRUE)
+  expect_match(txt_auto, "[flagged: file.remove (file_delete, outside)]", fixed = TRUE)
   expect_false(grepl("writeLines", txt_auto, fixed = TRUE))
   expect_false(grepl("unlink", txt_auto, fixed = TRUE))
 

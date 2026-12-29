@@ -2083,7 +2083,7 @@ test_that("untar() and unzip() with list = TRUE classify as archive reads (#147)
                  "lapply(files, unzip)")) {
     x = r(code)
     expect_identical(list(x$level, x$flagged$category, x$flagged$path_class),
-                     list(4L, "file_write", "critical"), label = code)
+                     list(2L, "file_write", "workspace"), label = code)
   }
   for (code in c("untar('archive.tar', list = flag, exdir = 'out')",
                  "unzip('archive.zip', exdir = 'out')")) {
@@ -2138,45 +2138,53 @@ test_that("untar() and unzip() with list = TRUE classify as archive reads (#147)
                                                 root))
 })
 
-test_that("directory-targeted writes into tempdir() are temp, not critical (#148)", {
+test_that("a write into a directory has its files' class, a delete stays critical (#148)", {
   root = local_project()
   td = path_norm(tempdir())
-  for (code in c("untar('a.tar', exdir = tempdir())",
-                 "unzip('a.zip', exdir = tempdir())",
-                 "dir.create(tempdir())",
-                 "untar('a.tar', exdir = paste0(tempdir(), '/'))",
+  cls = function(code, root) {
+    x = gptr_risk(code, root = root)
+    list(x$level, unique(x$flagged$path_class))
+  }
+  for (code in c("unzip('a.zip')", "untar('a.tar.gz')", "untar('a.tar', exdir = '.')",
+                 "file.copy('data.csv', '.')", "dir.create('.')")) {
+    expect_identical(cls(code, root), list(2L, "workspace"), label = code)
+  }
+  for (code in c("untar('a.tar', exdir = tempdir())", "unzip('a.zip', exdir = tempdir())",
+                 "dir.create(tempdir())", "untar('a.tar', exdir = paste0(tempdir(), '/'))",
                  "untar('a.tar', exdir = file.path(tempdir(), 'sub'))")) {
-    r = gptr_risk(code, root = root)
-    expect_identical(list(r$level, r$label, unique(r$flagged$path_class)),
-                     list(1L, "local", "temp"), label = code)
+    expect_identical(cls(code, root), list(1L, "temp"), label = code)
   }
-  # other critical targets and deletes stay level 4 critical
-  for (code in c("untar('a.tar', exdir = '.')",
-                 "dir.create('.')",
-                 "untar('a.tar', exdir = '~')",
-                 "untar('a.tar', exdir = '/')",
-                 "untar('a.tar', exdir = 'C:/')",
-                 "unlink(tempdir(), recursive = TRUE)",
-                 "unlink('.', recursive = TRUE)")) {
-    r = gptr_risk(code, root = root)
-    expect_identical(list(r$level, unique(r$flagged$path_class)),
-                     list(4L, "critical"), label = code)
+  withr::with_envvar(c(HOME = "/gptr-no-home", USERPROFILE = "/gptr-no-home"), {
+    for (code in c("untar('a.tar', exdir = '~')", "untar('a.tar', exdir = '/')",
+                   "untar('a.tar', exdir = '//server/share')")) {
+      expect_identical(cls(code, root), list(3L, "outside"), label = code)
+    }
+  })
+  # a drive root on Windows, a relative path elsewhere
+  expect_identical(cls("untar('a.tar', exdir = 'C:/')", root), cls("file.create('C:/x')", root))
+  for (code in c("unlink(tempdir(), recursive = TRUE)", "unlink('.', recursive = TRUE)",
+                 "unlink('~', recursive = TRUE)", "unlink('/', recursive = TRUE)",
+                 "system('rm -rf .')", "file.rename('.', 'x')")) {
+    expect_true("critical" %in% cls(code, root)[[2L]], label = code)
+    expect_identical(cls(code, root)[[1L]], 4L, label = code)
   }
-  # shell writes into tempdir() are temp, while rm -rf tempdir() stays critical
-  f_mkdir = risk_command(paste("mkdir", shQuote(td, "sh")), root)
-  expect_identical(list(flags_level(f_mkdir), unique(f_mkdir$path_class)), list(1L, "temp"))
-  f_mkdir_argv = risk_command(c("mkdir", tempdir()), root)
-  expect_identical(list(flags_level(f_mkdir_argv), unique(f_mkdir_argv$path_class)),
-                   list(1L, "temp"))
-  f_cp = risk_command(paste("cp a.txt", shQuote(td, "sh")), root)
-  expect_identical(list(flags_level(f_cp), unique(f_cp$path_class)), list(2L, "temp"))
-  f_rm = risk_command(paste("rm -rf", shQuote(td, "sh")), root)
-  expect_identical(list(flags_level(f_rm), unique(f_rm$path_class)), list(4L, "critical"))
-  # when tempdir() is also the project root or HOME, writes targeting it stay critical
-  r_root = gptr_risk("untar('a.tar', exdir = tempdir())", root = td)
-  expect_identical(list(r_root$level, unique(r_root$flagged$path_class)), list(4L, "critical"))
+  for (code in c("writeLines('x', '.Rprofile')", "unzip('a.zip', exdir = '.git/hooks')",
+                 "untar('a.tar', exdir = '.gptr')")) {
+    expect_identical(cls(code, root), list(4L, "control"), label = code)
+  }
+  # shell commands follow the same rule
+  sh = function(cmd) {
+    f = risk_command(cmd, root)
+    list(flags_level(f), unique(f$path_class))
+  }
+  expect_identical(sh(paste("mkdir", shQuote(td, "sh"))), list(1L, "temp"))
+  expect_identical(sh(c("mkdir", tempdir())), list(1L, "temp"))
+  expect_identical(sh(paste("cp a.txt", shQuote(td, "sh"))), list(2L, "temp"))
+  expect_identical(sh(paste("rm -rf", shQuote(td, "sh"))), list(4L, "critical"))
+  # tempdir() as the project root or HOME: only the delete is level 4
+  expect_identical(cls("untar('a.tar', exdir = tempdir())", td), list(2L, "workspace"))
   withr::with_envvar(c(HOME = td, USERPROFILE = td), {
-    r_home = gptr_risk("untar('a.tar', exdir = tempdir())", root = root)
-    expect_identical(list(r_home$level, unique(r_home$flagged$path_class)), list(4L, "critical"))
+    expect_identical(cls("untar('a.tar', exdir = tempdir())", root), list(1L, "temp"))
+    expect_identical(cls("unlink(tempdir(), recursive = TRUE)", root)[[1L]], 4L)
   })
 })
