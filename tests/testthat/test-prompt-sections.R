@@ -729,7 +729,9 @@ test_that("a model with an 8K window is refused for the standard preset (IC-71)"
     list(ref = "tiny/tiny-8k", provider = "tiny", id = "tiny-8k", api = "fake", context = 8192,
          max_output = 1024)
   })
-  expect_error(prompt_freeze(s, list(interactive = FALSE)), "Use tools = \"minimal\"",
+  # no preset fits a window that the answer's reserve fills
+  expect_error(prompt_freeze(s, list(interactive = FALSE)),
+               "Use a model with a larger one.", fixed = TRUE,
                class = "gptr_error_invalid_argument")
   expect_null(session_data(s)$frozen)
   # refused before anything is stored: no gptr.frozen entry either

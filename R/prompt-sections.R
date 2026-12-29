@@ -836,15 +836,14 @@ prompt_frozen_restore = function(s) {
 
 #' The compaction floor check at freeze (IC-71)
 #' A post-compaction floor (static prefix, project, skills, checkpoint ~634) not below the threshold
-#' cuts re-injection to 25% of it, then refuses; an unknown window honors a finite compact_at, and
-#' the refusal names compact_at whenever it sets the threshold (D-250).
+#' cuts re-injection to 25% of it, then refuses; the refusal names compact_at whenever it sets the
+#' threshold (D-250).
 #' @noRd
 prompt_floor_check = function(frozen, project_tokens, skills_budget = 0) {
   m = prompt_model(frozen$model)
   window = as.numeric(m$context %||% NA_real_)
   thr = compact_threshold(window, as.numeric(m$max_output %||% NA_real_),
                           gptr_opt("r_output_tokens"))
-  if ((!length(window) || is.na(window)) && !is.finite(thr)) return(frozen)
   static = prompt_static_tokens(frozen)
   floor = static + project_tokens + skills_budget + 634
   if (floor < thr) return(frozen)
@@ -853,9 +852,10 @@ prompt_floor_check = function(frozen, project_tokens, skills_budget = 0) {
   floor = static + min(project_tokens, cut) + min(skills_budget, cut) + 634
   if (floor < thr) return(frozen)
   big = function(x) format(round(x), big.mark = ",", scientific = FALSE)
-  # peter() takes the preset as tools = "minimal"; context = "names" does not lower the floor
-  offer = !identical(frozen$preset, "minimal")
-  if (!length(window) || is.na(window) || thr == compact_threshold(NA_real_, NA_real_)) {
+  # peter() takes the preset as tools = "minimal"; context = "names" does not lower the floor, and
+  # no preset fits a window that the room for the answer fills
+  offer = thr > 0 && !identical(frozen$preset, "minimal")
+  if (thr == compact_at(window)) {
     gptr_abort(paste0("compact_at (", big(thr), " tokens) is too small for the ", frozen$preset,
                       " preset, which needs about ", big(floor), ". Raise it",
                       if (offer) " or use tools = \"minimal\"", "."),

@@ -1386,6 +1386,8 @@ test_that("the plan-mode allowlist admits only known read-only calls (IC-54)", {
                    character())
   expect_identical(risk_plan_disallowed("gptr_describe(df); peter$describe(df)", root),
                    character())
+  expect_identical(risk_plan_disallowed("peter$compact('the fit')", root), character())
+  expect_identical(risk_classify("peter$compact('the fit')")$level, 0L)
   expect_true("write.csv" %in% risk_plan_disallowed("write.csv(df, 'a.csv')", root))
   expect_true("targets::tar_destroy" %in% risk_plan_disallowed("targets::tar_destroy()", root))
   expect_true("usethis::create_package" %in%

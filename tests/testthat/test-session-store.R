@@ -318,7 +318,7 @@ test_that(oracle_title(store_recs, "S35"), {
 test_that(oracle_title(store_recs, "S36"), {
   skip_on_cran()
   local_permissive()
-  log = local_compactor(should = function(s, tokens, idle_s) TRUE)
+  log = local_compactor(should = function(s, tokens) TRUE)
   local_fake_provider(list("a"))
   run_text(test_session(), "one")
   expect_length(log$calls, 1L)

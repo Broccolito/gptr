@@ -155,7 +155,7 @@ test_that("context pressure asks compact.should with twice the session's last re
     session_data = function(s) list(id = "s1", usage = usage),
     ext_service_has = function(name) identical(name, "compact.should"),
     ext_service_get = function(name) {
-      function(s, tokens, idle_s) {
+      function(s, tokens) {
         seen$tokens = c(seen$tokens, tokens)
         tokens > seen$threshold
       }
@@ -175,7 +175,7 @@ test_that("context pressure asks compact.should with twice the session's last re
   expect_length(seen$tokens, 2L)
   seen$threshold = 0
   local_mocked_bindings(
-    ext_service_get = function(name) function(s, tokens, idle_s) stop("compactor failed")
+    ext_service_get = function(name) function(s, tokens) stop("compactor failed")
   )
   usage = usage_fake("s1", input = 1000)
   expect_false(eval_pressure("s"))

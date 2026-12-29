@@ -29,6 +29,7 @@ peter$help(name, package = NULL, budget = 800L, source = FALSE)
 peter$search(words, limit = 8L)
 peter$plot(which = NULL, width = 1000L, height = 700L)
 peter$out(id, stream = c("stdout", "stderr"), lines = NULL)
+peter$compact(focus = NULL)
 
 peter$read(path, offset = NULL, limit = NULL)
 peter$write(path, content)

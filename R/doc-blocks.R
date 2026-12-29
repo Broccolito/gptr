@@ -898,7 +898,7 @@ doc_stmt_by_expr = function(lines, expr, k = 1L) {
 # ---- recorded block content (contract 11.5 body; IC-47, IC-48, IC-49) --------------------------
 
 # peter$ members that are never recorded when no tool spec says otherwise (IC-48)
-doc_unrecorded_members = c("out", "plot", "help", "search", "describe")
+doc_unrecorded_members = c("out", "plot", "help", "search", "describe", "compact")
 
 #' Is a peter$ member recorded? The tool spec's `record` field, else the IC-48 default list
 #' @noRd

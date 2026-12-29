@@ -11852,3 +11852,62 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Amends: D-437; IC-74's rule that nothing grants tool calls to a local model unasked stays.
 - Contract-visible: 04 `gptr_setup()`.
 - Tests: test-auth-setup.
+
+## D-461 - No default limit on tokens or cost (2026-12-28)
+- Rule: the setting `budget` holds no limit by default; `settings_core()` (`R/gptr-config.R`) is the
+  one place that says so. A limit set for a project, a user, this R process or one call works as
+  before, sub-agents, teams and the CLI flags included. `budget$runs` and `max_turns` stay.
+- The claude route: a child process still serves one run and ends with it, now with or without a
+  budget (`pcli_hook_end()`). D-101 let a child without budget flags live across runs. With no
+  limit by default every session would have kept one: its watcher holds the session, which was then
+  never collected, and a finished `peter()` call left a process until R ended.
+- The CLI flags: `run_left()` gives the least of the run's `max_turns` and of every budget that
+  applies (the call's, the settings', a root's), and the event `request_params` carries it as
+  `budget`. So a call's own `budget` and `max_turns` reach `--max-turns`, `--max-budget-usd` and
+  the codex step cap, as D-149 proposed; the plugin's own count of requests and cost is gone. One
+  request on the claude route is a whole CLI run, which the 50 turns of a call now stop too.
+- A cost limit from the settings is now always the person's own, so it also says once per call that
+  a model without prices does not count toward it (`budget_unpriced()`). D-251 kept it silent.
+- Amends: IC-66 (safe-11's ceiling of 2e6 tokens and 5 USD), D-025, D-101 item 1, D-149, D-251;
+  contract 2.2, 8.5, 10.4.
+- Tests: test-session-budget, test-gptr-config, test-cli-claude, test-cli-common.
+
+## D-462 - Compaction starts at a share of the window or a number of tokens (2026-12-28)
+- Rule: `compact_at` takes several numbers, `c(0.6, 200000)` by default. Each up to 1 is a share of
+  the model's window, a larger one is tokens, and the earliest counts. `NULL`, `NA` and `Inf` are
+  never. An unknown window counts as 200,000 tokens. `compact_threshold()` is the smaller of that and
+  the room for the model's answer, so `Inf` still compacts where a known window is nearly full.
+- Deleted: the 10% to 25% reserve, which 60% always precedes; the cold rule with
+  `gptr.compact_cold_min`, `context_idle()` and the reason `"cold"`; the argument `idle_s` of the
+  service `compact.should` and the `reason` attribute of its answer.
+- A JSON array that mixes whole and other numbers is read as a numeric vector.
+- The refusal of a model whose window the room for the answer fills, such as one of 16,384 tokens,
+  no longer offers `tools = "minimal"`: that preset was refused too.
+- Amends: D-067, D-250, D-298, IC-71; contract 3.1, 7.0, 7.7, 11.2; architecture 6.11.
+- Tests: test-prompt-compact, test-prompt-sections, test-gptr-config, test-console-render.
+
+## D-463 - A checkpoint request that fits, one recovery per request (2026-12-28)
+- Rule: `compact_trim()` drops the oldest messages after the first from the checkpoint request until
+  its calibrated estimate is below the target's window less the 2,048 tokens of the answer; no tool
+  result is left without its call. A request the provider still rejects as too long is asked again
+  over half the tokens just sent, until only the first message is left. A CLI model's request is
+  never cut. The harness state (objects, files, the user's messages) still covers everything.
+- A run recovers from an overflow once per request (`run_begin_request()`), not once per run; a
+  second overflow of the same request still ends it (INFRA-26, R26).
+- A rejected checkpoint request counts as zero tokens (`run_unbilled(msg, err)`), so the
+  compaction's usage stays known.
+- Amends: report 02 sections 2.8 to 2.9 (C-33), IC-74's sum of checkpoint usage; architecture 6.11.
+- Tests: test-prompt-compact, test-agent-run.
+
+## D-464 - The agent compacts with peter$compact(focus) (2026-12-28)
+- Rule: the member sets the session's `compact_asked`; `run_compact_check()` takes it before the
+  next request, with the reason `"manual"` and the focus, whatever the size of the conversation. The
+  run goes on from the checkpoint. On a CLI route a run is one request, so it comes before the next
+  prompt. On the other routes a run that stops first (`max_turns`, a budget, an abort) drops the
+  request. In a sub-agent it compacts the sub-agent. Without a run it changes nothing and says so.
+- Harmless: risk level 0, allowed in plan mode, never recorded.
+- `compact_checkpoint()` yields a manual request too when a run asked for it (`compact_defer`).
+- The `<r_session>` helpers line names it in one sentence of about 25 tokens.
+- Contract-visible: 04 section 9.4, IC-48; 03 sections 4.2, 6.11, 7.3.
+- Tests: test-prompt-compact, test-cli-claude, test-perm-classify, test-tool-namespace,
+  test-northstar.

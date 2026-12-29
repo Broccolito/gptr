@@ -71,13 +71,14 @@ settings_core = function() {
     rec("plot", list(width = 768L, height = 512L, res = 120L), "object",
         "Size of plots sent to the model.",
         fields = list(width = "int", height = "int", res = "int")),
-    rec("budget", list(tokens = 2000000, cost = 5, turns = NULL), "object",
-        "Budget per top-level call; null disables a limit.",
+    rec("budget", list(tokens = NULL, cost = NULL, turns = NULL), "object",
+        "Limits per top-level call; null is no limit.",
         fields = list(tokens = "num_or_null", cost = "num_or_null", turns = "int")),
     rec("cache", list(ttl = "gap"), "object", "Prompt-cache tail TTL policy.",
         fields = list(ttl = c("choice", "gap", "5m", "1h"))),
     rec("compactor", "checkpoint", "chr", "Compactor used at the threshold."),
-    rec("compact_at", 200000, "num_or_null", "Compaction soft cap in tokens."),
+    rec("compact_at", gptr_option_defaults$compact_at, "nums_or_null",
+        "When to compact: up to 1 a share of the context window, else tokens; null is never."),
     rec("checkpoint", "on", "choice", "Checkpoints for undo.", choices = c("on", "files", "off")),
     rec("undo", list(capture_max = 1e8, memory = 1e9, disk = 2e9, turns = 20L), "object",
         "Undo limits for objects: bytes kept by reference, in memory and on disk; turns kept.",
@@ -115,6 +116,7 @@ setting_validator = function(name, type, choices = NULL, fields = NULL) {
       int_or_null = if (is.null(value)) NULL else
         as.integer(check_number(value, name, min = 0, int = TRUE)),
       num_or_null = if (is.null(value)) NULL else check_number(value, name, min = 0),
+      nums_or_null = if (is.null(value)) NULL else vapply(value, check_number, 1, name, min = 0),
       chr = check_string(value, name),
       chr_or_null = check_string(value, name, null = TRUE),
       ident = check_string(value, name, null = TRUE),
@@ -236,7 +238,7 @@ json_simplify = function(x) {
   if (!is.list(x) || !length(x)) return(x)
   if (is.null(names(x))) {
     scalar = vapply(x, function(e) is.atomic(e) && length(e) == 1L, NA)
-    if (all(scalar) && length(unique(vapply(x, typeof, ""))) == 1L) {
+    if (all(scalar) && length(unique(vapply(x, mode, ""))) == 1L) {
       return(unlist(x, use.names = FALSE))
     }
   }

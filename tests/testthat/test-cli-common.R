@@ -665,10 +665,9 @@ test_that("wire-log values are redacted before encoding, so each line stays vali
 # ---- builtin:cli (Task 8) -----------------------------------------------------------------------
 
 # A ctx stand-in with the members the hooks use (contract 10.6)
-stub_ctx = function(api = "cli-codex", mode = "edits", run = "r0000000001", id = "s00000000cc") {
-  st = new.env()
+stub_ctx = function(api = "cli-codex", mode = "edits", id = "s00000000cc") {
   list(get = function(kind, name) list(id = name, api = api), mode = function() mode,
-       run = run, session = list(id = id), state = function() st)
+       session = list(id = id))
 }
 
 # The hook events builtin:cli registered
@@ -691,7 +690,7 @@ test_that("builtin:cli registers the claude-cli route, its adapter and two hooks
   expect_identical(a$build, pcli_claude_build)
   expect_identical(a$parse, pcli_claude_parse)
   expect_identical(a$capabilities$request_params, c("cli_mode", "cli_budget"))
-  expect_true(all(c("request_params", "usage") %in% cli_hook_events()))
+  expect_true("request_params" %in% cli_hook_events())
 })
 
 test_that("tests find no installed CLI: setup.R points gptr.cli_path at no file", {
@@ -700,35 +699,18 @@ test_that("tests find no installed CLI: setup.R points gptr.cli_path at no file"
   expect_error(pcli_find("codex"), class = "gptr_error_cli_missing")
 })
 
-test_that("request_params gives CLI routes the mode and the remaining budget", {
+test_that("request_params gives CLI routes the mode and what is left of the run's limits", {
   skip_on_cran()
-  local_mocked_bindings(setting_get = function(key, session = NULL, default = NULL) {
-    if (identical(key, "budget")) list(tokens = 2e6, cost = 5, turns = 10) else default
-  })
-  expect_null(pcli_hook_params(list(provider = "openai"), stub_ctx(api = "openai-responses")))
-  ctx = stub_ctx()
-  p = pcli_hook_params(list(provider = "codex"), ctx)$params
-  expect_identical(p$cli_mode, "edits")
-  expect_equal(p$cli_budget, list(turns = 10, cost = 5))
-  row = data.frame(cost = 1.25, request_id = "q1")
-  pcli_hook_usage(list(row = row), ctx)
-  pcli_hook_usage(list(row = row), ctx)
-  p = pcli_hook_params(list(provider = "codex"), ctx)$params
-  expect_equal(p$cli_budget, list(turns = 8, cost = 2.5))
-  ctx$run = "r0000000002"
-  expect_equal(pcli_hook_params(list(provider = "codex"), ctx)$params$cli_budget,
-               list(turns = 10, cost = 5))
-  local_mocked_bindings(setting_get = function(key, session = NULL, default = NULL) {
-    list(tokens = 2e6, cost = NULL, turns = NULL)
-  })
-  b = pcli_hook_params(list(provider = "codex"), ctx)$params$cli_budget
-  expect_null(b$turns)
-  expect_null(b$cost)
+  left = list(turns = 8, cost = 2.5)
+  expect_null(pcli_hook_params(list(provider = "openai", budget = left),
+                               stub_ctx(api = "openai-responses")))
+  expect_identical(pcli_hook_params(list(provider = "codex", budget = left), stub_ctx()),
+                   list(params = list(cli_mode = "edits", cli_budget = left)))
 })
 
 # ---- stopping CLI children (Task 9) --------------------------------------------------------------
 
-test_that("agent_end stops a child whose turn is open; session_shutdown always", {
+test_that("agent_end stops an open turn's child and a claude child; session_shutdown always", {
   skip_on_cran()
   calls = new.env()
   calls$n = 0L
@@ -748,16 +730,12 @@ test_that("agent_end stops a child whose turn is open; session_shutdown always",
   expect_identical(calls$n, 1L)
   st$turn_open = FALSE
   st$cli_api = "cli-claude"
-  st$claude_flags = list(turns = NULL, cost = 5)
-  pcli_hook_end(list(status = "idle"), ctx)
-  expect_identical(calls$n, 2L)
-  st$claude_flags = list(turns = NULL, cost = NULL)
   pcli_hook_end(list(status = "idle"), ctx)
   expect_identical(calls$n, 2L)
   st$claude_mcp_file = withr::local_tempfile(lines = "{}")
   pcli_hook_shutdown(list(reason = "exit"), ctx)
   expect_identical(calls$n, 3L)
-  expect_identical(calls$wait, c(TRUE, FALSE, FALSE))
+  expect_identical(calls$wait, c(TRUE, TRUE, FALSE))
   expect_false(file.exists(st$claude_mcp_file))
   expect_null(pcli_tracked("s00000000dd"))
   pcli_hook_shutdown(list(reason = "gc"), list(session = NULL))

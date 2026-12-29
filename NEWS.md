@@ -41,6 +41,19 @@
 * Code that uses a column named `q`, such as `subset(df, q < 0.05)`, is no longer refused as a
   call to `q()`.
 
+## Limits and compaction
+
+* A call has no limit on tokens or cost by default. Set one with
+  `gptr_config(budget = list(tokens = 2e6, cost = 5))` or `peter(budget = )`. The limits of one
+  call, `max_turns` included, now also reach the claude and codex CLIs.
+* gptr compacts a conversation at 60% of the model's context window or at 200,000 tokens,
+  whichever comes first. `gptr_config(compact_at = c(0.6, 200000))` takes shares of the window and
+  numbers of tokens; `Inf` is never. The option `gptr.compact_cold_min` is gone.
+* Peter can compact its own conversation with `peter$compact(focus)`, for example after a phase of
+  the work. The run goes on afterwards.
+* Compacting works for a conversation that is longer than the model's context window, for example
+  after a change to a smaller model. It wrote no summary before.
+
 ## Releases
 
 * The R package and its MCP bridge share one version number, so the package skips 1.4.0.

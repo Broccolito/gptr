@@ -70,7 +70,7 @@ the same folder, which only your account can read. `gptr_logout("openai")` remov
 | `mode` | `"auto"` | `"plan"` proposes, `"manual"` asks before every change, `"edits"` allows file edits in the project, `"auto"` asks only for critical actions and secrets, `"yolo"` asks even less. See `?gptr_security` |
 | `preset` | `"standard"` | Tools and prompt: also `"minimal"`, `"readonly"`, `"extended"` |
 | `tools` | empty | `enable` and `disable` lists, and `presets` by model name |
-| `budget` | `tokens = 2000000, cost = 5` | Limits for one call, with `turns`; `NULL` removes a limit |
+| `budget` | no limit | Limits for one call, such as `list(tokens = 2e6, cost = 5, turns = 10)`; `NULL` removes a limit |
 | `providers` | empty | `base_url`, `models`, `headers`, `enabled` and `local_only` by provider |
 
 ## Context and history
@@ -84,7 +84,7 @@ the same folder, which only your account can read. `gptr_logout("openai")` remov
 | `doc` | `outputs = TRUE, output_lines = 12` | Output kept in recorded documents |
 | `cache_commit` | `s1 = TRUE` | `FALSE` keeps the cache of typed decisions out of Git |
 | `cache` | `ttl = "gap"` | Lifetime of the prompt cache: also `"5m"`, `"1h"` |
-| `compact_at` | `200000` | Tokens at which older messages are summarized |
+| `compact_at` | `c(0.6, 200000)` | When a summary replaces the conversation so far: at 60% of the context window or 200,000 tokens, whichever comes first. A number up to 1 is a share, a larger one is tokens, `Inf` is never |
 | `checkpoint` | `"on"` | `"files"` keeps only files for undo, `"off"` nothing |
 | `undo` | `capture_max = 1e8, memory = 1e9, disk = 2e9, turns = 20` | Undo limits, in bytes and turns. See `?gptr_rewind` |
 

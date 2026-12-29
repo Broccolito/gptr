@@ -103,7 +103,7 @@ eval_pressure = function(s = eval_session()) {
   if (all(is.na(counts))) return(FALSE)
   tokens = sum(counts, na.rm = TRUE)
   should = ext_service_get("compact.should")
-  isTRUE(tryCatch(should(s, 2 * tokens, 0), error = function(e) FALSE))
+  isTRUE(tryCatch(should(s, 2 * tokens), error = function(e) FALSE))
 }
 
 #' The budget in force: halved above half the compaction threshold (at least 200 tokens)

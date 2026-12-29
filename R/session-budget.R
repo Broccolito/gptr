@@ -313,9 +313,7 @@ ledger_mark_cached = function(s, request_id, cache_read) {
 run_budget_limits = function(s, opts, outer) {
   own = as.list(opts$budget %||% list())
   if (!is.null(outer) || !is.null(run_budget_root(s, opts))) return(own)
-  defaults = setting_get("budget", session = s,
-                         default = list(tokens = 2e6, cost = 5, turns = NULL))
-  utils::modifyList(as.list(defaults), own)
+  utils::modifyList(as.list(setting_get("budget", session = s)), own)
 }
 
 #' The live root session named by the run option `root` (04 section 7.6: "the root session id
@@ -426,6 +424,19 @@ budget_check = function(s, estimate = 0) {
   NULL
 }
 
+#' What is left for a run's current request: the least of its `max_turns` and of the turns and cost
+#' of every budget that applies; `Inf` is no limit. A CLI makes many model calls in one request, so
+#' its flags carry this (IC-65, D-461)
+#' @noRd
+run_left = function(run) {
+  left = list(turns = min(run$max_turns - run$loop$turn + 1, Inf), cost = Inf)
+  for (r in run_chain(run)) {
+    used = run_used(r)
+    for (k in names(left)) left[[k]] = min(left[[k]], r$budget[[k]] - used[[k]])
+  }
+  left
+}
+
 #' Emit `budget_near` once per kind when a budget that applies to the run passes 80%
 #' @noRd
 budget_near = function(run) {
@@ -446,13 +457,13 @@ budget_near = function(run) {
   invisible(NULL)
 }
 
-#' Say once per call that its own cost limit is not enforced when a request since the run started
-#' has an unknown cost, which counts nothing (D-025, D-251); the settings default says nothing, and
-#' the runs sharing a team or fan-out pool say it once
+#' Say once per call that its cost limit is not enforced when a request since the run started has an
+#' unknown cost, which counts nothing (D-025, D-251); the runs sharing a team or fan-out pool say it
+#' once
 #' @noRd
 budget_unpriced = function(run) {
-  lim = run$opts$budget$cost
   holder = run$budget_root %||% run
+  lim = holder$budget$cost
   if (is.null(lim) || "cost_unknown" %in% holder$near) return(invisible(NULL))
   u = session_data(run$shell)$usage
   u = u[seq_len(nrow(u)) > run$usage_start & is.na(u$cost), , drop = FALSE]

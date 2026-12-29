@@ -840,7 +840,9 @@ test_that("user-scope settings and egress come from the user file only", {
 test_that("an explicit null in a settings file is a value; option-only keys keep their defaults", {
   skip_on_cran()
   proj = local_gw()
-  expect_identical(settings_get("compact_at"), 200000)
+  expect_identical(settings_get("compact_at"), c(0.6, 200000))
+  writeLines('{"compact_at": [0.5, 100000]}', settings_path("user", create = TRUE))
+  expect_identical(settings_get("compact_at"), c(0.5, 100000))
   writeLines('{"compact_at": null}', settings_path("user", create = TRUE))
   expect_null(settings_get("compact_at"))
   expect_identical(settings_resolve("compact_at")$source, "user")
@@ -959,10 +961,12 @@ test_that("a higher layer's array replaces the lower one's; objects still merge 
   expect_identical(ids(), "session-id")
   expect_identical(gptr_config()$providers$bedrock$region, "eu-west-1")
   expect_identical(model_resolve("bedrock/session-id")$id, "session-id")
+  expect_null(unlist(settings_get("budget")))
+  gptr_config(budget = list(tokens = 2000000, cost = 5), .scope = "user")
   settings_write("session", list(budget = list(cost = NULL)))
   budget = settings_get("budget")
   expect_false("cost" %in% names(budget))
-  expect_identical(budget$tokens, 2000000)
+  expect_equal(budget$tokens, 2000000)
 })
 
 # Task 4: replay mode, the replay guard and the egress acknowledgement.

@@ -731,6 +731,7 @@ evaluation without binding anything in the user's environment; recorded code kee
 | `script` | `peter$script(path, args = character(), interpreter = NULL, ...)` | `gptr_cmd` |
 | `bg`, `jobs` | `peter$bg(cmd, name = NULL, stdin = FALSE, merge = TRUE)`, `peter$jobs(kill = FALSE)` | `gptr_job` environment (`$read()`, `$wait(timeout, until)`, `$write()`, `$kill()`, `$status()`) |
 | `out` | `peter$out(id, stream = c("stdout", "stderr"), lines = NULL)` | full text of a truncated result (ids appear in truncation notices; session store, then the spill file); `record = FALSE` |
+| `compact` | `peter$compact(focus = NULL)` | asks for a compaction before the running session's next request; the run goes on; `record = FALSE` [D-464] |
 | `py` | `peter$py(code, name = NULL, max_rows = 10L)` | `gptr_py` (`$value` converts to R); reticulate (Suggests) |
 | `sql` | `peter$sql(query, name = NULL, con = NULL, n = 10L)` | data frame (all rows); prints dims + `n` rows; duckdb registration of named frames, else the DBI connection in scope |
 | `knit` | `peter$knit(engine, code)` | output of a knitr engine; the shell engines run through `peter$sh()` [IC-67] |
@@ -984,6 +985,7 @@ reactor holds a running session strongly until it settles.
 | `listeners` | session-scoped hooks (never copied by fork) |
 | `store` | the file path and lock `<file>.lock/pid` only; entries are appended open-append-close, so no R connection outlives a gptr call [IC-59] |
 | `out`, `mcp_token` | the session's `peter$out()` store; the MCP bearer token bound to this session [IC-58, IC-71] |
+| `compact_asked` | the focus of a `peter$compact()` call, until the next request takes it or its run ends (a CLI route keeps it for the next prompt) [D-464] |
 | `background`, `ctx` | background handle (experimental); the `ctx` object handed to handlers |
 
 **Accessors** (`$.gptr_session`, `[[`, `.DollarNames`): `text`, `value`, `values`, `usage`, `cost`,
@@ -1184,8 +1186,8 @@ consent; never in the project tree [IC-52]) < `options(gptr.*)` < `gptr_config(.
 arguments. Safety options are snapshotted per run [IC-53]. Keys: `model`, `small_model`, `system1`, `mode`,
 `preset`, `tools{enable, disable}`, `permissions{allow, ask, deny}`, `context`, `record`, `replay`,
 `transcript`, `plugins`, `filters`, `skills{paths}`, `mcp{exposure}`, `subagents{max_depth, max_active,
-max_workers, max_cli, max_tasks}`, `output_tokens`, `plot{width, height, res}`, `budget{tokens, cost}` (default 2e6
-tokens and 5 USD per top-level call [IC-66]), `cache{ttl}`, `frontend`, `store`, `evaluator`,
+max_workers, max_cli, max_tasks}`, `output_tokens`, `plot{width, height, res}`, `budget{tokens, cost,
+turns}` (per top-level call, no limit by default [IC-66, D-461]), `cache{ttl}`, `frontend`, `store`, `evaluator`,
 `providers{<id>: {...}}`, `egress{<provider>: "ack"}` (user scope only). Plugin settings register as
 `setting` specs and are read through `gptr_config()`.
 
@@ -1949,13 +1951,13 @@ byte prefix emits `cache_break` naming the first differing element and the culpr
 on `session_tree` (rewind) [G4 §4.3.5, G7].
 
 **Compaction** (`compactor` spec, replaceable) [G4 section 4.4, G2]:
-`threshold = min(window - min(max(30000, 0.10 * window), 0.25 * window), window - max(16384, mo + 2 * r_cap),
-gptr.compact_at = 200000)` with `mo = min(max_output, window / 2)`, the output reserve also sent as
-`max_tokens` [D-250], plus the cold rule (idle beyond the tail TTL and context >= 100k:
-compact first). Checks run between tool rounds, before a new prompt and after an overflow error (one
-compact-and-retry, INFRA-26). The checkpoint request is sent in-conversation (a cache read;
-`max_tokens =
-2048`; a tool-calling reply is rejected) with G4's verbatim `<compaction_request>` prompt; the
+`threshold = min(0.6 * window, 200000, window - max(16384, mo + 2 * r_cap))`, the first two from the
+setting `compact_at = c(0.6, 200000)` [D-462], with `mo = min(max_output, window / 2)`, the output
+reserve also sent as `max_tokens` [D-250]. Checks run between tool rounds, before a new prompt and
+after an overflow error (one compact-and-retry for each request of a run, INFRA-26, D-463). The
+checkpoint request is sent in-conversation (a cache read; `max_tokens = 2048`; a tool-calling reply is rejected), without the
+oldest messages after the first where the model's window needs it, and over half as much when the
+provider still finds it too long [D-463], with G4's verbatim `<compaction_request>` prompt; the
 compaction entry holds the reused project and environment blocks, a `<checkpoint>` (model summary
 plus harness-extracted state: user messages including steering, objects with class, shape and
 creating code, decisions, files, active skills, the plan), the mode and a fresh workspace block;
@@ -1965,11 +1967,13 @@ half the threshold. For small windows the post-compaction floor (static prefix +
 instructions + re-injection + checkpoint) is checked at freeze: re-injection budgets shrink to 25%
 of the threshold, and a model whose floor still reaches the threshold is refused for that preset;
 after a threshold compaction the next one waits until the context grew by 20% of the threshold
-[IC-71, D-298]. On a CLI route (a model of `type = "cli"`) neither rule triggers, nor the halved
+[IC-71, D-298]. On a CLI route (a model of `type = "cli"`) the threshold never triggers, nor the halved
 tool-output budget: the CLI compacts its own conversation; `/compact` still runs, and the next turn
 starts a fresh CLI conversation from its checkpoint [D-203]. A compaction during a foreground run
 prints one dim line with its before and after token counts [D-202]; `/compact` reports the same
-counts (`compacted · 5.7k to 3.2k tokens`, dim as the status line) [D-245].
+counts (`compacted · 5.7k to 3.2k tokens`, dim as the status line) [D-245]. The agent asks for a compaction
+with `peter$compact(focus)`; it runs before the next request of the same run, or before the next prompt on
+a CLI route [D-464].
 
 ### 6.12 Evaluator [12 §3-4]
 
@@ -2567,7 +2571,7 @@ The r tool runs code in the environment peter() was called from. Objects you cre
 - Do not overwrite or rm() existing user objects unless asked; create new names instead. Use tempfile() for scratch files.
 - Compose: combine loops, branches and helpers in one r call, then print a small result. Use = for assignment and |> for pipes.
 - Source with source(path, local = TRUE).
-- Helpers are R functions on the peter object and return R values: peter$grep(pattern, path), peter$find(pattern, path, sort), peter$ls(path), peter$describe(x). peter$search("words") and peter$help(name) find more.
+- Helpers are R functions on the peter object and return R values: peter$grep(pattern, path), peter$find(pattern, path, sort), peter$ls(path), peter$describe(x). peter$search("words") and peter$help(name) find more. peter$compact(focus) replaces the conversation so far by a checkpoint, for example after a phase.
 - Long output is cut to its head and tail; the notice names peter$out(id) for the rest. Use peter$out(), peter$help(), peter$search() and peter$plot() only with record = false.
 - There is no shell tool. Run programs from R: peter$sh(c("git", "status")) (argv, no shell) or peter$sh("cmd | filter"); peter$script(path); peter$bg(cmd) for long jobs. Assign results and print only what you need.
 - Other languages: peter$py(code); peter$sql(query, name = df); peter$knit(engine, code).
@@ -2777,14 +2781,15 @@ OpenAI-compatible chat adapter; Clef models use native typed decisions.
 ### 8.3 Subscription (plan) routes
 
 **Claude plan: provider id `claude-cli`, user alias `claude_code`** (experimental; opt-in with a one-time
-notice). The user's own, unmodified `claude` CLI, one long-lived processx child per session:
+notice). The user's own, unmodified `claude` CLI, one processx child per run; the next run resumes the CLI
+session [D-461]:
 
 ```text
 claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages
        --tools "" --strict-mcp-config --setting-sources "" --disable-slash-commands
        --mcp-config <file> --permission-prompt-tool stdio --permission-mode default
        --allowedTools mcp__gptr__* --system-prompt-file <file> --model <full id>
-       [--max-turns <remaining turns> --max-budget-usd <remaining cost>]
+       --max-turns <remaining turns> [--max-budget-usd <remaining cost>]
 ```
 
 Never `--bare` (it never reads the subscription login [07]); a capability probe of `--help` and the version
@@ -2807,7 +2812,7 @@ and result lines while they run and IC-53 tracks them as calls of the agent loop
 they arrive; an answer that follows a served call usually arrives in one burst when the CLI completes it [D-204]. Continuity uses
 the CLI's session id (`--resume` with the same system-prompt file) until a rewind or a compaction, after which the child is stopped and
 the next turn starts a fresh CLI session that carries the remaining path as history [D-203]; usage records the increase of `total_cost_usd`, the
-CLI session's running total that a resumed child goes on from, as a plan estimate [D-200], and the rate-limit event as plan status. Concurrency: one `claude-cli` child per session by default.
+CLI session's running total that a resumed child goes on from, as a plan estimate [D-200], and the rate-limit event as plan status. Concurrency: one `claude-cli` child per running session.
 The provider id avoids the Claude Code product name; `claude_code` is only an alias; the maintainer asks
 Anthropic before advertising the route (policy status UNCERTAIN) [07, J-cran].
 
@@ -3436,11 +3441,11 @@ the source (in a C locale unmarked text is over-counted, which is conservative [
   sessions, teams, children and the System 1 log; `gptr_usage(s, detail = TRUE)` and `/context` give the
   per-request **token ledger** by component, marking cache reads; `gptr_registry()` and `gptr_skills()`
   show each capability's declaration cost; `gptr_prompt()` shows the frozen prefix with per-section counts.
-- Budgets: `budget = list(tokens =, cost =, turns =)` per call, session defaults in settings (default ceiling 2e6
-  tokens and 5 USD per top-level call; `null` disables) [IC-66]; budgets are hierarchical: every request charges the
+- Budgets: `budget = list(tokens =, cost =, turns =)` per call, session defaults in settings (no limit
+  by default) [IC-66, D-461]; budgets are hierarchical: every request charges the
   root session and children start with the smaller of their share and the root's remainder; at most 20 `peter()`
-  calls per `r` evaluation and 10,000 elements per System 1 call; the CLI routes get `--max-turns`/
-  `--max-budget-usd` or a turn counter; checks run before each request; `budget_near` at 80%; reaching a limit asks
+  calls per `r` evaluation and 10,000 elements per System 1 call; the CLI routes get what is left of
+  the call's turns and cost as `--max-turns`/`--max-budget-usd` or a turn counter [D-461]; checks run before each request; `budget_near` at 80%; reaching a limit asks
   to extend interactively and otherwise stops at a turn boundary with `status = "budget"`, a `budget_exceeded` event
   and the classed `gptr_error_budget_<kind>` for programmatic callers; the partial transcript is kept [G2].
 - Per-kind budgets are enforced at registration by `gptr_check()` (sections, catalogs, context blocks, direct

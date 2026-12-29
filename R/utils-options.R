@@ -20,8 +20,8 @@ gptr_option_defaults = list(
   helper_output_tokens = 1500L, read_max_tokens = 12000L, plot_width = 768L,
   plot_height = 512L, plot_res = 120L, protect_size = 1e8, noninteractive_ask = "stop",
   critical_guard = TRUE, secret_guard = TRUE, plan_handoff = TRUE, background_tools = "idle",
-  compact_at = 200000, compact_cold_min = 100000, cache_ttl = "gap", cache_gap = 240,
-  check_prefix = "event", artifact_max_bytes = 5e8, undo.capture_max = 1e8,
+  compact_at = c(0.6, 200000), cache_ttl = "gap", cache_gap = 240, check_prefix = "event",
+  artifact_max_bytes = 5e8, undo.capture_max = 1e8,
   undo.memory = 1e9, undo.disk = 2e9, undo.turns = 20L, checkpoint = "on",
   checkpoint_disk_bytes = 2e9, checkpoint_days = 30, checkpoint_turns = 100,
   checkpoint_track_file_max = 1e6, checkpoint_track_total = 1e8,
@@ -627,9 +627,10 @@ s3_register = function(generic, class, method = NULL) {
 #'   when set outside a run; use it in a disposable sandbox.
 #'
 #' @section Context, caching and compaction:
-#' - `gptr.compact_at` (tokens or `NULL`, `200000`): the compaction soft cap; `NULL` disables
-#'   the cap.
-#' - `gptr.compact_cold_min` (tokens, `100000`): the size above which a cold cache compacts.
+#' - `gptr.compact_at` (numbers, *settings*, `c(0.6, 200000)`): when the conversation so far is
+#'   replaced by a summary. A number up to 1 is a share of the model's context window, a larger one
+#'   is tokens, and the earliest counts. `Inf` is never. gptr also compacts where the model's answer
+#'   needs the room. An unknown window counts as 200,000 tokens.
 #' - `gptr.cache_ttl` (character, `"gap"`): prompt-cache lifetime policy: `"gap"`, `"5m"` or
 #'   `"1h"`.
 #' - `gptr.cache_gap` (seconds, `240`): a pause between requests longer than this switches the

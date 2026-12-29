@@ -62,7 +62,7 @@ rel_options = function() {
     "gptr.r_output_tokens", "gptr.r_max_images", "gptr.helper_output_tokens",
     "gptr.read_max_tokens", "gptr.plot_width", "gptr.plot_height", "gptr.plot_res",
     "gptr.protect_size", "gptr.noninteractive_ask", "gptr.critical_guard", "gptr.secret_guard",
-    "gptr.plan_handoff", "gptr.background_tools", "gptr.compact_at", "gptr.compact_cold_min",
+    "gptr.plan_handoff", "gptr.background_tools", "gptr.compact_at",
     "gptr.cache_ttl", "gptr.cache_gap", "gptr.check_prefix", "gptr.artifact_max_bytes",
     "gptr.undo.capture_max", "gptr.undo.memory", "gptr.undo.disk", "gptr.undo.turns",
     "gptr.checkpoint", "gptr.checkpoint_disk_bytes", "gptr.checkpoint_days",

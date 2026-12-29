@@ -310,7 +310,7 @@ Messages (`gptr_message_<name>`): `alias_shadowed` (P08), `plan_handoff` (P11), 
 session when a data frame is split into several states, naming `I(x)`),
 `billing_env` (P03/P20; names of removed billing variables), `notice`
 (one-time notices: experimental routes, Codex overhead, uncalibrated emulation), `value_rebound` (P06),
-`home_not_kept` (P08; once per session, IC-40), `budget_unpriced` (P06; once per call whose own cost
+`home_not_kept` (P08; once per session, IC-40), `budget_unpriced` (P06; once per call whose cost
 limit meets a request of unknown cost, IC-66, D-251),
 `progress` (P14, verbosity 1), `interpolated` (P08, echo of the interpolated prompt at verbosity >= 2; the console
 adds no echo of its own, P28),
@@ -380,8 +380,7 @@ its roxygen `?gptr_options` section (P25 assembles the page).
 | `gptr.secret_guard` | `lgl(1)` | `TRUE` | P03/P11 | guarded secret reads ask even in `auto` |
 | `gptr.plan_handoff` | `lgl(1)` | `TRUE` | P11 | pending-plan hand-off (`03` §6.8.5) |
 | `gptr.background_tools` | `chr(1)` | `"idle"` | P21 | `"idle"` or `"wait"` |
-| `gptr.compact_at` | `num(1) \| NULL` | `200000` | P07 | compaction soft cap; `NULL` disables the cap |
-| `gptr.compact_cold_min` | `num(1)` | `100000` | P07 | tokens for the cold rule |
+| `gptr.compact_at` | `num \| NULL` | `c(0.6, 200000)` | P07 | when to compact: each number up to 1 is a share of the window, a larger one is tokens, the earliest counts; `NULL` or `Inf` is never [D-462] |
 | `gptr.cache_ttl` | `chr(1)` | `"gap"` | P07 | tail TTL policy: `"gap"`, `"5m"`, `"1h"` |
 | `gptr.cache_gap` | `num(1)` | `240` | P07 | seconds of inter-request gap that switch the tail to 1 h |
 | `gptr.check_prefix` | `chr(1)` | `"event"` | P07 | on a prefix break: `"event"`, `"warn"`, `"error"` |
@@ -799,7 +798,9 @@ fork overlay; never a function frame), `run` (`gptr_run` or `NULL`), `listeners`
 0), `store` (`gptr_store`: the file path and lock only; no open connection, IC-59), `ctx` (`gptr_ctx`), `memo`
 (environment: serialised entry JSON by `<entry id>|<api>|<same model>`), `adapter` (environment: per-provider live
 state, e.g. the claude child), `background` (list or `NULL`), `lock` (chr path), `out` (the session's `peter$out()`
-store, IC-71), `mcp_token` (the MCP bearer token bound to this session, IC-58).
+store, IC-71), `compact_asked` (`list(focus)` once `peter$compact()` asked, until the next request or, off the
+CLI routes, the run's end, D-464),
+`mcp_token` (the MCP bearer token bound to this session, IC-58).
 
 **Accessors** (`$.gptr_session`, `[[.gptr_session`; unknown names signal `gptr_error_unknown_member` listing
 the valid names):
@@ -2369,7 +2370,7 @@ P02 is loaded a `service` registry record of lower rank replaces the bootstrap e
 | `context.first`, `context.turn` | P07 | run input assembly (P06, via `gateway_run()` of P08) | `function(s, input) list of context blocks` |
 | `request.build` | P07 | every model request of a run (P06) | `function(s, target, extra = NULL) list(context, view, tokens_est, components)` |
 | `prefix.guard` | P07 | every model request (P06) | `function(s, target, view) invisible(NULL)` |
-| `compact.should`, `compact.run` | P07 | turn boundaries and overflow recovery (P06) | `function(s, tokens, idle_s) lgl(1)`; `function(s, reason, focus = NULL) invisible(s)` |
+| `compact.should`, `compact.run` | P07 | turn boundaries and overflow recovery (P06) | `function(s, tokens) lgl(1)`; `function(s, reason, focus = NULL) invisible(s)` |
 | `ns.resolve` | P10 | `$.gptr_gateway` (P08) | `function(path) <gptr_member or gptr_ns>` |
 | `console.interrupt_policy` | P14 | `session_run()` (P06), SDK verbs (P08) | `function(expr_fun, runs, mode = c("call", "repl")) value` |
 | `ui.get` | P11 | `ctx$ui()`, `ctx$has_ui()`, `perm_check()` (P06) | `function(session = NULL) <spec:ui>` |
@@ -2825,8 +2826,8 @@ session_enqueue(s, "use TPM", as = "steer", source = "pipe")
 | `context_turn_blocks(s, input)` | `prompt-context.R` | the leading blocks of a later user message (`placement = "turn"` or `"both"` specs: `workspace_changes`, `attached`, mode changes, skill activations); only non-empty blocks; a block whose text hash equals the last one emitted under the same name in this session is skipped (IC-38) | P06 (through the §7.0 services) |
 | `request_build(s, target, extra = NULL)` | `prompt-cache.R` | `list(context, view, tokens_est, components)`: `context` is the adapter context of §8.1 for `target` (a model record): `system`, `tools_json`, `tools`, `messages` (`project_messages()` + the `extra` tail, e.g. the compaction request), `cache_plan` (the `cache_policy` spec's plan for the api), `params`, ids; `view` is the element summary for the prefix guard; `tokens_est` and `components` feed the budget check and the ledger | P06 (through the §7.0 services) |
 | `prefix_guard(s, target, view)` | `prompt-cache.R` | compares with the previous request to the same (provider, model); on a break emits `cache_break`, appends `gptr.cache_break` and acts per `gptr.check_prefix`; resets on `session_tree` | P06 (through the §7.0 services) |
-| `compact_threshold(window, max_output, r_cap = 4000)` | `prompt-compact.R` | `min(window - min(max(30000, 0.10 * window), 0.25 * window), window - max(16384, mo + 2 * r_cap), gptr.compact_at)` with `mo = min(max_output, window / 2)` (`model_output_cap()`; models.dev often gives the whole window as `max_output`) [D-250] | P07 (behind `compact.should`), P28 (`console_context_left()`, IC-77) |
-| `compact_should(s, tokens, idle_s)` | `prompt-compact.R` | `lgl(1)`: threshold or cold rule (the `compact.should` service); the checkpoint compactor's rules never trigger for a CLI model (`type = "cli"`), which compacts its own conversation [D-202] | P06 (through the service) |
+| `compact_threshold(window, max_output, r_cap = 4000)` | `prompt-compact.R` | `min(compact_at(window), window - max(16384, mo + 2 * r_cap))` with `mo = min(max_output, window / 2)` (`model_output_cap()`; models.dev often gives the whole window as `max_output`) [D-250]; `compact_at(window)` is the setting in tokens, and an unknown window counts as 200,000 tokens there and has no second term [D-462] | P07 (behind `compact.should`), P28 (`console_context_left()`, IC-77) |
+| `compact_should(s, tokens)` | `prompt-compact.R` | `lgl(1)`: the threshold (the `compact.should` service); the checkpoint compactor never triggers for a CLI model (`type = "cli"`), which compacts its own conversation [D-202] | P06 (through the service) |
 | `extract_state(entries)` | `prompt-compact.R` | harness state for the checkpoint (user messages incl. steering, objects with creating code, decisions, files, skills, plan) | P07, P16 |
 | `builtin_prompt(gptr)`, `builtin_context(gptr)`, `builtin_compaction(gptr)` | | register P07's sections (`preamble`, `tools`, the closing lines of `rules`, the core of `r_session`, `r_performance`, `modes`, `context`, `addendum`; IC-68), the four `preset` records, the gap `cache_policy`, the default `estimator`, the context blocks `project_instructions` (rendered `trusted="false"` in an untrusted project, IC-52), `environment`, `mode`, `plan`, and the checkpoint `compactor` (with the post-compaction floor check, IC-71) | P02 load |
 
@@ -3497,7 +3498,7 @@ of `03`. The two plan routes are `type = "cli"` providers whose adapters use `pr
   `-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --tools ""
   --strict-mcp-config --setting-sources "" --disable-slash-commands --mcp-config <file> --permission-prompt-tool
   stdio --permission-mode default --allowedTools mcp__gptr__* --system-prompt-file <file> --model <full id>`, plus
-  `--max-turns <n> --max-budget-usd <x>` when a budget is in force (IC-65, IC-66) (never `--bare`; a CLI whose
+  `--max-turns <n>` and, under a cost limit, `--max-budget-usd <x>` (IC-65, IC-66, D-461) (never `--bare`; a CLI whose
   `-p` defaults to bare is handled by the probe of IC-65; the binary is native, never the `claude.cmd` shim); `<file>` for `--mcp-config` contains
   `{"mcpServers":{"gptr":{"type":"sdk","name":"gptr"}}}`; the system-prompt file holds the session's frozen T0 +
   T1; the child environment is `child_env("cli-claude")` (billing variables removed with a `billing_env` informational notice).
@@ -3735,6 +3736,7 @@ the remaining `r` budget when called inside `r`; a print that must cut shows a l
 | `describe` | P10 | `peter$describe(x, budget = 150L)` | `gptr_describe(x, budget)`; `record = FALSE` | 0 |
 | `plot` | P10 | `peter$plot(which = NULL, width = 1000L, height = 700L)` | attaches the current device's plot (or stored plot `which`, IC-67) at that size to the running `r` result (about 900 tokens); `invisible(NULL)`; `record = FALSE` | 0 |
 | `out` | P10 (only owner, IC-36) | `peter$out(id, stream = c("stdout", "stderr"), lines = NULL)` | chr (the stored full text from the session store, the process store or the spill file, or `lines` of it); `record = FALSE` | 0 |
+| `compact` | P10 | `peter$compact(focus = NULL)` | chr (what happens next); asks for a compaction with reason `manual` before the running session's next request (a CLI route: before the next prompt); without a run it changes nothing; `record = FALSE` [D-464] | 0 |
 | `sh` | P22 | `peter$sh(cmd, input = NULL, wd = ".", timeout = 120, env = NULL, merge = FALSE, check = FALSE, max_tokens = NULL)` (`cmd` chr: length > 1 = argv without a shell; length 1 = a command line through `shell_resolve()` when it has shell syntax) | `gptr_cmd` | command classifier (G5 levels), the command read as run in `wd` (a `cd` before it, whose target it reads, and the code a shell or Python runs there; FIX-27 review rounds 3 and 4); computed commands 3 |
 | `script` | P22 | `peter$script(path, args = character(), interpreter = NULL, ...)` | `gptr_cmd` | 3 |
 | `bg` | P22 | `peter$bg(cmd, name = NULL, stdin = FALSE, merge = TRUE)` | `gptr_job` (added to the job table) | 3, or the command classifier's level when higher (D-251); computed commands 3 |
@@ -3878,7 +3880,7 @@ name and semantics follow Pi `1b347794`; `gptr` means gptr-specific. Handlers mu
 | `agent_start`, `agent_end` | pi | notify | `agent_end`: `status`, `reason`, `usage` (the run's rows), `doc` (site or NULL), `turns` | - | P06 |
 | `turn_start`, `turn_end` | pi | notify | `turn_end`: `message` (assistant), `results` (tool results) | - | P06 |
 | `before_request` | gptr | notify, read-only | `provider`, `model`, `request_id`, `view`, `tokens_est` | - (a handler that changes the frozen prefix triggers `cache_break`) | P06 |
-| `request_params` | gptr | patch chain | `provider`, `model`, `params` (only the adapter's `capabilities$request_params` fields, e.g. `service_tier`, `metadata`, `user`) | `list(params)`; patches to other fields are ignored with a diagnostic (IC-69) | P06 |
+| `request_params` | gptr | patch chain | `provider`, `model`, `params` (only the adapter's `capabilities$request_params` fields, e.g. `service_tier`, `metadata`, `user`), `budget` (`turns`, `cost`: what is left for this request of `max_turns` and every budget that applies, `Inf` without a limit; D-461) | `list(params)`; patches to other fields are ignored with a diagnostic (IC-69) | P06 |
 | `message_start`, `message_update`, `message_end` | pi | notify | `role`; update: `index`, `kind` (`text`, `thinking`, `toolcall`), `delta`; end: `message` | - | P06 |
 | `tool_call` | pi | decision, **error = block** | `tool_name`, `tool_call_id`, `input`, `nested`, `parent_tool_call_id`, `risk` | `NULL`, `list(decision = "block", reason)`, or `list(decision = "modify", input)` | P06 |
 | `permission_request` | gptr | first decision, **error = deny** | the §7.11 permission request record | `list(decision = "allow" \| "deny", reason)` | P06 |
@@ -3886,7 +3888,7 @@ name and semantics follow Pi `1b347794`; `gptr` means gptr-specific. Handlers mu
 | `tool_result` | pi | patch chain | `tool_name`, `tool_call_id`, `input`, `content`, `details`, `is_error` | `list(content, details, is_error)` (any subset) | P06 |
 | `queue_update` | pi | notify | one event per item added, taken by the run or withdrawn: `op` (`add`, `take`, `withdraw`), `which` (`steer`, `follow_up`), `text` (the item's redacted text), `source` (IC-55), then `steer` int, `follow_up` int (what the queue holds after the change) | - | P06, P28 |
 | `retry_start`, `retry_end` | gptr | notify | `attempt`, `delay`, `class`; end: `ok` | - | P06 (from P04) |
-| `session_before_compact` | pi | first decision | `reason` (`threshold`, `cold`, `overflow`, `manual`), `tokens` | `list(cancel = TRUE)` or `list(result = <compactor result>)` | P07 |
+| `session_before_compact` | pi | first decision | `reason` (`threshold`, `overflow`, `manual`), `tokens` | `list(cancel = TRUE)` or `list(result = <compactor result>)` | P07 |
 | `session_compact` | pi | notify | `strategy`, `tokens_before`, `summary_tokens` | - | P07 |
 | `session_before_tree` | pi | first decision | `from`, `to`, `plan` (df) | `list(cancel = TRUE, reason)` | P16 |
 | `session_tree` | pi | notify | `from`, `to`, `report` | - | P16 |
@@ -4098,10 +4100,10 @@ level 4. A legacy `.gptr/settings.local.json` contributes only deny/ask addition
 | `subagents` | `{max_depth, max_active, max_workers, max_cli, max_tasks}` (options `gptr.subagents.<key>` are the same knobs, IC-71) | `{max_depth: 1, max_active: 8, max_workers: null, max_cli: 4, max_tasks: 8}` | | P19 |
 | `output_tokens` | int\|null | `null` | | P06 |
 | `plot` | `{width, height, res}` | `{width: 768, height: 512, res: 120}` | | P09 |
-| `budget` | `{tokens, cost, turns}` | `{tokens: 2000000, cost: 5, turns: null}` per top-level call (IC-66); `null` set explicitly disables a limit | | P06 |
+| `budget` | `{tokens, cost, turns}` | `{tokens: null, cost: null, turns: null}` per top-level call (IC-66, D-461); `null` is no limit | | P06 |
 | `cache` | `{ttl: chr}` | `{ttl: "gap"}` | | P07 |
 | `compactor` | chr | `"checkpoint"` | | P07 |
-| `compact_at` | num\|null | `200000` | | P07 |
+| `compact_at` | num\|[num]\|null | `[0.6, 200000]` [D-462] | | P07 |
 | `checkpoint` | chr | `"on"` | | P16 |
 | `undo` | `{capture_max, memory, disk, turns}` (options `gptr.undo.<key>` are the same knobs, D-370) | `{capture_max: 1e8, memory: 1e9, disk: 2e9, turns: 20}` (§3.1) | | P16/P33 |
 | `doc` | `{outputs: lgl, output_lines: int}` | `{outputs: true, output_lines: 12}` | | P15 |
@@ -4945,8 +4947,8 @@ are always context objects (documented). `.opts$images` (req-36): a list of PNG/
   (<expression>)`, and `value=.gptr_value_<block id>` when no other `gptr_return()` left in the code can run after
   it (one in a later top-level expression or inside a function can), so replay recomputes it. Such a call inside
   another expression is kept as written and records no value (IC-46 says so on replay). `record = FALSE` is set
-  for `out`, `plot`, `help`, `search`, `describe`; with a document bound (when `r` has `record`), the `<r_session>`
-  text tells the model to use them only with `record = false` (D-248).
+  for `out`, `plot`, `help`, `search`, `describe`, `compact`; with a document bound (when `r` has `record`), the
+  `<r_session>` text tells the model to use them only with `record = false` (D-248).
 - Plan-mode runs never record code (`record` forced `FALSE`); their block holds one `## Plan: <plans path>`
   comment (`none kept ...` without `.gptr/`, §11.5).
 - An `r` call that stopped part-way (an error, interrupt or timeout) records its first `n_done` top-level
@@ -5438,8 +5440,8 @@ document are exact.
   billing or online credential validity.
 - **claude** argv adds `--permission-mode default` and `--allowedTools "mcp__gptr__*"`, so the CLI sends no
   `can_use_tool` for gptr's own tools and gating happens once, in the `mcp_message` dispatch (the handler still
-  denies anything else). With a budget in force it adds `--max-turns <remaining turns>` and
-  `--max-budget-usd <remaining cost>` [07 table]. The child environment follows G6 §3.7 verbatim: remove
+  denies anything else). It adds `--max-turns <remaining turns>`, the least of `max_turns` and the budgets that
+  apply, and under a cost limit `--max-budget-usd <remaining cost>` [07 table; D-461]. The child environment follows G6 §3.7 verbatim: remove
   secret-like names, registered values, `^(CLAUDECODE$|CLAUDE_CODE_|CLAUDE_AGENT_SDK_|CLAUDE_PID$)` and
   `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_PROFILE`, `ANTHROPIC_BASE_URL`,
   `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`; keep `CLAUDE_CODE_OAUTH_TOKEN`,
@@ -5482,15 +5484,15 @@ document are exact.
 
 ### 15.7 Budgets, evaluation and tokens
 
-**IC-66 Budgets.** (safe-11) Settings default `budget = {cost: 5, tokens: 2000000, turns: null}` per top-level
-call (per prompt at the console); `budget_near` at 80%; reaching it asks to extend by the same amount
-(`ask_human`) interactively and stops with status `budget` otherwise; `null` set explicitly disables a limit.
+**IC-66 Budgets.** (safe-11) The setting `budget = {tokens, cost, turns}` limits each top-level call (per prompt
+at the console); it holds no limit by default (D-461) and `null` lifts one. `budget_near` at 80%; reaching a limit
+asks to extend it by the same amount (`ask_human`) interactively and stops with status `budget` otherwise.
 The token limit counts the next request's estimated input: when that, not the usage, crosses it, the question and
 the stop say so ("the next request (~3.9k tokens) would exceed the tokens budget of this call (9.0k; used 5.8k)";
 D-251), and an extended budget is checked again before the request is sent.
 A request of unknown cost (a model without prices) counts nothing toward a cost limit (D-025), so a cost
-limit the call sets itself informs once that it is not enforced (`gptr_message_budget_unpriced`, fields
-`budget`, `model`; a team or fan-out says it once; the settings default says nothing; D-251).
+limit informs once per call that it is not enforced (`gptr_message_budget_unpriced`, fields
+`budget`, `model`; a team or fan-out says it once; D-251, D-461).
 Budgets are hierarchical: every request's check walks to the root session and charges the root, and children
 start with `min(<their share>, <root remaining>)`. Caps: `gptr.max_nested_calls` (20 `peter()` calls per `r`
 evaluation; a team or fan-out counts as one) and `gptr.s1_max_elements` (10,000 elements per System 1 call; error
@@ -5654,7 +5656,7 @@ calls and suggests `GPTR_REPLAY=replay`.
 | OAuth | refuse AS metadata without `code_challenge_methods_supported` or without S256; validate `iss` (RFC 9207) when advertised; own callback reader keeping `iss`; state and redirect checks; negative mock cases in P18 [16 §4 item 8, fact-check] | fid-17 |
 | frontmatter | scalars of the string keys (`name`, `description`, `version`, `model`, `tools`, `argument-hint`) keep their source text (YAML 1.1 turns `yes`/`on`/`1.0` into logicals and numbers; verified) | fid-19 |
 | describers | methods for classes of packages outside Suggests (Matrix, SeuratObject, SingleCellExperiment, arrow, ggplot2) use only base generics, `methods::slot()`/`slotNames()`, `attr()`, `dim()`, guarded by `isNamespaceLoaded()`; never `pkg::fun()` | cran-21 |
-| compaction floor | at freeze the post-compaction floor (static prefix + project instructions + re-injection budgets + 634) is compared with the threshold; if it is not below it, skill and project re-injection budgets are cut to 25% of the threshold, and if still not below, the model is refused for the preset with `gptr_error_invalid_argument` suggesting `tools = "minimal"` (`context = "names"` does not lower the floor) [D-250]; an unknown window still checks a finite `compact_at` floor, and an insufficient cap (an unknown window, or a threshold equal to the cap alone) is reported as `arg = "compact_at"` [D-250]; after a threshold compaction, further threshold compactions wait until the context grew by 20% of the threshold (`min(window, threshold)`, D-298), or 20% of the finite effective cap for an unknown window with finite measured current and post-checkpoint counts compared on the same current estimator-multiplier basis (missing multiplier defaults to 1; invalid multiplier/counts provide no growth evidence); a `plan-cli` reply's usage (a turn's sum over the CLI's model calls) anchors no projection and updates no multiplier, and a CLI model triggers neither rule [D-202] | safe-20 |
+| compaction floor | at freeze the post-compaction floor (static prefix + project instructions + re-injection budgets + 634) is compared with the threshold; if it is not below it, skill and project re-injection budgets are cut to 25% of the threshold, and if still not below, the model is refused for the preset with `gptr_error_invalid_argument` suggesting `tools = "minimal"` (`context = "names"` does not lower the floor) where the threshold is above zero [D-250, D-462]; an unknown window checks the floor too unless `compact_at` is infinite, and an insufficient `compact_at` (a threshold equal to it) is reported as `arg = "compact_at"` [D-250]; after a threshold compaction, further threshold compactions wait until the context grew by 20% of the threshold (`min(window, threshold)`, D-298), or 20% of the finite effective cap for an unknown window with finite measured current and post-checkpoint counts compared on the same current estimator-multiplier basis (missing multiplier defaults to 1; invalid multiplier/counts provide no growth evidence); a `plan-cli` reply's usage (a turn's sum over the CLI's model calls) anchors no projection and updates no multiplier, and a CLI model never triggers one [D-202] | safe-20 |
 | concurrent writers | read-modify-write of `auth.json`, settings, trust, MCP and user-level project files (and the OAuth refresh) under one short `mkdir` lock (`<file>.lock/`, pid + creation time, 50 x 100 ms retries); a lock is stale when `pid_alive()` is `FALSE` or it is older than 30 s, never when it has vanished (the taker retries); checkpoint blob GC prunes only blobs unreferenced by every session file of the project and older than `gptr.checkpoint_days`, and skips while another live pid holds a session lock in the project | safe-17 |
 | artifact access | each launch gets a 128-bit token (`openssl::rand_bytes(16)`, else `/dev/urandom` on Unix; on Windows without openssl no token and a notice); the wrapper app rejects sessions whose URL lacks `gptr_token=<hex>`; the handle's URL carries it; static checks flag reads of `secret_file` paths at level 3 | safe-22 |
 | knobs | one knob per limit: options `gptr.subagents.max_depth`, `.max_active`, `.max_workers`, `.max_cli`, `.max_tasks` mirror the settings keys; `gptr.max_active` is HTTP transfers only; `gptr_parallel(max_active = NULL)` defaults to `gptr.subagents.max_active` | cons-20 |
@@ -5953,7 +5955,7 @@ totals line names the model and the context left.
   D-313). A served `r` call made while a run is live draws
   its plots as the loop's `r` tool does (`plots = "auto"`: on the person's device when one is open or a human is
   present), so a CLI route's plots reach the screen (#42); without a run they stay offscreen (`"capture"`). A
-  long-lived claude child keeps the list it read at its start (`listChanged = FALSE`); a tool removed by a refreeze
+  claude child keeps for its run the list it read at its start (`listChanged = FALSE`); a tool removed by a refreeze
   is refused at `tools/call`.
 - The OpenAI-compatible, Responses and Google adapters decide tools with one helper (`adp_tools_on`): a model
   whose `tool_call` is `FALSE` gets no tools (IC-74 unchanged), and when that drops a non-empty array gptr gives one
@@ -6479,7 +6481,7 @@ and Task 27 finalised them; `?peter`, `/help` and `vignette("interactive-console
     times, the terminal wrapping it mid-word).
     `console_context_left(u)` is the last request's `1 - (input + cache_read + cache_write_5m +
     cache_write_1h)` over `compact_threshold(window, max_output, gptr.r_output_tokens)` of `prompt_model()`'s
-    record for its `provider/model`, where compaction starts (an unknown window gives `compact_at` alone), as a
+    record for its `provider/model`, where compaction starts, as a
     whole percent from 0; NA where that threshold is infinite, a count is unknown or the route is `plan-cli`
     (D-202). `/context` adds it under the ledger's total, which is gptr's estimate of what it sent and says so
     (`  total (est.)       3,940`; cheat-sheet review R04: unmarked, it sat over a percentage of reported counts):
