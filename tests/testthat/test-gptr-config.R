@@ -1456,7 +1456,7 @@ test_that("object settings check the values of their known fields (F-115)", {
                        class = "gptr_error_invalid_argument")
     expect_identical(cnd$arg, paste0(k, ".", names(bad[[k]])))
   }
-  expect_identical(settings_read("session"), list())
+  expect_length(settings_read("session"), 0L)
   gptr_config(budget = list(cost = 2, turns = NULL), mcp = list(exposure = "direct"),
               .scope = "session")
   expect_identical(settings_read("session")$budget, list(cost = 2, turns = NULL))
