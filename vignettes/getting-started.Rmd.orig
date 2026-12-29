@@ -175,42 +175,24 @@ session |> peter()
 
 ## Connecting a real model
 
-Choose one route: an API key, an existing CLI login or a local Ollama model. Put your
-provider's key in a private `.env` file and load it with `gptr_env()`, or enter it once at the
-console with `gptr_login("openai")`, which takes it through hidden input and remembers it.
-Sign in to Claude Code or Codex outside R; CLI sign-in is separate from API credentials. Start
-Ollama separately and install a chat model that supports tool calls; gptr does not install
-Ollama or download models.
-[Language models](language-models.html) gives setup examples for each route.
-
 ```{r, eval = FALSE}
-gptr_env("~/keys/.env")
-gptr_providers()
-gptr_models(provider = "openai")
-gptr_config(model = "openai/gpt-6-sol", .scope = "user")
-
+gptr_setup("openai")
 session = peter("Describe the mpg and wt columns.", mtcars)
 session$text
 ```
 
-The first interactive use of a remote provider asks you to acknowledge the data it receives;
-this also applies to `context = "none"`, which retains project instructions and environment
-details. For unattended calls, review `?gptr_egress` and save consent first:
+`gptr_setup()` asks whether your prompts and session context may go to the provider (`?gptr_egress`
+lists what is sent), then for your API key and a default model. Without a name it lists every
+choice. Claude Code, Codex and Ollama need no key. [Language models](language-models.html) covers
+each provider and use in scripts.
 
-```{r, eval = FALSE}
-gptr_config(egress = utils::modifyList(gptr_config()$egress, list(openai = "ack")),
-            .scope = "user")
-```
-
-Offline scripted providers and local loopback routes need no acknowledgment, with Ollama
-exempt only while local-only inference is on. For persistent storage, call
-`gptr_init("/path/to/project")` to create a `.gptr/` workspace and review its separate trust
-decision. Without a project workspace, session storage is temporary. Defaults and storage
-policy are covered in [Configuration](configuration.html).
+`gptr_init("/path/to/project")` creates a `.gptr/` folder that keeps your sessions, which are
+otherwise temporary. See [Configuration](configuration.html).
 
 ## Where to go next
 
-- [Language models](language-models.html): connect a route and use sessions in functions and scripts.
+- [Language models](language-models.html): set up a provider and use sessions in functions and
+  scripts.
 - [Interactive console](interactive-console.html): all built-in commands and inline R.
 - [Configuration](configuration.html): scopes, settings, options and credentials.
 - [Typed decisions](system-one.html): System 1 answers inside `if`, `for` and `while`.

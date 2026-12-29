@@ -687,7 +687,10 @@ s3_register = function(generic, class, method = NULL) {
 #'   script never calls a model and stops at a call that has no fresh record.
 #' - `GPTR_PROJECT_ROOT`: overrides the project root, like `gptr.project_root`.
 #' - `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `TYPESAFE_API_KEY` and the other
-#'   provider keys: read at the first use of a provider; see [gptr_env()] for `.env` files.
+#'   provider keys: read at the first use of a provider. [gptr_setup()] needs none of them;
+#'   [gptr_env()] lists them and loads them from a file.
+#' - `AZURE_OPENAI_DEPLOYMENT_NAME_MAP`: comma-separated `model=deployment` pairs, to name an
+#'   Azure OpenAI deployment by its model.
 #' - `R_USER_CONFIG_DIR`, `XDG_CONFIG_HOME` and `HOME` (on Windows also `APPDATA` and
 #'   `USERPROFILE`): they place gptr's configuration folder, `tools::R_user_dir("gptr", "config")`.
 #'   Changing one from model code asks first, except in `yolo`.

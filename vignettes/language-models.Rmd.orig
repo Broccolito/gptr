@@ -29,265 +29,132 @@ returns passes the same permission gate into your session.](figures/model-routes
 The same call works in a function, a loop or a script. This guide executes only scripted fake
 providers; examples that connect to real services are shown without running them.
 
-## Choose and connect a model
-
-`gptr_providers()` lists configured routes and credential sources without making a request.
-`gptr_models()` searches the catalog already available on disk. Neither listing proves that an
-account can make a model request. `check = TRUE` probes provider reachability and CLI versions;
-`gptr_models(provider = "openai", refresh = TRUE)` asks that provider for its advertised models
-after consent, using the configured credential. Without a provider, refresh updates the offline
-models.dev catalog. The `availability` and `checked_at` columns describe the last provider listing;
-advertisement does not verify inference or billing access. A failed refresh keeps prior models.
-Providers with a native model-list API are also inventoried before real use, with a short
-process cache; the CLI routes ask their CLI (below), and native Ollama preparation continues to
-verify the selected installed model. See `?gptr_models` for limits.
-
-`gptr_providers(check_login = TRUE)` adds CLI-reported `signed in`, `not signed in` or `unknown`
-states by running supported local status commands. It does not make a model request or verify
-credentials online. This optional probe is separate from `check = TRUE`; both default to
-`FALSE`, so the default listing starts no processes. A Codex API-key login can count as signed
-in, so login status does not establish subscription billing.
-
-```{r, eval = FALSE}
-gptr_providers()
-gptr_models("sonnet")
-gptr_models(provider = "openai")
-gptr_providers(check = TRUE)
-gptr_providers(check_login = TRUE)
-```
-
-Select a canonical `"provider/model"` reference to make the route explicit. An alias such as
-`sonnet`, `opus`, `haiku`, `gpt`, `gemini` or `flash` names the newest model of that family in
-the catalog, and `"anthropic"`, `"openai"` or `"google"` alone runs gptr's reviewed default for
-that provider, the `default_model` of `gptr_providers()`. For a default, use
-`gptr_config(model = ..., .scope = "user")`; pass `model = ...` to override it for one call.
-[Configuration](configuration.html) explains scope and precedence.
-
-Any model id can be written in with its provider, as `"provider/id"`. An id the catalog lacks,
-such as a model newer than your gptr, a router's name or a local server's tag, is sent as
-written with one notice. gptr then assumes only what a name tells: tool calls on a remote route
-(none on a local server), text input, no thinking level, and unknown limits and price. Refresh
-the provider's listing, or declare the model in provider settings as shown for Azure below, to
-give it its real capabilities. A name alone that is neither a catalog id nor an alias is
-refused with the closest catalog references as suggestions; gptr never runs a similar model in
-its place.
-
-For a model that reasons, choose its effort with `.opts = list(thinking = "high")` or with a
-suffix on the reference, such as `"openai/gpt-6.2-sol:high"`; either way the level stays with the
-session for later turns. The levels are `"off"`, `"minimal"`, `"low"`, `"medium"`, `"high"`,
-`"xhigh"` and `"max"`. A model without the requested level uses the next higher one it has,
-else the next lower, and says so. The levels a model takes, and whether gptr sends one as an
-effort or a token budget, come from its catalog data.
-
-### API providers
-
-Obtain a key from the provider, then put it in the environment of your R process or an existing
-private `.env` file. `gptr_env()` loads that file, registers values for redaction and reports names
-and fingerprints. It leaves an existing environment variable alone unless `override = TRUE`.
-Keep the file out of version control.
-
-| Route | Credential variable | Example reference |
-|---|---|---|
-| Anthropic | `ANTHROPIC_API_KEY` | `"anthropic/claude-sonnet-5-5"` |
-| OpenAI | `OPENAI_API_KEY` | `"openai/gpt-6.2-sol"` |
-| Google Gemini | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | `"google/gemini-4-hydrogen"` |
-| xAI | `XAI_API_KEY` | `"xai/grok-4.7"` |
-| DeepSeek | `DEEPSEEK_API_KEY` | `"deepseek/deepseek-flash"` |
-| Mistral | `MISTRAL_API_KEY` | `"mistral/mistral-large-latest"` |
-| Groq, Together, Cerebras, Fireworks | `GROQ_API_KEY`, `TOGETHER_API_KEY`, `CEREBRAS_API_KEY`, `FIREWORKS_API_KEY` | A model that `gptr_models()` lists for the provider |
-| OpenRouter | `OPENROUTER_API_KEY` | Any model that `gptr_models()` lists for OpenRouter |
-| Hosted System 1 | `TYPESAFE_API_KEY` (`jev-key` is a `.env` alias) | `"typesafe/jev-latest"` |
+## Connect a model
 
 ```{r, eval = FALSE}
 library(gptr)
-gptr_env("~/keys/models.env")
-gptr_config(model = "openai/gpt-6.2-sol", .scope = "user")
-session = peter("Explain the relationship between mpg and wt.", mtcars)
-session$text
+gptr_setup()          # choose from a list
+gptr_setup("openai")  # or name the provider
 ```
 
-A reply that falls silent for 90 seconds once it has started ends with a timeout; high-effort
-reasoning on OpenAI or Google may need `options(gptr.idle_timeout = 300)`.
+`gptr_setup()` first asks whether your prompts and session context may go to the provider
+(`?gptr_egress` lists what is sent). It then asks for what the table shows and for a default model.
 
-At first interactive use of a remote route, gptr asks you to acknowledge the data sent to it,
-even with `context = "none"`: project instructions and environment details still go.
-For unattended jobs, review `?gptr_egress` and acknowledge the specific provider beforehand at
-user scope:
+| Provider | Asks for | Example model |
+|---|---|---|
+| Anthropic | API key | `"anthropic/claude-sonnet-5-5"` |
+| OpenAI | API key | `"openai/gpt-6.2-sol"` |
+| Google Gemini | API key | `"google/gemini-4-hydrogen"` |
+| xAI | API key | `"xai/grok-4.7"` |
+| DeepSeek | API key | `"deepseek/deepseek-flash"` |
+| Mistral | API key | `"mistral/mistral-large-latest"` |
+| Groq, Together AI, Cerebras, Fireworks AI | API key | `"groq/openai/gpt-oss-120b"` |
+| OpenRouter | Browser sign-in or API key | Any model on OpenRouter |
+| Azure OpenAI | Endpoint, API key, deployment name | `"azure/analysis-chat"` |
+| Amazon Bedrock | AWS region, API key, model | `"bedrock/your-model-id"` |
+| Claude Code, Codex | Nothing, once you sign in to the tool | `"claude-cli"`, `"codex"` |
+| Ollama, LM Studio, llama.cpp | An installed model | `"ollama/qwen3:1.7b"` |
+| Other OpenAI-compatible servers | Address, API key if there is one, model | `"vllm/my-model"` |
+| Jev, for [typed decisions](system-one.html) | API key | `"jev"` |
+
+In the chat, type `/setup` or `/setup openai`. You can also ask Peter to set up a provider. The
+questions still come to you, and the model never sees your key.
+
+The key is hidden while you type. You can give the path of a file that holds it instead, and must
+where typing cannot be hidden, as in Rgui, R.app and Jupyter. gptr checks the key by asking the
+provider for its model list, and does not save one that is refused.
+
+gptr keeps the key on your computer, in a file only your account can read. `scope = "session"` keeps
+it for this R session only, and `scope = "keyring"` in the system's credential store.
+`gptr_logout("openai")` removes it.
+
+### In a script
 
 ```{r, eval = FALSE}
-gptr_config(egress = utils::modifyList(gptr_config()$egress, list(openai = "ack")),
-            .scope = "user")
+gptr_setup("openai/gpt-6.2-sol", key = "~/keys/openai.txt", ack = TRUE)
 ```
 
-Repeat this for each provider you use, including a custom provider or remote CLI route. Offline
-providers and local loopback routes need no acknowledgment; Ollama is exempt only while its
-local-only inference is on. Consent does not pre-approve tool actions. Read `?gptr_security`
-before using sensitive data. `gptr_login("openrouter")`
-offers an interactive login; `gptr_login("anthropic", method = "key")` offers masked key entry
-in RStudio, Positron and terminal R on Unix; elsewhere, load keys with `gptr_env()`.
-These credentials are separate from a command-line tool's sign-in.
-
-Before a key is typed or a browser sign-in starts, `gptr_login()` shows where the credential
-goes and where it will be kept. `scope` chooses the store: the default `"user"` remembers it in
-gptr's `auth.json` (mode 0600 on Unix), `"session"` keeps it in this R process only, with no
-file or environment variable, and `"keyring"` uses the operating system's credential store
-through the optional keyring package. Leave a key blank or type `/skip` to skip; `/cancel` or
-an interrupt cancels. Peter can run the same call while it helps you set up a provider or an MCP
-server: `gptr_login(..., scope = "session")` needs your approval (except in `yolo` mode), you type
-the value at the hidden prompt, and the value never reaches the model. Hidden input is not
-encryption; `gptr_logout()` removes a stored credential.
-
-An OpenAI-compatible service can use the existing completions adapter. Register its endpoint,
-credential variable and the model metadata supplied by your service:
-
-```{r, eval = FALSE}
-off = gptr_register(gptr_provider(
-  "work", api = "openai-completions", base_url = "https://llm.example.org/v1",
-  auth = "WORK_API_KEY",
-  models = list(list(id = "work-model", context = 32000, max_output = 4000,
-                     tool_call = TRUE))
-))
-peter("Summarize these data.", mtcars, model = "work/work-model")
-off()  # remove this process-lifetime provider registration
-```
-
-Declare features only when your service supports them. Endpoint compatibility alone does not
-establish tool, image or reasoning support. More built-in compatible routes appear in
-`gptr_providers()`; `?gptr_provider` documents registration and compatibility fields.
+`key` takes the path of a file or `Sys.getenv("NAME")`, and `ack = TRUE` records your consent. If
+you already keep your keys in a `.env` file, `gptr_env()` loads them.
 
 ### Azure OpenAI and Amazon Bedrock
 
-The built-in Azure route reads `AZURE_OPENAI_API_KEY` and `AZURE_OPENAI_ENDPOINT`. Give the
-resource endpoint, such as `https://your-resource.openai.azure.com`; gptr adds `/openai/v1`
-and sends the key in the `api-key` header. The model sent to Azure is your deployment name.
-Declare that deployment and its real capacities in provider settings:
-
 ```{r, eval = FALSE}
-gptr_env("~/keys/azure.env")  # AZURE_OPENAI_API_KEY and AZURE_OPENAI_ENDPOINT
-azure_model = list(id = "analysis-chat", context = 32000, max_output = 4000,
-                   tool_call = TRUE)
-gptr_config(
-  providers = list(azure = list(models = list(azure_model))),
-  .scope = "session"
-)
-session = peter("Summarize these data.", mtcars, model = "azure/analysis-chat")
+gptr_setup("azure/analysis-chat", key = "~/keys/azure.txt",
+           url = "https://your-resource.openai.azure.com", ack = TRUE)
+gptr_setup("bedrock/your-model-id", key = "~/keys/bedrock.txt", url = "us-west-2", ack = TRUE)
 ```
 
-Replace `analysis-chat` and the limits with your deployment's metadata; declare `tool_call`
-only when supported. Alternatively, `AZURE_OPENAI_DEPLOYMENT_NAME_MAP` maps a declared model
-id to its deployment using `model-id=deployment-name` pairs separated by commas.
+For Azure OpenAI, the model is your deployment name. For Amazon Bedrock, `url` is the AWS region and
+the key is a Bedrock API key. To use AWS access keys, define a provider with
+`api = "bedrock-converse"` (see `?gptr_provider`).
 
-The built-in Bedrock route uses `AWS_BEARER_TOKEN_BEDROCK` with the runtime's OpenAI-compatible
-API. `AWS_REGION`, then `AWS_DEFAULT_REGION`, selects the region; the default is `us-east-1`.
-Its endpoint is `https://bedrock-runtime.<region>.amazonaws.com/openai/v1`. Choose a model your
-account can use through that API and declare its id and capacities:
+### Claude Code and Codex
 
-```{r, eval = FALSE}
-gptr_env("~/keys/bedrock.env")  # AWS_BEARER_TOKEN_BEDROCK and AWS_REGION
-bedrock_model = list(id = "your-bedrock-model-id", context = 32000, max_output = 4000,
-                     tool_call = TRUE)
-gptr_config(
-  providers = list(bedrock = list(models = list(bedrock_model))),
-  .scope = "session"
-)
-session = peter("Summarize these data.", mtcars,
-                model = "bedrock/your-bedrock-model-id")
-```
+Install the tool, sign in to it in a terminal, then run `gptr_setup("claude-cli")` or
+`gptr_setup("codex")`. gptr starts with the tool's own default model, and `/model` lists the others.
+If gptr cannot find the tool, set `options(gptr.cli_path = list(claude = "/path/to/claude"))`.
 
-Replace the illustrative metadata with your service's values. This built-in route does not
-implement AWS SigV4 signing, AWS profile credentials or the general Bedrock Converse API.
-An AWS credentials file alone therefore does not authenticate it, and the route does not imply
-support for every Bedrock model. These remote providers need the egress acknowledgment
-described above, using provider ids `azure` and `bedrock`.
-For SigV4 and the Converse API, declare a provider with `api = "bedrock-converse"` (see
-`?gptr_provider`). The bedrock-converse adapter does not request prompt caching, so each
-request sends the full prompt at the uncached rate.
-
-### Subscription command-line tools
-
-Install and sign in to the `claude` or `codex` tool outside gptr, following that tool's own setup.
-The executable must be on `PATH`, or you can give its path with the `gptr.cli_path` option.
-Then choose `model = "claude-cli"` (alias `claude_code`) or `model = "codex"` (alias
-`codex-cli`); `/model` in the console accepts the same names. Either runs `default`, the model
-your CLI starts with: Claude Code's settings `model` or Codex's `config.toml` `model`. gptr names
-it in `/model`, `/status`, the status line and `gptr_models()`, as in
-`claude-cli/default (claude-opus-5-5)`; when the CLI cannot say, gptr passes no model flag and
-the CLI chooses.
-
-gptr asks the installed CLI which models it offers: Claude Code through its stream-json control
-requests, Codex through `codex app-server`, else `codex debug models`. No prompt is sent and no
-tokens are spent; Claude Code's probe loads your settings, so your SessionStart hooks run. It
-asks once per R session and CLI version, so a CLI update changes the list without a gptr
-release; `gptr_models(provider = "codex", refresh = TRUE)` asks now (use `"claude-cli"` for
-Claude Code), and `/model` on a CLI route lists what the CLI reported. Any other id is passed to
-the CLI as written, with one notice: `model = "codex/<id>"` or `/model claude-cli/<id>`. A
-listing does not verify account access.
-
-```{r, eval = FALSE}
-options(gptr.cli_path = list(claude = "/path/to/claude", codex = "/path/to/codex"))
-gptr_providers(check = TRUE)
-gptr_models(provider = "codex", refresh = TRUE)
-session = peter("Inspect the columns of mtcars.", mtcars, model = "codex")
-```
-
-Codex runs keep the model provider of your Codex configuration: `model_provider` with its
-`[model_providers.<id>]` table, `openai_base_url` and `model_catalog_json` travel with each run,
-so a Codex set up for Ollama, LM Studio or a router works through gptr, with its listed, default
-and written-in models. Of that table, only the settings Codex documents that hold no credential
-and run no command go on the command line, where other users of the computer could read them.
-gptr names what it leaves out, such as `experimental_bearer_token`, `http_headers`,
-`query_params` or an `auth` command; give a key through `env_key` or `env_http_headers`. A Claude
-Code router set through `ANTHROPIC_BASE_URL` does not reach the `claude-cli` route, which removes
-that variable with the other API-billing settings; register the router as a provider
-(`?gptr_provider`) instead.
-
-These calls run a child process. The built-in `claude-cli` route uses the Claude Code CLI's
-signed-in plan/OAuth authentication and refuses API-key billing. For API-key use, explicitly
-choose the direct `anthropic` provider. The Codex route uses the CLI's active authentication and
-billing. Live R access goes through gptr's MCP permission gate; Codex reaches it through a
-small R relay that gptr ships, so the route needs no extra package. Codex's own shell does not
-pass that gate: it runs commands within Codex's sandbox, which can read any file your account
-can read (see `?gptr_security`). Both routes get the tools
-your session declares to every model, and the console shows their tool calls and the first
-line of each reasoning step while they run; Codex's answer arrives whole, since `codex exec`
-does not stream text. First use asks for an acknowledgment. gptr
-checks required CLI flags and rejects incompatible versions. The Claude plan route is experimental and opt-in; review `?gptr_security`
-and the provider's terms before choosing it. On `claude-cli`, dollar figures (the footer,
-`gptr_usage()`, block headers) are the CLI's API-equivalent estimate, not a charge; a `cost`
-budget counts them.
-
-`gptr_coach()` can run its sessions on either route, so a plan with no API key is enough to
-coach a harness. On a plan it runs at most two sessions at once. When a plan limit is reached,
-it starts nothing new and returns your starting harness. See
-[Harnesses and coaching](tailor-and-coach.html).
+- `claude-cli` uses your Claude plan and refuses API-key billing. It ignores a router configured for
+  Claude Code. This route is experimental, so read the provider's terms first.
+- `codex` uses the account and the model provider configured in Codex, such as a router or Ollama.
+  Give that provider's key through `env_key` or `env_http_headers`, because gptr passes on no
+  credentials written in Codex's configuration.
+- Codex's own shell can read any file your account can read, without gptr's permission checks. See
+  `?gptr_security`.
 
 ### Local models
 
-Run Ollama separately and install the model you intend to use. Discover the installed models,
-then copy a returned reference into the call:
+Start Ollama and install a chat model that supports tools. Then choose it with
+`gptr_setup("ollama")`, or name it:
 
 ```{r, eval = FALSE}
-local_models = gptr_models(provider = "ollama", refresh = TRUE)
-local_models
-session = peter("Inspect mtcars and suggest a plot.", mtcars,
-                model = "ollama/qwen3:1.7b")
+gptr_setup("ollama/qwen3:1.7b")
 ```
 
-The default server is `http://127.0.0.1:11434/v1`. For another local endpoint, configure its
-`base_url` explicitly with `gptr_config(providers = list(ollama = list(base_url = ...)),
-.scope = "user")`. gptr verifies installed-model capabilities and inference locality. Its
-default `local_only = TRUE` rejects cloud selectors, remote markers and ambiguous locality;
-it does not install, start or update Ollama, pull models or fall back to a cloud route.
+gptr does not install Ollama or its models. By default it refuses models that Ollama runs in the
+cloud. For a server at another address, pass `url`, as in
+`gptr_setup("ollama", url = "http://127.0.0.1:11500/v1")`.
 
-Conversational models return sessions. Clef and Clef Flash are native decision models, require
-Ollama 0.35.1 or later, and return logical, choice or score vectors. Their calls do not run an
-agent conversation. See [Typed decisions](system-one.html). A local model does not keep a
-later cloud call or network tool local.
+`gptr_setup("lmstudio")` and `gptr_setup("llamacpp")` work the same way. A local model does not stop
+tools from using the network.
 
-The `lmstudio`, `llamacpp` and `vllm` routes reach LM Studio, llama.cpp and vLLM at their default
-local addresses. `gptr_models(provider = "lmstudio", refresh = TRUE)` reads what the server
-reports; LM Studio's own listing includes tools, vision and context. A name the listing lacks,
-such as `"lmstudio/my-local-coder"`, is written in with text input and no tools.
+### Other servers
+
+`gptr_setup("vllm")` takes the address of any OpenAI-compatible server. Peter needs tools to run R
+code, and a vLLM or llama.cpp server does not report whether a model supports them. Declare one that
+does:
+
+```{r, eval = FALSE}
+gptr_config(
+  providers = list(vllm = list(
+    base_url = "https://llm.example.org/v1",
+    models = list(list(id = "my-model", tool_call = TRUE, context = 32000, max_output = 4000))
+  )),
+  .scope = "user"
+)
+```
+
+This replaces your saved `providers` setting, so repeat the address of every provider that has one.
+
+## Change the model
+
+```{r, eval = FALSE}
+gptr_setup("anthropic/claude-opus-5-5")                        # from now on
+gptr_config(model = "openai/gpt-6.2-sol", .scope = "session")  # in this R session
+peter("Describe the columns.", mtcars, model = "haiku")        # in one call
+```
+
+In the chat, `/model haiku` switches the open conversation, and `/setup` also changes the default.
+
+`sonnet`, `opus`, `haiku`, `gpt`, `gemini` and `flash` name the newest model of a family.
+`gptr_models("sonnet")` searches the models gptr knows, and
+`gptr_models(provider = "openai", refresh = TRUE)` asks a provider for its current ones. Any other
+`"provider/model"` is sent as written, without known limits or prices.
+
+For more or less reasoning, add a level: `"openai/gpt-6.2-sol:high"`. The levels are `off`,
+`minimal`, `low`, `medium`, `high`, `xhigh` and `max`. A model without the level uses the nearest
+one it has.
 
 ## Work with a session
 

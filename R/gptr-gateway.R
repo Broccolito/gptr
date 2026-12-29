@@ -55,9 +55,8 @@
 #'   named object under its name (`text = x`) and any other as `input`.
 #' @param model A model name (`sonnet`, `"anthropic/claude-sonnet-5-5"`, `"codex/default"`; an id
 #'   the catalog lacks is written in, see [gptr_models()]), a provider or router spec such as
-#'   [gptr_fake_provider()], or `NULL` for the configured default ([gptr_config()]). A call made by
-#'   the agent's own R code, and a team or fan-out it starts, uses the running session's model
-#'   instead.
+#'   [gptr_fake_provider()], or `NULL` for your default model ([gptr_setup()]). A call made by the
+#'   agent's own R code, and a team or fan-out it starts, uses the running session's model instead.
 #' @param mode One of `plan`, `manual`, `edits`, `auto`, `yolo`; `NULL` for the configured default,
 #'   `auto` unless [gptr_config()] sets another (see [gptr_security]). The plan a `plan` run
 #'   proposes goes to your next `peter()` call, so `peter("Go ahead.", mode = auto)` runs it.
@@ -114,8 +113,8 @@
 #' session$text
 #' session |> peter("And how many columns?")
 #' identical(gptr_last(), session)
-#' @seealso [gptr_security], [gptr_egress] and [gptr_options];
-#'   `vignette("language-models", package = "gptr")` for connecting models and scripted calls.
+#' @seealso [gptr_setup()] to connect a model; [gptr_security], [gptr_egress] and [gptr_options];
+#'   `vignette("language-models", package = "gptr")`.
 #' @export
 peter = structure(function(..., model = NULL, mode = NULL, skills = NULL, plugins = NULL,
                            extensions = NULL, tools = NULL, agents = NULL, parallel = NULL,

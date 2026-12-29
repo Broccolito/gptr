@@ -739,49 +739,33 @@ oauth_login_store = function(key, rec, scope) {
 
 # ---- gptr_login() and gptr_logout() ------------------------------------------------------------
 
-#' Sign in to a model provider or an MCP server
+#' Sign in to an MCP server or a model provider
 #'
-#' Stores a credential for an MCP server (`"mcp:<server>"`) or for a model provider (for example
-#' `"openrouter"`). For a provider, [gptr_setup()] asks the same questions, checks the key and also
-#' sets your default model. With `method = "auto"`, providers and MCP servers that support OAuth
-#' get the authorization-code flow with PKCE (S256): a page on 127.0.0.1 receives the redirect
-#' when 'httpuv' and 'later' are installed; otherwise you paste the address your browser ends
-#' on. A login inside a tool also uses hidden paste entry because loopback callbacks cannot run
-#' recursively. Hidden entry works in RStudio and Positron (through 'rstudioapi') and in terminal
-#' R on Unix. Where the UI has none (Windows Rgui or Rterm, R.app, Jupyter, Emacs ESS), a provider's
-#' key is read from a file whose path you give, and an MCP login is refused: log in once elsewhere
-#' with a remembering `scope`.
-#' An MCP prompt shows the destination and storage before entry. For key entry, leave it blank
-#' (in a terminal, Ctrl-D counts as blank) or type `/skip` to skip; type `/cancel`, dismiss or
-#' interrupt (Ctrl-C) it to cancel. An MCP server's OAuth login first offers Skip and Cancel.
-#' Secret answers are not returned to the model.
-#' `scope = "session"` keeps credentials in this R process until logout or exit; it does not
-#' export an environment variable or create a credential file.
-#' The default `scope = "user"` remembers credentials in `auth.json` (mode 0600 on Unix; on
-#' Windows, protected by your user profile's access control list), or its existing keyring
-#' reference. `scope = "keyring"` explicitly uses the native OS credential backend through the
-#' optional 'keyring' package, and writes only a reference to `auth.json`. File and environment
-#' keyring backends are refused for this scope. Hidden input is not encryption.
-#' Provider credentials are bound to the configured endpoint; MCP credentials are bound to the
-#' reviewed server. Changed destinations require login again. An MCP tool that needs sign-in
-#' fails with an error naming this function; it never opens a browser by itself.
+#' Stores a credential for an MCP server or a model provider. For a provider, use [gptr_setup()],
+#' which also checks the key and sets your default model. `gptr_logout()` removes a credential.
+#'
+#' You sign in with the browser where the server or provider supports it. Otherwise you type the
+#' credential, which is hidden and never reaches the model; leave it blank to skip, or type
+#' `/cancel`. Without the packages 'httpuv' and 'later', paste the address the browser ends on.
+#'
+#' Rgui, Rterm on Windows, R.app, Jupyter and Emacs cannot hide typing. There a provider's key is
+#' read from a file whose path you give, and an MCP login is refused: log in once in RStudio,
+#' Positron or a terminal, and gptr remembers it.
+#'
+#' A credential works only for the address or server it was stored for. If that changes, sign in
+#' again.
 #'
 #' @param provider A provider id such as `"openrouter"`, or `"mcp:<server>"` for an MCP server.
-#' @param method `"auto"` (default), `"oauth"` (the browser flow only) or `"key"` (key entry).
-#' @param scope `"user"` (default) to remember, `"session"` for this R process only, or
-#'   `"keyring"` to remember through a native OS credential backend.
-#' @param slot For a stdio MCP server, the name of a declared secret environment entry such as
-#'   `"SERVICE_API_TOKEN"`. The credential is passed only to that server's child environment,
-#'   bound to its configuration as written and its resolved executable (an edit of either or an
-#'   update of the executable asks for login again; changing R's working directory or an
-#'   environment variable does not).
-#'   Leave `NULL` for providers and HTTP MCP servers.
-#' @return `gptr_login()` returns `TRUE` invisibly on success, or `FALSE` invisibly with a
-#'   `status` attribute of `"skipped"` or `"cancelled"`, and says which in a message that names
-#'   the store used; no credential value is returned or shown.
-#'   `gptr_logout()` removes the stored
-#'   credential and forgets the access token held in memory, and returns `TRUE` invisibly when
-#'   it removed something, else `FALSE`.
+#' @param method `"auto"`, `"oauth"` for the browser only, or `"key"` for typing a key only.
+#' @param scope Where the credential is kept: `"user"`, in `auth.json` in
+#'   `tools::R_user_dir("gptr", "config")`, which only your account can read; `"session"`, in this R
+#'   session only; or `"keyring"`, in the system's credential store through the 'keyring' package.
+#' @param slot For an MCP server that runs as a local program, the name of its environment entry
+#'   that takes the credential, such as `"SERVICE_API_TOKEN"`. Only that program receives it.
+#' @return `gptr_login()` returns `TRUE` invisibly, or `FALSE` with the attribute `status`,
+#'   `"skipped"` or `"cancelled"`. `gptr_logout()` returns `TRUE` invisibly when it removed
+#'   something, else `FALSE`.
+#' @seealso [gptr_setup()] for providers, [gptr_mcp_add()].
 #' @examples
 #' if (interactive()) {
 #'   gptr_login("openrouter")

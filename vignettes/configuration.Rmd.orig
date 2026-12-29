@@ -55,7 +55,11 @@ gptr_trust("/path/to/project", trust = TRUE) # in a script, where nobody can ans
 Review a project before you trust it. An untrusted project can only make settings stricter, and its
 extensions, skills and MCP servers do not run. If its settings or extensions change, gptr asks again.
 
-<!-- setup -->
+## Providers and keys
+
+`gptr_setup("openai")` sets up a provider ([Language models](language-models.html)). Your consent,
+the provider's address and the default model go to your user settings, and the key to `auth.json` in
+the same folder, which only your account can read. `gptr_logout("openai")` removes the key.
 
 ## Model and execution
 
@@ -106,11 +110,10 @@ R options such as timeouts and output limits are in `?gptr_options`.
 ## Unattended runs
 
 Nobody can answer a question in `Rscript`, a knitted report or a scheduled job. Read
-`?gptr_egress`, then agree in advance to send data to the provider:
+`?gptr_egress`, then set the provider up beforehand with `gptr_setup()`, or in the script:
 
 ```{r, eval = FALSE}
-gptr_config(egress = utils::modifyList(gptr_config()$egress, list(openai = "ack")),
-            .scope = "user")
+gptr_setup("openai", key = "~/keys/openai.txt", ack = TRUE)
 ```
 
 Name the mode and the budget in the call. An action that needs approval stops the run:

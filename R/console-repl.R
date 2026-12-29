@@ -1431,7 +1431,7 @@ on_load(ext_declare_builtin("console", builtin_console))
 #' * a prompt, in which `@file` adds the first lines of a file and `@object` attaches an object;
 #' * `!code`, your own R code. It runs at once without the permission gate, and its output goes with
 #'   the next prompt. `!!code` leaves the output out, but a transcript can still record the code;
-#' * a command such as `/model`, `/mode` or `/undo`; `/help` lists them all.
+#' * a command such as `/setup`, `/model` or `/undo`; `/help` lists them all.
 #'
 #' In a terminal you can type while peter works: Enter sends the text to the running agent, and Tab
 #' queues it as the next prompt. Ctrl-C (Esc in RStudio and R.app) pauses the answer so that you can

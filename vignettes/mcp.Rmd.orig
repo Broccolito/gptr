@@ -102,6 +102,9 @@ as.character(server$config$claude_code) # contains the token
 server$stop()
 ```
 
+An agent connected to this server can also help you set up a model provider. gptr tells it to ask for
+your consent and to pass the path of your key file to `gptr_setup()` without reading the key.
+
 ## Work from Claude Code, Codex or Biorouter
 
 Install gptr's bridge once in the agent you use. It needs [uv](https://docs.astral.sh/uv/).

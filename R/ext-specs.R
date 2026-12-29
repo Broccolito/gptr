@@ -1011,14 +1011,14 @@ gptr_tool = function(name, description, parameters = NULL, execute = NULL, fun =
 
 #' Define a model provider
 #'
-#' A provider is data: an id, the wire `api` its adapter implements, a base URL, how to find a
-#' credential and its models. `auth` names environment variables (or is a function returning a
-#' secret handle) and is resolved per request.
+#' A provider is an id, the `api` its adapter speaks, an address, where its key comes from and its
+#' models. After [gptr_register()], `gptr_setup("<id>")` asks for its key.
 #'
 #' @param id Provider id, `^[a-z0-9][a-z0-9-]*$`.
 #' @param api Wire api (the name of an adapter), for example `"openai-completions"`.
 #' @param base_url Endpoint base URL.
-#' @param auth Character vector of environment-variable names, a function, or `NULL`.
+#' @param auth The variable name of its key, or several to look up in turn; a function that returns
+#'   a secret handle; or `NULL` when it takes no key. The key is looked up for each request.
 #' @param models List of model records (each with at least `id`). A reasoning model
 #'   (`reasoning = TRUE`) lists the levels it accepts in `thinking_levels`, a subset of `"off"`,
 #'   `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"` and `"max"`; without it `"off"` to
@@ -1052,11 +1052,11 @@ gptr_tool = function(name, description, parameters = NULL, execute = NULL, fun =
 #'               auth = "CORP_LLM_KEY", models = list(list(id = "corp-large", context = 128000)))
 #' # Amazon Bedrock's Converse API through a SigV4 gateway (region and endpoint are record data):
 #' # the IAM key pair is read from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY (and
-#' # AWS_SESSION_TOKEN when set); gptr_env(aliases = ...) maps other names onto them. Thinking
-#' # levels are sent only to a model whose record declares `owner = "anthropic"`: as adaptive
-#' # thinking with an effort, or as a token budget when the record gives a `thinking_budget`;
-#' # other models get no thinking, with a message. The bedrock-converse adapter does not request
-#' # prompt caching, so each request sends the full prompt at the uncached rate.
+#' # AWS_SESSION_TOKEN when set). Thinking levels are sent only to a model whose record declares
+#' # `owner = "anthropic"`: as adaptive thinking with an effort, or as a token budget when the
+#' # record gives a `thinking_budget`; other models get no thinking, with a message. The
+#' # bedrock-converse adapter does not request prompt caching, so each request sends the full
+#' # prompt at the uncached rate.
 #' gptr_provider("gateway", api = "bedrock-converse", base_url = "https://ai.corp.example/awsai",
 #'               auth = "AWS_SECRET_ACCESS_KEY", compat = list(region = "us-west-2"),
 #'               models = list(list(id = "us.anthropic.claude-opus-4-8", tool_call = TRUE,

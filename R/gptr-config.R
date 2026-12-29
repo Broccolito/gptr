@@ -1379,52 +1379,38 @@ settings_model_warn = function(patch, scope) {
 
 #' Show or change gptr's settings
 #'
-#' With no arguments, returns the effective settings with the layer each value came from:
-#' package defaults < user `settings.json` < project `.gptr/settings.json` (an untrusted project
-#' only tightens `mode`, `context`, `record`, permission rules and local-only inference; a trusted
-#' one also sets `mode`, while `context` and `record` still only tighten) < the user-level project
-#' file < `options(gptr.*)` < this R session. With named arguments, sets those keys in one scope.
+#' Without arguments, returns the settings in effect. With named arguments, sets them in one scope.
+#' [gptr_setup()] sets up providers and the default model.
 #'
-#' `model`, `small_model`, `system1`, `mode` and `preset` take bare names (`mode = plan`); `NULL`
-#' removes a key from the scope. Unset, `model` and `system1` come from the catalog's reviewed
-#' defaults of the first ready route: Anthropic, OpenAI, Google, then a detected command-line
-#' tool (System 1: TypeSafe, else an installed local classifier); `small_model` is that route's
-#' small default, else `model`. `model = openai`, a provider with a reviewed default named alone,
-#' means that default; any `provider/id` is accepted ([gptr_models()]).
+#' This R session wins over `options(gptr.*)`, then the project, your user settings and the package
+#' defaults. `attr(gptr_config(), "sources")` shows where each value came from. The files are
+#' `settings.json` in the project's `.gptr/` folder and in `tools::R_user_dir("gptr", "config")`. A
+#' project you have not trusted can only make settings stricter, and no project can loosen `context`
+#' or `record`.
 #'
-#' `egress` (the providers you allow automatic context to go to) is accepted only at user scope.
-#' `mode = yolo` and turning off local-only Ollama inference
-#' (`providers = list(ollama = list(local_only = FALSE))`) are accepted only at user or session
-#' scope; a project can only keep local-only inference on. A change called from model code
-#' during a run needs an allowing permission decision (a person's, in every mode but `yolo`; see
-#' [gptr_security]); otherwise it signals `gptr_error_permission`.
+#' `model`, `small_model`, `system1`, `mode` and `preset` take bare names, as in `mode = plan`.
+#' `NULL` removes a setting. A list such as `providers` replaces the whole list in that scope, and
+#' fields you leave out come from the scopes below it. Unset, `small_model` is a smaller model of
+#' the default provider. Relative paths in `plugins` and `skills` start at the project root.
 #'
-#' The `"session"` scope means this R process, not one conversation. User settings live at
-#' `tools::R_user_dir("gptr", "config")/settings.json`; project settings live in `.gptr/`.
-#' A no-argument call always reads effective values, even when `.scope` is supplied. Inspect
-#' `attr(gptr_config(), "sources")` to see their origins. Named lists merge with lower layers;
-#' protected objects such as `providers` must be set as a whole named list. A `plugins` entry
-#' starting with `./` or `../`, like a relative `skills.paths` entry, is found from the project
-#' root, not from R's working directory.
+#' `egress`, the providers you allow data to go to, can be set only at user scope. `mode = yolo` and
+#' `providers = list(ollama = list(local_only = FALSE))`, which allows Ollama's cloud models, can be
+#' set only at user or session scope. When model code changes a setting, a person must approve it,
+#' except in `yolo` (see [gptr_security]).
 #'
-#' @section Choosing controls:
-#' Use settings for defaults such as `model`, `mode`, `context`, `budget`, `record`, `replay`, the
-#' `undo` limits ([gptr_rewind()]), `compact_calls` (`TRUE`: one console row per tool call, the
-#' `/calls` command of [peter()] showing calls in full) and registered extension selections. Use
-#' [gptr_options] for transport timeouts, output caps, file checkpoint retention and concurrency.
-#' Arguments to [peter()] choose values for one call, within inherited safety restrictions.
-#' `vignette("configuration", package = "gptr")` lists the settings and explains scope and trust.
+#' `vignette("configuration", package = "gptr")` lists the settings. Timeouts, output limits and
+#' similar values are R options, listed in [gptr_options].
 #'
-#' @param ... Named settings, e.g. `mode = manual`, `model = sonnet`, `budget = list(cost = 2)`.
-#' @param .scope `NULL` (the project when a `.gptr/` workspace exists, else this session), or
+#' @param ... Named settings, e.g. `mode = manual`, `budget = list(cost = 2)`.
+#' @param .scope `NULL` (the project when it has a `.gptr/` folder, else this R session), or
 #'   `"session"`, `"project"` or `"user"`.
 #' @return Without arguments, a `gptr_config` list. Otherwise the previous values in that scope,
-#'   invisibly (a named list; `NULL` where the key was unset).
+#'   invisibly (a named list; `NULL` where the setting was unset).
 #' @examples
 #' old = gptr_config(mode = plan, .scope = "session")
 #' gptr_config()$mode
 #' gptr_config(mode = old$mode, .scope = "session")
-#' @seealso [gptr_init()], [gptr_trust()], [gptr_permissions()] and [gptr_options].
+#' @seealso [gptr_setup()], [gptr_init()], [gptr_trust()], [gptr_permissions()] and [gptr_options].
 #' @export
 gptr_config = function(..., .scope = NULL) {
   scope = if (is.null(.scope)) {

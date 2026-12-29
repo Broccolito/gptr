@@ -122,21 +122,20 @@ and does not check the calculations.
 ## Models
 
 ```{r, eval = FALSE}
-gptr_env("~/keys/jev.env")
+gptr_setup("jev")                # hosted; asks for an API key
+gptr_setup("ollama/clef-flash")  # local; install the model in Ollama first
 peter("Is this a randomized trial?", abstracts, model = "jev")
 peter("Is this a randomized trial?", abstracts, model = "ollama/clef-flash")
 ```
 
-Jev reads `TYPESAFE_API_KEY`; `gptr_env()` also recognizes `jev-key`, `JEV_KEY`, `JEV_API_KEY` and
-`TYPESAFE_KEY` aliases in a key file. Clef needs Ollama 0.35.1 or later.
+Clef needs Ollama 0.35.1 or later.
 
-A chat model can stand in for a decision model once you enable it. Its probabilities are always
-uncalibrated:
+A chat model can stand in for a decision model. Its probabilities are always uncalibrated:
 
 ```{r, eval = FALSE}
-gptr_config(system1 = "emulate:anthropic/claude-haiku-4-5", .scope = "session")
+gptr_setup("emulate:anthropic/claude-haiku-5-5")
 peter("Is this a randomized trial?", abstracts,
-      model = "emulate:anthropic/claude-haiku-4-5")
+      model = "emulate:anthropic/claude-haiku-5-5")
 ```
 
 Test a model's probabilities on your data before you rely on them.

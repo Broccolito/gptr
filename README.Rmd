@@ -36,54 +36,20 @@ pak::pak("Broccolito/gptr")
 
 ## Connect a model
 
-Choose one of the following routes before running the analysis examples.
-
-**API key.** Put your provider's key in a private `.env` file. For example, the Anthropic
-route needs `ANTHROPIC_API_KEY`:
-
 ```{r, eval = FALSE}
-gptr_env("~/keys/.env")
-gptr_config(model = "anthropic/claude-sonnet-5-5", .scope = "user")
-```
-
-This saves the default model for future R sessions. Use `.scope = "session"` to limit a
-setting to the current R process. `gptr_providers()` lists configured routes.
-
-**Existing CLI login.** Install and sign in to Claude Code or Codex outside R, then open
-the chat:
-
-```{r, eval = FALSE}
+library(gptr)
+gptr_setup("openai")
 peter()
 ```
 
-With no default model set, the console offers the available CLI routes and saves your
-choice. Enter `/exit` to return to R. CLI sign-in is separate from API credentials.
+`gptr_setup()` asks whether your prompts and session context may go to the provider, then for your
+API key. It checks the key, stores it on your computer and offers a default model. `peter()` opens
+the chat, and `/exit` leaves it.
 
-gptr asks your CLI which models it offers and starts from the one it uses by default; `/model`
-lists them, and any other id is passed to the CLI as written (`/model codex/<id>`).
-
-**Local Ollama model.** Start Ollama separately and install a chat model that supports tool
-calls. Select an installed model, for example:
-
-```{r, eval = FALSE}
-gptr_config(model = "ollama/qwen3:1.7b", .scope = "session")
-```
-
-gptr does not install Ollama or download models. Local-only Ollama inference is on by default;
-a workflow remains local only when every model and tool it uses is local.
-
-The first interactive use of a remote provider asks you to acknowledge the data it receives,
-including with `context = "none"`: project instructions and environment details still go.
-For unattended runs, review `?gptr_egress`, then save consent for the provider beforehand:
-
-```{r, eval = FALSE}
-gptr_config(egress = utils::modifyList(gptr_config()$egress, list(anthropic = "ack")),
-            .scope = "user")
-```
-
-Use the provider you selected; offline scripted models and local loopback routes remain exempt
-(Ollama only while local-only inference is on). See
-[Language models](https://broccolito.github.io/gptr/articles/language-models.html) for setup.
+`gptr_setup()` without a name lists every choice: hosted providers such as Claude, OpenAI and
+Gemini, a signed-in Claude Code or Codex, and Ollama, which needs no key. In the chat, type
+`/setup`. [Language models](https://broccolito.github.io/gptr/articles/language-models.html) covers
+each provider and use in scripts.
 
 ## Run an analysis
 
@@ -125,10 +91,10 @@ Replay makes no model calls. It needs the same input data, files and packages. S
 
 ## Return typed decisions
 
-A decision model returns one answer per input. This example uses hosted Jev, which needs
-`TYPESAFE_API_KEY`:
+A decision model returns one answer per input. This example uses Jev, a hosted one:
 
 ```{r, eval = FALSE}
+gptr_setup("jev")
 abstracts = c("We randomized 200 adults to drug or placebo.",
               "We followed 5000 nurses for 20 years.")
 is_rct = peter("Is this a randomized trial?", abstracts, model = "jev")

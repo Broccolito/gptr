@@ -1585,43 +1585,26 @@ provider_listing_row = function(id, p, err, check, reg, ctg) {
        version = s$version)
 }
 
-#' List the configured model providers
+#' List the model providers
 #'
-#' Shows every registered provider record: its wire api, where its credential comes from (as
-#' `NAME #fingerprint`, never the value), the registry source of the record, its status, default
-#' model, egress acknowledgment and, for subscription command-line tools, their version.
+#' Shows each provider, whether it is ready and where its key comes from. The key itself is never
+#' shown. [gptr_setup()] sets a provider up.
 #'
-#' `status` is `ready`, `no key`, `no base url` or `invalid base url` (HTTP providers),
-#' `disabled` (the settings say `providers.<id>.enabled: false`), `error` (the provider's
-#' settings or its credential lookup failed) or what a command-line provider reports; with
-#' `check = TRUE` the `ready` or `no key` of an HTTP provider becomes `reachable (HTTP <code>)`
-#' for a reachable endpoint (a 401 without a key still proves reachability), otherwise
-#' `unreachable`, or `not checked` under `R CMD check`. `egress` is `ack` when no
-#' acknowledgment is needed (offline providers, local servers at a loopback address) or the
-#' user has given it. Listing reads credentials only: it never registers an environment
-#' variable or binds it to a provider. `default_model` is gptr's reviewed default where the
-#' catalog has one (Anthropic, OpenAI, Google, TypeSafe), `<route>/default` for a command-line
-#' route (the model your CLI starts with, see [gptr_models()]), else the provider's newest
-#' catalog model.
+#' `status` is `ready`, `no key`, `no base url`, `invalid base url`, `disabled` (the setting
+#' `providers.<id>.enabled` is `FALSE`), `error`, or what a command-line tool reports. `ready` means
+#' that nothing is missing; it does not test the key or your access to a model.
 #'
-#' `ready` means the required configuration is present; it does not validate the credential,
-#' account quota or access to a specific model. `check = TRUE` tests reachability, not login.
-#' See `vignette("language-models", package = "gptr")` for API, command-line and local setup.
-#'
-#' @param check `FALSE` (default) performs no network or process input/output unless
-#'   `check_login = TRUE`. `TRUE` also
-#'   probes each HTTP provider's models endpoint once without credentials (2 s timeout; skipped
-#'   under `R CMD check`) and lets command-line providers check their tool; it never sends a
-#'   paid request.
-#' @param check_login Also check Codex and Claude Code's CLI-reported login status using
-#'   their supported status commands (3 s timeout per subprocess, no model request).
-#'   Adds a `login` column: `signed in`, `not signed in`, or `unknown`. Unsupported CLI
-#'   versions, missing tools and failed checks report `unknown`; other providers report
-#'   `not applicable`. A supported API-key login can count as signed in; this does not verify
-#'   credentials online or establish subscription billing. Defaults to `FALSE`.
-#' @return A `gptr_providers` data frame with columns `id`, `type`, `api`, `credential`,
-#'   `source`, `status`, `default_model`, `egress` (`ack` or `needed`) and `version`, plus
-#'   `login` when `check_login = TRUE`.
+#' @param check `TRUE` contacts each provider's server once, without your key, and asks each
+#'   command-line tool for its version. `status` then becomes `reachable (HTTP <code>)`,
+#'   `unreachable` or, under `R CMD check`, `not checked`. No model is called.
+#' @param check_login `TRUE` asks Claude Code and Codex whether you are signed in and adds the
+#'   column `login`: `signed in`, `not signed in`, `unknown` or `not applicable`. A Codex signed in
+#'   with an API key counts as signed in.
+#' @return A `gptr_providers` data frame with columns `id`, `type`, `api`, `credential` (where the
+#'   key comes from, and a fingerprint of it), `source` (what registered the provider), `status`,
+#'   `default_model`, `egress` (`ack` when gptr may send data there, else `needed`) and `version`,
+#'   plus `login` when `check_login = TRUE`.
+#' @seealso [gptr_setup()], [gptr_models()].
 #' @examples
 #' gptr_providers()
 #' @export
