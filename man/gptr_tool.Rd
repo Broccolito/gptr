@@ -64,13 +64,11 @@ required. Supply an explicit schema for other types.}
 A spec of class \code{c("gptr_tool", "gptr_spec")}.
 }
 \description{
-A tool is one capability the model can use: declared directly in the request's tool array
-(\code{exposure = "direct"}), callable from R code as \verb{peter$<namespace>$<name>()} (\code{"r"}, one
-signature line in the prompt), found through \code{peter$search()} (\code{"deferred"}) or callable only by
-gptr code (\code{"hidden"}). Give \code{execute} (\verb{function(input, ctx)}, the direct-tool form), \code{fun} (an
-R function whose formals match the schema properties, the member form), or both. A direct tool
-with only \code{fun} gets a generated \code{execute} that prints the value within \code{output_tokens}; an \code{r}
-member with only \code{execute} gets a generated \code{fun}.
+A tool is something the model can use. \code{exposure} says how: \code{"direct"} declares it in the
+request, \code{"r"} makes it callable from R code as \verb{peter$<namespace>$<name>()}, \code{"deferred"} lets
+the model find it with \code{peter$search()}, and \code{"hidden"} leaves it to gptr code. Give \code{execute}
+(\verb{function(input, ctx)}), \code{fun} (an R function whose arguments match the schema), or both; gptr
+generates the form its exposure needs from the other.
 }
 \examples{
 gptr_tool("nrow_of", "Number of rows of a data frame in the session",

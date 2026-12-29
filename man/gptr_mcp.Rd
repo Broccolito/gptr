@@ -17,18 +17,14 @@ for all. The server listing (\code{tools = FALSE}) always includes all configure
 \value{
 A \code{gptr_mcp_servers} data frame (\code{name}, \code{source}, \code{transport}, \code{era}, \code{status},
 \code{tools}, \code{exposure}, \code{tokens}, \code{trusted}) or, with \code{tools = TRUE}, a data frame with
-\code{server}, \code{tool}, \code{signature}, \code{exposure} and \code{tokens}. \code{trusted} is \code{TRUE} only for a
-server in your user \code{mcp.json} marked \code{"trusted": true}, whose \code{readOnlyHint} then lowers
-tool risk; a server of a project you have not trusted has status \code{"untrusted"}.
+\code{server}, \code{tool}, \code{signature}, \code{exposure} and \code{tokens}. \code{trusted} marks the servers with
+\code{"trusted": true} in your user \code{mcp.json}, whose read-only hints gptr believes.
 }
 \description{
-Without \code{tools}, lists gptr's servers (the user \code{mcp.json} and, in a trusted project,
-\code{.gptr/mcp.json}) together with the servers configured for Claude Code, Claude Desktop,
-Codex, Cursor, VS Code and Pi, which gptr reads but never edits. Nothing is started: the era
-and the tool counts come from gptr's caches. With \code{tools = TRUE}, lists the tools of
-\code{server} (or of every usable server) with their R signatures and catalog cost, from the
-cache when it is fresh and otherwise by connecting (which starts stdio servers). Servers of
-an untrusted project are listed but never started.
+Lists gptr's own MCP servers and those configured for Claude Code, Claude Desktop, Codex, Cursor,
+VS Code and Pi, which gptr reads but never edits. Listing servers starts nothing. With
+\code{tools = TRUE}, lists the tools of \code{server} (or of every usable server), connecting when the
+cached list is out of date. Servers of an untrusted project are listed but never started.
 }
 \examples{
 gptr_mcp()

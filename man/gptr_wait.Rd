@@ -9,26 +9,16 @@ gptr_wait(x, timeout = Inf)
 \arguments{
 \item{x}{A session or a list of sessions (a team or fan-out session counts as one).}
 
-\item{timeout}{Seconds to wait.}
+\item{timeout}{Seconds to wait. R code that is running finishes first, so the call can return
+later.}
 }
 \value{
 \code{x}, invisibly. For a single session, a terminal status signals its condition.
 }
 \description{
-Starts idle sessions that have queued input, then pumps until no session is running or
-waiting, or \code{timeout} seconds have passed. Every session's checks (egress, replay, its model's
-provider and key) pass before any is started, so a refusal starts none. On timeout the sessions
-keep their \code{running} status and no condition is raised. A background session waiting for
-approval continues only here, and you are asked as usual (see \link{gptr-background}).
-}
-\details{
-\code{timeout} limits reactor polling; it does not interrupt R code. Request preparation
-and synchronous callbacks finish their current step before the deadline is checked
-again, so a call can return after the specified time.
-
-A timeout is not cancellation. Inspect \verb{$status} and use \code{\link[=gptr_cancel]{gptr_cancel()}} if you want to
-abort active work. In Rscript and rendered reports, a blocking call such as this is how
-experimental background sessions progress when there is no idle console.
+Starts idle sessions that have queued input, then waits until no session is running or waiting,
+or \code{timeout} seconds have passed. A timeout does not cancel; use \code{\link[=gptr_cancel]{gptr_cancel()}}. A background
+session waiting for approval continues here and asks you (see \link{gptr-background}).
 }
 \examples{
 fake = gptr_fake_provider(list("a"))

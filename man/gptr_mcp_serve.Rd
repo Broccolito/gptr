@@ -23,12 +23,11 @@ gptr_mcp_serve(
 \item{stop}{\code{TRUE} to stop the server.}
 
 \item{mode}{The permission mode of the server's session: \code{"plan"}, \code{"manual"}, \code{"edits"} or
-\code{"auto"}; \code{NULL} for the configured default, \code{"auto"} unless you set another, in which a
-client can create and change objects (\code{"manual"} lets it only read). A running server keeps
-its mode: another one is an error until the server is stopped.}
+\code{"auto"}; \code{NULL} for the configured default (\code{"auto"} unless you set another). In \code{"auto"} a
+client can create and change objects; in \code{"manual"} it can only read. A running server keeps
+its mode until you stop it.}
 
-\item{advertise}{\code{TRUE} to write the discovery record for local clients, or a label (a string)
-to show them; \code{FALSE} writes none. Advertising a running server writes its record.}
+\item{advertise}{\code{TRUE} to let local clients find the session, or a label to show them.}
 }
 \value{
 A \code{gptr_mcp_handle} with \verb{$url}, \verb{$port}, \verb{$token_env}, \verb{$config} and \verb{$stop()};
@@ -37,51 +36,28 @@ calling again returns the running handle; with \code{stop = TRUE}, \code{invisib
 \description{
 Starts an MCP server inside this R session that offers \code{inspect}, \code{r}, \code{read}, \code{edit} and
 \code{write} to agents such as Codex, Claude Code, Claude Desktop, Cursor or Biorouter. It listens
-only on 127.0.0.1, requires a 192-bit bearer token, rejects foreign browser origins, and runs
-every call through your permission settings; R code evaluates in \code{envir}, where its objects
-persist. \code{inspect} runs R code only when gptr classifies it as read-only (risk level 0, see
-\code{\link[=gptr_risk]{gptr_risk()}}) and refuses anything else without running it, so a client may run it without
-asking you; \code{r} runs whatever your permission settings allow. The calls belong to a dedicated
-gptr session whose permission mode is \code{mode}, or the configured default when the server
-starts, independently of a chat's explicit mode; like any new session, it becomes
-\code{\link[=gptr_last]{gptr_last()}}. A running server keeps its original workspace and mode until stopped.
-An \code{r} or \code{inspect} call that ran is recorded on that session (of a call that stopped part-way,
-the expressions that ran; nothing in plan mode), so it persists with the session and
-\code{gptr_last() |> peter()} continues after it. While \code{\link[=gptr_doc]{gptr_doc()}} binds a document, the call is
-also written there as a direct R line (\verb{# direct R (no model)}), which \code{\link[=gptr_export]{gptr_export()}} keeps as
-runnable R; an \code{inspect} call that changed no object is inspection and is left out.
-Requests are answered at R's top-level idle prompt or during an outermost gptr wait. Serving
-pauses while Peter's own prompt waits (in every console), while other R code runs and during a
-nested tool wait. Where R has no idle prompt (Rscript, knitr, Quarto, or a Jupyter kernel
-between cells), a request waits for the next gptr wait, such as \code{peter$sh()} or
-\code{\link[=gptr_wait]{gptr_wait()}}, and a client may time out (a server started there says so); serve from an
-interactive R console instead.
-In Peter, \verb{/mcp serve} starts or reuses the server and returns to R's prompt; a new server
-uses that chat's workspace and mode. Resume the chat with \code{gptr_last() |> peter()}. Calls that
-need approval are refused with a note on what a person can do, because gptr never asks from a
-background callback. In plan mode, \code{r} calls that only read run in a scratch environment above
-the workspace (what they create is not kept) and every call that changes something is
-refused. The token appears only in the snippets of \verb{$config}, which show it
-redacted, in notebooks and documents too (\code{as.character()} gives the text to paste;
-\verb{$config$codex} holds the \code{codex} options in \verb{$args} and the environment to start Codex with
-in \verb{$env}). One server runs per R process. Needs 'httpuv', 'later' and 'openssl'; gptr's own
-codex route does not use this server.
+only on 127.0.0.1, requires a bearer token and runs every call through your permission settings.
+R code runs in \code{envir}, where its objects persist. \code{inspect} runs only code that gptr rates as
+read-only (see \code{\link[=gptr_risk]{gptr_risk()}}). A call that needs your approval is refused.
 }
 \details{
-With \code{advertise = TRUE}, or a label, the server also writes a discovery record so local clients
-(Biorouter's gptr extension, for example) find this session without your copying its address
-and token: \verb{serve-<pid>.json} in \code{file.path(tools::R_user_dir("gptr", "cache"), "mcp-serve")}. It
-holds the address, the token, R's process id, the working folder, the label (by default the
-folder's name), the mode, the served tools and the R, gptr and front-end versions. On Unix it
-is readable only by you (mode 0600 in a folder of mode 0700); on Windows your user profile's
-permissions protect it. gptr removes it when the server stops, when gptr is unloaded and when
-R exits, and removes the records of R processes that are gone when it next loads. Any program
-running as you can read the record, as it can your other credential files: its path always
-ends in \verb{R/gptr/mcp-serve/serve-<pid>.json}, which a tool that keeps credential files from
-agents can match, and gptr's permission gate treats reading it as reading a secret.
+With \code{h = gptr_mcp_serve()}, \code{h$config} holds the snippet for each client: \code{codex},
+\code{claude_code}, \code{claude_desktop} and \code{cursor}. Printing hides the token;
+\code{as.character(h$config$claude_code)} gives the text to paste.
+\code{h$config$codex} holds the options (\verb{$args}) and the environment (\verb{$env}) to start Codex with.
 
-If shutdown cannot be confirmed, access is revoked and the server is retained for retry.
-Call \code{gptr_mcp_serve(stop = TRUE)} again; new requests are refused until shutdown completes.
+Serve from an interactive R console and leave R at its prompt. Under Rscript or knitr, and
+between Jupyter cells, a request waits for the next gptr call that waits, such as \code{\link[=gptr_wait]{gptr_wait()}}.
+In a chat, \verb{/mcp serve} serves the chat's workspace in its mode. One server runs per R process;
+its calls form a session of their own, which becomes \code{\link[=gptr_last]{gptr_last()}}. Needs 'httpuv', 'later' and
+'openssl'.
+
+With \code{advertise}, gptr also writes the address and the token to a file in
+\code{tools::R_user_dir("gptr", "cache")}, where local clients such as Biorouter's gptr extension find
+the session. Any program running as you can read it. gptr removes it when the server stops.
+
+If the server cannot be stopped at once, it refuses new requests; call
+\code{gptr_mcp_serve(stop = TRUE)} again.
 }
 \examples{
 if (interactive() && rlang::is_installed(c("httpuv", "later", "openssl"))) {

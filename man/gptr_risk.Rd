@@ -9,52 +9,30 @@ gptr_risk(code, envir = NULL, root = NULL)
 \arguments{
 \item{code}{R code: a character vector, a call or an expression.}
 
-\item{envir}{\code{NULL} or the environment the code would run in. When given, assignments to
-existing bindings (of \code{envir} itself for a plain assignment evaluated in \code{envir}; none for
-one in the code of \code{local()} without \code{envir}, which binds in its own environment; for
-\verb{<<-}, \code{assign()}, replacement calls and an assignment inside \code{local(envir =)}, \code{with()} or
-\code{within()} also of its enclosing environments up to the global environment) are
-reported as overwrites with their size (the workspace's size rule in a leaf: each part
-once, without code or shared environments; promises and active bindings are never forced)
-and user-defined functions called by the code are classified through their bodies.}
+\item{envir}{\code{NULL} or the environment the code would run in. When given, overwrites of existing
+objects are reported with their size, and your own functions are read through their bodies.}
 
-\item{root}{The project root used for path classes; \code{NULL} means the current project root.}
+\item{root}{The project root; \code{NULL} means the current one.}
 }
 \value{
-A \code{gptr_risk} object: a list with \code{level} (integer 0-4), \code{label}, \code{categories},
-\code{flagged} (a data frame with columns \code{call}, \code{fn}, \code{level}, \code{category}, \code{path},
-\code{path_class}), \code{paths}, \code{secret}, \code{secret_guard}, \code{assigned}, \code{dynamic}, and the additive
-fields \code{sizes} (bytes of overwritten objects, by name), \code{secrets} (guarded secret names),
-\code{kind}, \code{parse_error}, \code{calls} (every function the code calls, including through the
-functions it reads in \code{envir}) and \code{targets} (\code{files}: the files the code writes, deletes
-or downloads to, as permission rules see paths).
+A \code{gptr_risk} object: a list with \code{level}, \code{label}, \code{categories}, \code{flagged} (a data frame
+with \code{call}, \code{fn}, \code{level}, \code{category}, \code{path} and \code{path_class}), \code{paths}, \code{secret},
+\code{secret_guard}, \code{assigned}, \code{dynamic}, \code{sizes} (bytes of overwritten objects), \code{secrets} (names
+of the secrets read), \code{kind}, \code{parse_error}, \code{calls} and \code{targets}.
 }
 \description{
-\code{gptr_risk()} is the advisory static classifier behind gptr's permission prompts. It reads
-\code{code} without evaluating it and labels each effect it can see with a level from 0 (known
-read-only) to 4 (critical) and a category (\code{read}, \code{object_write}, \code{file_write},
-\code{file_delete}, \code{network}, \code{process}, \code{install}, \code{dynamic}, \code{session}, \code{secret},
-\code{interactive}, \code{critical}, \code{control}, plus \code{unlisted} for functions the risk tables do not
-list). Level 0 is only what the tables know to be read-only; code whose function is computed
-at run time is level 3. It cannot see S4 methods, compiled code, package load hooks
-or the files \code{source()} reads: it decides when gptr asks you, it is not a security boundary.
+\code{gptr_risk()} reads \code{code} without running it and gives each effect it can see a category and a
+level: 0 read-only, 1 local, 2 mutating, 3 dangerous or 4 critical. gptr uses it to decide when
+to ask you. It cannot see S4 methods, compiled code, package load hooks or the files \code{source()}
+reads, so it is not a security boundary.
 }
 \details{
-Paths are classified relative to \code{root} (\code{workspace}, \code{temp}, \code{outside}, \code{protected},
-\code{control}, \code{instructions}, \code{critical}, \code{url}, \code{wildcard}, \code{unknown}). Calls of
-\code{peter$sh()}, \code{system()}, \code{system2()} (its \code{env} as the start of the command line),
-\code{processx::run()} (also as \code{callr::run()}) and \code{sys::exec_wait()}, \code{sys::exec_internal()} and
-\code{sys::exec_background()} with literal commands are classified with the command table
-(\code{inst/extdata/risk-commands.csv}), \code{peter$sql()} by its statements and \code{peter$py()} by a token
-scan. A command the code computes, or a \code{shell.exec()} file it computes, is a \code{dynamic} row at
-level 3. A path, command or variable name built with \code{c()}, \code{list()}, \code{paste0()},
-\code{file.path()} or another helper of base R counts as one the code computes when the code binds
-that helper's bare name with \code{=}, \verb{<-} or \verb{<<-}, as a function's argument or as a \code{for}
-variable, or when the helper found from \code{envir} (the global environment when \code{NULL}) is not
-base R's; a helper the code binds otherwise (with \code{assign()}, \code{delayedAssign()},
-\code{makeActiveBinding()}, \code{list2env()} or \code{attach()}, in a list given to \code{with()} or \code{within()},
-or into an environment, \code{e$paste0 = f} or \code{.GlobalEnv[["paste0"]] = f}) is read as base R's.
-Plugins and users extend both tables with \code{risk_rule} records.
+The categories are \code{read}, \code{object_write}, \code{file_write}, \code{file_delete}, \code{network}, \code{process},
+\code{install}, \code{dynamic}, \code{session}, \code{secret}, \code{interactive}, \code{critical}, \code{control} and \code{unlisted} (a
+function the risk tables do not list). Shell commands, SQL and Python in calls such as
+\code{peter$sh()}, \code{system()}, \code{peter$sql()} and \code{peter$py()} are read when they are written out. A
+command the code computes is \code{dynamic}, level 3. Add rules of your own with a \code{risk_rule} spec
+(\code{\link[=gptr_spec]{gptr_spec()}}).
 }
 \examples{
 gptr_risk("unlink('data', recursive = TRUE)")$level

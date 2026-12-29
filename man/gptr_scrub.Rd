@@ -7,11 +7,9 @@
 gptr_scrub(paths = NULL, dry_run = TRUE, error = FALSE)
 }
 \arguments{
-\item{paths}{\code{NULL} for the workspace's sessions, caches, spill files, plans, transcripts
-and safe relative document paths bound in this project. An explicit character vector of
-files and directories overrides that scope; directory traversal stays within each root.
-Binary files and files with existing writer locks (including stale locks) are reported
-but not rewritten.}
+\item{paths}{\code{NULL} for the workspace's sessions, caches, spill files, plans, transcripts and
+bound documents, or a character vector of files and directories. Binary files and files locked
+by a writer are reported but not rewritten.}
 
 \item{dry_run}{If \code{TRUE} (the default), only report; if \code{FALSE}, rewrite the files.}
 
@@ -19,17 +17,14 @@ but not rewritten.}
 contains a registered secret (for pre-commit hooks and CI).}
 }
 \value{
-A data frame with columns \code{file}, \code{secret} (the variable name) and \code{count}; never
-values. Returned visibly for a dry run, invisibly after a rewrite.
+A data frame with columns \code{file}, \code{secret} (the variable name) and \code{count}, invisibly
+after a rewrite.
 }
 \description{
-Secrets are redacted when they enter a transcript, a cache or a document, but a value that
-reached a file before it was registered (for example a key pasted into a prompt and only
-later loaded with \code{gptr_env()}) stays there. \code{gptr_scrub()} scans persisted files for the
-values of every registered secret and their derived forms and reports where they occur.
-With \code{dry_run = FALSE} it rewrites those files, replacing each occurrence with a
-\verb{[secret:NAME]} marker; this is the only sanctioned rewrite of append-only session files,
-each of which then gets a \code{gptr.scrub} entry. A key that reached a model or a commit must
+gptr redacts secrets when it writes a transcript, a cache or a document, but a key that reached a
+file before gptr knew it stays there. \code{gptr_scrub()} searches files for the values of every
+registered secret, also in encoded form, and reports where they occur. With \code{dry_run = FALSE} it
+replaces each one with a \verb{[secret:NAME]} marker. A key that reached a model or a commit must
 still be rotated.
 }
 \examples{

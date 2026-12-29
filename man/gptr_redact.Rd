@@ -12,33 +12,20 @@ gptr_redact(
 \arguments{
 \item{x}{A character vector, or a list (redacted recursively).}
 
-\item{profile}{The sink profile: \code{"persist"} (files), \code{"stream"} (console and events),
-\code{"context"} (text sent to a model), \code{"code"} (R code for a history document: a string
-literal whose value is a registered secret becomes \code{Sys.getenv("NAME")}) or \code{"user_data"}
+\item{profile}{Where the text goes: \code{"persist"} (files), \code{"stream"} (console and events),
+\code{"context"} (text sent to a model), \code{"code"} (R code for a history document: a string literal
+whose value is a registered secret becomes \code{Sys.getenv("NAME")}) or \code{"user_data"}
 (registered values only).}
 }
 \value{
 \code{x} with secrets replaced by markers; the same type and attributes as \code{x}.
 }
 \description{
-Replaces the values of registered secrets (and their URL-encoded, JSON-escaped and base64
-forms) with markers such as \verb{[secret:TYPESAFE_API_KEY]} and, except for the \code{user_data}
-profile, applies the pattern layer (provider key shapes, bearer tokens, URL passwords,
-private keys, \code{NAME=value} lines). gptr applies the same redactor at every sink; plugins
-and users call it for their own logs. Redaction is idempotent and never fails on invalid
-UTF-8 (it then matches bytewise). Opaque replay fields of messages (signatures, encrypted
-reasoning) are never modified.
+Replaces registered secrets, also in URL-encoded, JSON-escaped and base64 form, with markers such
+as \verb{[secret:TYPESAFE_API_KEY]}. Every profile but \code{user_data} also redacts text that looks like a
+provider key, bearer token, URL password, private key or \code{NAME=value} line. gptr does this for
+sessions, documents, console output and model requests; use this function for your own logs.
 }
-\section{Options}{
-
-\code{gptr.redact_min_chars} (8): shortest value that is value-redacted.
-\code{gptr.redact_patterns} (\code{TRUE}): the pattern layer; values are always redacted.
-\code{gptr.stream_hold_max} (4096): streaming hold-back cap in characters.
-\code{gptr.env_export} (\code{TRUE}): default of \code{gptr_env(set_env =)}.
-\code{gptr.prompt_secrets} (\code{"redact"}): secret-looking text in prompts, \code{"redact"} or \code{"ask"}.
-\code{gptr.secret_guard} (\code{TRUE}): guarded secret reads ask even in \code{auto} mode.
-}
-
 \examples{
 gptr_redact("Authorization: Bearer abcdef0123456789abcdef")
 gptr_redact(list(note = "db at postgres://analyst:hunter2x@db.example.test/prod"))

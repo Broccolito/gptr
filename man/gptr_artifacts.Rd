@@ -9,61 +9,33 @@ gptr_artifacts(id = NULL, open = FALSE, stop = FALSE, version = NULL)
 \arguments{
 \item{id}{\code{NULL} to list every artifact, or the id of one artifact.}
 
-\item{open}{\code{TRUE} to open the artifact in the IDE viewer or the browser (only in an
-interactive session); a stopped artifact is relaunched first.}
+\item{open}{\code{TRUE} to open the artifact in the IDE viewer or the browser, relaunching it first if
+it is stopped. Needs an interactive session.}
 
-\item{stop}{\code{TRUE} to stop the artifact's process (interrupt, a 3 s grace, then the process
-tree is killed).}
+\item{stop}{\code{TRUE} to stop the artifact's process.}
 
-\item{version}{The number of a stored version (\code{2} for \verb{v002/}) to relaunch and make current.}
+\item{version}{The number of a stored version to relaunch and make current.}
 }
 \value{
-Without \code{id}, a \code{gptr_artifacts} data frame with the columns \code{id}, \code{title}, \code{version}
-(the current version), \code{status} (\code{running}, \code{stopped} or \code{failed}), \code{url}, \code{pid}, \code{bytes}
-(disk use of the artifact directory) and \code{path} (the working copy). With \code{id}, the
-\code{gptr_artifact} handle: a list with \code{id}, \code{title}, \code{kind}, \code{version}, \code{url} (it carries the
-launch's access token), \code{path}, \code{status}, \code{checks} (\code{parse}, \code{launch}, \code{http} and \code{session},
-each \code{TRUE}, \code{FALSE} or \code{NA}, plus \code{messages}), \code{screenshot} and \code{session}; it is returned
-invisibly after \code{open}, \code{stop} or \code{version}.
+Without \code{id}, a \code{gptr_artifacts} data frame with the columns \code{id}, \code{title}, \code{version},
+\code{status} (\code{running}, \code{stopped} or \code{failed}), \code{url}, \code{pid}, \code{bytes} and \code{path}. With \code{id}, a
+\code{gptr_artifact}: a list with \code{id}, \code{title}, \code{kind}, \code{version}, \code{url}, \code{path}, \code{status},
+\code{checks} (\code{NA} for a skipped check), \code{screenshot} and \code{session}, invisibly after \code{open}, \code{stop}
+or \code{version}.
 }
 \description{
-Artifacts are Shiny apps the agent builds from objects in your session. It writes
-\verb{.gptr/artifacts/<id>/app.R} and calls \code{peter$app("<id>", data = c("obj"))}, which snapshots
-the named objects into an immutable version directory (\verb{v001/}, \verb{v002/}, ...) and, when a
-person is at the console or with \code{launch = TRUE}, serves it from a supervised background R
-process on \verb{127.0.0.1}, so the console stays free.
-\code{gptr_artifacts()} lists the artifacts of the workspace (\verb{.gptr/}, else a temporary
-directory) and manages their processes.
+Artifacts are Shiny apps the agent builds from objects in your session. Each version keeps a copy
+of its objects and runs in a separate R process, so the console stays free. Launching one needs
+the shiny package; browser checks and screenshots also need chromote and Chrome.
 }
 \details{
-The built-in \code{kind = "html"} uses a working \code{page.html} and a Shiny serving wrapper.
-Both built-in kinds need Shiny to launch. \code{peter$app(..., launch = FALSE)}, or the default in
-a script, knitr or tests (its messages say how to start it), creates a version without
-launching it; startup and browser checks therefore remain unperformed. Browser
-session checks and screenshots additionally need chromote and Chrome. A check value of
-\code{NA} means it was skipped. Separate processes organize execution but are not OS sandboxes.
+An artifact runs model-written code, and its process is not a sandbox. It gets none of your
+registered secrets and listens only on this computer, behind an access token in its URL (on
+Windows the token needs the openssl package).
 }
-\section{Security considerations}{
-
-An artifact runs model-written code in a separate R process whose environment holds none of
-your registered secrets. It listens only on \verb{127.0.0.1}, and every launch gets a new 128-bit
-access token that its URL carries (\verb{?gptr_token=}); without the openssl package on Windows
-there is no token and a notice says so. The data snapshot in \verb{vNNN/data/} is a copy of the
-objects named in \code{data}; the \code{.gptr/.gitignore} that \code{gptr_init()} writes keeps it and \verb{run/}
-out of git.
-}
-
-\section{Options}{
-
-\code{gptr.artifact_max_bytes} (default \code{5e8}): the largest total size of the objects one version
-may snapshot (each part counted once, as in the workspace); above it \code{peter$app()} signals
-\code{gptr_error_artifact_too_large}.
-}
-
 \examples{
 gptr_artifacts()                      # an empty listing when no artifact exists
 }
 \seealso{
-\code{vignette("tools-and-artifacts", package = "gptr")} for working files, data
-snapshots, checks and lifecycle examples.
+\code{vignette("tools-and-artifacts", package = "gptr")}.
 }

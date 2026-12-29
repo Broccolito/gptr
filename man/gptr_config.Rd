@@ -7,62 +7,45 @@
 gptr_config(..., .scope = NULL)
 }
 \arguments{
-\item{...}{Named settings, e.g. \code{mode = manual}, \code{model = sonnet}, \code{budget = list(cost = 2)}.}
+\item{...}{Named settings, e.g. \code{mode = manual}, \code{budget = list(cost = 2)}.}
 
-\item{.scope}{\code{NULL} (the project when a \verb{.gptr/} workspace exists, else this session), or
+\item{.scope}{\code{NULL} (the project when it has a \verb{.gptr/} folder, else this R session), or
 \code{"session"}, \code{"project"} or \code{"user"}.}
 }
 \value{
 Without arguments, a \code{gptr_config} list. Otherwise the previous values in that scope,
-invisibly (a named list; \code{NULL} where the key was unset).
+invisibly (a named list; \code{NULL} where the setting was unset).
 }
 \description{
-With no arguments, returns the effective settings with the layer each value came from:
-package defaults < user \code{settings.json} < project \code{.gptr/settings.json} (an untrusted project
-only tightens \code{mode}, \code{context}, \code{record}, permission rules and local-only inference; a trusted
-one also sets \code{mode}, while \code{context} and \code{record} still only tighten) < the user-level project
-file < \verb{options(gptr.*)} < this R session. With named arguments, sets those keys in one scope.
+Without arguments, returns the settings in effect. With named arguments, sets them in one scope.
+\code{\link[=gptr_setup]{gptr_setup()}} sets up providers and the default model.
 }
 \details{
-\code{model}, \code{small_model}, \code{system1}, \code{mode} and \code{preset} take bare names (\code{mode = plan}); \code{NULL}
-removes a key from the scope. Unset, \code{model} and \code{system1} come from the catalog's reviewed
-defaults of the first ready route: Anthropic, OpenAI, Google, then a detected command-line
-tool (System 1: TypeSafe, else an installed local classifier); \code{small_model} is that route's
-small default, else \code{model}. \code{model = openai}, a provider with a reviewed default named alone,
-means that default; any \code{provider/id} is accepted (\code{\link[=gptr_models]{gptr_models()}}).
+This R session wins over \verb{options(gptr.*)}, then the project, your user settings and the package
+defaults. \code{attr(gptr_config(), "sources")} shows where each value came from. The files are
+\code{settings.json} in the project's \verb{.gptr/} folder and in \code{tools::R_user_dir("gptr", "config")}. A
+project you have not trusted can only make settings stricter, and no project can loosen \code{context}
+or \code{record}.
 
-\code{egress} (the providers you allow automatic context to go to) is accepted only at user scope.
-\code{mode = yolo} and turning off local-only Ollama inference
-(\code{providers = list(ollama = list(local_only = FALSE))}) are accepted only at user or session
-scope; a project can only keep local-only inference on. A change called from model code
-during a run needs an allowing permission decision (a person's, in every mode but \code{yolo}; see
-\link{gptr_security}); otherwise it signals \code{gptr_error_permission}.
+\code{model}, \code{small_model}, \code{system1}, \code{mode} and \code{preset} take bare names, as in \code{mode = plan}.
+\code{NULL} removes a setting. \code{providers} changes only the providers it names, and
+\code{list(vllm = NULL)} removes one. Any other list replaces the whole list in that scope, and fields
+you leave out come from the scopes below it. Unset, \code{small_model} is a smaller model of the
+default provider. Relative paths in \code{plugins} and \code{skills} start at the project root.
 
-The \code{"session"} scope means this R process, not one conversation. User settings live at
-\code{tools::R_user_dir("gptr", "config")/settings.json}; project settings live in \verb{.gptr/}.
-A no-argument call always reads effective values, even when \code{.scope} is supplied. Inspect
-\code{attr(gptr_config(), "sources")} to see their origins. Named lists merge with lower layers.
-\code{providers} changes only the providers it names: \code{list(vllm = list(...))} replaces the entry of
-\code{vllm}, and \code{list(vllm = NULL)} removes it. Any other list replaces the one in the scope. A
-\code{plugins} entry starting with \verb{./} or \verb{../}, like a relative \code{skills.paths} entry, is found from
-the project root, not from R's working directory.
+\code{egress}, the providers you allow data to go to, can be set only at user scope. \code{mode = yolo} and
+\code{providers = list(ollama = list(local_only = FALSE))}, which allows Ollama's cloud models, can be
+set only at user or session scope. When model code changes a setting, a person must approve it,
+except in \code{yolo} (see \link{gptr_security}).
+
+\code{vignette("configuration", package = "gptr")} lists the settings. Timeouts, output limits and
+similar values are R options, listed in \link{gptr_options}.
 }
-\section{Choosing controls}{
-
-Use settings for defaults such as \code{model}, \code{mode}, \code{context}, \code{budget}, \code{record}, \code{replay}, the
-\code{undo} limits (\code{\link[=gptr_rewind]{gptr_rewind()}}), \code{compact_calls} (\code{TRUE}: one console row per tool call, the
-\verb{/calls} command of \code{\link[=peter]{peter()}} showing calls in full) and registered extension selections. Use
-\link{gptr_options} for transport timeouts, output caps, file checkpoint retention and concurrency.
-Arguments to \code{\link[=peter]{peter()}} choose values for one call, within inherited safety restrictions.
-\code{vignette("configuration", package = "gptr")} groups all core settings and options and explains
-trust and scope.
-}
-
 \examples{
 old = gptr_config(mode = plan, .scope = "session")
 gptr_config()$mode
 gptr_config(mode = old$mode, .scope = "session")
 }
 \seealso{
-\code{\link[=gptr_init]{gptr_init()}}, \code{\link[=gptr_trust]{gptr_trust()}}, \code{\link[=gptr_permissions]{gptr_permissions()}} and \link{gptr_options}.
+\code{\link[=gptr_setup]{gptr_setup()}}, \code{\link[=gptr_init]{gptr_init()}}, \code{\link[=gptr_trust]{gptr_trust()}}, \code{\link[=gptr_permissions]{gptr_permissions()}} and \link{gptr_options}.
 }

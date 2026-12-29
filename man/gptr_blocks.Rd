@@ -7,22 +7,17 @@
 gptr_blocks(file)
 }
 \arguments{
-\item{file}{Path of the document.}
+\item{file}{Path of an \code{.R}, \code{.Rmd}, \code{.qmd} or \code{.ipynb} document.}
 }
 \value{
 A \code{gptr_blocks} data frame with columns \code{id}, \code{lines}, \code{prompt}, \code{status}, \code{model},
-\code{date}, \code{tokens}, \code{cost}, \code{session}. \code{cost} is in USD: \code{0} for a known free route (a local
-model), \code{NA} when unknown or not recorded.
+\code{date}, \code{tokens}, \code{cost} (USD, \code{NA} when unknown) and \code{session}.
 }
 \description{
-Reads an \code{.R}, \code{.Rmd}, \code{.qmd} or \code{.ipynb} document and lists its gptr blocks with their
-status: \code{fresh} (the owning call's prompt matches), \code{stale} (the prompt changed, or no call
-owns the block), \code{user-edited} (the body no longer matches its \code{sha}) or \code{undone} (made inert
-by a rewind). Interpolated values are only known when the call runs, so they are not checked
-here, nor are the answer caches: a fresh System 1 block replays from its cached answers, which
-outside a \verb{.gptr/} workspace last only for the R session that made them (\code{\link[=gptr_init]{gptr_init()}} keeps
-them). It reads the document; the only write is that blocks an \code{Rscript} run queued before it
-was killed are applied first (never over your edits).
+Lists the gptr blocks of a document with their status: \code{fresh} (the call's prompt matches),
+\code{stale} (the prompt changed, or no call owns the block), \code{user-edited} (the code in the block was
+changed) or \code{undone} (made inert by a rewind). Blocks that a killed \code{Rscript} run had queued are
+written to the file first.
 }
 \examples{
 f = tempfile(fileext = ".R")

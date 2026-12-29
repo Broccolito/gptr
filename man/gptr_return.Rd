@@ -7,24 +7,16 @@
 gptr_return(x)
 }
 \arguments{
-\item{x}{The value. A history document records a bare name by name, and any other argument of a
-top-level call (also piped or over several lines) as an assignment to a hidden name in the
-block, which replay reads. Inside another expression (a branch, braces, an assignment or a
-function) such a value is not recorded, nor an earlier one it may replace, and replaying its
-block in a later R session says so once.}
+\item{x}{The value. A document records it for replay when \code{x} is a name or the call is not
+inside another expression (a branch, braces, an assignment or a function).}
 }
 \value{
 \code{NULL} invisibly during a run; \code{x} invisibly outside a run.
 }
 \description{
-Called by R code the agent runs (or by you inside a tool) to designate the run's result, which
-the session then returns as \verb{$value}: the newest value designated in any turn, so a turn that
-designates nothing keeps it (\verb{$values} lists them by turn; \code{gptr_return(NULL)} clears it).
-Objects bound in the session's workspace are kept by name when large (no copy), copied when
-small; other values are boxed. Outside a run it returns its argument invisibly and designates
-nothing; the first such call in an R session prints a one-line notice (silent in replay mode,
-\code{replay = "replay"} or \code{GPTR_REPLAY=replay}, with \code{options(gptr.quiet = TRUE)} or
-\code{suppressMessages()}).
+Called by R code the agent runs, to set the result that the session returns as \verb{$value}. A later
+value replaces it, and a turn that sets none keeps it. \verb{$values} lists the values by turn, and
+\code{gptr_return(NULL)} clears the result. Outside a run it returns its argument invisibly.
 }
 \examples{
 y = gptr_return(1:3)

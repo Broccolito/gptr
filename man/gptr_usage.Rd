@@ -16,33 +16,21 @@ and the System 1 log).}
 
 \item{by}{Grouping of the summary: \code{"session"}, \code{"agent"}, \code{"model"} or \code{"route"}.}
 
-\item{detail}{\code{FALSE}: a \code{gptr_usage} data frame (\code{group}, \code{requests}, \code{input}, \code{output},
-\code{cache_read}, \code{cache_write}, \code{cost}) with attribute \code{totals}; \code{TRUE}: the \code{gptr_ledger} per
-request and context component (\code{request_id}, \code{component}, \code{tokens}, \code{cached}) of the
-sessions' own requests, session by session in request order (a child's requests are in the
-child's ledger).}
+\item{detail}{\code{TRUE} to list the sessions' own requests by context component, with estimated
+token counts, instead of the summary.}
 }
 \value{
-A \code{gptr_usage} or \code{gptr_ledger} data frame.
+A \code{gptr_usage} data frame with columns \code{group}, \code{requests}, \code{input}, \code{output},
+\code{cache_read}, \code{cache_write} and \code{cost}, or with \code{detail = TRUE} a \code{gptr_ledger} data frame with
+columns \code{request_id}, \code{component}, \code{tokens} and \code{cached}.
 }
 \description{
-Aggregates the usage rows of sessions (children included, each request counted once) and, for
-\code{x = NULL}, of every live session of this process plus the process System 1 log. Reads only.
+Sums the tokens and cost of sessions and their children, counting each request once.
 }
 \details{
-Unknown usage stays unknown: a token count or cost that a provider did not report is \code{NA}, never
-zero, so a group or total that includes it is \code{NA}. The footer adds the known tokens and the
-known cost to a count of the requests whose tokens or cost are unknown (\verb{1.2k tokens in + 1 request of unknown tokens}, \verb{$1.2000 + 1 request of unknown cost}). A known zero, such as the
-metered charge of a local model, stays zero. Rows without a session, agent, model or route
-(process-level System 1 calls) form the \code{NA} group. On \code{claude-cli} models, billed to a Claude
-plan, the dollar figures are the CLI's API-equivalent estimate, not a charge; cost limits use
-them.
-
-The detailed component ledger contains estimates; its sum can differ from provider-reported
-usage. A run's token budget checks estimated next-input tokens and recorded usage before
-requests; cost limits check recorded cost. The next output or an unknown final charge can
-exceed a remaining allowance, so these stopping policies are not billing reservations.
-Teams and fan-outs count child requests against their shared root budget.
+A token count or cost that a provider did not report is \code{NA}, never zero, and so is a total that
+includes it; the footer counts these requests. A Claude plan pays for \code{claude-cli} models, so
+their cost is the CLI's estimate at API prices. Cost limits use that estimate.
 }
 \examples{
 gptr_usage()
