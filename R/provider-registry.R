@@ -521,9 +521,9 @@ credential_register = function(value, name, source, origin) {
 }
 
 #' The credential handle of a provider (contract section 7.5; architecture section 8)
-#' Order: `auth` function > this session's gptr_setup() or gptr_login() > vault > credential store >
-#' environment (registered, origin-bound);
-#' never a value. `register = FALSE` (the listing) peeks without registering or binding.
+#' Order: `auth` function > a key set up for this session > the saved key > vault > environment
+#' (registered, origin-bound); never a value. `register = FALSE` (the listing) peeks without
+#' registering or binding.
 #' @noRd
 provider_credential = function(provider, register = TRUE) {
   if (is.null(provider)) return(NULL)
@@ -566,21 +566,24 @@ provider_credential = function(provider, register = TRUE) {
       if (startsWith(value, "sk-ant-oat")) refused[[v]] = substr(hash_sha256(value), 1L, 6L)
     }
   }
-  stored = function(rec) {
-    h = credential_from_store(rec, vars[[1]], origin, register,
-                              endpoint = provider_base_url(provider))
-    if (inherits(h, "gptr_credential_peek")) return(h)
-    if (credential_usable(h, origin)) credential_bind(h, origin)
+  h = credential_from_store(tryCatch(auth_store_get(id), gptr_error = function(e) NULL), vars[[1]],
+                            origin, register, endpoint = provider_base_url(provider))
+  if (inherits(h, "gptr_credential_peek")) return(h)
+  if (credential_usable(h, origin)) {
+    # a key in the environment is not used, but is redacted
+    for (v in if (register) vars) {
+      value = Sys.getenv(v)
+      if (nzchar(value) && !lits_present(value, secrets_state())) {
+        secret_register(value, v, source = "env", active = FALSE)
+      }
+    }
+    return(credential_bind(h, origin))
   }
-  h = stored(secrets_state()$auth[[id]])                 # what a person set up in this session
-  if (!is.null(h)) return(h)
   for (v in vars) {
     h = secret_lookup(v)
     if (v %in% names(refused) && identical(h[["fp"]], refused[[v]])) next
     if (credential_usable(h, origin)) return(credential_bind(h, origin))
   }
-  h = stored(tryCatch(auth_store_get(id), gptr_error = function(e) NULL))
-  if (!is.null(h)) return(h)
   for (v in vars) {
     if (v %in% names(refused)) next
     value = Sys.getenv(v, unset = "")

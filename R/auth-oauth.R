@@ -856,6 +856,8 @@ gptr_logout = function(provider) {
     target = tryCatch(target_fun(substring(provider, 5L), resolve_only = TRUE),
                        error = function(e) NULL)
     provider = paste0("mcp:", target$name %||% substring(provider, 5L))
+  } else {
+    provider = setup_target(provider)$p$id %||% provider
   }
   stored = isTRUE(auth_store_remove(provider))
   if (startsWith(provider, "mcp:")) {

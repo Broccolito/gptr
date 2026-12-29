@@ -13,9 +13,8 @@
 #'
 #' At the prompt for a
 #' key, type the key, which is hidden, or the path of a file that holds it: a file with the key
-#' alone, or a `.env` file. Where a front end cannot hide typing, only a path is accepted. The new
-#' key is used at once, before one from the environment, until this R session ends; in later
-#' sessions one from the environment comes first. Each provider has a key of its own, so Jev on
+#' alone, or a `.env` file. Where a front end cannot hide typing, only a path is accepted. The saved
+#' key comes before one from the environment. Each provider has a key of its own, so Jev on
 #' OpenRouter asks for the OpenRouter key again. A blank answer skips a question or keeps what is
 #' there, and `/cancel` stops.
 #'
@@ -243,12 +242,7 @@ setup_provider = function(p, key = NULL, url = NULL, ack = FALSE, check = TRUE, 
                        "` in a terminal, then gptr_setup(\"", id, "\") again."), "setup")
     return(invisible(structure(FALSE, status = "skipped")))
   }
-  if (!is.null(rec)) {
-    oauth_login_store(id, rec, scope)
-    # a key that gptr_env() loaded comes before the store, so this session keeps the new one
-    used = provider_credential(p)$fp
-    if (!identical(used, substr(hash_sha256(rec$key), 1L, 6L))) auth_store_set(id, rec, "session")
-  }
+  if (!is.null(rec)) oauth_login_store(id, rec, scope)
   done = TRUE
   if (!is.null(found)) {
     gptr_inform(if (is.null(found$error)) "Ready." else

@@ -303,6 +303,7 @@ worker_main = function(spec_path, result_path) {
   secret_register_batch("parent", function() {
     for (x in spec$secrets) secret_register(x$value, x$name, source = "parent", active = FALSE)
   })
+  child_env_keys()
   io = worker_io_open()
   on.exit(close(io$input), add = TRUE)
   io$parent = spec$parent
@@ -429,13 +430,11 @@ worker_spec_save = function(w, home, path) {
 }
 
 #' The provider whose key a worker gets in its environment: one registered for the process that
-#' calls a remote model (local and offline providers need none)
+#' takes a key
 #' @noRd
 worker_key_provider = function(ref) {
   pid = sub("[/:].*$", "", ref)
-  pr = registry_get("provider", pid)
-  if (is.null(pr) || isTRUE(pr$local) || isTRUE(pr$offline)) return(NULL)
-  pid
+  if (!is.null(registry_get("provider", pid)[["auth"]])) pid
 }
 
 #' `start()` of the `worker` backend: a proxy child session whose overlay receives the exports.

@@ -122,31 +122,93 @@ test_that("workers receive only their designated chat and System 1 provider keys
                class = "gptr_error_invalid_argument")
 })
 
-test_that("a session login reaches workers as its provider's key, bound to the endpoint", {
+test_that("a worker uses the key its parent uses; a saved one does not travel", {
   local_user_dirs()
-  withr::local_envvar(SESSION_CHILD_KEY = NA, SESSION_CHILD_ALT = NA)
-  off = gptr_register(gptr_provider("session-child", api = "openai-completions",
-                                    base_url = "https://session.test/v1",
-                                    auth = c("SESSION_CHILD_KEY", "SESSION_CHILD_ALT")))
+  local_project(list(.env = "WORKER_ALT=project-canary-123456"), trust = TRUE)
+  withr::local_envvar(WORKER_KEY = NA, WORKER_ALT = NA, VLLM_API_KEY = NA, GPTR_WORKER_KEYS = NA)
+  off = gptr_register(gptr_provider("worker-order", api = "openai-completions",
+                                    base_url = "https://order.test/v1",
+                                    auth = c("WORKER_KEY", "WORKER_ALT")))
   withr::defer(off())
-  key = paste0("session-child-canary-", strrep("s", 20))
-  local_scripted_ui(list(key, key))
-  local_mocked_bindings(gptr_confirm = function(...) TRUE)
-  gptr_login("session-child", method = "key")
-  # a remembered login stays in auth.json, which the worker reads itself
-  expect_false("SESSION_CHILD_KEY" %in% names(child_env("worker", provider = "session-child")))
-  gptr_login("session-child", method = "key", scope = "session")
-  env = child_env("worker", provider = "session-child")
-  expect_identical(env[["SESSION_CHILD_KEY"]], key)
-  expect_false("SESSION_CHILD_ALT" %in% names(env))
-  # the parent's order: the session login before an environment variable
-  withr::with_envvar(c(SESSION_CHILD_KEY = paste0("ambient-child-key-", strrep("e", 16))), {
-    h = provider_credential(registry_get("provider", "session-child"))
-    expect_identical(secret_value(h, "https://session.test"), key)
-    expect_identical(child_env("worker", provider = "session-child")[["SESSION_CHILD_KEY"]], key)
+  used = function(id) {
+    p = provider_get(id)
+    secret_value(provider_credential(p), provider_base_url(p))
+  }
+  # the key of the parent, the one its worker gets, and the one the worker then uses
+  keys = function(id = "worker-order") {
+    parent = used(id)
+    env = child_env("worker", provider = worker_key_provider(paste0(id, "/m")))
+    sent = env[intersect(c("WORKER_KEY", "WORKER_ALT", "VLLM_API_KEY"), names(env))]
+    names = c("WORKER_KEY", "WORKER_ALT", "VLLM_API_KEY", "GPTR_WORKER_KEYS")
+    withr::local_envvar(stats::setNames(env[names], names))
+    vault_reset()                                        # the worker's process
+    withr::defer(vault_reset())
+    child_env_keys()
+    secret_discover_env()
+    list(parent = parent, sent = unname(sent), worker = used(id))
+  }
+  forwarded = function(key) list(parent = key, sent = key, worker = key)
+  save = function(id, key, scope = "user", resource = provider_base_url(provider_get(id))) {
+    auth_store_set(id, list(type = "api_key", key = key, resource = resource), scope)
+  }
+  secret_discover_env()
+  expect_identical(keys(), forwarded("project-canary-123456"))
+  withr::with_envvar(c(WORKER_KEY = "env-canary-123456"), {
+    expect_identical(keys(), forwarded("env-canary-123456"))
+    # a file loaded after the project's own
+    file = withr::local_tempfile(lines = "WORKER_ALT=file-canary-123456")
+    withr::with_envvar(c(WORKER_KEY = NA), {
+      secret_discover_env()
+      gptr_env(file, set_env = FALSE, quiet = TRUE)
+      expect_identical(keys(), forwarded("file-canary-123456"))
+    })
+    save("worker-order", "saved-canary-123456")
+    expect_identical(keys(), list(parent = "saved-canary-123456", sent = character(),
+                                  worker = "saved-canary-123456"))
+    save("worker-order", "session-canary-123456", "session")
+    expect_identical(keys(), forwarded("session-canary-123456"))
+    # a saved key for another address, and a store that cannot be read
+    save("worker-order", "moved-canary-123456", resource = "https://moved.test/v1")
+    expect_identical(keys(), forwarded("env-canary-123456"))
+    withr::with_envvar(c(VLLM_API_KEY = "env-canary-123456"), {
+      expect_identical(keys("vllm"), forwarded("env-canary-123456"))
+    })
+    save("vllm", "saved-canary-123456")
+    save("vllm", "session-canary-123456", "session")
+    expect_identical(keys("vllm"), forwarded("session-canary-123456"))
+    writeLines("{", auth_store_path())
+    expect_identical(keys(), forwarded("env-canary-123456"))
   })
-  local_mocked_bindings(provider_base_url = function(provider) "https://moved.test/v1")
-  expect_false("SESSION_CHILD_KEY" %in% names(child_env("worker", provider = "session-child")))
+})
+
+test_that("a forwarded key is the session key of its own provider only", {
+  local_user_dirs()
+  withr::local_envvar(OPENROUTER_API_KEY = "env-canary-123456", GPTR_WORKER_KEYS = NA)
+  auth_store_set("openrouter", list(type = "api_key", key = "saved-canary-123456"))
+  env = child_env("worker", provider = c("openrouter", "openrouter-jev"))
+  expect_identical(env[["OPENROUTER_API_KEY"]], "env-canary-123456")
+  expect_identical(env[["GPTR_WORKER_KEYS"]], "openrouter-jev=OPENROUTER_API_KEY")
+  withr::local_envvar(GPTR_WORKER_KEYS = env[["GPTR_WORKER_KEYS"]])
+  vault_reset()
+  child_env_keys()
+  key = function(id) {
+    p = provider_get(id)
+    secret_value(provider_credential(p), provider_base_url(p))
+  }
+  expect_identical(key("openrouter"), "saved-canary-123456")
+  expect_identical(key("openrouter-jev"), "env-canary-123456")
+  # the variable goes, so no other provider that reads it uses the key
+  expect_identical(Sys.getenv("OPENROUTER_API_KEY"), "")
+  auth_store_remove("openrouter-jev")
+  auth_store_set("openrouter-jev", list(type = "api_key", key = "judge-canary-123456"))
+  env = child_env("worker", provider = c("openrouter", "openrouter-jev"))
+  expect_false(any(c("OPENROUTER_API_KEY", "GPTR_WORKER_KEYS") %in% names(env)))
+  # two providers that read one variable
+  withr::local_envvar(OPENROUTER_API_KEY = "env-canary-123456", GPTR_WORKER_KEYS = paste0(
+    "openrouter=OPENROUTER_API_KEY,", "openrouter-jev=OPENROUTER_API_KEY"))
+  child_env_keys()
+  expect_identical(key("openrouter"), "env-canary-123456")
+  expect_identical(key("openrouter-jev"), "env-canary-123456")
 })
 
 test_that("designated provider keys reject case-insensitive ambiguity without exposing values", {
@@ -363,14 +425,14 @@ test_that("provider credentials preserve vault origin restrictions and register 
   off = gptr_register(gptr_provider("test-origin", api = "openai-completions",
     base_url = "https://other.test/v1", auth = "TEST_PROVIDER_KEY"))
   withr::defer(off())
-  expect_error(child_env("worker", provider = "test-origin"), class = "gptr_error_untrusted")
+  expect_false("TEST_PROVIDER_KEY" %in% names(child_env("worker", provider = "test-origin")))
   handle$origin = "https://other.test"
   expect_error(child_env("worker", set = list(TEST_PROVIDER_KEY = handle)),
                class = "gptr_error_untrusted")
   off2 = gptr_register(gptr_provider("test-callback", api = "openai-completions",
     base_url = "https://other.test", auth = function() handle))
   withr::defer(off2())
-  expect_error(child_env("worker", provider = "test-callback"), class = "gptr_error_untrusted")
+  expect_false("TEST_PROVIDER_KEY" %in% names(child_env("worker", provider = "test-callback")))
   vault_reset()
   withr::local_envvar(TEST_PROVIDER_KEY = "FAKEenvironmentKey123456")
   env = child_env("worker", provider = "test-origin")

@@ -60,7 +60,8 @@ extensions, skills and MCP servers do not run. If its settings or extensions cha
 
 `gptr_setup("openai")` sets up a provider ([Language models](language-models.html)). Your consent,
 the provider's address and the default model go to your user settings, and the key to `auth.json` in
-the same folder, which only your account can read. `gptr_logout("openai")` removes the key.
+the same folder, which only your account can read. The saved key comes before one from
+`gptr_env()` or the environment. `gptr_logout("openai")` removes it.
 
 ## Model and execution
 

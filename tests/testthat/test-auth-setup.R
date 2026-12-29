@@ -856,20 +856,78 @@ test_that("the messages after storing tell what was checked", {
   expect_identical(said("vercel-jev"), stored)
 })
 
-test_that("the key just set up is used in this session, over one that gptr_env() loaded", {
+test_that("a saved key comes before gptr_env(), a trusted project's .env and the environment", {
   new = paste0("new-canary-", strrep("n", 24))
   ui = local_setup()
+  local_project(list(.env = "OPENAI_API_KEY=project-canary-123456"), trust = TRUE)
   withr::local_envvar(OPENAI_API_KEY = "env-canary-123456")
-  secret_discover_env(Sys.getenv())
-  path = setup_file("OPENAI_API_KEY=file-canary-123456")
-  gptr_env(path, override = TRUE)
+  shown = function() {
+    rows = gptr_providers()
+    rows$credential[rows$id == "openai"]
+  }
+  fingerprint = function(key) substr(hash_sha256(key), 1L, 6L)
+  expect_identical(setup_key_value("openai"), "env-canary-123456")
+  secret_discover_env()                                  # as a session's start does
+  expect_identical(setup_key_value("openai"), "project-canary-123456")
+  gptr_env(setup_file("OPENAI_API_KEY=file-canary-123456"), override = TRUE)
   expect_identical(setup_key_value("openai"), "file-canary-123456")
+  expect_identical(shown(), paste0("OPENAI_API_KEY #", fingerprint("file-canary-123456")))
   expect_true(gptr_setup("openai", key = new, ack = TRUE))
   expect_identical(ui$key, new)
-  secret_discover_env(Sys.getenv())                      # as the next session's start does
   expect_identical(setup_key_value("openai"), new)
+  expect_identical(secret_lookup("OPENAI_API_KEY")$fp, fingerprint("file-canary-123456"))
+  expect_null(secrets_state()$auth$openai)
+  vault_reset()                                          # the next R session
+  secret_discover_env()
+  expect_identical(setup_key_value("openai"), new)
+  expect_identical(shown(), paste0("auth:openai #", fingerprint(new)))
   expect_true(gptr_logout("openai"))
-  expect_identical(setup_key_value("openai"), "file-canary-123456")
+  expect_identical(setup_key_value("openai"), "project-canary-123456")
+})
+
+test_that("the environment's key stays redacted while a saved one is used", {
+  local_setup()
+  withr::local_envvar(OPENAI_API_KEY = "env-canary-123456")
+  auth_store_set("openai", list(type = "api_key", key = "saved-canary-123456"))
+  expect_identical(setup_key_value("openai"), "saved-canary-123456")
+  expect_identical(redact("env-canary-123456"), "[secret:OPENAI_API_KEY]")
+  expect_true(gptr_logout("openai"))
+  expect_identical(setup_key_value("openai"), "env-canary-123456")
+})
+
+test_that("gptr_logout() takes the names that gptr_setup() takes", {
+  local_setup()
+  expect_true(gptr_setup("jev", key = "saved-canary-123456", ack = TRUE))
+  expect_named(auth_store_read(), "typesafe")
+  expect_true(gptr_logout("jev"))
+  expect_length(auth_store_read(), 0L)
+  # the key of a provider that is no longer registered
+  auth_store_set("gone", list(type = "api_key", key = "gone-canary-123456"))
+  expect_true(gptr_logout("gone"))
+})
+
+test_that("a session key comes before a saved one, which comes back after the session", {
+  local_setup()
+  withr::local_envvar(OPENAI_API_KEY = "env-canary-123456")
+  expect_true(gptr_setup("openai", key = "saved-canary-123456", ack = TRUE))
+  expect_true(gptr_setup("openai", key = "session-canary-123456", scope = "session"))
+  expect_identical(setup_key_value("openai"), "session-canary-123456")
+  vault_reset()
+  expect_identical(setup_key_value("openai"), "saved-canary-123456")
+})
+
+test_that("a saved key for another address and an unreadable store leave the environment's key", {
+  local_setup()
+  withr::local_envvar(OPENAI_API_KEY = "env-canary-123456")
+  expect_true(gptr_setup("openai", key = "saved-canary-123456", ack = TRUE))
+  gptr_config(providers = list(openai = list(base_url = "https://proxy.example/v1")),
+              .scope = "user")
+  expect_identical(setup_key_value("openai"), "env-canary-123456")
+  gptr_config(providers = list(openai = NULL), .scope = "user")
+  vault_reset()
+  expect_identical(setup_key_value("openai"), "saved-canary-123456")
+  writeLines("{", auth_store_path())
+  expect_identical(setup_key_value("openai"), "env-canary-123456")
 })
 
 test_that("a provider that is set up keeps its key on a blank; naming a model asks nothing", {
