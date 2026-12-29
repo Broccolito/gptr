@@ -31,9 +31,9 @@
 
 ## Speed
 
-* gptr's own work takes less CPU time: about 40% less for an `r` call, half for a turn of a long
-  session or a batch of System 1 answers, two thirds for a call with 86 skills installed, and
-  three quarters for `gptr_models()`.
+* gptr's own work takes less CPU time: about half less for an `r` call or a batch of System 1
+  answers, two thirds for a call with 86 skills installed or a turn of a long session, and nine
+  tenths for `gptr_models()`. A new session no longer reads every earlier session of the project.
 
 ## Releases
 
