@@ -1,84 +1,42 @@
 # gptr 1.5.0
 
 A document can now improve itself: with `peter(until =)`, Peter edits the code above the call in
-rounds until a condition holds, and with `/goal` and `/loop` the condition or the work is said in
-words. gptr's plugin is ready for Claude's plugin directory and for
-Codex, and the plugin and the gptr extension in Biorouter work with every gptr from 1.0.0. The R
-package skips 1.4.0 to share the number 1.5.0 with its MCP bridge, and 1.3.2 was not released,
-so its changes are listed here.
+rounds until a condition holds. `/goal` and `/loop` state the condition or the work in words.
 
 ## Improvement loops
 
 * `peter(until =)` turns the R Markdown, Quarto or Jupyter chunk that holds the call, or the end
-  of a sourced script, into an improvement loop: Peter edits the code above the call, gptr runs
-  it again and evaluates `until` (such as `auc >= 0.85`), keeps only the rounds that improve the
-  score and stops at the target, after `budget$runs` rounds or at a stall. The score is the left
-  side of `until`, and only the document is written back, not other files the model changed. A
-  loop that ended is not started again while the document is unchanged. See "Reproducible LLM
-  analyses".
-* The re-runs execute the model's code, so they need a permission mode that runs R code without
-  asking (`auto`, the default, or `yolo`); where gptr would ask or refuse, the loop stops, puts
-  the best version back and says why. In JupyterLab and Jupyter Notebook, choose Revert when the
-  front end says the notebook changed on disk, to load the edited cells. In RStudio a loop needs
-  the rstudioapi package and shows each change in the editor, also after RStudio reloads the
-  file itself. Text typed into the document during a loop stays in the editor, and the next run
-  stops once rather than save it over the loop's result. `gptr_cache("prune", "tmp")` and
-  `gptr_cache("clear", "tmp")` also remove the records of finished loops.
+  of a sourced script, into an improvement loop: Peter edits the code above the call until a
+  condition such as `auc >= 0.85` holds. It needs the permission mode `auto` (the default) or
+  `yolo`. See "Reproducible LLM analyses".
 * `/goal <condition>` and `/loop <prompt>` state the rule in words, at the `peter>` prompt or as
-  the prompt of a call: `peter("/goal raise the silhouette score to at least 0.4")`. After each
-  round of a goal, a judge, one request to the session's model without tools, reads the round's
-  answer, the tool results of the rounds so far and, in a document, the output of gptr's re-run, and
-  decides whether the condition is met, not met yet, or cannot be met; its reason guides the next
-  round, and a judge that gives no verdict stops the loop with an error. A loop repeats its prompt
-  until Peter changes nothing. In a document both edit the code above the call as `until` does,
-  keeping every round that runs; elsewhere the rounds are turns of one session. Both stop after
-  `budget$runs` rounds (5 by default) and when a round is aborted. Only a prompt written in the call
-  is a command: text computed from data is sent as it is.
-* A final answer for `.opts = list(returns = <schema>)` that comes inside one code fence, as some
-  models write it, is read as the JSON in the fence instead of being rejected.
+  the prompt of a call: `peter("/goal raise the silhouette score to at least 0.4")`.
+* A final answer for `.opts = list(returns = <schema>)` that comes inside a code fence is read as
+  JSON instead of being rejected.
 
 ## Serving R to local agents
 
-* The discovery record and gptr's MCP `serverInfo` and `clientInfo` name the gptr that runs, not
-  the one installed: after `install.packages("gptr")` without restarting R they named the new
-  version. The bridge's `r/attach.R`, which writes the record for gptr 1.0 and 1.1, names the
-  running version too.
-* Bridge 1.5.0 (the Claude Code and Codex plugin `gptr` and the Biorouter extension `gptr`) works
-  with every gptr from 1.0.0; plan mode needs gptr 1.2.0 or later, and recording 1.3.0.
-* The bridge checks the negotiated MCP protocol and the tools the R session offers, and stops an
-  operation and says what is missing when the protocol is not supported or a tool is missing.
-* The Claude Code and Codex plugins start the bridge from a locked script,
-  `uv run --locked --script server.py`, as Claude's plugin directory requires: `server.py` has no
-  dependencies, so no package is fetched at start, and uv checks its lock, `server.py.lock`. This
-  needs uv 0.5.23 or later.
-* The plugin carries what Claude's plugin directory and Codex show: an icon, privacy and support
-  links, and for Codex a short description, the category Data & Analytics and three starter
-  prompts. Codex shows the marketplace as `gptr`.
-* The bridge's README is the plugin's listing text in Claude's directory: what you need, serving
-  and installing, sample data with three prompts to try, the tools, what the bridge runs, reads
-  and sends, privacy, troubleshooting and limits.
-* `.github/SECURITY.md` names the releases that get security fixes. Report a vulnerability
-  privately with **Report a vulnerability** on the repository's Security tab, not in a public
-  issue.
+* A served session names the gptr version that runs. After an update without restarting R it
+  named the new version.
+* Bridge 1.5.0 (the plugin `gptr` in Claude Code and Codex, the extension `gptr` in Biorouter)
+  works with every gptr from 1.0.0 and says what is missing when the R session lacks a protocol
+  or tool it needs. Plan mode needs gptr 1.2.0 or later, and recording 1.3.0.
+* The plugin needs uv 0.5.23 or later.
+* `.github/SECURITY.md` names the releases that get security fixes and how to report a
+  vulnerability privately.
 
 ## Permissions
 
-* Extracting an archive or copying files into the project folder no longer asks in `auto`: only
-  deleting the folder itself is critical.
+* Extracting an archive or copying files into the project folder no longer asks in `auto`. Deleting
+  the folder itself still does.
 * Code that uses a column named `q`, such as `subset(df, q < 0.05)`, is no longer refused as a
   call to `q()`.
 
-## Releases and guides
+## Releases
 
-* The R package and its MCP bridge share one version number, and a fix updates the current
-  release under that number. Each release is one GitHub release, `vX.Y.Z`, marked Latest, with
-  the R source archive, the bridge bundle `gptr.brxt` and `SHA256SUMS`.
-* In Biorouter the bridge is the extension `gptr` (its id and display name; tools such as
-  `gptr__r`). Install it from Biorouter's marketplace or with
+* The R package and its MCP bridge share one version number, so the package skips 1.4.0.
+* In Biorouter, install the extension from the marketplace or with
   `biorouter extension install gptr.brxt`.
-* Four guides now say what they cover in their titles, for example "Typed decisions: classify
-  data with LLMs" and "MCP: call MCP tools from R and serve your session". The website gains a
-  social card and structured data that describe the package to search engines.
 
 # gptr 1.3.1
 
