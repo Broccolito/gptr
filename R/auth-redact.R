@@ -782,7 +782,7 @@ scrub_rewrite = function(found) {
 #' replaces each one with a `[secret:NAME]` marker. A key that reached a model or a commit must
 #' still be rotated.
 #'
-#' @param paths `NULL` for the workspace's sessions, caches, spill files, plans, transcripts and
+#' @param paths `NULL` for this project's sessions, caches, spill files, plans, transcripts and
 #'   bound documents, or a character vector of files and directories. Binary files and files locked
 #'   by a writer are reported but not rewritten.
 #' @param dry_run If `TRUE` (the default), only report; if `FALSE`, rewrite the files.

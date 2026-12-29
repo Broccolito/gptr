@@ -14,32 +14,29 @@ gptr_fake_provider(script, name = "fake", type = c("chat", "classifier"))
 \item{type}{\code{"chat"} (the default) or \code{"classifier"}.}
 }
 \value{
-A provider spec: a list of class \code{c("gptr_provider", "gptr_spec")} with \code{id = name},
-\code{api} \code{"fake"} or \code{"fake-classifier"}, one model (\code{"<name>/<name>-1"}, or
-\code{"<name>/<name>-s1"} for classifiers), \code{offline = TRUE}, the \code{script}, and \code{log}, an
-environment whose \code{requests} element lists every request the provider received.
+A provider spec with one model, \code{"<name>/<name>-1"} (\code{"<name>/<name>-s1"} for
+classifiers). Its \code{log} is an environment whose \code{requests} element lists every request the
+provider received.
 }
 \description{
-\code{gptr_fake_provider()} returns a provider spec that plays a script instead of calling a
-model. It needs no network and no keys, so examples, tests and documents can run gptr end to
-end offline. Use it as \verb{model = <spec>} or register it with \code{gptr_register()}.
+\code{gptr_fake_provider()} returns a provider that plays a script instead of calling a model, so
+examples, tests and documents run offline and without keys. Use it as \verb{model = <spec>} or
+register it with \code{\link[=gptr_register]{gptr_register()}}.
 }
 \details{
-A chat script is a list of replies (request \code{i} gets reply \code{min(i, length(script))}, so the
-last reply repeats) or a function of the request returning one reply. The request is a list
-with \code{n}, \code{model}, \code{system}, \code{tools}, \code{messages}, \code{last_user}, \code{last_results} and \code{params}. A
-reply is a string (the answer text) or a list with any of: \code{text}; \code{thinking} and
-\code{signature}; \code{tool} with \code{input} and \code{id} (one tool call); \code{tools} (a list of
-\code{list(name, input)} for parallel calls); \code{stop} (\code{"length"}, \code{"refusal"}, \code{"pause"} or
-\code{"stop"}); \code{error} with \code{status} and \code{after} (fail after \code{after} text deltas);
-\code{overflow = TRUE}; \code{hang = TRUE}; \code{json} (a structured answer); and the modifiers \code{delay},
-\code{gap}, \code{chunk} and \code{usage}.
+A chat script is a list of replies (request \code{i} gets reply \code{min(i, length(script))}, so the last
+reply repeats) or a function of the request returning one reply. The request is a list with \code{n},
+\code{model}, \code{system}, \code{tools}, \code{messages}, \code{last_user}, \code{last_results} and \code{params}. A reply is a
+string (the answer text) or a list with any of: \code{text}; \code{thinking} and \code{signature}; \code{tool} with
+\code{input} and \code{id} (one tool call); \code{tools} (a list of \code{list(name, input)} for parallel calls);
+\code{stop} (\code{"length"}, \code{"refusal"}, \code{"pause"} or \code{"stop"}); \code{error} with \code{status} and \code{after} (fail
+after \code{after} text deltas); \code{overflow = TRUE}; \code{hang = TRUE}; \code{json} (a structured answer); and
+the modifiers \code{delay}, \code{gap}, \code{chunk} and \code{usage}.
 
 A classifier script (\code{type = "classifier"}) answers System 1 questions: a list of answers
-(recycled the same way, one answer per question asked) or \verb{function(state, question)}. An
-answer is a probability for yes/no questions, a named probability vector for choices, a
-vector of level probabilities for scores, or \code{list(error =, status =)}. Classifier results
-use the provider-neutral decision shape and report calibration as unknown (\code{NA}).
+(recycled the same way, one answer per question asked) or \verb{function(state, question)}. An answer
+is a probability for yes/no questions, a named probability vector for choices, a vector of level
+probabilities for scores, or \code{list(error =, status =)}.
 }
 \examples{
 fake = gptr_fake_provider(list(

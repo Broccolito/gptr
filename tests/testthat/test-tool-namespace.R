@@ -1201,6 +1201,7 @@ test_that("risk levels follow contract 9.4 and the control and instructions clas
   expect_identical(lvl(tool_risk_read, "R/a.R"), 0L)
   expect_identical(lvl(tool_risk_read, "skill:demo/SKILL.md"), 0L)
   expect_identical(lvl(tool_risk_read, file.path(R.home(), "elsewhere.txt")), 1L)
+  expect_identical(lvl(tool_risk_read, tempfile()), 0L)
   expect_identical(lvl(tool_risk_read, ".env"), 2L)
   expect_identical(lvl(tool_risk_write, "R/a.R"), 2L)
   expect_identical(lvl(tool_risk_write, tempfile()), 2L)

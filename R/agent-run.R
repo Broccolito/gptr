@@ -589,7 +589,7 @@ route_answer = function(res, run) {
                              conditionMessage(rec))))
   }
   if (identical(rec$type, "classifier")) {
-    return(list(why = paste0("chose the decision-only model ", rec$ref, ", which cannot hold a ",
+    return(list(why = paste0("chose the System 1 model ", rec$ref, ", which cannot hold a ",
                              "conversation")))
   }
   th = if (is.list(res)) res[["thinking"]] else NULL
@@ -604,7 +604,8 @@ route_answer = function(res, run) {
 route_default = function(router, run) {
   ref = model_default("chat")
   if (is.null(ref)) {
-    gptr_abort(paste0("router ", router, " gave no model and no default model is configured"),
+    gptr_abort(paste0("router ", router, " gave no model and no model is set up. Run ",
+                      "gptr_setup()."),
                "unknown_model", ref = session_data(run$shell)$model, suggestions = character())
   }
   rec = run_model_ready(run, ref)

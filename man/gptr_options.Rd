@@ -82,7 +82,7 @@ Google may need \code{options(gptr.idle_timeout = 300)}.
 once.
 \item \code{gptr.max_attempts} (integer, \code{4}): transport attempts per request.
 \item \code{gptr.wire_log} (logical or path, \code{FALSE}): write a redacted log of every request and
-response inside the workspace or the session temporary directory.
+response in \verb{.gptr/} or the session temporary directory.
 \item \code{gptr.supervise} (logical or \code{NULL}, \code{NULL}): supervise child processes; \code{NULL} means yes
 except under \verb{R CMD check}.
 \item \code{gptr.stdin_timeout} (seconds, \code{60}): time allowed to write pending input to a child.
@@ -207,7 +207,10 @@ request and protocol-probe time limits.
 script never calls a model and stops at a call that has no fresh record.
 \item \code{GPTR_PROJECT_ROOT}: overrides the project root, like \code{gptr.project_root}.
 \item \code{ANTHROPIC_API_KEY}, \code{OPENAI_API_KEY}, \code{GEMINI_API_KEY}, \code{TYPESAFE_API_KEY} and the other
-provider keys: read at the first use of a provider; see \code{\link[=gptr_env]{gptr_env()}} for \code{.env} files.
+provider keys: read at the first use of a provider. \code{\link[=gptr_setup]{gptr_setup()}} needs none of them;
+\code{\link[=gptr_env]{gptr_env()}} lists them and loads them from a file.
+\item \code{AZURE_OPENAI_DEPLOYMENT_NAME_MAP}: pairs such as \code{"gpt-6-sol=prod-sol"}, separated by commas,
+for Azure deployments that are not named after their model.
 \item \code{R_USER_CONFIG_DIR}, \code{XDG_CONFIG_HOME} and \code{HOME} (on Windows also \code{APPDATA} and
 \code{USERPROFILE}): they place gptr's configuration folder, \code{tools::R_user_dir("gptr", "config")}.
 Changing one from model code asks first, except in \code{yolo}.

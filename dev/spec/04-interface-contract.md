@@ -261,6 +261,7 @@ names the intermediate class when there is one. Fields are in addition to `messa
 | `unknown_model` | - | `ref`, `suggestions` | P05 | a model reference cannot be resolved |
 | `invalid_identifier` | `invalid_argument` | `arg`, `class` | P08 | an identifier argument bound to a non-character, non-spec value |
 | `not_recorded` | - | `document`, `prompt` | P15 | `replay` mode and no recorded block |
+| `record_chunk` | - | `path`, `line`, `parent` | P15 | a chunk of a session record failed in `gptr_source()` (D-455) |
 | `stale_block` | `not_recorded` | `document`, `block` | P15 | `replay` mode and the block's prompt or interpolated values changed |
 | `replay_unbound` | `not_recorded` | `block`, `child` | P06 (`gptr_resume(block =)`) | no session is bound to that block in this process (IC-46) |
 | `secret_found` | - | `findings` (df, no values) | P03 (`gptr_scrub(error = TRUE)`) | persisted files contain a registered secret (IC-70) |
@@ -673,6 +674,8 @@ has `type`, `id` (8 hex), `parentId` (id or `null` for the first entry), `timest
 | `gptr.image_elision` | P06 | `{images: [ids]}`: older images projected as omitted (IC-67) |
 | `gptr.scrub` | P03 | `{date, secrets, count}`: `gptr_scrub()` rewrote this file (IC-70) |
 | `gptr.ext` | P02 | `{plugin, state}`: a plugin's JSON-able per-session state (`ctx$state()` persistence) |
+| `gptr.mcp_r` | P18 | `{code, record, status, text, outputs, n_done, value}`: an `r` call served over MCP, of a CLI route or an outside agent; `text`: what the model saw; `n_done` only when `status` is not `"ok"` (D-453) |
+| `gptr.direct` | P14 | `{code, output, status, n_done}`: the person's `!code` line; a `!!code` line has no `output` (D-453) |
 | `gptr.budget` | P06 | `{kind, budget, used, estimate}` when a budget stops a run (`estimate`: the next request's estimated input tokens) |
 
 ### 4.7 Session header line
@@ -1231,12 +1234,18 @@ gptr_init(path, instructions = TRUE, gitignore = TRUE)
 
 Returns `invisible(<absolute path of .gptr>)`. Creates `.gptr/`, `settings.json` (from
 `inst/templates/settings.json`), `skills/`, `agents/`, `prompts/` (never overwrites existing files; idempotent).
-In a package source (a `DESCRIPTION` with `Package:`) whose `.Rbuildignore` lacks `^\.gptr$` it **offers** the line
-(interactive `gptr_confirm()`; otherwise one `notice` message naming the line); it never writes it silently
-[13 §2.3]. With a human present, unless the project's trust already holds (`trust_holds()`), it then asks a separate
+In a package source (a `DESCRIPTION` with `Package:`) whose `.Rbuildignore` lacks `^\.gptr$` it adds the line and
+says so in one `notice` (D-451). With a human present, unless the project's trust already holds (`trust_holds()`), it then asks a separate
 question `Trust this project (its settings, skills, prompt templates, agent files, extensions and MCP servers)? [y/N]`
 and records the answer with `gptr_trust()`; without a human nothing is trusted. Conditions: `noninteractive`,
 `workspace`, `invalid_argument`. Emits nothing.
+
+The folder question (D-451): before the first run of a top-level session, and before the first prompt of a console
+that does not read `.stdin`, gptr asks `Keep this project's sessions (prompts, code, output) in .gptr/?` through
+`gptr_confirm(default = TRUE)`; in a package source it ends `in .gptr/ and add it to .Rbuildignore?`. It is asked
+only when `gptr_can_prompt()` and there is no `.gptr/`, never in the home folder, at a file system root or in
+`tempdir()`. Yes creates `.gptr/` with `.gitignore` only; no is remembered as `workspace: false` in the user-level
+project file.
 
 ```r
 d = tempfile("proj"); dir.create(d)
@@ -1644,6 +1653,15 @@ asked (`call$ids$model`) uses it instead of the model it names or its session ha
 code signals. Side effects: those of the sourced code; document writes for regenerated blocks. Copy-safety:
 [R1][R2].
 
+`file` may be a session record (§11.4; an `.Rmd` without its head line is `invalid_argument`). Its R chunks run in
+`envir` in the folder its first chunk names, or in the project root, with a `notice`, when that folder is gone; the
+working directory is restored. `eval=FALSE` chunks are passed over, a chunk with `error=` stops where it fails, and
+the first other failure is a `record_chunk` condition. A `notice` names the files that `write` and `edit` made. A
+`peter()` call in its code, also when the record is knitted, gets the session it had started
+(`record_child(parent, prompt, k, home, overlay)`, P06), whose own record runs in its workspace first; a team or
+fan-out, or a call without a stored session, is `not_recorded`, as is a System 1 call without a cached answer. For a
+record, also a knitted one, every replay mode but `"live"` counts as `"replay"`, so only `"live"` asks a model. The record is not changed. Returns `invisible(NULL)` (D-455).
+
 ```r
 f = tempfile(fileext = ".R")
 writeLines(c("x = 1", "y = x + 1"), f)
@@ -1906,6 +1924,10 @@ block in this process, or signals `gptr_error_replay_unbound`; it never falls ba
 workspace the store lasts until R exits: a store miss (`x = NULL` with no stored session, or an id no stored file
 matches) then adds the line "Without a .gptr/ workspace, sessions last until R exits; gptr_init(\".\") keeps them."
 to its `invalid_argument` error. Conditions: `invalid_argument`, `split_brain`, `busy`, `replay_unbound`.
+When it made a session that ran R code live again, a `notice` says "Objects are not restored.
+gptr_source(\"<record>\") rebuilds them.", and the next request holds an operator `reminder`: "R was restarted since
+this conversation: objects it made may be gone. The {r} chunks of <record> made them." Without a record
+(`transcript` is `"off"`) each keeps its first sentence (D-456).
 
 `gptr_last()`: the most recently active session of this process, held **strongly** (IC-71), including one whose
 call was interrupted before assignment, or `NULL`.
@@ -1963,7 +1985,9 @@ items and whether each would be restored) and changes nothing. The plan lists ea
 application order, and the report each plan item once, by its last line `<item>: ...`: the item's outcome after the
 whole rewind; other lines are kept (D-214). Appends one `gptr.rewind` entry (the JSONL stays
 byte-append-only). Returns `invisible(s)` (so it pipes), with `s$last_rewind` and `s$editor_text` set. Warns
-`gptr_warning_rewind_partial` when some items were not restored. Conditions: `busy` (running), `rewind_range`,
+`gptr_warning_rewind_partial` when some items were not restored. In a replayed script the turns of undone blocks are
+not in the session, so a rewind that follows them counts those as undone already and changes nothing else (D-457).
+Conditions: `busy` (running), `rewind_range`,
 `invalid_argument`. Emits `session_before_tree` (first decision; a handler may cancel) and `session_tree`
 (notify). Copy-safety: [R1][R6] (pre-images are released or swapped by reference, never copied).
 
@@ -2378,7 +2402,7 @@ P02 is loaded a `service` registry record of lower rank replaces the bootstrap e
 | `risk.classify` | P11 | `r` tool (P10), bridges (P22), `ctx$risk()` | `function(code, envir = NULL, root = NULL, kind = c("r", "command", "sql", "python")) <gptr_risk>` |
 | `plan.pending` | P11 | `plan` context block (P07) | `function(envir_address, consume = TRUE) chr(1) or NULL` |
 | `s1.decide` | P13 | `ctx$decide()` | `function(question, x, ...) <gptr_s1>`; a service that also declares `.session` (the builtin) gets the ctx's session, or its id, as the owner of provenance and usage; any other gets none in its dots (D-320) |
-| `doc.site` | P15 | `r` tool record flag (P10), `documents` section (P07), `/doc` and `/status` (P14) | `function(session) list(path, format) or NULL`; outside a run where a person can answer, without a document or binding, the transcript the project remembers (cheat-sheet review R10) |
+| `doc.site` | P15 | `r` tool record flag (P10), `documents` section (P07), `/doc` and `/status` (P14) | `function(session) list(path, format) or NULL` |
 | `doc.edit` | P15 | `edit` tool (P10) | `function(path, edits, session) <gptr_tool_result> or NULL` (NULL: not a bound document) |
 | `doc.s1_block` | P15 | top-level System 1 calls (P13) | `function(call, summary) invisible(lgl(1))` (writes the one-line block; TRUE when it showed it, as a notebook's pending block in the cell output, so the caller does not say the summary again) |
 | `doc.replay` | P15 | `team` and `fanout` routes (P19) | `function(call) <session> or NULL`: the replayed team or fan-out session for a fresh block, else `NULL` (IC-47) |
@@ -2755,6 +2779,8 @@ rebuilt session moves to the block's turn, a reconstructed one gains it from `do
 `session_replay_new(block, header, envir, doc)` (the live session with the header's id, else a `replayed` session
 adopting the recorded id, from the JSONL or reconstructed from the document with `history_source =
 "reconstructed"`),
+`session_replay_skip(s, block, header, envir, doc)` (passes over an undone block and counts its turn for the
+`gptr_rewind()` that follows; without a session, the one of the header before its first turn, or `NULL`; D-457),
 `session_replay_bind(block, s, child = NULL)` and `replay_lookup(block, child = NULL)` (the `the$replay_blocks`
 table behind `gptr_resume(block =)`). Consumers: P15, P19.
 
@@ -3726,7 +3752,7 @@ the remaining `r` budget when called inside `r`; a print that must cut shows a l
 
 | Member | Owner | Signature | Returns | Risk (level) |
 |---|---|---|---|---|
-| `read` | P10 | `peter$read(path, offset = NULL, limit = NULL)` | `gptr_lines` | 0 in project, 1 outside, 2 protected |
+| `read` | P10 | `peter$read(path, offset = NULL, limit = NULL)` | `gptr_lines` | 0 in project or `tempdir()`, 1 outside, 2 protected |
 | `write` | P10 | `peter$write(path, content)` | path, invisibly | 2 in project, 3 outside/protected |
 | `edit` | P10 | `peter$edit(path, edits, replace_all = FALSE)` (`edits` = list of `list(oldText =, newText =)` or a chr(1) patch envelope) | `gptr_patch` | as `write` |
 | `grep` | P10 | `peter$grep(pattern, path = ".", glob = NULL, ignore_case = FALSE, fixed = FALSE, context = 0L, limit = 100L, output = c("content", "files", "count"), sort = c("path", "count", "mtime"))` (`sort` applies to `files` and `count`) | `gptr_matches` (`output = "files"`: `gptr_files`; `"count"`: df `file`, `n`) | 0 (1 outside the project) |
@@ -4041,7 +4067,7 @@ Unknown keys are preserved on rewrite and ignored on read.
   checkpoints/                     P16            ignored     blobs, object images, index (§11.14)
   artifacts/<id>/                  P23            partly      app.R and artifact.json committed; vNNN/data/ and run/ ignored (§11.6)
   plans/<YYYY-MM-DD>-<slug>.md     P11            committed   proposed plans
-  transcripts/gptr-session-<YYYYmmdd-HHMMSS>.R  P15  ignored  console transcripts (§11.5; ignored by default, IC-70)
+  transcripts/<YYYYmmddTHHMMSS>_<id>.Rmd  P06      ignored     the record of each session, `sessions/<same name>.jsonl` rendered (§11.4, D-452)
   locks/<sha1 of path_key(document path)>/pid  P15  ignored  document locks (pid + creation time; stale when the pid is dead or after 30 s, IC-71)
 ```
 
@@ -4062,8 +4088,8 @@ transcripts/
 
 User level: `tools::R_user_dir("gptr", "config")` holds `settings.json`, `auth.json` (0600), `trust.json`,
 `mcp.json`, `SYSTEM.md`, `APPEND_SYSTEM.md`, `skills/`, `agents/`, `prompts/`, `extensions/` and
-`projects/<16 hex>.json` (per-project remembered permission answers, transcript target and record consent, keyed
-by `sha256(path_key(root))`, IC-52); `tools::R_user_dir("gptr", "cache")` holds `models.json` + `models.etag`,
+`projects/<16 hex>.json` (per-project remembered permission answers, record consent and a no to the folder question,
+keyed by `sha256(path_key(root))`, IC-52, D-451); `tools::R_user_dir("gptr", "cache")` holds `models.json` + `models.etag`,
 `mcp-tools/`, `mcp-era/`, `procs/` (process tree markers for the orphan sweep, IC-60) and, only with
 `gptr.mcp_debug`, `mcp-logs/` (5 MB rotation; otherwise MCP logs live in `tempdir()/gptr/mcp-logs/`, IC-70). Without a workspace everything session-related lives under `file.path(tempdir(), "gptr")` with
 the same sub-layout (`sessions/`, `cache/`, `checkpoints/`, `artifacts/`, `plans/`); the System 1 cache stays in
@@ -4093,7 +4119,7 @@ level 4. A legacy `.gptr/settings.local.json` contributes only deny/ask addition
 | `context` | chr | `"summary"` | `none`, `names`, `summary` | P07 |
 | `record` | chr | `"ask"` | `off`, `ask`, `auto` | P15 |
 | `replay` | chr | `"auto"` | | P15 |
-| `transcript` | chr | `"ask"` (`"file"`, `"active-document"`, `"off"`); the chosen target is stored in the user-level project file and validated (inside the project, `.R`/`.Rmd`/`.qmd`/`.ipynb`, not a control or protected path; IC-52) | | P15 |
+| `transcript` | chr | `"file"`: the R Markdown record of each session (§11.4); `"active-document"`: also console turns in the IDE's active document, when it is a valid target (inside the project, `.R`/`.Rmd`/`.qmd`/`.ipynb`, not a control or protected path; IC-52); `"off"`: no record; `"ask"` is the former default and means `"file"` (D-454) | | P06, P15 |
 | `plugins` | [chr] | `[]` | | P17 |
 | `filters` | [chr] | `[]` | | P02 |
 | `skills` | `{paths: [chr], budget: int}` | `{budget: 1500}` | | P17 |
@@ -4127,8 +4153,7 @@ short file lock; never in the project tree, so it cannot arrive by clone:
 ```json
 {"version": 1, "root": "/Users/me/project",
  "permissions": {"allow": ["r(fn:FindNeighbors,FindClusters)"], "ask": [], "deny": []},
- "transcript": {"target": ".gptr/transcripts/gptr-session-20260929-183000.R"},
- "record": {"analysis.R": "auto"}}
+ "record": {"analysis.R": "auto"}, "workspace": false}
 ```
 
 A legacy `.gptr/settings.local.json` of the same shape contributes only its `permissions.deny`/`ask` entries, and
@@ -4147,6 +4172,39 @@ and a `gptr.recovered` entry; readers skip any unparsable line with a diagnostic
 `<file>.lock/` with a file `pid` holding the pid and the process creation time, touched every 10
 minutes while the session is live; a lock is stale when `pid_alive()` (ps) is `FALSE`, or, for a
 holder whose pid and creation time cannot be checked, when its heartbeat is older than 24 h (D-298).
+
+**The record** (D-452): `transcripts/<same name>.Rmd` beside `sessions/`, mode 0600, is the session file rendered;
+the setting `transcript = "off"` keeps none, from the next entry on. The session file wins: the record is written whole
+when the session file is created or opened, after a rewind that restored the workspace, and with the next entry when a
+write failed or the setting was "off"; it is appended to otherwise. It starts with
+`Reruns what gptr ran. Objects you made yourself are not rebuilt.`, a comment naming the session file, and one hidden
+chunk that attaches gptr, switches knitr's chunk references off (a line `<<label>>`, also in a string, is replaced by
+the code of that chunk) and sets knitr's `root.dir` to the header's `cwd`. Then per entry:
+
+| Entry | Lines |
+|---|---|
+| user message | heading `## <turn> · <time>` when it opens a turn, then the text as a `> ` quote (context blocks left out) |
+| steer relay | the person's text as a `> ` quote |
+| assistant message | its text |
+| tool result | `r`: a chunk; any other tool: `<tool>: <path>`, with ` (failed)` for an error and ` (undone)` for one whose work was undone |
+| `gptr.mcp_r`, `gptr.direct` | a chunk |
+| `compaction` | heading `## Compaction · <time>` and the summary |
+| `gptr.rewind` | `Rewound to turn <k>.` (`Rewound the conversation`, `Rewound the workspace`) |
+| `gptr.subagent` | `Sub-agent: <its record>` |
+| all others | nothing |
+
+A chunk holds the code, then its output as `#> ` lines as the model saw it, without the object changes, the traceback,
+the status line and the notes `[plot n attached]` and `[no output]`; code that names `gptr/transcripts` shows no output,
+so that a search does not find the hits of earlier searches. Its fence is longer than any run of
+backticks in the code, and code whose first line starts with `#|` gets a blank line before it. Header `{r}` for code
+that ran; `{r, error=1}` for code that failed (it stops at the failure as it did; `error=TRUE` would go on);
+`{r, eval=FALSE}` for code that was refused, timed out, was interrupted, was undone by a rewind of the workspace, or
+was an inspection (`record = false`, all code of plan mode). A rewind undoes what is not on the path to its target,
+when it restored anything, but not the code that ran before code that stays: that may need it, as after a rewind of the
+conversation alone. A rewind does not undo the person's own line: such a
+`gptr.direct` gets `{r, error=1}`, as it may need what was undone. After code that timed out or was interrupted a second
+chunk holds the expressions that completed. In all other text a fence's `{name` becomes `{.name` and `` `r `` becomes
+`` ` r ``, because knitr finds chunks and inline code by pattern wherever they stand.
 
 ### 11.5 History-document blocks (D-08; report 14 §3 grammar)
 
@@ -4175,6 +4233,7 @@ present:
 | `turn` | recommended | turn number in the session |
 | `value` | optional | the name designated with `gptr_return()` (replay binds `$value` to it): a bare name as written, `.gptr_value_<block id>` for an expression the body assigns, else omitted (one name, never an expression) |
 | `created` | when any | the objects the turn's r calls created, comma separated (IC-49) |
+| `files` | when any | the files the turn's `write` and `edit` calls made, as the calls name them, separated by `, `; a replay names them in a `notice`: "Not rebuilt: <files>" (D-457) |
 | `fork` | forks | `<parent session id>:<turn>` |
 | `plan` | when used | id of the session whose pending plan was consumed |
 | `status` | undone blocks | `undone` |
@@ -4228,12 +4287,13 @@ statement's first line. Ownership: the run of blocks starting at the first non-b
 | `.Rmd` | a separate chunk `` ```{r gptr-<id>} `` directly after the owning chunk (fence and prefix copied), body with the markers, no `#>` lines |
 | `.qmd` | a chunk `` ```{r} `` whose first line is `#| label: gptr-<id>`, same body |
 | `.ipynb` | a code cell `{"cell_type": "code", "execution_count": null, "id": "gptr-<id>", "metadata": {"gptr": {"id", "model", "prompt", "date", "session", "turn", "value"}}, "outputs": [], "source": [...]}` after the calling cell; keys sorted; indentation copied from the file (Jupyter: 1 space); numbers kept as read (gptr writes no float of its own, so Jupyter's Python repr is preserved; D-158); only `source` and `metadata.gptr` change on rewrite; never written while the notebook is open: in Jupyter the block is shown as the cell output and kept pending until `gptr_doc(path, sync = TRUE)` (IC-50) |
-| transcript | `.gptr/transcripts/gptr-session-<YYYYmmdd-HHMMSS>.R`: the replay note (`# source() this file to replay ...`) and `library(gptr)` (at the top of every transcript, whatever its first block, IC-49), then per session a header comment after a blank line (`# gptr session <id> -- started <time>`, `# machine log: <jsonl path>`, or `none kept (gptr_init() keeps session logs in .gptr/)` when the log is in `tempdir()/gptr`, which R deletes at exit), then the first prompt as `s_<6 hex> = peter("...")` and later prompts as `s_<6 hex> \|> peter("...")`, each ending, after the context names, with `model = "<model reference>"` and `mode = "<mode>"` string literals when the turn's differ from what the statement gets without them (D-265), each with its block (IC-49); a harness the first time it is called or coached as `h_<id> = gptr_tailor(peter, <plain-data fixed arguments>, rules = list(...), coaching = list(...))` (`rules =` only for a harness with rules of the person's; with a `# gptr: h_<id> needs fixed arguments that are not recorded: <names>` line for fixed arguments that are not plain data), and its calls as `s_<6 hex> = h_<id>("...", <context labels>)` (IC-87); direct R lines under `# direct R (no model)` with `#>` output, the header ending `created=<names>` when they created objects, a comment line of the code that reads as another entry's first line written with one more `#`; a line that failed, or uses what an undone step made, as `#~ ` lines under `# direct R (no model; <status>)` or `# direct R (no model; uses undone <names>)` (IC-49); slash commands as comments (`# /model opus`) |
+| transcript | an `.R` file bound with `gptr_doc()`, or the active document (§11.2): the replay note (`# source() this file to replay ...`) and `library(gptr)` (at the top of every transcript, whatever its first block, IC-49), then per session a header comment after a blank line (`# gptr session <id> -- started <time>`, `# machine log: <jsonl path>`, or `none kept (gptr_init() keeps session logs in .gptr/)` when the log is in `tempdir()/gptr`, which R deletes at exit), then the first prompt as `s_<6 hex> = peter("...")` and later prompts as `s_<6 hex> \|> peter("...")`, each ending, after the context names, with `model = "<model reference>"` and `mode = "<mode>"` string literals when the turn's differ from what the statement gets without them (D-265), each with its block (IC-49); a harness the first time it is called or coached as `h_<id> = gptr_tailor(peter, <plain-data fixed arguments>, rules = list(...), coaching = list(...))` (`rules =` only for a harness with rules of the person's; with a `# gptr: h_<id> needs fixed arguments that are not recorded: <names>` line for fixed arguments that are not plain data), and its calls as `s_<6 hex> = h_<id>("...", <context labels>)` (IC-87); direct R lines under `# direct R (no model)` with `#>` output, the header ending `created=<names>` when they created objects, a comment line of the code that reads as another entry's first line written with one more `#`; a line that failed, or uses what an undone step made, as `#~ ` lines under `# direct R (no model; <status>)` or `# direct R (no model; uses undone <names>)` (IC-49); slash commands as comments (`# /model opus`) |
 
 **Undone blocks** (G7 §3.8): header `status=undone`, every body line prefixed `#~ `; Rmd/qmd chunks get
 `eval=FALSE` (`#| eval: false`); ipynb `metadata.gptr.status = "undone"` plus `#~ ` source lines. A top-level System 1
 statement gets a one-line block: `#> gptr_decision: 14 TRUE / 6 FALSE (jev-1.13.0, 2026-09-29)` (choices:
-`#> gptr_choice: liver 8, lung 5, other 2 (...)`; scores: `#> gptr_score: mean 1.4 (...)`).
+`#> gptr_choice: liver 8, lung 5, other 2 (...)`; scores: `#> gptr_score: mean 1.4 (...)`). Its header has no
+`session=`. The `document` route passes its call on, which ends in `unknown_model` when the model is unknown (D-457).
 
 ### 11.6 Artifacts (§5.7 of `03`)
 
@@ -4703,7 +4763,7 @@ functions, by a function-level allowlist (req-13, cons-2, req-32):
 - *Kernel SDK* (callable from any layer L3-L6 and from L4 built-ins): `session_data()` (read), `session_live()`,
   `session_home()`, `session_append()`, `session_record_initial_model()`, `session_set_model()`,
   `session_set_mode()`, `session_enqueue()`,
-  `session_value_set()`, `session_value_get()`, `session_replay_apply()`, `session_replay_new()`,
+  `session_value_set()`, `session_value_get()`, `session_replay_apply()`, `session_replay_new()`, `session_replay_skip()`,
   `session_replay_bind()`, `replay_lookup()`, `session_run()`, `run_start()`, `run_wait()`, `run_abort()`,
   `run_current()`, `run_eval_env()`, `run_emit()`, `dispatch_nested()`, `perm_check()`,
   `tool_result_message()`, `store_read()`, `store_rebuild()`, `call_value()`, `route_pass()`, `gateway_run()`,
@@ -5099,7 +5159,7 @@ headless. P15 fixture test with `jupyter.in_kernel` mocked.
 
 **IC-52 Settings the project cannot plant.** (safe-2, safe-3, safe-23, safe-24)
 
-- "Always in this project" rules, the transcript target and per-document record consent live in
+- "Always in this project" rules and per-document record consent live in
   `R_user_dir("gptr", "config")/projects/<first 16 hex of sha256(path_key(root))>.json`, never in the project
   tree. `gptr_permissions(scope = "project")` writes there. An existing `.gptr/settings.local.json` contributes
   only `permissions.deny`/`ask` additions and only in a trusted project; allow, record and transcript keys in it

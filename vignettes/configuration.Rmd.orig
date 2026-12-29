@@ -45,7 +45,8 @@ and the package defaults. `attr(gptr_config(), "sources")` shows where each valu
 
 ![Each layer replaces only the budget limits it sets.](figures/settings-layers.svg){alt="Diagram: settings layers, from the call argument down to package defaults"}
 
-Create the project folder with `gptr_init()`. It also asks whether you trust the project:
+gptr offers the `.gptr/` folder before the first run in a project. `gptr_init()` also writes its
+templates and asks whether you trust the project:
 
 ```{r, eval = FALSE}
 gptr_init("/path/to/project")
@@ -67,11 +68,11 @@ the same folder, which only your account can read. The saved key comes before on
 | Setting | Default | Meaning |
 |---|---|---|
 | `model` | `NULL` | The first ready of Anthropic, OpenAI, Google, Claude Code and Codex |
-| `system1` | `NULL` | Model for typed decisions: hosted Jev if it has a key, or a local decision model |
-| `mode` | `"auto"` | `"plan"` proposes, `"manual"` asks before every change, `"edits"` allows file edits in the project, `"auto"` asks only for critical actions and secrets, `"yolo"` asks even less. See `?gptr_security` |
+| `system1` | `NULL` | Model for typed decisions: hosted Jev if it has a key, or a local System 1 model |
+| `mode` | `"auto"` | `"plan"` proposes, `"manual"` asks before every change, `"edits"` allows file edits in the project, `"auto"` asks only for critical actions and reads of secrets, `"yolo"` also reads secrets and changes gptr's own settings without asking; it still asks before other critical actions. See `?gptr_security` |
 | `preset` | `"standard"` | Tools and prompt: also `"minimal"`, `"readonly"`, `"extended"` |
 | `tools` | empty | `enable` and `disable` lists, and `presets` by model name |
-| `budget` | no limit | Limits for one call, such as `list(tokens = 2e6, cost = 5, turns = 10)`; `NULL` removes a limit |
+| `budget` | no limit on tokens or cost | Limits for one call, such as `list(tokens = 2e6, cost = 5, turns = 10)`; `NULL` removes a limit. A call also stops after 50 turns and a console prompt after 200 (`?gptr_options`) |
 | `providers` | empty | `base_url`, `models`, `headers`, `enabled` and `local_only` by provider |
 
 ## Context and history
@@ -81,7 +82,7 @@ the same folder, which only your account can read. The saved key comes before on
 | `context` | `"summary"` | `"names"` sends object names, `"none"` no object descriptions |
 | `record` | `"ask"` | `"auto"` records into documents without asking, `"off"` never records |
 | `replay` | `"auto"` | `"replay"`, `"live"` or `"record"` for recorded calls |
-| `transcript` | `"ask"` | Where the console is recorded: `"file"`, `"active-document"`, `"off"` |
+| `transcript` | `"file"` | Every session is kept as R Markdown in `.gptr/transcripts/`; `"off"` keeps none |
 | `doc` | `outputs = TRUE, output_lines = 12` | Output kept in recorded documents |
 | `cache_commit` | `s1 = TRUE` | `FALSE` keeps the cache of typed decisions out of Git |
 | `cache` | `ttl = "gap"` | Lifetime of the prompt cache: also `"5m"`, `"1h"` |

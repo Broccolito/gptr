@@ -100,7 +100,7 @@ server at another address, pass `url`, as in
 ### Other servers
 
 `gptr_setup("vllm")` takes the address of any OpenAI-compatible server. It asks whether the model
-supports tool calls, which Peter needs to run R code. A script gets yes.
+supports tool calls, which Peter needs to run R code. In a script, gptr assumes it does.
 
 ## Change the model
 

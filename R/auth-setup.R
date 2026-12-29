@@ -7,11 +7,11 @@
 #' Asks for what the provider needs and stores it: your consent that prompts and session context may
 #' go there, its address where it has one of your own (Azure OpenAI, Amazon Bedrock, an
 #' OpenAI-compatible server), its API key, and the model to use by default. When the server does not
-#' say whether that model supports tool calls, which Peter needs to run R code, you are asked, and a
-#' script gets yes. It works for chat models and System 1 models, and for Claude Code and Codex,
-#' which use their own sign-in. In the console of [peter()], type `/setup`.
+#' say whether that model supports tool calls, which Peter needs to run R code, you are asked; in
+#' a script, gptr assumes it does. It works for chat models and System 1 models, and for Claude Code
+#' and Codex, which use their own sign-in. In the console of [peter()], type `/setup`.
 #'
-#' Without arguments it shows what is set up and lets you choose a provider. At the prompt for a
+#' At the prompt for a
 #' key, type the key, which is hidden, or the path of a file that holds it: a file with the key
 #' alone, or a `.env` file. Where a front end cannot hide typing, only a path is accepted. The saved
 #' key comes before one from the environment. Each provider has a key of its own, so Jev on
@@ -33,8 +33,8 @@
 #'   a server or proxy.
 #' @param ack `TRUE` allows prompts and session context to go to this provider from now on, without
 #'   the question.
-#' @param check Ask the provider for its models, which shows whether it accepts the key? A refused
-#'   key is not stored.
+#' @param check `TRUE` asks the provider for its models, which shows whether it accepts the key. A
+#'   refused key is not stored.
 #' @param scope Where the key is kept: `"user"`, on this computer; `"session"`, in this R session
 #'   only; or `"keyring"`, in the system's credential store through the 'keyring' package.
 #' @return Invisibly `TRUE`, with the attribute `model` when a default chat model was saved; or

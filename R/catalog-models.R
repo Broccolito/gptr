@@ -1421,10 +1421,9 @@ catalog_ollama_describe = function(pid, tag, show, version, ep, lifecycle) {
 #' Refuse an Ollama route under the local-only policy (fails before egress)
 #' @noRd
 catalog_local_only_abort = function(ref, origin, why) {
-  gptr_abort(paste0("Local-only Ollama inference refused ", ref, ": ", why, ". gptr never ",
-                    "falls back to a cloud route; a remote or cloud-backed Ollama model needs ",
-                    "local-only turned off in your own user or session configuration and the ",
-                    "usual egress acknowledgment."),
+  gptr_abort(paste0("Ollama is set to local only, so ", ref, " was refused: ", why, ". For a ",
+                    "remote or cloud model, turn local_only off in your user or session settings ",
+                    "and allow sending to it."),
              "untrusted", what = "ollama local-only inference", path = ref,
              origin = origin %||% NA_character_)
 }

@@ -26,29 +26,18 @@ failed member's condition once every member settled.}
 A team session (\code{kind = "team"}).
 }
 \description{
-Each argument is a \code{\link[=peter]{peter()}} call; it is evaluated with deferral on, so it builds its session
-without running it, and all members then run together on one reactor, at most \code{max_active} at
-a time. The result is a team session: \code{team$text} joins the members' answers under
-\verb{### <name> (<model>)} headings (a failed member's says \verb{(ended with status error)}),
-\code{team$value} is the named list of their values, and \verb{team$<name>} (or \code{team[[i]]}) is a
-member's session. Piping the team into \code{\link[=peter]{peter()}} continues it: then \code{team$text} (and
-printing) is the team's own answer, \code{team$value} its own value once a turn designates one,
-and each member's answer stays at \verb{team$<name>$text}.
+Runs several \code{\link[=peter]{peter()}} calls at the same time and returns them as one team session. \code{team$text}
+joins the answers under \verb{### <name> (<model>)} headings, \code{team$value} is the named list of their
+values, and \verb{team$<name>} is one member's session. Pipe the team into \code{\link[=peter]{peter()}} to continue with
+all the answers.
 }
 \details{
-Members evaluate R code in the environment their \verb{envir =} names, with their own
-random-number stream, and share one budget, as one \code{peter()} call does. A member without
-\verb{envir =} runs in the caller's environment, which it shares with the other members, so members
-that assign the same name overwrite each other: give each its own \code{envir = new.env()}. A
-member's \verb{tools =}, \verb{budget =} and the run options in its \code{.opts} (such as \code{max_turns}) are not
-applied.
+Give each member its own \code{envir = new.env()}. Without it, members run in your environment and
+overwrite each other's objects. A member's \code{tools}, \code{budget} and the run options in its \code{.opts}
+are not applied.
 
-Use \code{peter(..., agents = list(...))} for named roles on one task, or \verb{parallel =} for one
-task per input element. Those routes start new foreground children, cannot be deferred as
-members here, and make a recorded team; the members of \code{gptr_parallel()} are nested calls that
-record nothing, so a history document (see \code{\link[=gptr_doc]{gptr_doc()}}) that holds one cannot replay or
-export it. A team report is model-generated output; inspect child statuses and workspace
-results before continuing the team with a synthesis prompt.
+A document does not record \code{gptr_parallel()}, so it cannot replay or export it. The \verb{agents =}
+and \verb{parallel =} arguments of \code{\link[=peter]{peter()}} are recorded.
 }
 \examples{
 fake = gptr_fake_provider(list("ok"))

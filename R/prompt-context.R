@@ -426,10 +426,12 @@ context_provide_environment = function(ctx, budget) {
                    "when R exits; cite this full path; gptr_init() keeps artifacts)")
     }
   }
+  history = if (!is.null(ctx$session)) record_of(ctx$session)
   lines = c(paste0("Date: ", with_calendar_preserved(format(Sys.Date(), "%Y-%m-%d"))),
             paste0("Working directory: ", wd),
             if (!is.null(doc$path)) paste0("Document: ", path_rel(doc$path, root)),
             if (!is.null(art)) paste0("Artifacts: ", art),
+            if (!is.null(history)) paste0("History: ", history, " (earlier sessions beside it)"),
             paste0("Front end: ", prompt_front_end_label(front_end())),
             context_r_line())
   paste(lines, collapse = "\n")
@@ -487,7 +489,7 @@ builtin_context = function(gptr) {
   gptr$register(gptr_context_block("project_instructions_update", context_provide_update,
                                    placement = "turn", budget = 16000L, order = 150L))
   gptr$register(gptr_context_block("environment", context_provide_environment,
-                                   placement = "first", budget = 100L, order = 200L))
+                                   placement = "first", budget = 250L, order = 200L))
   gptr$register(gptr_context_block("mode", context_provide_mode, placement = "both",
                                    budget = 150L, order = 300L))
   gptr$register(gptr_context_block("plan", context_provide_plan, placement = "both",

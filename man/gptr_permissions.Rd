@@ -24,42 +24,42 @@ A \code{gptr_permissions} data frame with columns \code{rule}, \code{list}, \cod
 invisibly when rules were added or removed.
 }
 \description{
-Lists the permission rules in effect, or adds and removes rules. A rule is \code{tool} or
-\code{tool(spec)}: a path glob for \code{read}, \code{write}, \code{edit}, \code{grep}, \code{find} and \code{ls}
-(\verb{write(results/**)}, relative to the project root; \verb{~/...} for the home; \verb{//...} for other
-absolute paths); for \code{r}, \code{level<=n}, \verb{fn:name,...} (every flagged function covered),
-\verb{category:name,...}, \verb{sh:<command glob>} (\verb{r(sh:git push*)}; a glob ending in \verb{ *} also
-matches the command alone, so \verb{r(sh:cat *)} covers \code{cat} too; a glob matches the command as
-written, in any case on macOS and Windows, so it misses options placed before a subcommand, as
-in \verb{git -C dir push}), \verb{sql:<keywords>} (\code{r(sql:select)}) and \code{secret:NAME} (the only rule
-that pre-approves a guarded secret read: an allow rule covers \code{r} code only when every call it
-flags reads one of the named secrets by name, with \code{Sys.getenv()} or a shell's \verb{$NAME}; it
-covers a secret handed to a child through the \code{env} of \code{peter$sh()} or \code{peter$script()} only
-when the same code reads that secret by name, while a deny or ask \code{secret:NAME} rule meets every
-such hand-over); MCP tools by name (\verb{mcp__github__*}). A tool name names a tool the model calls,
-never a \verb{peter$} member, served or not: \code{r(fn:peter$script)} names \code{peter$script()} in \code{r} code.
-Deny rules win over ask rules, which win over allow rules. Deny and ask
-rules match any call that \code{\link[=gptr_risk]{gptr_risk()}} flags, a read-only shell command included
-(\verb{r(sh:cat *)} denies \code{peter$sh("cat notes.txt")}); an R function it knows to be read-only,
-such as \code{readLines()}, is not flagged, so \verb{fn:} rules never match it. Allow rules
-never loosen plan mode and never pre-approve level-4 (critical or control) actions. In \code{auto} and
-\code{yolo} mode only an \verb{fn:} rule that names the function, such as \code{r(fn:system)}, lets \code{system()},
-\code{system2()}, \code{shell()}, \code{shell.exec()}, \code{pipe()}, \code{processx::run()} (\code{r(fn:run)}) or
-\code{data.table::fread(cmd =)} run a command the code computes, which those modes otherwise refuse
-(see \link{gptr_security}).
+Lists the permission rules in effect, or adds and removes rules. Deny rules win over ask rules,
+which win over allow rules. Allow rules never loosen \code{plan} mode and never pre-approve a level 4
+action (\code{\link[=gptr_risk]{gptr_risk()}} explains the levels).
 }
-\details{
-Scopes: \code{"session"} is this R process; \code{"project"} is the user-level file
-\file{projects/<hash>.json} in \code{tools::R_user_dir("gptr", "config")}, personal and never
-inside the project tree; \code{"user"} is the user settings file. The listing also shows the
-shared project rules of \code{.gptr/settings.json} (an untrusted project contributes only \code{deny}
-and \code{ask} rules) and the \code{deny}/\code{ask} rules of a legacy \code{.gptr/settings.local.json} in a
-trusted project.
+\section{Rules}{
 
-Called from model code during a run, adding or removing rules needs an allowing permission
-decision (a person's, in every mode but \code{yolo}; see \link{gptr_security}); otherwise it signals
-\code{gptr_error_permission}.
+A rule is a tool name, or a tool name with a condition in parentheses:
+\itemize{
+\item \verb{write(results/**)}: a path glob for \code{read}, \code{write}, \code{edit}, \code{grep}, \code{find} and \code{ls}, relative
+to the project root. \verb{~/...} is your home and \verb{//...} any other absolute path.
+\item \code{r(level<=1)}: R code up to that risk level.
+\item \code{r(fn:saveRDS)}: R code that calls the function.
+\item \code{r(category:install)}: R code of that risk category.
+\item \verb{r(sh:git push*)}: shell commands, matched as written, so \verb{git -C dir push} does not match.
+\item \code{r(sql:select)}: SQL by its first word.
+\item \code{r(secret:NAME)}: R code that reads this secret by name. Only this rule pre-approves reading a
+registered secret.
+\item \verb{mcp__github__*}: MCP tools by name.
 }
+
+Separate several functions, categories, SQL words or secrets with commas. An allow rule applies
+when it covers every call that \code{\link[=gptr_risk]{gptr_risk()}} flags, a deny or ask rule when it matches one.
+Functions known to be read-only, such as \code{readLines()}, are not flagged, so no \verb{fn:} rule matches
+them.
+
+A rule such as \code{r(fn:system)} also lets \code{system()} run a command the code computes, which \code{auto}
+and \code{yolo} otherwise refuse and no \verb{sh:} rule checks.
+}
+
+\section{Scopes}{
+
+\code{"session"} lasts for this R process. \code{"project"} is your own file for this project, kept in your
+user directory. \code{"user"} applies to all your projects. The listing also shows the rules in the
+project's \code{.gptr/settings.json}; an untrusted project contributes only \code{deny} and \code{ask} rules.
+}
+
 \examples{
 gptr_permissions(allow = "r(level<=1)")
 gptr_permissions()

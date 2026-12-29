@@ -38,9 +38,9 @@ settings_core = function() {
   }
   list(
     rec("version", 1L, "int", "Settings file format version."),
-    rec("model", NULL, "ident", "Default model reference (null: the first available route)."),
+    rec("model", NULL, "ident", "Default chat model (null: the first one found)."),
     rec("small_model", NULL, "ident", "Small model (null: the small sibling of model)."),
-    rec("system1", NULL, "ident", "System 1 model (null: typesafe/jev-latest when a key exists)."),
+    rec("system1", NULL, "ident", "System 1 model (null: the first one found)."),
     rec("mode", "auto", "choice", "Permission mode.", choices = session_modes,
         tighten = session_modes),
     rec("preset", "standard", "chr", "Tool and prompt preset."),
@@ -52,7 +52,7 @@ settings_core = function() {
         choices = c("off", "ask", "auto"), tighten = c("off", "ask", "auto")),
     rec("replay", "auto", "choice", "Document replay mode.",
         choices = c("auto", "replay", "live", "record")),
-    rec("transcript", "ask", "choice", "Console transcript target.",
+    rec("transcript", "file", "choice", "The R Markdown record of each session.",
         choices = c("ask", "file", "active-document", "off")),
     rec("plugins", character(), "chrs", "Plugins enabled for every session."),
     rec("filters", character(), "chrs", "Registry filters such as -builtin:mcp."),
@@ -99,7 +99,7 @@ settings_core = function() {
     rec("evaluator", "r", "chr", "R evaluator."),
     rec("providers", json_obj(), "providers",
         "Provider overrides: base_url, models, headers, enabled, local_only."),
-    rec("egress", json_obj(), "object", "Providers acknowledged for automatic context.",
+    rec("egress", json_obj(), "object", "Providers that may receive prompts and session context.",
         scope = "user"))
 }
 
@@ -219,7 +219,7 @@ settings_path = function(scope, create = FALSE) {
     project = {
       ws = workspace_dir()
       if (is.null(ws)) {
-        gptr_abort(c("No gptr workspace (.gptr/) exists in this project.",
+        gptr_abort(c("This project has no .gptr/ folder.",
                      "Create one with gptr_init(path)."), "workspace", path = project_root())
       }
       file.path(ws, "settings.json")
@@ -1065,10 +1065,18 @@ on_load(ext_service_set("settings.get", settings_get, provided_by = "P08", built
 #' @noRd
 replay_modes = function() c("auto", "replay", "live", "record")
 
-#' The replay mode: `arg` > gptr.replay > GPTR_REPLAY > settings > "auto"; "replay" is forced when
-#' R CMD check runs outside testthat (examples), unless `arg` is given (IC-45)
+#' The replay mode: the one that is set, but in the code of a session record, which asks no model
+#' unless told "live", also when knitr runs it, "replay" (D-455)
 #' @noRd
 replay_mode = function(arg = NULL) {
+  mode = replay_mode_set(arg)
+  if (identical(mode, "live") || is.null(doc_record_of())) mode else "replay"
+}
+
+#' The replay mode that is set: `arg` > gptr.replay > GPTR_REPLAY > settings > "auto"; "replay" is
+#' forced when R CMD check runs outside testthat (examples), unless `arg` is given (IC-45)
+#' @noRd
+replay_mode_set = function(arg = NULL) {
   if (!is.null(arg)) {
     mode = check_choice(arg, replay_modes(), "replay")
     return(mode)
@@ -1118,8 +1126,9 @@ replay_guard = function(model, what = "model call", mode = replay_mode()) {
   pid = replay_provider_id(model)
   rec = if (inherits(model, "gptr_provider")) model else provider_get(pid)
   if (isTRUE(rec[["offline"]])) return(invisible(TRUE))
-  gptr_abort(paste0("Replay mode: nothing is recorded for this ", what, " to ", pid, ". Unset ",
-                    "GPTR_REPLAY or pass replay = \"auto\" to call the model."),
+  gptr_abort(paste0("Replay mode: nothing is recorded for this ", what, " to ", pid, ". ",
+                    if (is.null(doc_record_of())) "Unset GPTR_REPLAY or pass replay = \"auto\"" else
+                      "Run gptr_source() with replay = \"live\"", " to call the model."),
              "not_recorded", document = NA_character_, prompt = NA_character_)
 }
 
@@ -1542,33 +1551,67 @@ init_settings = function(root, dest) {
   })
 }
 
-#' Offers `^\.gptr$` for .Rbuildignore in a package source; never writes it silently (13 2.3)
+#' Does a package source at `root` lack the `.Rbuildignore` line that keeps `.gptr/` out of its
+#' build?
 #' @noRd
-init_rbuildignore = function(dir) {
-  desc = file.path(dir, "DESCRIPTION")
-  if (!file.exists(desc)) return(invisible(FALSE))
-  if (!any(grepl("^Package:", readLines(desc, warn = FALSE, encoding = "UTF-8")))) {
-    return(invisible(FALSE))
+workspace_in_build = function(root) {
+  lines = function(name) {
+    f = file.path(root, name)
+    if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8")
   }
-  rb = file.path(dir, ".Rbuildignore")
-  lines = if (file.exists(rb)) readLines(rb, warn = FALSE, encoding = "UTF-8") else character()
-  line = "^\\.gptr$"
-  if (line %in% trimws(lines)) return(invisible(FALSE))
-  ask = paste0("Add ", line, " to .Rbuildignore?")
-  if (gptr_can_prompt() && isTRUE(gptr_confirm(ask))) {
-    write_atomic(rb, c(lines, line))
-    return(invisible(TRUE))
-  }
-  gptr_inform(paste0("This is a package source: add the line ", line, " to ", rb,
-                     " so that R CMD build skips the workspace."), "notice")
-  invisible(FALSE)
+  any(startsWith(as.character(lines("DESCRIPTION")), "Package:")) &&
+    !"^\\.gptr$" %in% trimws(lines(".Rbuildignore"))
 }
 
-#' Create the project workspace `.gptr/`
+#' Creates `.gptr/` in `root`, with its `.gitignore` and a package source's `.Rbuildignore` line
+#' @return The normalised path of `.gptr/`.
+#' @noRd
+workspace_create = function(root, gitignore = TRUE) {
+  ws = file.path(root, ".gptr")
+  if (file.exists(ws) && !dir.exists(ws)) {
+    gptr_abort(paste0(ws, " exists and is not a directory."), "workspace", path = ws)
+  }
+  if (!dir.exists(ws) && !dir.create(ws, showWarnings = FALSE)) {
+    gptr_abort(paste0("Could not create ", ws, "."), "workspace", path = ws)
+  }
+  if (gitignore) template_copy("gitignore", file.path(ws, ".gitignore"))
+  if (workspace_in_build(root)) {
+    rb = file.path(root, ".Rbuildignore")
+    write_atomic(rb, c(if (file.exists(rb)) readLines(rb, warn = FALSE, encoding = "UTF-8"),
+                       "^\\.gptr$"))
+    gptr_inform("Added ^\\.gptr$ to .Rbuildignore, so R CMD build skips .gptr/.", "notice")
+  }
+  path_norm(ws)
+}
+
+#' Asks once per project whether its sessions are kept in `.gptr/`, before the first run (D-451):
+#' never without a person, in the home folder, at a file system root or in tempdir(); a no is
+#' remembered in the user-level project file
+#' @noRd
+workspace_ask = function() {
+  root = project_root()
+  if (!gptr_can_prompt() || !is.null(workspace_dir()) || identical(dirname(root), root) ||
+      identical(path_key(root), path_key(user_home())) || path_inside(root, tempdir()) ||
+      isFALSE(settings_read("user_project")$workspace)) return(invisible(NULL))
+  question = paste0("Keep this project's sessions (prompts, code, output) in .gptr/",
+                    if (workspace_in_build(root)) " and add it to .Rbuildignore", "?")
+  if (gptr_confirm(question, default = TRUE)) {
+    workspace_create(root)
+  } else {
+    settings_write("user_project", list(workspace = FALSE))
+  }
+  invisible(NULL)
+}
+
+#' Create the project's `.gptr/` folder
 #'
 #' Creates `.gptr/` with `settings.json`, `skills/`, `agents/`, `prompts/`, the project-instructions
-#' file `vignette.Rmd` and `.gitignore`. Existing files are never overwritten. gptr then asks
-#' whether to trust the project (see [gptr_trust()]).
+#' file `vignette.Rmd` and `.gitignore`. Existing files are never overwritten. A package source
+#' also gets the line `^\.gptr$` in `.Rbuildignore`. gptr then asks whether to trust the project
+#' (see [gptr_trust()]).
+#'
+#' You rarely need it to keep sessions: before the first run in a project, [peter()] asks whether to
+#' keep them in `.gptr/`, and creates the folder with its `.gitignore` when you agree.
 #'
 #' @param path The project directory (it must exist). Without it, gptr asks whether to use the
 #'   current project, and signals an error when nobody can answer.
@@ -1604,20 +1647,12 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
                arg = "path", expected = "an existing directory")
   }
   proj = path_norm(proj)
-  ws = file.path(proj, ".gptr")
-  if (file.exists(ws) && !dir.exists(ws)) {
-    gptr_abort(paste0(ws, " exists and is not a directory."), "workspace", path = ws)
-  }
-  if (!dir.exists(ws) && !dir.create(ws, showWarnings = FALSE)) {
-    gptr_abort(paste0("Could not create ", ws, "."), "workspace", path = ws)
-  }
+  ws = workspace_create(proj, gitignore)
   for (sub in c("skills", "agents", "prompts")) {
     dir.create(file.path(ws, sub), showWarnings = FALSE)
   }
   init_settings(proj, file.path(ws, "settings.json"))
   if (instructions) template_copy("vignette.Rmd", file.path(ws, "vignette.Rmd"))
-  if (gitignore) template_copy("gitignore", file.path(ws, ".gitignore"))
-  init_rbuildignore(proj)
   # `proj` itself: project_root() may return an IC-63 override, not the directory initialised
   held = trust_holds(proj)
   if (gptr_can_prompt() && !held$record && !held$live) {
@@ -1625,7 +1660,7 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
                                         "templates, agent files, extensions and MCP servers)?")))
     trust_store(proj, answer)
   }
-  invisible(path_norm(ws))
+  invisible(ws)
 }
 
 #' Security considerations
@@ -1680,8 +1715,8 @@ gptr_init = function(path, instructions = TRUE, gitignore = TRUE) {
 #' Workers, coaching runs, MCP servers, shell commands, Shiny artifacts and the `claude` and
 #' `codex` tools run as ordinary processes of your account, with your file permissions. The worker
 #' backend is not an isolation boundary, and on R before 4.4 a crafted worker result file can run
-#' code in your session. On the `codex` route, Codex's own shell does not pass gptr's gate: it can
-#' read any file you can and, in `auto` and `yolo`, change files in the project.
+#' code in your session. Codex's own shell does not pass gptr's gate: it can read any file you can
+#' and, in `auto` and `yolo`, change files in the project.
 #'
 #' @section Untrusted content:
 #' Replies, tool results and file contents are treated as data. Until you trust a project with
@@ -1769,11 +1804,11 @@ NULL
 #' need none. For Ollama this holds while its local-only inference is on (the default).
 #'
 #' @section Other network use:
-#' Before the first request to a provider that lists its models, and on
+#' Before the first request to a provider that lists its models, in `gptr_setup()` and on
 #' `gptr_models(provider = , refresh = TRUE)`, gptr asks for that list. This sends only your
 #' credential. The models.dev catalog is downloaded only by `gptr_models(refresh = TRUE)`, and
-#' providers are checked only by `gptr_providers(check = TRUE)`. The `claude` and `codex` routes
-#' send the conversation through those vendors' tools under their own terms.
+#' providers are checked only by `gptr_providers(check = TRUE)`. With Claude Code and Codex, the
+#' conversation goes through the vendor's tool, under its own terms.
 #'
 #' @seealso [gptr_security], [gptr_options], [gptr_providers()], [gptr_config()].
 #' @name gptr_egress

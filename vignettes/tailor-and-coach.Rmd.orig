@@ -117,7 +117,7 @@ you started from does not change.
 
 ```{r, eval = FALSE}
 plan_peter = gptr_coach("Ages of -9 are missing. Return the mean age.", survey,
-                        mode = "auto", model = "claude_code")
+                        mode = "auto", model = "claude-cli")
 ```
 
 Use `"codex"` for a ChatGPT plan. At most two sessions run at once, and they count toward your

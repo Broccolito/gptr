@@ -4,308 +4,116 @@
 \alias{gptr_security}
 \title{Security considerations}
 \description{
-gptr runs language model agents in your current R session. An agent reads files, writes
-files, evaluates R code written by the model in the environment you give it and starts
-processes on your behalf. This page describes what gptr does to keep those actions under your
-control and where its protections end. \link{gptr_egress} describes what is sent to model providers.
+gptr evaluates model-written R code in your own R session, with your files and your
+permissions. A permission gate asks before the riskiest actions. The gate is advisory. It is
+not a security boundary and gptr is not a sandbox, so run untrusted prompts or projects in a
+disposable container or virtual machine. \link{gptr_egress} covers what is sent to model providers.
 }
-\section{Everything happens because you asked}{
-
-When the package is loaded, it only stops the child processes that an earlier gptr session
-left running after it was killed or crashed, and removes their records in
-\code{tools::R_user_dir("gptr", "cache")}. A model is contacted only when you call \code{\link[=peter]{peter()}} (or a
-function that you give a prompt), and model-written code is evaluated only in the
-environment you pass as \code{envir} (by default the frame that called \code{\link[=peter]{peter()}}); gptr never
-assigns into the global environment by itself. Files are written only into paths you pass to
-a gptr function (for example \code{to} in \code{\link[=gptr_export]{gptr_export()}} or \code{paths} in \code{\link[=gptr_scrub]{gptr_scrub()}} with
-\code{dry_run = FALSE}), inside the project's \verb{.gptr/} directory once it exists (see
-\code{\link[=gptr_init]{gptr_init()}}), inside \code{tools::R_user_dir("gptr")}, inside the session temporary directory,
-into files you bound with \code{\link[=gptr_doc]{gptr_doc()}} or confirmed, and by tool calls that the permission
-mode allowed.
-}
-
 \section{Permission modes}{
-
-Every tool call passes a permission gate. The default mode is \code{auto}: the agent runs R code and
-changes files and objects without asking, and gptr asks only for level-4 actions (for example
-deleting the project directory or a file outside the project, where a system temporary
-directory such as \verb{/tmp} counts as outside, moving R's working directory out of the project, or
-changing gptr's own configuration) and for reads of registered secrets. The static classifier
-that sets these levels is advisory, not a security boundary (see below). Writing into a folder
-(\code{unzip()}, \code{file.copy()}) has the level of the files written there. In \code{manual}, actions
-that the classifier labels read-only run without asking; every other action it recognizes,
-including a change to a file or an object, asks first with a one-line prompt. \code{edits} also
-allows file edits inside the project and still asks before R code that is not known to be
-read-only. Choose another default with \code{gptr_config(mode = "manual", .scope = "user")}, one
-call's mode with \code{peter(mode = )}, and switch in the console with \verb{/mode}. \code{yolo}, which only
-you can select (a project setting or model code in another mode
-cannot), also runs gptr's own configuration functions, writes to R startup files such as
-\verb{~/.Rprofile} (which can change gptr's options in the next R process) and secret reads without
-asking, and still asks before deleting protected files, files outside the project or the
-project itself, moving the working directory out of the project, \code{rm(list = ls())},
-\verb{options(gptr.*)} and sending a secret over the network (see Secrets below); \code{plan} changes
-nothing, though a call it reads as read-only can still use the network or start a process:
-\code{gptr_models(refresh = TRUE)} downloads the model catalog or, with \verb{provider =}, asks that
-provider for its models with its credential (starting the \code{claude} or \code{codex} tool for those),
-and \code{gptr_providers()} with
-\code{check = TRUE} or \code{check_login = TRUE} contacts the providers or starts the \code{claude} and
-\code{codex} status commands. In every mode
-\code{r} code that calls \code{q()}, \code{readline()} or another function that would end, pause or hang your R
-session is refused without a question. In \code{auto} and \code{yolo} mode a \code{system()}, \code{system2()},
-\code{pipe()}, \code{processx::run()} or \code{data.table::fread(cmd =)} call (on Windows also \code{shell()} or
-\code{shell.exec()}) whose command the code computes is refused (see below). When nobody can answer a
-question (Rscript, knitr, a scheduled job) the run stops with status \code{blocked} and a
-\code{gptr_error_permission} condition that says how to allow the action, unless you set
-\code{options(gptr.noninteractive_ask = "deny")}. Model code cannot switch the gate
-off or loosen it during a run: the safety options are copied when the run starts. Only the option
-\code{gptr.unsafe_no_permissions}, set by you outside a run, removes the gate, and it is meant for
-disposable sandboxes.
-
-Changing gptr's own configuration includes model code that sets or unsets an environment
-variable gptr reads as configuration: a key or base-URL variable of a provider gptr has
-registered (such as \code{AWS_REGION}, which places Bedrock's endpoint), a variable gptr keeps for
-the \code{claude} or \code{codex} command-line tool (its login, its folder or the path of Git Bash, such
-as \code{CODEX_HOME}), or one that moves its configuration folder or your home directory, such as
-\code{HOME}; \link{gptr_options} lists them. The
-classifier reads such a change in \code{Sys.setenv()}, \code{Sys.unsetenv()}, \code{withr::local_envvar()} and
-\code{withr::with_envvar()}, where a name it cannot read counts as one (also one built with \code{paste0()}
-or another helper of base R whose bare name the code binds with \code{=}, \verb{<-} or \verb{<<-}, as a
-function's argument or as a \code{for} variable, or that your session holds as other than base
-R's, and the names passed to a setter handed to \code{lapply()}, \code{Map()}, \code{do.call()} or another
-function the classifier knows calls it, such as \code{sapply()} or \code{purrr::map()};
-\code{do.call()} of a \code{list()} or \code{c()} written out and \code{rlang::exec()} are read as the call they
-make, so \code{do.call(Sys.setenv, list(TZ = "UTC"))} is \code{Sys.setenv(TZ = "UTC")}), in
-\code{readRenviron()} and \code{dotenv::load_dot_env()}, and in an
-\code{os.environ} write in the code of \code{peter$py()} or \code{peter$knit("python", code)} that names one in
-a string or an upper-case word, or whose name (a subscript, or the first argument of
-\code{putenv()}, \code{unsetenv()} or \code{pop()}) is not a plain string literal. It does not read code in a
-file R runs (\code{source()}, \code{sys.source()}, \code{eval(parse(file = ))}); \code{Sys.setenv()},
-\code{Sys.unsetenv()}, \code{withr::local_envvar()} or \code{withr::with_envvar()} reached by a computed name,
-through a list or an environment, or handed to a function the classifier does not know calls it
-(\code{get("Sys.unsetenv")}, \code{baseenv()$Sys.setenv}, \code{asNamespace("withr")$local_envvar},
-\code{with(list(f = withr::with_envvar), ...)}, \code{assign("f", Sys.unsetenv)},
-\code{identity(withr::local_envvar)}); a name built with a helper the code binds otherwise (with
-\code{assign()}, \code{delayedAssign()}, \code{makeActiveBinding()}, \code{list2env()} or \code{attach()}, in a list
-given to \code{with()} or \code{within()}, or into an environment, \code{e$paste0 = f} or
-\code{.GlobalEnv[["paste0"]] = f}), which is read as base R's helper builds it; a Python write that
-reaches \code{os.environ} by another name (\code{e = os.environ}, \code{getattr(os, "environ")}) or through
-\code{ctypes}, or that passes \code{os.environ.update()} a mapping the code computes, a mapping whose names
-are not plain string literals (\code{{'\\x48OME': d}}, \verb{\{'H' 'OME': d\}}) or keyword names not all in
-upper case (on Windows \code{os.environ.update(home = d)} sets \code{HOME}); or Python run through
-'reticulate': such code is level 3 or lower, which \code{auto} runs without asking.
+\tabular{ll}{
+   Mode \tab Runs without asking \cr
+   \code{plan} \tab reads; changes to your objects and files are refused \cr
+   \code{manual} \tab reads inside the project \cr
+   \code{edits} \tab as \code{manual}, and edits of project files (R code that writes a file still asks) \cr
+   \code{auto} (default) \tab everything except critical actions and reads of registered secrets \cr
+   \code{yolo} \tab as \code{auto}, and reads of secrets and changes to gptr's own configuration \cr
 }
 
-\section{What the gate cannot do}{
 
-The risk levels come from a static classifier (\code{\link[=gptr_risk]{gptr_risk()}}). It is advisory and it is not a
-security boundary: R code can compute function names, call compiled code or load packages
-whose effects the classifier cannot see, and R has no sandbox for code that runs inside your
-session. The classifier reads code as written and does not run it, so code that builds a call,
-a name, a path or a command at run time, or reaches a function by another name, is read only
-as far as the classifier can see. Each form this page names as not read is of that kind, or is
-code in a file or a package, code another interpreter runs, or a call or argument the
-classifier has no rule for. A function it has no row for, such as \code{gptr_step()} or
-\code{gptr_wait()}, reads level 1, which \code{manual} asks about and \code{auto} runs (\code{gptr_export()} called
-from model code is refused when it runs). The code in the braces of a 'glue' or 'cli' template
-(\code{glue::glue("{unlink(d)}")}, \code{stringr::str_glue()}, \code{cli::cli_text()}) runs when the text is
-formatted and is not read. Deny and ask \verb{sh:} rules see a command computed at run time only in
-a \code{peter$sh()} or \code{peter$bg()} call, which checks the command when it runs. So in \code{auto} and
-\code{yolo} mode a \code{system()}, \code{system2()}, \code{shell()}, \code{shell.exec()}, \code{pipe()}, \code{processx::run()}
-or \code{data.table::fread(cmd =)} call whose command (for \code{system2()} also its arguments and \code{env})
-is not a string the classifier can read, such as
-\verb{cmd = paste("rm", "-rf", "build"); system(cmd)}, is refused, and the model is told to run the
-command with \code{peter$sh()}; \code{manual} and \code{edits} ask. An allow rule such as \code{r(fn:system)} lets
-such calls run, unchecked by \verb{sh:} rules. Neither the rules nor the refusal read what a shell
-reads when it runs: its standard input (\code{system("sh", input = cmd)},
-\code{peter$sh("sh", input = cmd)}), variables it expands (\verb{sh -c "$X"}, \code{eval $X}) or a script file.
-The refusal covers only calls the classifier resolves to these functions: a function reached by
-a computed name or through a list or an environment (\code{get("system")(cmd)},
-\code{baseenv()$system(cmd)}) or handed to a function of your own (\code{g(system)}), \code{eval(parse())}, a
-sourced file, package code and other command runners such as \code{processx::process$new()} or
-\code{sys::exec_wait()} still run a computed command unchecked. A literal command is read when it is
-given to \code{system()}, \code{system2()}, \code{peter$sh()}, \code{processx::run()} (also as \code{callr::run()}),
-\code{sys::exec_wait()}, \code{sys::exec_internal()} or \code{sys::exec_background()}, not when it is given to
-\code{processx::process$new()}, which is level 3. A command line in a quoted string is read as one
-the code runs, so \code{system("echo 'rm -rf /'")} reads level 4, as \code{system("ssh host 'rm -rf ~'")}
-does.
+A call that \code{plan} reads as harmless can still use the network or start a process:
+\code{gptr_models(provider = "openai", refresh = TRUE)} sends OpenAI your key.
 
-Paths are placed in the project: a relative path in R code is read in the project directory, and
-a command in the directory it runs in (after a \code{cd} or \code{env -C}, or the \code{wd} of \code{peter$sh()} or
-\code{processx::run()}), the code a shell or Python runs there (\code{sh -c}, \code{cmd /c}, \code{pwsh -Command},
-\code{python3 -c}) included; running a command in a directory outside the project reads that
-directory, so \code{manual} asks. \code{setwd()}, \code{withr::local_dir()}, \code{withr::with_dir()} and
-\code{xfun::in_dir()} to a directory outside the project and R's session temporary directory (which
-\code{tempdir()}, \code{tempfile()}, \code{withr::local_tempdir()} and \code{withr::local_tempfile()} name), and
-\code{setwd()} and \code{withr::local_dir()} to one the code computes (such as \code{here::here(d)};
-\code{here::here()} of literal parts is read in the project), are level 4, because a relative path
-would then name a file outside the project, and so are \code{file.symlink()}, \code{file.link()},
-\code{Sys.junction()} and \code{fs::link_create()} of a path outside the project, as \code{ln} of one is;
-\code{chdir()} in the code of \code{peter$py()} or
-\code{peter$knit("python", code)} (\code{os.chdir()}, \code{os.fchdir()}, \code{contextlib.chdir()}), which moves
-R's working directory too, is read as \code{setwd()} is. After the code has moved R, a relative
-directory given to these functions is read in the directory R is in, so
-\verb{setwd("data"); ...; setwd("..")} returns to the project, as do \code{os.chdir("data")} and
-\code{os.chdir("..")} in Python when each is a statement of its own on a line with no indentation, no
-\code{:} and no bracket left open, in code with no triple-quoted string (after any other \code{chdir()} a
-relative directory is read both in the directory R was in and in the one that \code{chdir()} names);
-before any move it is read in the project. Python comments are not read as code, except in
-code with a triple-quoted string, which is read with its comments. Python's restore idiom
-\verb{cwd = os.getcwd(); os.chdir("data"); os.chdir(cwd)} returns to a directory the code computes,
-so it asks even in \code{auto} and \code{yolo}.
-\code{getwd()} and the directory \code{setwd()} returns are read
-as the one the code has moved R to, starting from R's working directory when the classifier reads
-the code. A function body and the code of \code{local()} are read as code of their own: the names they
-assign are followed (a name assigned with \verb{<<-} or \code{assign()} counts, outside them, as one the
-code computes), a function's other names count as ones the code computes, and R starts where
-the code started or has moved it to. So \verb{owd = setwd("data"); ...; setwd(owd)} stays in the
-project at the top level of the code, in a function (with \code{on.exit(setwd(owd))}), in \code{local()}
-and in \code{tryCatch(finally = setwd(owd))}. A directory the code computes that R moves back from
-is level 3: that of \code{withr::with_dir()} or \code{xfun::in_dir()}, and one saved with a plain
-\code{owd = setwd()} or \code{owd = getwd()} in a branch or a loop (\code{if (p) owd = setwd("data")}), but only
-for \code{setwd(owd)} in the scope that saved it and only when the code binds that name no other way
-anywhere (to another value, as a loop variable or a function's argument, with \verb{<<-},
-\code{assign()} or \code{list2env()}, or by an assignment in \code{eval()} or \code{with()}); otherwise
-\code{setwd(owd)} to a directory the code computes stays level 4. A relative directory after
-\code{withr::with_dir()} or \code{xfun::in_dir()} counts as one the code computes. A drive-relative path
-such as \code{D:data} counts as outside on every OS.
-The classifier does not follow the working directory changed in other ways (such as
-\code{usethis::local_project()}, \code{get("setwd")}, the \code{wd} of \code{callr::r()}, or \code{env} given \code{-C} among
-other short options, \verb{env -iC DIR}, or as an abbreviated \code{--chdir}, \code{env --chd=DIR}), nor read
-the code another interpreter runs (\code{Rscript -e}, \code{perl -e}, \code{node -e}, \code{pwsh -CommandWithArgs} or
-\code{-cwa}), a path the shell computes (\verb{rm "$f"} in a loop, \verb{xargs rm}) or code handed to \code{sh -c} or
-\code{bash -c} as one word whose spaces are escaped with a backslash or written \verb{$IFS}
-(\verb{sh -c rm\\ -f\\ file}): such a command is level 3, which \code{auto} and \code{yolo} run without a question
-whatever it deletes. The \code{wd} of \code{processx::run()} is read when the call, or a name the code
-assigns, holds it as a string; a \code{wd} the code computes is read as the project directory. A
-delete function handed to \code{lapply()}, \code{Map()} or \code{purrr::walk()} reads its paths as ones the
-code computes, level 3, so \code{auto} runs \code{lapply("~/notes", unlink)} without a question.
+Critical actions include deleting the project, protected files (\code{.git}, \code{.env}, keys) or files
+outside the project, \code{rm(list = ls())}, moving the working directory out of the project, and
+changing gptr's own configuration: its settings, rules, hooks, other sessions, or an environment
+variable it reads. \code{yolo} still asks before \verb{options(gptr.*)}. Writing into a folder (\code{unzip()},
+\code{file.copy()}) has the level of the files written there.
 
-In \code{auto}, the default, and in \code{yolo} a model can delete or overwrite files and objects without
-asking. Use them in projects you can restore (version control, backups, \code{\link[=gptr_rewind]{gptr_rewind()}} for
-recent turns), choose \code{manual} elsewhere, and run untrusted prompts or untrusted projects in a
-disposable container or virtual machine.
+In every mode, code that would end or pause R (\code{q()}, \code{readline()}) is refused, and sending a
+registered secret over the network asks, where the gate can see it. In \code{auto} and \code{yolo}, a
+command that the code computes for \code{system()} or a similar function is refused unless an \verb{fn:}
+rule allows it (see \code{\link[=gptr_permissions]{gptr_permissions()}}).
+
+In \code{auto} and \code{yolo} a model can overwrite or delete your objects and project files, and write
+files outside the project. Use them where you can restore your work (version control, backups,
+\code{\link[=gptr_rewind]{gptr_rewind()}}) and \code{manual} elsewhere.
+
+Set the mode with \code{gptr_config(mode = "manual", .scope = "user")}, \code{peter(mode = )} or \verb{/mode}.
+Only you can choose \code{yolo}, and model code cannot loosen the gate during a run. Where nobody
+can answer (Rscript, knitr), a question stops the run with a \code{gptr_error_permission} condition;
+with \code{options(gptr.noninteractive_ask = "deny")} the model is told no instead.
+\code{options(gptr.unsafe_no_permissions = TRUE)}, set outside a run, removes the gate. Use it only in
+a disposable sandbox.
 }
 
-\section{Sub-agents, workers and child processes}{
+\section{What the gate cannot see}{
 
-Inline sub-agents run in your session and see its objects. The worker backend runs a
-sub-agent in a separate R process that starts from gptr's reduced child environment (it does
-not read your \verb{~/.Renviron}), but that process runs under your user account with your file
-permissions: the worker backend is not an isolation boundary. Its permission requests are
-sent to your session and classified again there. Your session reads a worker's result file
-with \code{readRDS()}: on R before 4.4 a crafted result file can run code in your session, and the
-objects a worker returns are R objects by design. \code{\link[=gptr_coach]{gptr_coach()}} runs every run and every coach
-as an unattended session in its own R process under your account, which is not a sandbox
-either; a fence keeps a coaching run's writes in its own folder as far as the classifier sees
-them, and Codex's own shell is off in coaching sessions. Elsewhere, on the \code{codex} route Codex's
-own shell runs commands in every mode without passing gptr's gate, rules or secret guard: in
-\code{plan}, \code{manual} and \code{edits} its sandbox is read-only, so it can still read any file your
-account can read, and in \code{auto} and \code{yolo} it also changes and deletes files inside the project
-within its sandbox.
-MCP servers, the \code{claude} and \code{codex} command-line tools, shell
-commands started with \code{peter$sh()} and Shiny artifacts are ordinary processes of your account
-as well; artifacts start without any registered secret and listen
-on the loopback interface, and each launch gets an access token in its address (on Windows
-only when 'openssl' is installed; otherwise gptr says that the artifact has no token).
+Risk levels come from \code{\link[=gptr_risk]{gptr_risk()}}, which reads code as written and does not run it. It cannot
+see what a computed name, path or command will be, or what a sourced file, a package or another
+interpreter does. Most such code is rated below critical, so \code{auto} runs it:
+\code{lapply("~/notes", unlink)} deletes without a question.
+}
+
+\section{Other processes}{
+
+Workers, coaching runs, MCP servers, shell commands, Shiny artifacts and the \code{claude} and
+\code{codex} tools run as ordinary processes of your account, with your file permissions. The worker
+backend is not an isolation boundary, and on R before 4.4 a crafted worker result file can run
+code in your session. Codex's own shell does not pass gptr's gate: it can read any file you can
+and, in \code{auto} and \code{yolo}, change files in the project.
 }
 
 \section{Untrusted content}{
 
-Model replies, tool results, file contents, MCP results and project instruction files
-(\code{AGENTS.md}, \code{CLAUDE.md}, \code{.gptr/vignette.Rmd}) are treated as data. Text from these sources
-is never used as a formatting template, so braces in a reply cannot run R code. A project you
-cloned is untrusted until you trust it with \code{gptr_trust(trust = TRUE)} (see \code{\link[=gptr_trust]{gptr_trust()}}),
-or answer yes when \code{\link[=gptr_init]{gptr_init()}} asks: until then its settings can only tighten
-permissions, its extensions, plugins and MCP servers do not run, and its instruction files
-are shown to the model as information rather than commands. When trusted files change after a
-pull, gptr asks again.
+Replies, tool results and file contents are treated as data. Until you trust a project with
+\code{\link[=gptr_trust]{gptr_trust()}}, its settings can only tighten permissions, its extensions, plugins and MCP
+servers do not run, and its instruction files (listed in \link{gptr_egress}) are shown to the model
+as information. gptr asks again when trusted files change.
 }
 
 \section{Secrets}{
 
-Keys are held in a private vault and appear in sessions, logs, errors and permission questions
-only as markers such as \verb{[secret:ANTHROPIC_API_KEY]}. Values are redacted before anything is
-written or sent: the session files, documents, caches, spill files, wire logs and the output of
-child processes.
-Their URL-encoded, JSON-escaped and base64 forms are redacted too; a copy the code changes in
-another way, such as reversed or cut, is no longer recognized and is not redacted. The console
-shows what model code prints with registered secrets redacted where it indents that output under
-the call, and so are the warnings it shows; where it does not indent it (a console that cannot
-redraw a line, or \code{gptr.verbose} below 2), R prints the output itself, a registered secret
-included, on your screen only.
-gptr never reads the credential files of other tools. Reading a registered secret from model
-code asks even in \code{auto} mode: \code{Sys.getenv()} of its name in any letter case, or of a variable
-the code only ever sets to strings one of which is its name; \verb{$NAME} or \verb{$\{NAME\}} in a command
-line (\code{system()}, \code{processx::run()}, \code{peter$sh()} and the others above) and \code{os.environ} or
-\code{getenv()} in Python; an environment dump (\code{Sys.getenv()}, \code{ps::ps_environ()}); and a read of a
-\code{.env} or \code{.Renviron} file (\code{.env}, \code{.env.local} or \code{name.env}), of a file named \code{auth.json}
-(gptr's credential store), of a discovery record of \code{\link[=gptr_mcp_serve]{gptr_mcp_serve()}}
-(\verb{mcp-serve/serve-<pid>.json}) or of a file \code{\link[=gptr_env]{gptr_env()}} loaded, by a function that reads its
-text such as \code{readLines()}, or in a command line or Python. So does handing one to a child
-process through the \code{env} of \code{peter$sh()} or \code{peter$script()}, by its name or in a value, unless
-the same code reads that secret by name: the question for that read, or an \code{r(secret:NAME)} rule
-allowing it, covers the hand-over too. A name the code computes when it runs (with \code{paste0()},
-through \code{get()} or \code{do.call()}, as a function's argument, or in a variable it sets otherwise or
-only to strings naming no secret) is read at level 3, which \code{auto} runs without asking. Such a
-file read through \code{lapply()} or another function that calls the reader
-(\code{lapply(".env", readLines)}), or read from a copy (\code{file.copy(".env", "k.txt")}, then
-\code{readLines("k.txt")}), is not read as a secret read either. Sending
-a secret over the network asks in every mode, \code{yolo} included: code that reads a secret, here
-or in an earlier call, or hands one to a child through \code{env}, and calls an R network function
-such as \code{download.file()} or \code{httr2::req_perform()}, or holds a string naming a network program
-such as \code{curl}, \code{wget} or \code{ssh} and starts a process with \code{system()}, \code{system2()},
-\code{processx::run()}, \code{peter$sh()}, \code{peter$bg()} or \code{peter$script()}; a program name the code
-builds from pieces is not read. A key registered after it already appeared in a file (for
-example pasted into a prompt) can be removed from the files with \code{\link[=gptr_scrub]{gptr_scrub()}}; run
-\code{gptr_scrub(error = TRUE)} before committing to fail when any registered secret remains.
+Sessions, logs, documents, errors and everything sent to a model show a marker such as
+\verb{[secret:ANTHROPIC_API_KEY]} in place of a registered key, also of its URL-encoded, JSON-escaped
+and base64 forms. A copy changed in another way is not recognized.
+
+Reading a registered secret, a \code{.env} or \code{.Renviron} file, or gptr's credential store asks even
+in \code{auto}, where the gate can see the read. \code{\link[=gptr_scrub]{gptr_scrub()}} finds keys that reached a file before
+gptr knew them, and \code{gptr_scrub(dry_run = FALSE)} removes them. Before a commit, run
+\code{gptr_scrub(error = TRUE)}, which fails when it finds one.
 }
 
-\section{Data at rest and protected health information (PHI)}{
+\section{Data at rest}{
 
-gptr keeps what it needs to resume and replay work. Review what you commit when the data are
-personal or clinical:
-\itemize{
-\item \verb{.gptr/sessions/} (full conversations, including printed results) is excluded from git by
-the \code{.gptr/.gitignore} that \code{\link[=gptr_init]{gptr_init()}} writes.
-\item \verb{.gptr/cache/s1/} holds System 1 answers and is committed by default so that a script
-replays without model calls. It stores a salted hash of each input and a hash of each
-question, never their text, but the answers themselves (a label and its probability)
-remain, and the salt is committed with the cache, so anyone with the repository can test
-guesses of short inputs. For PHI, stop committing it with
-\code{gptr_config(cache_commit = list(s1 = FALSE, s2 = FALSE), .scope = "project")} (gptr then
-keeps a \code{.gitignore} in \verb{cache/s1/}), or clear it with \code{gptr_cache("clear", "s1")} before
-committing.
-\item \verb{.gptr/cache/s2/} (answer text for replay), \verb{.gptr/transcripts/} (console transcripts),
-\verb{.gptr/checkpoints/} (pre-images of objects and files) and the data snapshots of artifacts
-(\verb{.gptr/artifacts/<id>/v<n>/data/}) are excluded from git by default. The checkpoints never
-hold a copy of a protected file or one that configures R or gptr (\code{.env}, \code{.Renviron}, keys
-under \verb{.ssh/}). Object images, kept by reference in memory or spilled to the checkpoints as
-files, hold workspace objects' values with nothing redacted (\code{\link[=gptr_rewind]{gptr_rewind()}} says which are
-kept).
-\item \verb{.gptr/plans/} (plans proposed in \code{plan} mode) and the \code{app.R} of each artifact are
-committed by default; they can quote data values the model saw.
-\item Documents you record into keep the model's code and up to \code{gptr.doc_output_lines} lines of
-printed output per step, which can contain data values. A console turn's block also keeps,
-as \verb{#< } lines, what its prompt was sent with, whatever that option says: the head of each
-\verb{@file} (up to 40 lines) and the \code{!} code notes with their printed output. Review them before
-sharing.
-\item The block of a recorded \code{\link[=gptr_coach]{gptr_coach()}} call keeps the coaching it chose (its note, skills,
-review and rules), which coaches write from your runs and which can quote data values they
-saw.
+gptr writes files only to paths you name, \verb{.gptr/} once it exists, \code{tools::R_user_dir("gptr")}
+and the session's temporary directory; tool calls write where the mode allows. Review what you
+commit when your data are personal or protected health information (PHI). The \code{.gitignore} that
+\code{\link[=gptr_init]{gptr_init()}} writes keeps part of \verb{.gptr/} out of git:\tabular{lll}{
+   Path \tab Holds \tab In git \cr
+   \verb{sessions/}, \verb{transcripts/} \tab conversations and printed results \tab no \cr
+   \verb{checkpoints/} \tab copies of objects and files for undo, not redacted \tab no \cr
+   \verb{artifacts/<id>/v<n>/data/} \tab data snapshots \tab no \cr
+   \verb{cache/s2/} \tab replies, for replay \tab no \cr
+   \verb{cache/s1/} \tab System 1 answers, salted hashes of the inputs, and the salt \tab yes \cr
+   \verb{plans/}, each artifact's \code{app.R} \tab text that can quote your data \tab yes \cr
 }
+
+
+Anyone with the repository can test guesses of short inputs against \verb{.gptr/cache/s1/}. For PHI,
+keep it out of git with
+\code{gptr_config(cache_commit = list(s1 = FALSE, s2 = FALSE), .scope = "project")}.
+Documents that record a session also hold printed output and the first lines of files attached
+with \verb{@file}, and a recorded \code{\link[=gptr_coach]{gptr_coach()}} block holds the coaching it kept.
 }
 
 \section{Local servers}{
 
-\code{\link[=gptr_mcp_serve]{gptr_mcp_serve()}} exposes the live session to other agents over HTTP on \verb{127.0.0.1} only,
-with a random bearer token and an \code{Origin} check, and every call passes the permission gate.
-Any local process that learns the token can call the served tools while the server runs; stop
-it with \code{gptr_mcp_serve(stop = TRUE)} when you are done. With \code{advertise = TRUE} the token is
-also written to a discovery record that only you can read (on Unix), so that local clients find
-the session; any program running as you can read it while the server runs.
+\code{\link[=gptr_mcp_serve]{gptr_mcp_serve()}} listens on \verb{127.0.0.1} only, with a random token, and every call passes the
+gate. Any program that learns the token can use the server until you stop it with
+\code{gptr_mcp_serve(stop = TRUE)}. With \code{advertise = TRUE} the token is in a file that programs
+running as you can read.
 }
 
 \seealso{
-\link{gptr_egress}, \link{gptr_options}, \code{\link[=gptr_permissions]{gptr_permissions()}}, \code{\link[=gptr_trust]{gptr_trust()}},
-\code{\link[=gptr_scrub]{gptr_scrub()}}, \code{\link[=gptr_risk]{gptr_risk()}}.
+\code{\link[=gptr_permissions]{gptr_permissions()}}, \code{\link[=gptr_trust]{gptr_trust()}}, \code{\link[=gptr_scrub]{gptr_scrub()}}, \code{\link[=gptr_risk]{gptr_risk()}}, \link{gptr_options}.
 }

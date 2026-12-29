@@ -25,7 +25,7 @@ console_commands = function() {
                  "List objects, or those whose names contain text: /env [text]"),
     gptr_command("compact", cmd_compact, "Compact the conversation now: /compact [focus]"),
     gptr_command("cost", cmd_cost, "Tokens and cost of this session"),
-    gptr_command("context", cmd_context, "Token ledger of the last request"),
+    gptr_command("context", cmd_context, "What filled the last request"),
     gptr_command("status", cmd_status, "Session, model, mode, document and queued messages"),
     gptr_command("clear", cmd_clear, "Start a new conversation; objects are kept"),
     gptr_command("resume", cmd_resume, "List stored sessions, or continue one: /resume [id]"),
@@ -145,8 +145,7 @@ console_templates_sync = function() {
 }
 
 #' The history document `s` records into, or before the console's first prompt (`s` NULL) the
-#' gptr_doc() binding or the transcript the project remembers (the `doc.site` service, P15), or
-#' NULL
+#' gptr_doc() binding (the `doc.site` service, P15), or NULL
 #' @noRd
 cmd_doc_site = function(s) {
   if (!ext_service_has("doc.site")) return(NULL)
@@ -284,7 +283,7 @@ cmd_model_list = function(ref) {
     rows
   }, error = function(e) NULL)
   if (!NROW(rows)) return(character())
-  c(paste0("The ", pid, " route lists (any other id: /model ", pid, "/<id>):"),
+  c(paste0("Models of ", pid, " (any other id: /model ", pid, "/<id>):"),
     paste0("  ", format(rows$ref), "  ", console_escape(rows$name, newlines = FALSE)))
 }
 

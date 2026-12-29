@@ -48,6 +48,7 @@ arch_layer_table = function() {
     "session-object.R", "L3", "P06",
     "session-live.R", "L3", "P06",
     "session-store.R", "L3", "P06",
+    "session-record.R", "L3", "P06",
     "session-budget.R", "L3", "P06",
     "agent-loop.R", "L2", "P06",
     "agent-run.R", "L3", "P06",
@@ -151,7 +152,8 @@ arch_kernel_sdk = function() {
     "session_data", "session_live", "session_home", "session_append",
     "session_record_initial_model", "session_set_model",
     "session_set_mode", "session_enqueue", "session_value_set", "session_value_get",
-    "session_replay_apply", "session_replay_new", "session_replay_bind", "replay_lookup",
+    "session_replay_apply", "session_replay_new", "session_replay_skip", "session_replay_bind",
+    "replay_lookup",
     "session_run", "run_start", "run_wait", "run_abort", "run_current", "run_eval_env",
     "run_emit", "dispatch_nested", "perm_check", "tool_result_message", "store_read",
     "store_rebuild", "call_value", "route_pass", "gateway_run", "gateway_defer", "replay_mode",
@@ -192,7 +194,11 @@ arch_kernel_sdk = function() {
 # provider_credential() and provider_base_url() and P26's bedrock_handle(), which resolve and bind
 # it as a request would (D-438). The console asks P05's model_default("chat") whether a first run
 # needs a setup and which model its banner names (D-441), and hides the keys of a `!` line that
-# names gptr_setup() with P08's setup_hide_words() (D-437).
+# names gptr_setup() with P08's setup_hide_words() (D-437). It asks P08's folder question,
+# workspace_ask(), before its first prompt (D-451). gptr_source() runs a session record: it reads
+# P06's record_id() and gives the peter() calls in its code the sessions of record_child(), and
+# P08's replay_mode() asks P15's doc_record_of() whether such code runs, which asks no model
+# (D-455).
 arch_contract_edges = function() {
   gptr_child = c("subagent_schedule", "subagent_limit", "worker_registry", "worker_registry_apply",
                  "worker_spec_revive", "worker_key_provider", "perm_rules_effective",
@@ -202,7 +208,7 @@ arch_contract_edges = function() {
                     "mcp", "mcp", "console", "console", "console", "console", "console", "subagent",
                     "subagent", "s1", "s1", "s1", "console", "s1", "subagent", "subagent",
                     rep("gptr", length(gptr_child)), "mcp", "mcp", rep("catalog", 4L), "console",
-                    "auth", "auth", "auth", "console", "console"),
+                    "auth", "auth", "auth", "console", "console", "console", "doc", "doc", "gptr"),
     callee = c("code_targets", "session_new", "session_new", "tool_call_hook", "tool_run",
                "tool_execute_frame", "checkpoint_before", "checkpoint_after", "perm_denial_text",
                "perm_refused", "r_call_new", "call_risk", "model_canonical", "pcli_default_model",
@@ -211,7 +217,8 @@ arch_contract_edges = function() {
                "kernel_model_ref", "session_by_id", "model_default", "s1_charge_row",
                gptr_child, "trust_holds", "trust_carry", "egress_check", "egress_safety",
                "replay_guard", "replay_mode", "entries_path", "provider_credential",
-               "provider_base_url", "bedrock_handle", "model_default", "setup_hide_words")
+               "provider_base_url", "bedrock_handle", "model_default", "setup_hide_words",
+               "workspace_ask", "record_id", "record_child", "doc_record_of")
   )
 }
 

@@ -9,9 +9,8 @@ gptr_tailor(x = peter, ..., rules = NULL, coaching = NULL, dir = NULL)
 \arguments{
 \item{x}{\code{peter} or a harness to start from.}
 
-\item{...}{Named \code{peter()} arguments to fix, resolved now as \code{peter()} resolves them (so
-\code{mode = auto} is \code{"auto"}); \code{prompt} is each call's task and cannot be fixed. \code{plugins} cannot
-hold \code{"+name"} or \code{"-name"} filters, which would change the whole R session.}
+\item{...}{Named \code{peter()} arguments to fix, all but \code{prompt}. \code{plugins} cannot hold \code{"+name"} or
+\code{"-name"} filters, which would change the whole R session.}
 
 \item{rules}{\code{NULL} to keep your rules of \code{x}, else your own hard rules, which no coaching
 changes: \code{list(never, require)}. \code{never} holds up to 8 \code{list(rule, why)}: a call that matches
@@ -20,8 +19,7 @@ holds up to 4 \code{list(id, any, contains, text)} or \code{list(id, made, text)
 finish without a matching call in that run, \code{text} is sent to it, at most twice, and the run
 ends with a notice naming \code{id}. A rule or an \code{any} pattern is a permission rule (see
 \code{\link[=gptr_permissions]{gptr_permissions()}}) of the kind \code{r(fn:name)}, \code{r(category:name)}, \code{r(sh:glob)},
-\code{r(sql:keyword)} or a path glob such as \verb{write(data/raw/**)}; it matches when any call in the
-code does, and \verb{fn:} names every function the code calls. A \code{require} pattern names only
+\code{r(sql:keyword)} or a path glob such as \verb{write(data/raw/**)}. A \code{require} pattern names only
 functions or categories rated below level 3. \code{contains} is text the call's code must hold;
 \code{made} is \code{"plot"} or \code{"file:<glob>"} (a file inside the project changed during the run).
 \code{list()} drops your rules.}
@@ -31,10 +29,8 @@ functions or categories rated below level 3. \code{contains} is text the call's 
 \code{list(name, description, text)} with names such as \code{"survey-weights"}, descriptions of at most
 1,024 characters and 64 KiB in all; \code{review} \code{list(text, rounds)} with at most 2,000
 characters and 0 to 2 rounds (default 1); \code{rules} as \code{rules} above, refused with "denied by
-the coaching rule". The texts may not hold control characters, zero-width or other format
-characters (so text in a script or an emoji sequence that needs a zero-width joiner cannot
-appear), tags of gptr's own prompt blocks, or gptr's wording for a message from you or an
-extension.}
+the coaching rule". The texts may not hold control or zero-width characters or tags of gptr's
+own prompt.}
 
 \item{dir}{A folder to write the harness to for people to read or keep in git (\code{HARNESS.md},
 \code{NOTE.md}, \code{REVIEW.md}, \code{RULES.md} and \verb{skills/<name>/SKILL.md}). gptr never reads it back.}
@@ -46,26 +42,19 @@ and \code{h$report} the last full coaching report of this R session.
 }
 \description{
 A harness is a function you call exactly like \code{\link[=peter]{peter()}}. \code{gptr_tailor()} makes one from \code{peter}
-or from another harness, without calling any model: it fixes \code{peter()} arguments such as
-\code{mode}, \code{model}, \code{tools} or \code{extensions}, it can carry your own hard rules, and it can carry
-\emph{coaching}, plain data that gptr itself turns into a note added to peter's instructions, skills
-peter can open, a review that asks peter to check its work once or twice before it stops, and
-hard rules. Each call of the harness is the
-same call as \code{peter()} with those arguments added, so objects, \code{envir}, \code{{name}}
-interpolation, \code{\link[=gptr_last]{gptr_last()}}, pipes, \code{\link[=lapply]{lapply()}} and \code{\link[=do.call]{do.call()}} behave as with \code{peter()}.
+or from another harness. It fixes \code{peter()} arguments such as \code{mode}, \code{model} or \code{tools}, and it
+can carry your own hard rules and coaching: a note added to peter's instructions, skills, a
+review of the work before peter stops, and more rules. It calls no model.
 }
 \details{
 Arguments you give in a call win over the fixed ones, except that \code{tools}, \code{extensions},
 \code{plugins} and \code{skills} add to the fixed values and \code{.opts} entries replace them by name. The
-same rule applies when you tailor a harness again; \code{NULL} drops a fixed single value.
-From model code during a run, \code{gptr_tailor()} needs an allowing permission decision (a person's,
-in every mode but \code{yolo}; see \link{gptr_security}); otherwise it signals
-\code{gptr_error_permission}.
+same holds when you tailor a harness again; \code{NULL} drops a fixed single value.
 
 To share a harness, save it with \code{\link[=saveRDS]{saveRDS()}}. Treat a harness from someone else like an R
 script from them: functions among its fixed arguments, and the extension files it names, run
-when you call it. Load it with \code{gptr_tailor(readRDS(file))}, which rebuilds it, checks its
-coaching and shows the code, extensions and plugins it fixes and any system prompt it replaces.
+when you call it. Load it with \code{gptr_tailor(readRDS(file))}, which checks its coaching and shows
+the code, extensions and plugins it fixes and any system prompt it replaces.
 }
 \examples{
 fake = gptr_fake_provider(list("The data has 32 rows.", "Checked: 32 rows."))

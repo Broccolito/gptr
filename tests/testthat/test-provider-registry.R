@@ -895,7 +895,7 @@ test_that("a decision-only model never streams as a conversation (IC-74)", {
                                      done = log$finish),
                      class = "gptr_error_not_available")
   expect_equal(err$member, "ollama/clef-flash")
-  expect_match(conditionMessage(err), "decision-only", fixed = TRUE)
+  expect_match(conditionMessage(err), "System 1 model", fixed = TRUE)
   # a chat-typed model whose adapter only classifies is refused as well
   decide = list(build = function(model, state, questions, opts) list(),
                 parse = function(model, status, headers, body, questions) list())

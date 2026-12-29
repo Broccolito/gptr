@@ -180,7 +180,7 @@ test_that("a call in no document says once that a bound notebook takes no consol
   local_doc_binding(nb, "ipynb")
   call = doc_bare_call(quote(peter("count rows")), "count rows")
   expect_message(expect_false(doc_route_match(call)),
-                 "not recorded into a notebook [(]console.ipynb[)].*\\.R, \\.Rmd or \\.qmd",
+                 "do not go into a notebook [(]console.ipynb[)].*\\.R, \\.Rmd or \\.qmd",
                  class = "gptr_message_notice")
   expect_no_message(doc_route_match(call))
   expect_false(file.exists(nb))
@@ -203,36 +203,28 @@ test_that("calls in no document go to the console transcript target, if any", {
   expect_true(site$console)
 })
 
-test_that("transcript targets follow the setting and are validated (IC-52)", {
+test_that("the transcript target is the gptr_doc() binding or the active document (IC-52)", {
   proj = local_project()
-  local_gptr_options(transcript = "off")
+  f = file.path(proj, "analysis.R")
+  testthat::local_mocked_bindings(doc_ide_available = function() TRUE,
+                                  doc_ide_context = function() list(id = "ed1", path = f))
+  for (value in c("off", "file", "ask")) {
+    local_gptr_options(transcript = value)
+    expect_null(doc_transcript_target(), label = value)
+  }
+  local_gptr_options(transcript = "active-document")
+  expect_identical(doc_transcript_target(), path_norm(f))
+  f = file.path(proj, ".gptr", "extensions", "x.R")
   expect_null(doc_transcript_target())
-  local_gptr_options(transcript = "file")
-  t1 = doc_transcript_target()
-  expect_match(t1, "[.]gptr/transcripts/gptr-session-[0-9]{8}-[0-9]{6}[.]R$")
-  expect_identical(doc_abs(doc_project_get()$transcript$target), t1)
-  expect_identical(doc_transcript_target(), t1)
-  doc_project_transcript("../outside.R")
-  local_gptr_options(transcript = "ask", interactive = FALSE)
-  expect_null(doc_transcript_target(ask = TRUE))
-  expect_false(doc_target_valid(file.path(proj, ".gptr", "vignette.Rmd")))
-  expect_false(doc_target_valid(file.path(dirname(proj), "x.R")))
+  local_doc_binding("t.R", "transcript")
+  expect_identical(doc_transcript_target(), path_norm(file.path(proj, "t.R")))
+  for (bad in c(".gptr/vignette.Rmd", ".gptr/extensions/x.R", ".secrets/x.R", "notes.txt",
+                "../outside.R")) {
+    expect_false(doc_target_valid(file.path(proj, bad)), label = bad)
+  }
+  expect_false(doc_target_valid(NA_character_))
+  expect_false(doc_target_valid(c("a.R", "b.R")))
   expect_true(doc_target_valid(file.path(proj, "analysis.R")))
-})
-
-test_that("an interactive console asks once where to record and remembers the answer", {
-  proj = local_project()
-  local_gptr_options(transcript = "ask", interactive = TRUE)
-  has = ext_service_has
-  # without a UI backend (P11's ui.get) the console asks a yes/no question
-  testthat::local_mocked_bindings(
-    ext_service_has = function(name) !identical(name, "ui.get") && has(name),
-    gptr_readline = function(prompt = "") "y"
-  )
-  t1 = doc_transcript_target(ask = TRUE)
-  expect_match(t1, "gptr-session-")
-  testthat::local_mocked_bindings(gptr_readline = function(prompt = "") stop("asked twice"))
-  expect_identical(doc_transcript_target(ask = TRUE), t1)
 })
 
 # ---- Task 8 additions (contract 7.15, 11.5; IC-52; dev/DEVIATIONS.md D-103) ---------------------
@@ -354,33 +346,6 @@ test_that("an R Markdown chunk run while the console has focus is located in the
   expect_true(site$top_level)
 })
 
-test_that("a transcript entry that is not an object is ignored and remembered targets are valid", {
-  proj = local_project()
-  local_gptr_options(transcript = "ask", interactive = FALSE)
-  settings_write("user_project", list(transcript = "a.R"))
-  expect_null(doc_transcript_target())
-  local_gptr_options(transcript = "file")
-  t1 = doc_transcript_target()
-  expect_match(t1, "gptr-session-")
-  for (rel in c(".gptr/extensions/x.R", ".secrets/x.R", "notes.txt", "../outside.R")) {
-    doc_project_transcript(rel)
-    expect_false(identical(doc_transcript_target(), doc_abs(rel)), label = rel)
-  }
-  doc_project_transcript("analysis.R")
-  expect_identical(doc_transcript_target(), path_norm(file.path(proj, "analysis.R")))
-  expect_identical(doc_remembered_target(), path_norm(file.path(proj, "analysis.R")))
-  expect_false(doc_target_valid(NA_character_))
-  expect_false(doc_target_valid(c("a.R", "b.R")))
-})
-
-test_that("without a workspace or an active document nothing is asked or remembered", {
-  proj = local_project(gptr = FALSE)
-  local_gptr_options(transcript = "ask", interactive = TRUE)
-  testthat::local_mocked_bindings(gptr_readline = function(prompt = "") stop("asked"))
-  expect_null(doc_transcript_target(ask = TRUE))
-  expect_null(doc_project_get()$transcript)
-})
-
 test_that("a malformed session or context item never stops the console fallback", {
   proj = local_project()
   local_no_running_document()
@@ -410,79 +375,6 @@ test_that("an Rscript run counts a computed prompt per call, whatever its value"
   expect_identical(s2$stmt, c(4L, 4L))
   expect_true(is.na(s2$anchor$ph))
   expect_identical(s2$anchor$j, 2L)
-})
-
-test_that("the UI's dialog answers where to record; a failing or absent dialog is no answer", {
-  proj = local_project()
-  local_gptr_options(transcript = "ask", interactive = TRUE)
-  has = ext_service_has
-  get = ext_service_get
-  ui = new.env()
-  ui$has = FALSE
-  ui$asked = list()
-  ui$answer = function() stop("dialog crashed")
-  testthat::local_mocked_bindings(
-    ext_service_has = function(name) identical(name, "ui.get") || has(name),
-    ext_service_get = function(name) {
-      if (!identical(name, "ui.get")) return(get(name))
-      function(shell) {
-        list(has_ui = function() ui$has,
-             select = function(title, choices, ...) {
-               ui$asked[[length(ui$asked) + 1L]] = choices
-               ui$answer()
-             })
-      }
-    },
-    gptr_readline = function(prompt = "") stop("asked at the console")
-  )
-  # the UI cannot ask: nothing is asked or remembered
-  expect_null(doc_transcript_target(ask = TRUE))
-  expect_length(ui$asked, 0L)
-  expect_null(doc_project_get()$transcript)
-  # a failing dialog is not an answer (contract 10.2 row 22): nothing is remembered
-  ui$has = TRUE
-  expect_null(doc_transcript_target(ask = TRUE))
-  expect_length(ui$asked, 1L)
-  expect_identical(ui$asked[[1L]], c("A new transcript in .gptr/transcripts/", "Nowhere"))
-  expect_null(doc_project_get()$transcript)
-  # so the next turn asks again, and its answer is remembered
-  ui$answer = function() 1L
-  t1 = doc_transcript_target(ask = TRUE)
-  expect_match(t1, "[.]gptr/transcripts/gptr-session-")
-  expect_identical(doc_transcript_target(ask = TRUE), t1)
-  expect_length(ui$asked, 2L)
-  # a cancel (NA) is an answer: nowhere, remembered for the project
-  doc_project_transcript(NULL)
-  ui$answer = function() NA_integer_
-  expect_null(doc_transcript_target(ask = TRUE))
-  expect_identical(doc_project_get()$transcript$target, "off")
-  expect_null(doc_transcript_target(ask = TRUE))
-  expect_length(ui$asked, 3L)
-})
-
-test_that("with an active document and no workspace the question names the document", {
-  proj = local_project(gptr = FALSE)
-  f = file.path(proj, "analysis.R")
-  writeLines("x = 1", f)
-  local_gptr_options(transcript = "ask", interactive = TRUE)
-  asked = new.env()
-  asked$q = character()
-  has = ext_service_has
-  testthat::local_mocked_bindings(
-    ext_service_has = function(name) !identical(name, "ui.get") && has(name),
-    doc_ide_available = function() TRUE,
-    doc_ide_context = function() list(id = "ed1", path = f, contents = "x = 1"),
-    gptr_readline = function(prompt = "") {
-      asked$q = c(asked$q, prompt)
-      "y"
-    }
-  )
-  expect_identical(doc_transcript_target(ask = TRUE), path_norm(f))
-  expect_length(asked$q, 1L)
-  expect_match(asked$q, "Record this console session into analysis.R? [y/N]", fixed = TRUE)
-  expect_identical(doc_project_get()$transcript$target, "analysis.R")
-  expect_identical(doc_transcript_target(ask = TRUE), path_norm(f))
-  expect_length(asked$q, 1L)
 })
 
 # ---- Task 8 review round 2: a call nested in a running document is no console turn ------------

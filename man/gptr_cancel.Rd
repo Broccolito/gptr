@@ -13,12 +13,8 @@ gptr_cancel(x)
 \code{x}, invisibly.
 }
 \description{
-Aborts the run of a session (or of each session in a list): transfers are canceled, child
-processes stopped, the partial turn recorded as aborted, queued items moved to \code{dropped}, and
-the status set to \code{aborted}. Idle sessions are left alone.
-From model code during a run, \code{gptr_cancel()} needs an allowing permission decision (a person's,
-in every mode but \code{yolo}; see \link{gptr_security}); otherwise it signals
-\code{gptr_error_permission}.
+Aborts the run of a session, or of each session in a list: transfers and child processes are
+stopped, queued messages dropped and the status set to \code{aborted}. Idle sessions are left alone.
 }
 \examples{
 session = peter("long task", model = gptr_fake_provider(list(list(hang = TRUE))),

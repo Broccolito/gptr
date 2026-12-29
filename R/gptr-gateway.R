@@ -4,10 +4,9 @@
 
 #' Run an agent in this R session
 #'
-#' `peter()` is the single entry point. Give it a quoted prompt and, optionally, the objects the
-#' agent should work on; it returns the agent session, which you can print, query (`$text`,
-#' `$value`, `$usage`) and continue with the pipe. Models, modes, skills, plugins, extensions and
-#' tools may be written as bare names.
+#' Give `peter()` a quoted prompt and, optionally, the objects the agent should work on; it returns
+#' the agent session, which you can print, query (`$text`, `$value`, `$usage`) and continue with the
+#' pipe. Models, modes, skills, plugins, extensions and tools may be written as bare names.
 #'
 #' The agent's R code works on the objects already loaded in `envir`. The model receives
 #' size-limited descriptions and tool output, which can include data values (see [gptr_egress]).
@@ -28,13 +27,17 @@
 #' gptr reads as a grammar for Peter, after Peter Naur and Peter Cathcart Wason. In the spirit of
 #' Naur's readable language definitions, gptr records sessions as runnable documents; Wason's
 #' reasoning research with Jonathan Evans inspires its System 1 and System 2 roles. A user object
-#' named `peter` hides the gateway; call `gptr::peter()` then.
+#' named `peter` hides the function; call `gptr::peter()` then.
 #'
 #' @section Sessions and results:
 #' A pipe such as `session |> peter("Explain the result.")` adds a turn to the same session
 #' and workspace. Use [gptr_fork()] to branch. `session$text` is the last turn's answer and
 #' `session$value` the newest R value selected by [gptr_return()] in any turn. Objects the agent
 #' creates remain in `envir`.
+#'
+#' Every session is kept as an R Markdown file in `.gptr/transcripts/`, which the agent searches
+#' when you ask about earlier work. Knit the file, or run it with [gptr_source()], to make the
+#' objects again without a model.
 #'
 #' @section Goals and loops in words:
 #' `peter("/goal raise the silhouette width above 0.4")` works in rounds until a judge finds the
@@ -51,7 +54,7 @@
 #'       prompt = NULL, envir = parent.frame(), background = FALSE,
 #'       budget = NULL, until = NULL, replay = NULL, .opts = list(),
 #'       .run = TRUE, .stdin = FALSE)
-#' @param ... A session to continue, the prompt, and context objects. A decision model reads a
+#' @param ... A session to continue, the prompt, and context objects. A System 1 model reads a
 #'   named object under its name (`text = x`) and any other as `input`.
 #' @param model A model name (`sonnet`, `"anthropic/claude-sonnet-5-5"`, `"codex/default"`; an id
 #'   the catalog lacks is written in, see [gptr_models()]), a provider or router spec such as
@@ -70,7 +73,7 @@
 #' @param parallel Fan one list-like context object out over this many concurrent sub-agents.
 #'   Each child gets its element in `.x`, a named list of one, and hands back values with
 #'   [gptr_return()].
-#' @param choices,levels,threshold System 1 answer shape, for a decision model such as `"jev"` or
+#' @param choices,levels,threshold Answer shape, for a System 1 model such as `"jev"` or
 #'   `"ollama/clef-flash"`; a conversational model refuses them. A new call without `model` uses
 #'   your default System 1 model. The default answer is a logical, TRUE when P(yes) is at least
 #'   `threshold`. `choices` gives one of those labels; ordered `levels` give a score, the expected
@@ -100,14 +103,15 @@
 #' @param replay Document replay mode: `"auto"`, `"replay"`, `"live"` or `"record"`.
 #' @param .opts Rare switches such as `thinking`, `max_turns`, `context`, `returns`, `images`,
 #'   `preset`, and entries named by a plugin namespace. `thinking` applies to this call and to the
-#'   session's later turns; `max_turns` caps this call's model requests.
+#'   session's later turns; `max_turns` caps this call's model requests (50 by default, 200 per
+#'   console prompt).
 #' @param .run `FALSE` builds the session with the prompt queued and returns it (see
 #'   [gptr_step()]).
 #' @param .stdin Drive the console from piped standard input. With
 #'   `.opts = list(frontend = "jsonl")` each input line is a prompt and events are printed as JSON
 #'   lines.
 #' @return A `gptr_session` for agent work (invisibly when its answer was streamed to the
-#'   console), or a typed System 1 vector for classifier models.
+#'   console), or a typed vector for a System 1 model.
 #' @examples
 #' fake = gptr_fake_provider(list("The data has 32 rows.", "The data has 11 columns."))
 #' session = peter("How many rows does the data have?", mtcars, model = fake)
@@ -292,7 +296,7 @@ gateway_dispatch = function(call) {
                member = "route:console", provided_by = "builtin:console")
   }
   if (identical(gateway_model_type(call$ids$model), "classifier")) {
-    gptr_abort(paste0(gateway_model_label(call$ids$model), " is a decision-only (System 1) model. ",
+    gptr_abort(paste0(gateway_model_label(call$ids$model), " is a System 1 model. ",
                       "Choose a chat model, or enable builtin:system1."),
                "not_available", member = "route:classifier", provided_by = "builtin:system1")
   }
@@ -1103,6 +1107,7 @@ gateway_run = function(call, s = NULL) {
   })
   if (!first) gateway_continue_session(call, s, cur, checked$ref, tools)
   if (is.null(cur)) last_set(s)
+  if (first && is.null(cur)) workspace_ask()
   input = gateway_input(call, s, first, nested, checked)
   if (is.null(input)) return(invisible(s))
   ropts = gateway_run_opts(call, s, cur)
@@ -1312,7 +1317,7 @@ route_refuse_s1_args = function(call) {
   label = gateway_model_label(call$ids$model)
   who = if (is.na(label)) "this call uses" else paste(label, "is")
   gptr_abort(paste0("`", arg, "` is a System 1 argument, but ", who, " a chat model. Use a ",
-                    "decision model (model = \"jev\"), or drop it."),
+                    "System 1 model (model = \"jev\"), or drop it."),
              "invalid_argument", arg = arg, expected = "a decision (classifier) model")
 }
 

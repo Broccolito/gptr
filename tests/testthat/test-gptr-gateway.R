@@ -429,7 +429,7 @@ test_that("without the classifier route a decision-only model is not_available (
                      class = "gptr_error_not_available")
   expect_identical(cnd$member, "route:classifier")
   expect_identical(cnd$provided_by, "builtin:system1")
-  expect_match(conditionMessage(cnd), "decision-only", fixed = TRUE)
+  expect_match(conditionMessage(cnd), "System 1 model", fixed = TRUE)
   expect_error(peter("Is it ok?", model = jev), class = "gptr_error_not_available")
   expect_identical(seen$n, 0L)
   expect_identical(peter("Hello", model = "ollama/qwen3:1.7b"), "chatted")
@@ -451,7 +451,7 @@ test_that("an Ollama model its server reports decision-only is refused as one fi
   expect_identical(gateway_model_type("ollama/tev1:0.8b"), "chat")
   cnd = expect_error(peter("Hello", model = "ollama/tev1:0.8b"),
                      class = "gptr_error_not_available")
-  expect_match(conditionMessage(cnd), "decision-only (System 1) model", fixed = TRUE)
+  expect_match(conditionMessage(cnd), "is a System 1 model", fixed = TRUE)
 })
 
 # ---- Task 9: gateway_run(), terminal conditions, builtin:gateway, router.call ---------------
@@ -1201,7 +1201,7 @@ test_that("System 1 arguments are refused on a conversational route (D-250)", {
     expect_identical(cnd$arg, arg)
     expect_match(conditionMessage(cnd), paste0("`", arg, "` is a System 1 argument"),
                  fixed = TRUE)
-    expect_match(conditionMessage(cnd), "Use a decision model (model = \"jev\")",
+    expect_match(conditionMessage(cnd), "Use a System 1 model (model = \"jev\")",
                  fixed = TRUE)
   }
   expect_length(fake_requests(fake), 0L)

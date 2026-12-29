@@ -11,6 +11,22 @@ vignette: >
 gptr can write the R code an agent ran below the prompt that asked for it. Run the document again
 and the recorded code runs without a model call.
 
+## Every session is kept
+
+When a project has a `.gptr/` folder (say yes when gptr asks), each session is an R Markdown file
+in `.gptr/transcripts/`: your prompts, the R code that ran with its output, and the answers. After
+you restart R, run it to make the agent's objects again, without a model:
+
+```{r, eval = FALSE}
+gptr_source(".gptr/transcripts/20261229T021122_se22b6b3ec9.Rmd")
+```
+
+Or knit it for a report. Objects you made yourself are not in the file, so create them first. Files
+that the agent wrote with its `write` and `edit` tools are not made again; `gptr_source()` names
+them. gptr rewrites the file when you resume the session, so edit a copy.
+
+The rest of this page is about calls in your own documents.
+
 ## Record a script
 
 Save this as `analysis.R`:
@@ -31,15 +47,17 @@ gptr_blocks("analysis.R")
 gptr_doc(FALSE)
 ```
 
-- Only top-level `peter()` calls are recorded. Calls inside functions and loops are not.
+- Only top-level `peter()` calls are recorded in the script. Calls inside functions and loops are
+  not, but each still has its session file.
 - Keep each block directly below its call. If a comment stands between them, gptr asks the model
   again.
 - Nobody can approve code under `Rscript` or while a report renders, so use `auto` mode there. It is
   the default.
 - To leave a call out, pass `.opts = list(record = FALSE)`.
 
-To record a console chat, bind an `.R` file and then call `peter()`. In the chat, load your data with
-`!` lines, such as `!survey = read.csv("survey.csv")`, so that they are recorded too.
+To record a console chat as `peter()` calls, bind an `.R` file and then call `peter()`. In the chat,
+load your data with `!` lines, such as `!survey = read.csv("survey.csv")`, so that they are recorded
+too.
 
 ## Replay
 
@@ -68,12 +86,14 @@ is asked
 again.](figures/block-status.svg){alt="Diagram: the replay status of three recorded blocks"}
 
 - Replay runs the code for real: it writes files and calls the network again. Supply the same
-  input data and package versions.
+  input data and package versions. Files the agent wrote with its `write` and `edit` tools are named,
+  not written.
 - Asking one call again leaves later blocks as they are. Pass `replay = "live"` to a later call
   that depends on it.
 - `source()` and `Rscript` run the old code of a stale block, or of any block under `"live"`, with
   a warning. Use `gptr_source()` to update it.
-- Run `gptr_init(".")` once so that the agent's answers (`$text`) also replay in a new R session.
+- The agent's answers (`$text`) also replay in a new R session when the project has a `.gptr/`
+  folder.
 
 ## R Markdown, Quarto and Jupyter
 

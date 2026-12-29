@@ -393,8 +393,7 @@ test_that("/model on a CLI route lists the models its CLI reports and names the 
   run_command(rs, "/model claude-cli")
   out = run_command(rs, "/model")$out
   expect_identical(out[[1L]], "Model: claude-cli (vendor-large-3)")
-  expect_identical(out[[2L]],
-                   "The claude-cli route lists (any other id: /model claude-cli/<id>):")
+  expect_identical(out[[2L]], "Models of claude-cli (any other id: /model claude-cli/<id>):")
   expect_true(any(grepl("^  claude-cli/vendor-mid-3 +Mid 3$", out)))
   expect_true(any(grepl("^  claude-cli/default +default [(]vendor-large-3[)]$", out)))
   # the CLI is asked once in this R session, and not for another route
@@ -487,31 +486,6 @@ test_that("/doc and /status name a gptr_doc() binding before the first prompt", 
   status = run_command(rs, "/status")$out
   expect_match(status[[1L]], "session   (none yet", fixed = TRUE)
   expect_true(paste0("document  ", log) %in% status)
-})
-
-test_that("/doc and /status name the console transcript the project remembers", {
-  local_console_commands()
-  root = local_project()
-  old = the$doc_binding
-  withr::defer(assign("doc_binding", old, envir = the))
-  the$doc_binding = NULL
-  s = peter("hi", model = gptr_fake_provider(list("ok")), .run = FALSE, envir = new.env())
-  local_gptr_options(interactive = TRUE)
-  rs = repl_state(NULL, new.env())
-  expect_identical(run_command(rs, "/doc")$out, "No document is bound.")
-  target = file.path(root, ".gptr", "transcripts", "t.R")
-  doc_project_transcript(doc_rel(target))
-  expect_identical(run_command(rs, "/doc")$out, paste0("Document: ", target, " (transcript)"))
-  expect_true(paste0("document  ", target) %in% run_command(rs, "/status")$out)
-  expect_true(paste0("document  ", target) %in%
-                run_command(repl_state(s, new.env()), "/status")$out)
-  # a console call records nothing where nobody can answer, and nothing after "Nowhere"
-  local_gptr_options(interactive = FALSE)
-  expect_identical(run_command(rs, "/doc")$out, "No document is bound.")
-  local_gptr_options(interactive = TRUE)
-  doc_project_transcript("off")
-  expect_identical(run_command(rs, "/doc")$out, "No document is bound.")
-  expect_true("document  (none)" %in% run_command(rs, "/status")$out)
 })
 
 test_that("/clear starts a new conversation and keeps model and mode", {

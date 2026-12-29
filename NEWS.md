@@ -1,5 +1,18 @@
 # gptr 1.5.0
 
+## Sessions
+
+* Before the first run in a project, gptr asks once whether to keep its sessions in `.gptr/`. Enter
+  means yes. In the home folder, or when nobody can answer, sessions last until R exits.
+* Every session is also an R Markdown file in `.gptr/transcripts/`. Knit it, or run it with
+  `gptr_source()`, to make the objects again without a model. `gptr_config(transcript = "off")`
+  keeps none.
+* After a restart, `gptr_resume()` names the call that makes the objects again. The agent searches
+  the file when it needs something said before, also after a compaction.
+* gptr no longer asks where to record a console session. To keep one as `peter()` calls, bind a
+  script with `gptr_doc()`.
+* Sessions with Claude Code and Codex now hold the R code the agent ran.
+
 ## Improvement loops
 
 * `peter(until =)` turns the R Markdown, Quarto or Jupyter chunk that holds the call, or the end
@@ -13,10 +26,9 @@
 
 ## Setting up providers
 
-* `gptr_setup("openai")`, or `/setup` in the console, sets up any provider in one call, for chat
-  and System 1 models alike: it asks for your consent, the address where one is needed and the
-  key (hidden, or the path of a file that holds it), checks the key and offers a default model.
-  The saved key comes before one from the environment.
+* `gptr_setup("openai")`, or `/setup` in the console, sets up any provider, for chat and System 1
+  models. It asks for what that provider needs. The saved key comes before one from the
+  environment.
 * `peter(question, x, choices = ...)` and the other System 1 arguments use your default System 1
   model when the call names no model. They were refused.
 * `gptr_config(providers = list(vllm = ...))` keeps the other providers in the scope, such as an
@@ -32,8 +44,6 @@
   works with every gptr from 1.0.0 and says what is missing when the R session lacks a protocol
   or tool it needs. Plan mode needs gptr 1.2.0 or later, and recording 1.3.0.
 * The plugin needs uv 0.5.23 or later.
-* `.github/SECURITY.md` names the releases that get security fixes and how to report a
-  vulnerability privately.
 
 ## Permissions
 
@@ -46,7 +56,7 @@
 
 * A call has no limit on tokens or cost by default. Set one with
   `gptr_config(budget = list(tokens = 2e6, cost = 5))` or `peter(budget = )`. The limits of one
-  call, `max_turns` included, now also reach the claude and codex CLIs.
+  call, `max_turns` included, now also reach Claude Code and Codex.
 * gptr compacts a conversation at 60% of the model's context window or at 200,000 tokens,
   whichever comes first. `gptr_config(compact_at = c(0.6, 200000))` takes shares of the window and
   numbers of tokens; `Inf` is never. The option `gptr.compact_cold_min` is gone.

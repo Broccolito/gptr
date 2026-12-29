@@ -93,8 +93,8 @@ a request contains.
 | `gptr_on()` | Handle a session's events |
 | `gptr_fork()`, `gptr_checkpoints()`, `gptr_rewind()` | Branch or undo |
 
-Resuming a saved session restores its conversation. Your R objects are not saved with it.
-Sessions are temporary until `gptr_init()` creates a `.gptr/` folder in the project.
+Resuming a saved session restores its conversation. Your R objects are not saved with it;
+[run the session's record](script-as-history.html) to make the agent's objects again.
 
 ## Tokens and cost
 
@@ -106,8 +106,8 @@ gptr_prompt(preset = "minimal")$total_tokens
 gptr_usage(session)
 ```
 
-A run has no limit on tokens or cost by default. Set one with `budget`, for a call or in
-`gptr_config()`:
+By default a call stops after 50 turns and has no limit on tokens or cost. Set one with `budget`,
+for a call or in `gptr_config()`:
 
 ```{r fake-budget, include = FALSE}
 small = gptr_fake_provider(list("Done."))

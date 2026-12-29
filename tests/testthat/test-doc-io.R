@@ -87,16 +87,14 @@ test_that("a held lock is reused by this process and released at the end", {
   expect_false(dir.exists(l2$dir))
 })
 
-test_that("the user-level project file remembers record answers and the transcript target", {
+test_that("the user-level project file remembers record answers", {
   local_project()
   expect_identical(doc_project_get(), list())
-  doc_project_update("record", "a.R", "auto")
-  doc_project_update("record", "b.R", "off")
-  doc_project_transcript(".gptr/transcripts/gptr-session-1.R")
+  doc_project_update("a.R", "auto")
+  doc_project_update("b.R", "off")
   pf = doc_project_get()
   expect_identical(pf$record$a.R, "auto")
   expect_identical(pf$record$b.R, "off")
-  expect_identical(pf$transcript$target, ".gptr/transcripts/gptr-session-1.R")
   expect_match(doc_project_file(), "projects/[0-9a-f]{16}[.]json$")
   expect_false(startsWith(doc_project_file(), getwd()))
 })
@@ -191,6 +189,15 @@ test_that("mixed line endings keep the line ending most lines use", {
   expect_identical(readBin(f, "raw", 100), charToRaw("a\r\nb\r\nc\r\nd"))
 })
 
+test_that("the time to read a document grows with its size, not with its square", {
+  skip_on_cran()
+  local_project()
+  f = file.path(getwd(), "long.Rmd")
+  writeLines(rep("x = 1 # \u00e9", 5e4), f, useBytes = TRUE)
+  # CPU time: 0.1 s, and 14 s when each line end was cut out of the whole text
+  expect_lt(system.time(doc_read(f))[["user.self"]], 4)
+})
+
 test_that("a lone carriage return ends a line, as source() reads it (review round 6)", {
   local_project()
   f = file.path(getwd(), "cr.R")
@@ -238,7 +245,7 @@ test_that("the project file is P08's user_project file; a record that is no obje
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
   writeLines(paste0("{\"version\": 1, \"record\": [\"x\"], ",
                     "\"permissions\": {\"deny\": [\"r(fn:unlink)\"]}}"), f)
-  doc_project_update("record", "a.R", "auto")
+  doc_project_update("a.R", "auto")
   pf = doc_project_get()
   expect_identical(pf$record, list(a.R = "auto"))
   expect_identical(pf$permissions$deny, list("r(fn:unlink)"))
@@ -338,15 +345,9 @@ test_that("a document that cannot be opened is refused with reason unreadable", 
   expect_identical(cnd$reason, "unreadable")
 })
 
-test_that("record and transcript updates keep other entries and hold a lock beside the file", {
+test_that("record updates keep other entries and hold a lock beside the file", {
   skip_on_cran()
   local_project()
-  settings_write("user_project", list(transcript = list(target = "a.R", extra = "keep")))
-  doc_project_transcript("b.R")
-  expect_identical(doc_project_get()$transcript, list(target = "b.R", extra = "keep"))
-  settings_write("user_project", list(transcript = "off"))
-  doc_project_transcript("c.R")
-  expect_identical(doc_project_get()$transcript, list(target = "c.R"))
   lock = paste0(doc_project_file(), ".doc-lock")
   held = logical()
   real = settings_write
@@ -354,15 +355,14 @@ test_that("record and transcript updates keep other entries and hold a lock besi
     held <<- c(held, dir.exists(lock))
     real(scope, patch)
   })
-  doc_project_update("record", "a.R", "auto")
-  doc_project_transcript("d.R")
-  expect_identical(held, c(TRUE, TRUE))
+  doc_project_update("a.R", "auto")
+  expect_identical(held, TRUE)
   expect_false(dir.exists(lock))
   # a lock a live process holds delays the update by about a second and is left alone
   dir.create(lock)
   writeLines(as.character(Sys.getpid()), file.path(lock, "pid"))
   withr::defer(unlink(lock, recursive = TRUE))
-  doc_project_update("record", "b.R", "off")
+  doc_project_update("b.R", "off")
   expect_identical(doc_project_get()$record, list(a.R = "auto", b.R = "off"))
   expect_true(dir.exists(lock))
 })

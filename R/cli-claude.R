@@ -292,7 +292,7 @@ pcli_claude_permission = function(req, opts) {
   if (startsWith(name, "mcp__gptr__")) return(list(behavior = "allow", updatedInput = input))
   gate = opts[["gate"]]
   if (!is.function(gate)) {
-    return(list(behavior = "deny", message = "gptr has no permission gate for this request."))
+    return(list(behavior = "deny", message = "gptr has no permission check for this request."))
   }
   call = list(id = req[["tool_use_id"]] %||% "cli", name = name, input = input, raw = NULL,
               tool = NULL, nested = FALSE, parent_id = NULL, outer_level = NULL, risk = NULL)
@@ -304,7 +304,7 @@ pcli_claude_permission = function(req, opts) {
     if (!length(upd)) upd = input
     return(list(behavior = "allow", updatedInput = upd))
   }
-  list(behavior = "deny", message = d[["reason"]] %||% "Denied by gptr's permission gate.")
+  list(behavior = "deny", message = d[["reason"]] %||% "Denied by gptr's permission check.")
 }
 
 #' Answer a control_request from the CLI (contract 8.5); after the turn ended or an abort,

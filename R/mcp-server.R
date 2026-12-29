@@ -390,10 +390,10 @@ mcp_inspect_refusal = function(name, risk, tools, st = NULL) {
 #' dispatch_nested() as the loop's `r` calls do; with no pump the idle gate
 #' decides each first (the marker's `gate`, mcp_nested_gate()). During a run its plots are drawn
 #' and its printed output shown as the loop's `r` tool does ("auto", tee for a depth-0 run with a
-#' human; P28 Task 31), else offscreen and silent (#42). A call that ran records a `gptr.mcp_r`
-#' entry where mcp_r_recording() says so; `inspect` is history but not code unless it changed
-#' objects, as the r tool's `record = false` (IC-48). With no run, a gptr_doc() binding gets it as
-#' the console's direct R line (console:direct, D-373).
+#' human; P28 Task 31), else offscreen and silent (#42). A call records a `gptr.mcp_r` entry, with
+#' the `text` the model saw, where mcp_r_recording() says so; `inspect` is history but not code
+#' unless it changed objects, as the r tool's `record = false` (IC-48). With no run, a gptr_doc()
+#' binding gets what ran as the console's direct R line (console:direct, D-373).
 #' @noRd
 mcp_serve_r = function(call, env, run, session = NULL, ctx = NULL, inspect = FALSE) {
   input = call$input
@@ -424,22 +424,23 @@ mcp_serve_r = function(call, env, run, session = NULL, ctx = NULL, inspect = FAL
   # images attached by peter$plot() and peter$read(), as in the r tool (IC-67)
   res$images = c(res$images, gptr_r_call$images)
   ok = identical(res$status, "ok")
-  if (record && (ok || isTRUE(res$n_done > 0L)) && mcp_r_recording(run, session)) {
+  out = format_eval_result(res, budget)
+  if (record && mcp_r_recording(run, session)) {
     data = list(code = input$code, record = !inspect || length(unlist(res$changes$objects)) > 0L,
-                status = res$status, outputs = r_doc_outputs(res))
+                status = res$status, text = out$text, outputs = r_doc_outputs(res))
     # a call that stopped part-way records what ran (doc_ran_part())
     if (!ok) data$n_done = as.integer(res$n_done)
     # what gptr_return() designated, as the r tool's details$value (doc_turn_r())
     data$value = r_new_value_name(session, n_values)
     session_append(session, list(type = "custom", custom_type = "gptr.mcp_r", data = data))
-    if (is.null(run) && data$record && !is.null(the$doc_binding$path)) {
+    if (is.null(run) && data$record && !is.null(the$doc_binding$path) &&
+        (ok || isTRUE(res$n_done > 0L))) {
       ev_dispatch("console:direct", list(data = list(
         code = input$code, status = res$status, n_done = data$n_done,
         output = as.character(unlist(utils::head(res$outputs, res$n_done))),
         created = as.character(res$changes$objects$added))), session = session)
     }
   }
-  out = format_eval_result(res, budget)
   err = Filter(function(e) identical(e$type, "error"), res$events %||% list())
   gptr_tool_result(out$text, images = out$images, is_error = !identical(res$status, "ok"),
                    details = list(objects = res$changes$objects, plots = length(out$images),
@@ -483,15 +484,14 @@ mcp_nested_gate = function(name, input, ctx, sid = NULL, outer = NULL) {
 }
 
 #' Does a served r call record on `session`? With no run, outside plan mode (D-373); in a run, only
-#' the exact active token-owned run that records into a document and is not in plan mode, aborted
-#' or settled
+#' the exact active token-owned run that is not in plan mode, aborted or settled
 #' @noRd
 mcp_r_recording = function(run, session) {
   if (is.null(run)) return(!is.null(session) && !identical(session_data(session)$mode, "plan"))
   inherits(run, "gptr_run") && !is.null(session) && identical(run$shell, session) &&
     identical(run$session, session_data(session)$id) &&
-    identical(session_live(session)$run, run) && !is.null(run$opts$doc$path) &&
-    !identical(run$mode, "plan") && !isTRUE(run$settled) && !isTRUE(run$signal$aborted)
+    identical(session_live(session)$run, run) && !identical(run$mode, "plan") &&
+    !isTRUE(run$settled) && !isTRUE(run$signal$aborted)
 }
 
 on_load(ext_service_set("mcp.dispatch_local", mcp_dispatch_local, provided_by = "P18",

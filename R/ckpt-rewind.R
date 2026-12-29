@@ -387,6 +387,18 @@ ckpt_final_text = function(tree, path) {
   NA_character_
 }
 
+#' The `turn` of a rewind that a replayed script runs right after the undone blocks of the session:
+#' the turns those had are gone already (session_replay_skip()); NULL when no other is to be undone
+#' @noRd
+ckpt_rewind_skipped = function(d, turn) {
+  n = d$skipped$n
+  if (is.null(n) || !identical(d$skipped$leaf, d$leaf)) return(turn)
+  undo = if (turn < 0L) -turn else max(0L, d$turns + n - turn)
+  gone = min(undo, n)
+  d$skipped$n = n - gone
+  if (undo > gone) gone - undo
+}
+
 #' The rewind target: an entry id (NULL: before the first entry), the turns kept, the undone
 #' prompt and the skills it preloaded (its `skill_content` blocks). Keeping turns 1..k targets the
 #' parent of turn k + 1's opening user message (Pi: selecting a user message moves the leaf to its
@@ -657,6 +669,10 @@ gptr_rewind = function(s, turn = -1L, to = NULL, restore = c("all", "conversatio
   check_flag(preview, "preview")
   d = session_data(s)
   ckpt_rewind_guard(d)
+  if (is.null(to) && !preview) {
+    turn = ckpt_rewind_skipped(d, turn)
+    if (is.null(turn)) return(invisible(s))
+  }
   tree = ckpt_tree(d)
   tgt = ckpt_rewind_target(tree, turn, to)
   ops = ckpt_rewind_ops(tree, tgt$target, d$fork_of$entry)

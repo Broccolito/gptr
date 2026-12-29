@@ -1323,7 +1323,7 @@ stream_safety = function(opts, run) {
 stream_chat_model = function(model) {
   if (!identical(model[["type"]], "classifier")) return(invisible(TRUE))
   ref = model[["ref"]] %||% model[["id"]] %||% ""
-  gptr_abort(paste0(ref, " is a decision-only (System 1) model. Choose a chat model."),
+  gptr_abort(paste0(ref, " is a System 1 model. Choose a chat model."),
              "not_available", member = ref, provided_by = "a conversational model")
 }
 
