@@ -1759,12 +1759,10 @@ catalog_grepl = function(pattern, x) {
 #' provider's name alone gptr's default for it. Any `"provider/model"` is accepted. One the catalog
 #' lacks is sent as written, with text input, no thinking level and unknown limits and price, and
 #' with tool calls except on a local server. Declare what it can do in the `providers` setting
-#' ([gptr_config()]) or with [gptr_provider()]. Any other name is refused with suggestions; gptr
-#' never runs a similar model in its place.
+#' ([gptr_config()]) or with [gptr_provider()]. Any other name is refused with suggestions.
 #'
 #' Before [peter()] sends a provider its first request, and then at most once in five minutes, gptr
-#' asks for the provider's model list. `availability` shows what the last list said, which does not
-#' mean that your account may use the model.
+#' asks for the provider's model list. `availability` shows what the last list said.
 #'
 #' For `claude-cli` and `codex`, gptr asks the installed tool, once per R session and without
 #' sending a prompt. Claude Code loads your settings to answer, so your `SessionStart` hooks run.
@@ -1775,8 +1773,7 @@ catalog_grepl = function(pattern, x) {
 #' @param provider `NULL` or a provider id, such as `"anthropic"`.
 #' @param refresh `TRUE` downloads the current catalog from models.dev, or with `provider` asks that
 #'   provider for its models, with your key and after your consent. If that fails, the known models
-#'   stay. An Ollama server must be on this computer unless you allow others ([gptr_config()]). No
-#'   model is installed or run.
+#'   stay. An Ollama server must be on this computer unless you allow others ([gptr_config()]).
 #' @return A `gptr_models` data frame with columns `ref`, `provider`, `name`, `context`,
 #'   `max_output`, `input_price` and `output_price` (USD per million tokens; `0` for a local model,
 #'   `NA` when unknown), `reasoning`, `aliases`, `status`, `availability` (`unknown`, `advertised`

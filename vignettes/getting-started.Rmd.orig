@@ -191,8 +191,7 @@ otherwise temporary. See [Configuration](configuration.html).
 
 ## Where to go next
 
-- [Language models](language-models.html): set up a provider and use sessions in functions and
-  scripts.
+- [Language models](language-models.html): set up a provider and change the model.
 - [Interactive console](interactive-console.html): all built-in commands and inline R.
 - [Configuration](configuration.html): scopes, settings, options and credentials.
 - [Typed decisions](system-one.html): System 1 answers inside `if`, `for` and `while`.

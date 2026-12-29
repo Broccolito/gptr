@@ -46,8 +46,8 @@ peter()
 API key. It checks the key, stores it on your computer and offers a default model. `peter()` opens
 the chat, and `/exit` leaves it.
 
-`gptr_setup()` without a name lists every choice: hosted providers such as Claude, OpenAI and
-Gemini, a signed-in Claude Code or Codex, and Ollama, which needs no key. In the chat, type
+`gptr_setup()` without a name lists every choice: hosted providers such as Anthropic, OpenAI and
+Google, a signed-in Claude Code or Codex, and Ollama, which needs no key. In the chat, type
 `/setup`. [Language models](https://broccolito.github.io/gptr/articles/language-models.html) covers
 each provider and use in scripts.
 

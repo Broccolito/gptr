@@ -1592,7 +1592,7 @@ provider_listing_row = function(id, p, err, check, reg, ctg) {
 #'
 #' `status` is `ready`, `no key`, `no base url`, `invalid base url`, `disabled` (the setting
 #' `providers.<id>.enabled` is `FALSE`), `error`, or what a command-line tool reports. `ready` means
-#' that nothing is missing; it does not test the key or your access to a model.
+#' that nothing is missing.
 #'
 #' @param check `TRUE` contacts each provider's server once, without your key, and asks each
 #'   command-line tool for its version. `status` then becomes `reachable (HTTP <code>)`,

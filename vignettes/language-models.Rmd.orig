@@ -8,26 +8,11 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r setup, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", error = FALSE,
-                      render = knitr::normal_print)
-old_options = options(gptr.quiet = TRUE, cli.unicode = FALSE, cli.num_colors = 1, width = 80)
-```
+`peter()` works with hosted models, with a Claude Code or Codex login, and with models on your own
+computer.
 
-Use `peter()` with a prompt to run a language model agent and receive a session. The agent can
-inspect objects already loaded in your R environment, compute on them, and reuse named results
-on later turns. Choosing an API, CLI or Ollama model changes the model route; its gptr R tool
-still works in the selected live workspace. The model receives bounded descriptions and tool
-results, which may include data values or plots, rather than an automatic serialization of
-the full dataset. [Execution model](execution-model.html) explains copies, separate
-workers and file-backed objects.
-
-![Three routes, one workspace. An API model and a command-line tool's provider are beyond your
-computer and need your consent once; a local Ollama model is not, and the R code any of them
-returns passes the same permission gate into your session.](figures/model-routes.svg){alt="Diagram: three model routes into one R session"}
-
-The same call works in a function, a loop or a script. This guide executes only scripted fake
-providers; examples that connect to real services are shown without running them.
+![Whichever model you choose, its R code passes the same permission
+checks.](figures/model-routes.svg){alt="Diagram: three model routes into one R session"}
 
 ## Connect a model
 
@@ -37,25 +22,24 @@ gptr_setup()          # choose from a list
 gptr_setup("openai")  # or name the provider
 ```
 
-`gptr_setup()` first asks whether your prompts and session context may go to the provider
-(`?gptr_egress` lists what is sent). It then asks for what the table shows and for a default model.
+For a hosted provider, `gptr_setup()` asks whether your prompts and session context may go there
+(`?gptr_egress` lists what is sent). It also asks for what the table shows and for a default model.
 
-| Provider | Asks for | Example model |
+| Provider | Name to type | Asks for |
 |---|---|---|
-| Anthropic | API key | `"anthropic/claude-sonnet-5-5"` |
-| OpenAI | API key | `"openai/gpt-6.2-sol"` |
-| Google Gemini | API key | `"google/gemini-4-hydrogen"` |
-| xAI | API key | `"xai/grok-4.7"` |
-| DeepSeek | API key | `"deepseek/deepseek-flash"` |
-| Mistral | API key | `"mistral/mistral-large-latest"` |
-| Groq, Together AI, Cerebras, Fireworks AI | API key | `"groq/openai/gpt-oss-120b"` |
-| OpenRouter | Browser sign-in or API key | Any model on OpenRouter |
-| Azure OpenAI | Endpoint, API key, deployment name | `"azure/analysis-chat"` |
-| Amazon Bedrock | AWS region, API key, model | `"bedrock/your-model-id"` |
-| Claude Code, Codex | Nothing, once you sign in to the tool | `"claude-cli"`, `"codex"` |
-| Ollama, LM Studio, llama.cpp | An installed model | `"ollama/qwen3:1.7b"` |
-| Other OpenAI-compatible servers | Address, API key if there is one, model | `"vllm/my-model"` |
-| Jev, for [typed decisions](system-one.html) | API key | `"jev"` |
+| Anthropic | `"anthropic"` | API key |
+| OpenAI | `"openai"` | API key |
+| Google Gemini | `"google"` | API key |
+| xAI, DeepSeek, Mistral | `"xai"`, `"deepseek"`, `"mistral"` | API key |
+| Groq, Together AI | `"groq"`, `"together"` | API key |
+| Cerebras, Fireworks AI | `"cerebras"`, `"fireworks"` | API key |
+| OpenRouter | `"openrouter"` | Browser sign-in or API key |
+| Azure OpenAI | `"azure"` | Endpoint, API key, deployment name |
+| Amazon Bedrock | `"bedrock"` | AWS region, API key, model |
+| Claude Code, Codex | `"claude-cli"`, `"codex"` | Nothing, once you sign in to the tool |
+| Ollama, LM Studio, llama.cpp | `"ollama"`, `"lmstudio"`, `"llamacpp"` | An installed model |
+| Other OpenAI-compatible servers | `"vllm"` | Address, API key if there is one, model |
+| Jev, OpenRouter Jev, Vercel Jev ([typed decisions](system-one.html)) | `"jev"`, `"openrouter-jev"`, `"vercel-jev"` | API key |
 
 In the chat, type `/setup` or `/setup openai`. You can also ask Peter to set up a provider. The
 questions still come to you, and the model never sees your key.
@@ -76,6 +60,7 @@ gptr_setup("openai/gpt-6.2-sol", key = "~/keys/openai.txt", ack = TRUE)
 
 `key` takes the path of a file or `Sys.getenv("NAME")`, and `ack = TRUE` records your consent. If
 you already keep your keys in a `.env` file, `gptr_env()` loads them.
+[Configuration](configuration.html) covers unattended runs.
 
 ### Azure OpenAI and Amazon Bedrock
 
@@ -86,22 +71,16 @@ gptr_setup("bedrock/your-model-id", key = "~/keys/bedrock.txt", url = "us-west-2
 ```
 
 For Azure OpenAI, the model is your deployment name. For Amazon Bedrock, `url` is the AWS region and
-the key is a Bedrock API key. To use AWS access keys, define a provider with
-`api = "bedrock-converse"` (see `?gptr_provider`).
+the key is a Bedrock API key. For AWS access keys, see `?gptr_provider`.
 
 ### Claude Code and Codex
 
 Install the tool, sign in to it in a terminal, then run `gptr_setup("claude-cli")` or
 `gptr_setup("codex")`. gptr starts with the tool's own default model, and `/model` lists the others.
-If gptr cannot find the tool, set `options(gptr.cli_path = list(claude = "/path/to/claude"))`.
 
-- `claude-cli` uses your Claude plan and refuses API-key billing. It ignores a router configured for
-  Claude Code. This route is experimental, so read the provider's terms first.
-- `codex` uses the account and the model provider configured in Codex, such as a router or Ollama.
-  Give that provider's key through `env_key` or `env_http_headers`, because gptr passes on no
-  credentials written in Codex's configuration.
-- Codex's own shell can read any file your account can read, without gptr's permission checks. See
-  `?gptr_security`.
+Claude Code uses your Claude plan and refuses API-key billing. Codex uses the account and model
+provider set in Codex. Its own shell can read any file your account can read, without gptr's
+permission checks (`?gptr_security`).
 
 ### Local models
 
@@ -112,35 +91,31 @@ Start Ollama and install a chat model that supports tools. Then choose it with
 gptr_setup("ollama/qwen3:1.7b")
 ```
 
-gptr does not install Ollama or its models. By default it refuses models that Ollama runs in the
-cloud. For a server at another address, pass `url`, as in
+gptr refuses models that Ollama runs in the cloud unless you allow them (`?gptr_config`). For a
+server at another address, pass `url`, as in
 `gptr_setup("ollama", url = "http://127.0.0.1:11500/v1")`.
 
-`gptr_setup("lmstudio")` and `gptr_setup("llamacpp")` work the same way. A local model does not stop
-tools from using the network.
+`gptr_setup("lmstudio")` and `gptr_setup("llamacpp")` work the same way.
 
 ### Other servers
 
 `gptr_setup("vllm")` takes the address of any OpenAI-compatible server. Peter needs tools to run R
-code, and a vLLM or llama.cpp server does not report whether a model supports them. Declare one that
-does:
+code, and a vLLM or llama.cpp server does not report whether a model supports them. If yours does,
+declare it in each R session:
 
 ```{r, eval = FALSE}
 gptr_config(
-  providers = list(vllm = list(
-    base_url = "https://llm.example.org/v1",
-    models = list(list(id = "my-model", tool_call = TRUE, context = 32000, max_output = 4000))
-  )),
-  .scope = "user"
+  providers = list(vllm = list(models = list(
+    list(id = "my-model", tool_call = TRUE, context = 32000, max_output = 4000)
+  ))),
+  .scope = "session"
 )
 ```
-
-This replaces your saved `providers` setting, so repeat the address of every provider that has one.
 
 ## Change the model
 
 ```{r, eval = FALSE}
-gptr_setup("anthropic/claude-opus-5-5")                        # from now on
+gptr_setup("anthropic/claude-opus-5-5")                        # your default
 gptr_config(model = "openai/gpt-6.2-sol", .scope = "session")  # in this R session
 peter("Describe the columns.", mtcars, model = "haiku")        # in one call
 ```
@@ -155,91 +130,3 @@ In the chat, `/model haiku` switches the open conversation, and `/setup` also ch
 For more or less reasoning, add a level: `"openai/gpt-6.2-sol:high"`. The levels are `off`,
 `minimal`, `low`, `medium`, `high`, `xhigh` and `max`. A model without the level uses the nearest
 one it has.
-
-## Work with a session
-
-Ask for the analysis, then steer the same session:
-
-```{r, eval = FALSE}
-session = peter("Fit mpg from wt in mtcars. Save the model as fit.", mtcars)
-session |> peter("Explain how weight relates to fuel economy.")
-session$text
-```
-
-`gptr_fork(session)` explicitly branches the conversation into a new session with an overlay
-workspace. A model switch continues the existing history; a separate `peter()` call starts a new
-session:
-
-```{r}
-library(gptr)
-fake = gptr_fake_provider(list("Weight is associated with lower fuel economy."))
-other = gptr_fake_provider(list("An association does not establish causation."),
-                           name = "other")
-session = peter("Describe how mpg relates to wt.", mtcars, model = fake)
-session |> peter("Add a caveat.", model = other)
-```
-
-## Put calls in functions and scripts
-
-Inside a function, `peter()` works in the function's own frame, so new objects stay local.
-Return the value Peter selected with ordinary R:
-
-```{r, eval = FALSE}
-numeric_means = function(data) {
-  session = peter("Compute and return each numeric-column mean.", data)
-  session$value
-}
-```
-
-<details>
-<summary>Offline function example</summary>
-
-```{r}
-numeric_means = function(data) {
-  fake = gptr_fake_provider(list(
-    list(tool = "r", input = list(code = paste(
-      "numeric = vapply(data, is.numeric, logical(1))",
-      "means = colMeans(data[numeric])",
-      "gptr_return(means)", sep = "\n"
-    ))),
-    "The numeric-column means are ready."
-  ))
-  session = peter("Compute and return each numeric-column mean.", data,
-                  model = fake, mode = auto)
-  session$value
-}
-numeric_means(mtcars[c("mpg", "wt")])
-```
-
-</details>
-
-In a real script, replace the fake provider with an explicit model reference. The default mode,
-`auto`, runs ordinary actions without asking and retains the critical and secret guards; use
-`manual` when a person can answer each change, and for an unattended job name the mode or the
-permission rules it needs.
-A permission question with nobody present raises `gptr_error_permission` and carries the blocked
-session as `e$session`.
-
-```{r, eval = FALSE}
-session = tryCatch(
-  peter("Fit mpg on wt and return the coefficients.", mtcars,
-        model = "openai/gpt-6.2-sol", mode = auto, budget = list(cost = 1, turns = 10)),
-  gptr_error_permission = function(e) {
-    message(conditionMessage(e))
-    e$session
-  }
-)
-session$status
-```
-
-`gptr_usage(session)` reports tokens and costs. `gptr_prompt(session)` inspects the frozen prompt,
-declared
-tools, first message and token estimates; it does not report the current request's budgets.
-Catalog prices and estimates are planning aids, and missing usage remains unknown. See
-[Execution model](execution-model.html) for limits and
-[Record, replay and export](script-as-history.html) for recording and replay that removes
-repeated model calls.
-
-```{r cleanup, include = FALSE}
-options(old_options)
-```
