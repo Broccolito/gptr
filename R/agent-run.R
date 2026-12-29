@@ -1359,7 +1359,6 @@ run_response = function(run, msg) {
                   seconds = max(0, as.numeric(difftime(Sys.time(), run$request_started,
                                                        units = "secs"))),
                   multiplier = d$estimator$m %||% 1)
-  row = usage_conform(row)
   row$request_id = run$request_id
   row = usage_add_durable(s, row)
   ledger_mark_cached(s, run$request_id, usage_as(msg[["usage"]])[["cache_read"]])
@@ -1818,7 +1817,7 @@ run_abort = function(run, reason = "user") {
     tryCatch({
       rows = d$usage[d$usage$request_id == run$request_id, , drop = FALSE]
       entry = if (nrow(rows)) {
-        usage_message_entry(msg, rows[1L, , drop = FALSE])
+        usage_message_entry(msg, usage_row_canonical(rows[1L, , drop = FALSE]))
       } else {
         entry_message(msg)
       }
@@ -1851,7 +1850,6 @@ run_abort_usage = function(run, msg) {
                                                        units = "secs"))),
                   multiplier = d$estimator$m %||% 1)
   row$cost = cost
-  row = usage_conform(row)
   row = usage_add_durable(s, row)
   run_emit(run, "usage", row = row)
   msg

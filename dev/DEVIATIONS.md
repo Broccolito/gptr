@@ -11765,4 +11765,7 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   with `GPTR_RECORD_BATTERY=true`.
 - The session a call continues is not sized as a dot (`dot_facts(first = TRUE)`): its stored size
   is dropped, and a workspace view that holds the session sizes it anew. Amends 7.8's dot facts.
-- Tests: test-agent-dispatch, test-perm-battery, test-perm-classify, test-gptr-capture.
+- `usage_row_store()` takes a canonical row: its callers have it from `usage_row_canonical()` or
+  `usage_add_durable()`.
+- Tests: test-agent-dispatch, test-perm-battery, test-perm-classify, test-gptr-capture,
+  test-session-usage-durable.
