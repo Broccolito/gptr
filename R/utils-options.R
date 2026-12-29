@@ -543,23 +543,18 @@ s3_register = function(generic, class, method = NULL) {
 
 #' Options that control gptr
 #'
-#' gptr reads each option with `getOption()` at the moment it needs it, so options set with
-#' `options()` take effect at the next call. Options marked *settings* have no default of their
-#' own: when unset, the value comes from the settings layers written by [gptr_config()]
-#' (session, project `.gptr/settings.json`, user settings). The safety options (`gptr.ui`,
-#' `gptr.interactive`, the guards, `gptr.noninteractive_ask`, `gptr.protect_size`, `gptr.mode`
-#' and `gptr.unsafe_no_permissions`) are copied when a run starts, so code that the model runs
-#' cannot change them for that run.
+#' Options set with `options()` take effect at the next call. An option marked *settings* that is
+#' unset takes its value from [gptr_config()]. The safety options (`gptr.ui`, `gptr.interactive`,
+#' `gptr.mode` and those under Permissions except `gptr.plan_handoff`) are copied when a run
+#' starts, so model code cannot change them for that run.
 #'
 #' @section Interaction and output:
 #' - `gptr.quiet` (logical, `FALSE`): silence notices and progress messages.
-#' - `gptr.interactive` (logical or `NULL`, `NULL`): force the decision whether a person is
-#'   present to answer questions and permission prompts. This does not supply a UI or an answer
-#'   in an unattended process.
-#' - `gptr.verbose` (integer or `NULL`, `NULL`): 0 silent, 1 progress on stderr (stdout in an
-#'   ordinary IRkernel cell), 2 the streamed console, 3 debugging; `NULL` chooses by context
-#'   (0 in knitr and testthat, 1 under
-#'   Rscript, 2 at the console).
+#' - `gptr.interactive` (logical or `NULL`, `NULL`): whether a person is present to answer
+#'   questions and permission prompts; `NULL` detects it.
+#' - `gptr.verbose` (integer or `NULL`, `NULL`): 0 silent, 1 progress on stderr, 2 the streamed
+#'   console, 3 debugging; `NULL` chooses by context (0 in knitr and testthat, 1 under Rscript, 2
+#'   at the console).
 #' - `gptr.ui` (character, UI spec or `NULL`, `NULL`): the user-interface backend; `NULL` means
 #'   the console when a person is present, else none.
 #' - `gptr.history` (logical, `TRUE`): add console inputs to the R history.
@@ -617,11 +612,8 @@ s3_register = function(generic, class, method = NULL) {
 #' - `gptr.cli_turn_timeout` (seconds, `3600`): wall-clock time per command-line turn.
 #'
 #' @section Evaluation and tools:
-#' - `gptr.r_timeout` (seconds, `3600`): time limit of the `r` tool when nobody is present. It
-#'   stops R code that is computing; in-process native C/C++ calls that do not check
-#'   `R_CheckUserInterrupt()` (and in non-interactive R, `Sys.sleep()` or `system()`) cannot be
-#'   interrupted mid-call and are reported as timed out once they return. Use
-#'   `peter$sh(timeout = )` for hard timeouts on external commands.
+#' - `gptr.r_timeout` (seconds, `3600`): time limit of the `r` tool when nobody is present. Native
+#'   code and `system()` calls can run past it.
 #' - `gptr.r_output_tokens` (integer, `4000`): estimated tokens of one `r` result.
 #' - `gptr.r_max_images` (integer, `3`): plot images attached to one `r` result.
 #' - `gptr.helper_output_tokens` (integer, `1500`): printed size of `peter$` helper results.
@@ -631,24 +623,16 @@ s3_register = function(generic, class, method = NULL) {
 #'
 #' @section Permissions:
 #' - `gptr.noninteractive_ask` (character, `"stop"`): what a permission question does when
-#'   nobody can answer: `"stop"` ends the run with status `blocked` and a
-#'   `gptr_error_permission` condition (`gptr_error_noninteractive` when the `ask` tool has no one
-#'   to answer); `"deny"` returns a denial to the model naming why approval was needed.
-#' - `gptr.critical_guard` (logical, `TRUE`): level-4 actions ask even in `auto` mode.
-#' - `gptr.secret_guard` (logical, `TRUE`): reads of registered secrets ask even in `auto`
-#'   mode; [gptr_security] lists the reads.
-#' - `gptr.protect_size` (bytes, `1e8`): overwriting a larger object is a level-3 action. Each
-#'   version of an object is sized once and the size reused: after code you run between requests
-#'   (at R's prompt once a request ran, a console `!` line, a notebook cell, a knitr chunk) the
-#'   next check sizes what it overwrites again; an edit in place made otherwise, by a callback
-#'   say, counts once the object is rebound or Peter's code changes it. An object with more than
-#'   12.5 million strings is sized from a sample of them: an estimate, at or above its true size
-#'   on average.
-#' - `gptr.plan_handoff` (logical, `TRUE`): hand the plan a `plan` run proposes, once, to the next
-#'   top-level `peter()` call from the same environment, within an hour and in another mode;
-#'   another `peter()` call first, or a next call inside a loop or a run, discards it.
-#' - `gptr.unsafe_no_permissions` (logical, `FALSE`): turns the permission gate off entirely;
-#'   honored only when set outside a run, for sandboxed continuous integration.
+#'   nobody can answer: `"stop"` ends the run with a `gptr_error_permission` condition; `"deny"`
+#'   tells the model no, with the reason.
+#' - `gptr.critical_guard` (logical, `TRUE`): critical actions ask even in `auto` mode.
+#' - `gptr.secret_guard` (logical, `TRUE`): reads of registered secrets ask even in `auto` mode.
+#' - `gptr.protect_size` (bytes, `1e8`): overwriting a larger object asks, except in `auto` and
+#'   `yolo`.
+#' - `gptr.plan_handoff` (logical, `TRUE`): give the plan a `plan` run proposes to the next
+#'   `peter()` call from the same environment, within an hour and in another mode.
+#' - `gptr.unsafe_no_permissions` (logical, `FALSE`): turns the permission gate off. It counts only
+#'   when set outside a run; use it in a disposable sandbox.
 #'
 #' @section Context, caching and compaction:
 #' - `gptr.compact_at` (tokens or `NULL`, `200000`): the compaction soft cap; `NULL` disables
@@ -665,30 +649,20 @@ s3_register = function(generic, class, method = NULL) {
 #'
 #' @section Checkpoints and undo:
 #' - `gptr.checkpoint` (character, `"on"`): `"on"`, `"files"` or `"off"`.
-#' - `gptr.undo.capture_max` (bytes, *settings*, `1e8`), the option layer of the setting
-#'   `undo.capture_max` (see [gptr_rewind()]): every object up to this size is kept by reference
-#'   before a call that runs R code.
-#' - `gptr.undo.memory` (bytes, *settings*, `1e9`), the option layer of `undo.memory`: an object
-#'   the code is predicted to change is kept up to this size; the images of a session hold at
-#'   most this many bytes in memory.
-#' - `gptr.undo.disk` (bytes, *settings*, `2e9`), the option layer of `undo.disk`: bytes of
-#'   images spilled to disk per session.
-#' - `gptr.undo.turns` (integer, *settings*, `20`), the option layer of `undo.turns`: images
-#'   older than this many turns are dropped.
-#' - `gptr.checkpoint_disk_bytes` (bytes, `2e9`), `gptr.checkpoint_days` (days, `30`) and
-#'   `gptr.checkpoint_turns` (integer, `100`): retention of the checkpoint store.
+#' - `gptr.undo.capture_max` (bytes, *settings*, `1e8`), `gptr.undo.memory` (bytes, *settings*,
+#'   `1e9`), `gptr.undo.disk` (bytes, *settings*, `2e9`) and `gptr.undo.turns` (integer,
+#'   *settings*, `20`): the undo limits for objects, explained in [gptr_rewind()].
+#' - `gptr.checkpoint_disk_bytes` (bytes, `2e9`): a larger checkpoint store brings a notice.
+#' - `gptr.checkpoint_days` (days, `30`): stored copies that no session uses are deleted after this.
+#' - `gptr.checkpoint_turns` (integer, `100`): file changes older than this are not undone.
 #' - `gptr.checkpoint_track_file_max` (bytes, `1e6`) and `gptr.checkpoint_track_total` (bytes,
 #'   `1e8`): the largest file the first scan stores, and what one scan stores in all.
 #' - `gptr.checkpoint_capture_max` (bytes, `5e7`): a larger changed file gets no stored copy.
-#' - `gptr.checkpoint_scan_budget` (seconds, `0.25`): project scan time per request; past it,
-#'   its calls back up the files they name and one scan at its end records the rest, edits you
-#'   made to the project meanwhile included. An incomplete scan spends the budget at once.
-#' - `gptr.checkpoint_scan_timeout` (seconds, `2`): the longest an automatic file scan runs.
-#'   Scans inspect at most 2,000 entries and back up at most 256 files within the byte limits
-#'   above. Incomplete scans are reported; unvisited files have no automatic undo coverage.
-#'   Predicted write targets are backed up separately.
+#' - `gptr.checkpoint_scan_budget` (seconds, `0.25`): project scan time per request.
+#' - `gptr.checkpoint_scan_timeout` (seconds, `2`): the longest an automatic file scan runs. Files a
+#'   scan does not reach are undone only when a gptr tool or the R code names them.
 #' - `gptr.checkpoint_rng` (logical, `TRUE`): report changes of the random-number state in the
-#'   rewind report (gptr never changes your random seed).
+#'   rewind report.
 #' - `gptr.checkpoint_close_devices` (logical, `FALSE`): close graphics devices opened by an
 #'   undone turn.
 #'
@@ -717,34 +691,16 @@ s3_register = function(generic, class, method = NULL) {
 #' - `gptr.artifact_max_bytes` (bytes, `5e8`): the largest artifact data snapshot.
 #'
 #' @section Environment variables:
-#' - `GPTR_REPLAY`: the replay mode below the `gptr.replay` option; `GPTR_REPLAY=replay` proves
-#'   that a script makes no model calls.
+#' - `GPTR_REPLAY`: the replay mode below the `gptr.replay` option. With `GPTR_REPLAY=replay` a
+#'   script never calls a model and stops at a call that has no fresh record.
 #' - `GPTR_PROJECT_ROOT`: overrides the project root, like `gptr.project_root`.
 #' - `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `TYPESAFE_API_KEY` and the other
 #'   provider keys: read at the first use of a provider; see [gptr_env()] for `.env` files.
 #' - `R_USER_CONFIG_DIR`, `XDG_CONFIG_HOME` and `HOME` (on Windows also `APPDATA` and
-#'   `USERPROFILE`): they place `tools::R_user_dir("gptr", "config")`, which holds gptr's
-#'   settings, permission rules, trust decisions and credentials, and your home directory.
-#'   Setting or unsetting one of them from model code changes gptr's own configuration, as does
-#'   a variable a registered provider reads (its key or base-URL variable, such as `AWS_REGION`
-#'   for Bedrock, or a variable gptr keeps for the `claude` or `codex` command-line tool: its
-#'   login, its folder or the path of Git Bash, such as `CODEX_HOME`), a `GPTR_*` or `*_BASE_URL`
-#'   variable, `R_ENVIRON_USER`, `R_PROFILE_USER`,
-#'   `R_ENVIRON` or `R_PROFILE`, whatever the letter case. Every mode but `yolo` asks you first,
-#'   `auto` included, before `Sys.setenv()`, `Sys.unsetenv()`, `withr::local_envvar()` or
-#'   `withr::with_envvar()` of such a name or of a name the classifier cannot read, before
-#'   `readRenviron()` and `dotenv::load_dot_env()`, and before an `os.environ` write in
-#'   `peter$py()` or `peter$knit("python", code)` code that names one in a string or an upper-case
-#'   word or whose name is not a plain string literal; [gptr_security] lists what it does not
-#'   read.
-#' - `GPTR_WORKER`, `GPTR_SUBAGENT_DEPTH`, `GPTR_ARTIFACT_PORTS`, `GPTR_SHELL_CMD` and the tree
-#'   markers `GPTR_PROC_<id>`: set by gptr in its own child processes only.
-#' - `GPTR_MCP_TOKEN`: the variable through which the Codex snippet of [gptr_mcp_serve()] passes
-#'   the server's bearer token to the client; gptr itself never reads it.
-#' - `GPTR_LIVE_TESTS`: `"true"` enables the package's live tests; not used at run time.
-#' - `_R_CHECK_PACKAGE_NAME_`: set by `R CMD check`; outside the package's own tests a model call
-#'   without its own `replay` argument then runs in replay mode (recorded answers or an offline
-#'   provider, never a model server), and each child-process pool is capped at two.
+#'   `USERPROFILE`): they place gptr's configuration folder, `tools::R_user_dir("gptr", "config")`.
+#'   Changing one from model code asks first, except in `yolo`.
+#' - `_R_CHECK_PACKAGE_NAME_`: set by `R CMD check`; model calls without a `replay` argument then
+#'   run in replay mode and never contact a model server.
 #'
 #' @seealso [gptr_config()] for settings stored in files, [gptr_security] and [gptr_egress];
 #'   `vignette("configuration", package = "gptr")` for scope, precedence and grouped examples.
