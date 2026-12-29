@@ -644,8 +644,8 @@ oauth_need_hidden = function() {
 }
 
 #' One answer read through the UI (P11: rstudioapi::askForPassword() or a no-echo read) without
-#' its blanks: "" for a blank or /skip, NA for /cancel, a dismissal or an interrupt. The questions'
-#' commands, in any case, are never stored as a credential.
+#' its blanks: "" for a blank or /skip, NA for /cancel, a dismissal or an interrupt. These commands,
+#' in any case, are never stored as a credential.
 #' @noRd
 oauth_read = function(ui, what, secret = TRUE) {
   v = tryCatch(ui$input(what, secret = secret), error = function(e) {

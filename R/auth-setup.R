@@ -88,7 +88,8 @@ gptr_setup = function(provider = NULL, key = NULL, url = NULL, ack = FALSE, chec
     if (!isTRUE(pick <= nrow(rows))) return(invisible(structure(FALSE, status = "cancelled")))
     target = setup_target(rows$id[[pick]])
   }
-  done = setup_provider(target$p, key, url, ack, check, scope, if (!isTRUE(target$ask)) target$model)
+  done = setup_provider(target$p, key, url, ack, check, scope,
+                        if (!isTRUE(target$ask)) target$model)
   if (!done) return(invisible(done))
   invisible(setup_model(target, attr(done, "ids")))
 }
@@ -111,8 +112,8 @@ setup_vars = function(p) {
   as.character(auth)
 }
 
-#' Shows what is set up; returns the providers, the ones that are there first. A command-line tool is
-#' only installed until setup_check() saw it signed in: asking it here would start a process.
+#' Shows what is set up; returns the providers, the ones that are there first. A command-line tool
+#' is only installed until setup_check() saw it signed in: asking it here would start a process.
 #' @noRd
 setup_status = function() {
   models = list(model_default("chat"), model_default("system1"))

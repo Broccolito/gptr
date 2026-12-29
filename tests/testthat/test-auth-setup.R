@@ -979,8 +979,8 @@ test_that("model code names only the provider, needs a grant and a person", {
   withr::defer(assign("executing", old, envir = reg))
   reg$executing = c(old, t1 = "u1")
   touched = FALSE
-  for (call in expression(gptr_setup("vllm", url = {touched = TRUE}),
-                          gptr_setup("openai", key = {touched = TRUE}),
+  for (call in expression(gptr_setup("vllm", url = (touched = TRUE)),
+                          gptr_setup("openai", key = (touched = TRUE)),
                           gptr_setup("openai", ack = TRUE), gptr_setup("openai", check = FALSE),
                           gptr_setup("openai", scope = "session"))) {
     ext_control_grant("u1", "gptr_setup")
