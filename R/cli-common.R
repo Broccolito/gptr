@@ -1002,7 +1002,7 @@ pcli_mcp = function(msg, s, answer) {
 #' process tree) and the removal of its `cli` job row. kill_all() under the living watcher would
 #' leave the watcher polling the closed pipes and the job row `running` (D-018); a child without
 #' a watcher is killed directly. Called by builtin:cli's `agent_end` hook for a run that ended
-#' during a turn (Ctrl-C, gptr_cancel()) or that leaves a budgeted claude child behind, by its
+#' during a turn (Ctrl-C, gptr_cancel()) or that leaves a claude child behind, by its
 #' `session_shutdown` hook, and without the wait by its `session_tree` and `session_compact`
 #' hooks and by the adapters themselves (billing stop, turn cap, wall-clock limit, a claude child
 #' replaced at a new run).
@@ -1395,18 +1395,13 @@ pcli_hook_start = function(event, ctx) {
 pcli_ctx_session = function(ctx) pcli_sid(tryCatch(ctx$session$id, error = function(e) NULL))
 
 #' `agent_end` hook: a run that ended mid-turn (Ctrl-C, gptr_cancel(), a budget stop) stops its
-#' child: claude interrupt, then kill_all() (03 8.3; INFRA-19); a budgeted claude child is retired
-#' (Task 5). A stopped codex exec has its control files checked (D-106)
+#' child: claude interrupt, then kill_all() (03 8.3; INFRA-19); an idle claude child is stopped too
+#' (D-461). A stopped codex exec has its control files checked (D-106)
 #' @noRd
 pcli_hook_end = function(event, ctx) {
   state = pcli_tracked(pcli_ctx_session(ctx))
   if (is.null(state)) return(invisible(NULL))
-  if (isTRUE(state$turn_open)) {
-    pcli_stop_child(state, wait_ack = TRUE)
-  } else if (identical(state$cli_api, "cli-claude") &&
-             pcli_claude_budgeted(state$claude_flags)) {
-    pcli_stop_child(state, wait_ack = FALSE)
-  }
+  if (isTRUE(state$turn_open) || identical(state$cli_api, "cli-claude")) pcli_stop_child(state)
   pcli_codex_settle(state)
   invisible(NULL)
 }

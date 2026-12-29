@@ -728,7 +728,7 @@ test_that("request_params gives CLI routes the mode and the remaining budget", {
 
 # ---- stopping CLI children (Task 9) --------------------------------------------------------------
 
-test_that("agent_end stops a child whose turn is open; session_shutdown always", {
+test_that("agent_end stops an open turn's child and a claude child; session_shutdown always", {
   skip_on_cran()
   calls = new.env()
   calls$n = 0L
@@ -748,16 +748,12 @@ test_that("agent_end stops a child whose turn is open; session_shutdown always",
   expect_identical(calls$n, 1L)
   st$turn_open = FALSE
   st$cli_api = "cli-claude"
-  st$claude_flags = list(turns = NULL, cost = 5)
-  pcli_hook_end(list(status = "idle"), ctx)
-  expect_identical(calls$n, 2L)
-  st$claude_flags = list(turns = NULL, cost = NULL)
   pcli_hook_end(list(status = "idle"), ctx)
   expect_identical(calls$n, 2L)
   st$claude_mcp_file = withr::local_tempfile(lines = "{}")
   pcli_hook_shutdown(list(reason = "exit"), ctx)
   expect_identical(calls$n, 3L)
-  expect_identical(calls$wait, c(TRUE, FALSE, FALSE))
+  expect_identical(calls$wait, c(TRUE, TRUE, FALSE))
   expect_false(file.exists(st$claude_mcp_file))
   expect_null(pcli_tracked("s00000000dd"))
   pcli_hook_shutdown(list(reason = "gc"), list(session = NULL))

@@ -50,35 +50,17 @@ test_that("the budget words are plain numbers whatever OutDec and digits say", {
   expect_identical(words(0.3)[[4L]], "0.3")
 })
 
-test_that("a budget that is not finite counts as none: that child lives across runs", {
+test_that("a budget that is not finite counts as none", {
   skip_on_cran()
   local_fake_cli_path("claude", "text")
-  stopped = new.env()
-  stopped$n = 0L
   local_mocked_bindings(pcli_probe = function(path) list(bare_optout = NULL),
-                        pcli_notice = function(cli) invisible(NULL),
-                        pcli_stop_child = function(state, wait_ack = TRUE, grace = 2) {
-                          stopped$n = stopped$n + 1L
-                          state$process = NULL
-                          invisible(TRUE)
-                        })
-  expect_false(pcli_claude_budgeted(list(turns = Inf, cost = Inf)))
-  expect_true(pcli_claude_budgeted(list(turns = NULL, cost = 0.5)))
+                        pcli_notice = function(cli) invisible(NULL))
   ctx = list(system = list(t0 = "T0", t1 = ""), messages = list(msg_user("Hello")),
              params = list(cli_budget = list(turns = Inf, cost = Inf)))
   opts = stub_opts(run = "r0000000001")
   first = pcli_claude_build(stub_model("claude"), ctx, opts)
   expect_identical(opts$state$pcli_model_arg, "claude-sonnet-5-5")
   expect_identical(utils::tail(first$start$args, 2L), c("--model", "claude-sonnet-5-5"))
-  expect_identical(opts$state$claude_flags, list(turns = NULL, cost = NULL))
-  opts$state$process = stub_process()
-  opts$run = "r0000000002"
-  ctx$messages = list(msg_user("Hello"),
-                      msg_assistant(list(block_text("Hi")), api = "cli-claude",
-                                    provider = "fakeclaude", model = "claude-sonnet-5-5"),
-                      msg_user("Again"))
-  expect_null(pcli_claude_build(stub_model("claude"), ctx, opts)$start)
-  expect_identical(stopped$n, 0L)
   pcli_untrack("s0123456789")
 })
 
@@ -138,7 +120,7 @@ test_that("build() starts a child once, then reuses it for the next turn", {
   pcli_untrack("s0123456789")
 })
 
-test_that("a budgeted child serves one run; an unbudgeted child lives across runs", {
+test_that("a child serves one run, with or without a budget", {
   skip_on_cran()
   local_fake_cli_path("claude", "text")
   stopped = new.env()
@@ -173,8 +155,8 @@ test_that("a budgeted child serves one run; an unbudgeted child lives across run
   opts2$state$process = stub_process()
   opts2$run = "r0000000004"
   free$messages = list(msg_user("Hello"), hi, msg_user("Again"))
-  expect_null(pcli_claude_build(stub_model("claude"), free, opts2)$start)
-  expect_identical(stopped$n, 1L)
+  expect_false(is.null(pcli_claude_build(stub_model("claude"), free, opts2)$start))
+  expect_identical(stopped$n, 2L)
   pcli_untrack("s0123456789")
 })
 
@@ -648,29 +630,8 @@ test_that("a late timer or queued tools/call of an earlier turn leaves the next 
 
 # ---- the claude route end to end (Task 8) -------------------------------------------------------
 
-# A cost limit in the settings, for the calling test
-local_cli_cost_limit = function(.env = parent.frame()) {
-  old = gptr_config(budget = list(cost = 5), .scope = "session")
-  withr::defer(gptr_config(budget = old$budget, .scope = "session"), envir = .env)
-}
-
-test_that("a claude turn through peter() streams the answer; the next call uses the same child", {
+test_that("a claude turn through peter() streams the answer; the next call resumes the session", {
   skip_on_cran()
-  f = local_fake_cli("claude", "text")
-  s = peter("Say hello", model = f$model, envir = new.env(), mode = "auto")
-  local_cli_cleanup(s)
-  expect_identical(s$text, "Hello from the fake claude CLI.")
-  s |> peter("Again")
-  expect_identical(s$text, "Hello from the fake claude CLI.")
-  expect_length(fake_argv(f), 1L)
-  expect_length(fake_log(f, "turn"), 2L)
-  expect_length(fake_log(f, "handshake"), 1L)
-  expect_true(pcli_alive(pcli_child(pcli_tracked(s$id))))
-})
-
-test_that("with a cost limit in the settings each call resumes the session in a child of its own", {
-  skip_on_cran()
-  local_cli_cost_limit()
   f = local_fake_cli("claude", "text")
   s = peter("Say hello", model = f$model, envir = new.env(), mode = "auto")
   local_cli_cleanup(s)
@@ -680,7 +641,7 @@ test_that("with a cost limit in the settings each call resumes the session in a 
   expect_identical(s$text, "Hello from the fake claude CLI.")
   argv = fake_argv(f)
   expect_length(argv, 2L)
-  expect_identical(utils::tail(argv[[1]], 2L), c("--max-budget-usd", "5"))
+  expect_false("--resume" %in% argv[[1]])
   expect_identical(utils::tail(argv[[2]], 2L),
                    c("--resume", "11111111-1111-4111-8111-111111111111"))
   expect_length(fake_log(f, "turn"), 2L)
@@ -709,7 +670,6 @@ test_that("a 200 KB first user line reaches the claude child intact", {
 
 test_that("after a rewind or a compaction the next turn starts a fresh claude conversation", {
   skip_on_cran()
-  local_cli_cost_limit()
   f = local_fake_cli("claude", "text")
   s = peter("Say hello", model = f$model, envir = new.env(), mode = "auto")
   local_cli_cleanup(s)
@@ -733,38 +693,12 @@ test_that("after a rewind or a compaction the next turn starts a fresh claude co
   expect_false("--resume" %in% argv[[5]])
   expect_match(first_user_text(fake_log(f, "stdin"), fake_pids(f)[5L]), "<checkpoint n=\"1\"",
                fixed = TRUE)
-})
-
-test_that("a rewind stops an unbudgeted claude child that lives across runs", {
-  skip_on_cran()
-  f = local_fake_cli("claude", "text")
-  s = peter("Say hello", model = f$model, envir = new.env(), mode = "auto")
-  local_cli_cleanup(s)
-  s |> peter("Quick one: add a logical column flag = TRUE to top5")
-  expect_length(fake_argv(f), 1L)
-  gptr_rewind(s)
-  s |> peter("Again")
-  argv = fake_argv(f)
-  expect_length(argv, 2L)
-  expect_false("--resume" %in% argv[[2]])
-  expect_all_dead(fake_pids(f)[1L])
-  first = first_user_text(fake_log(f, "stdin"), fake_pids(f)[2L])
-  expect_match(first, "Say hello", fixed = TRUE)
-  expect_false(grepl("flag = TRUE", first, fixed = TRUE))
-  expect_equal(s$messages[[length(s$messages)]]$usage$cost$total, 0.0012)
-  ext_service_get("compact.run")(s, "manual")
-  s |> peter("Once more")
-  argv = fake_argv(f)
-  expect_length(argv, 3L)
-  expect_false("--resume" %in% argv[[3]])
   # a compaction the agent asked for in this turn comes before the next prompt (D-464)
   live = session_live(s)
   live$compact_asked = list(focus = "the flag")
   s |> peter("And again")
-  argv = fake_argv(f)
-  expect_length(argv, 4L)
-  expect_false("--resume" %in% argv[[4]])
-  expect_match(first_user_text(fake_log(f, "stdin"), fake_pids(f)[4L]), "<checkpoint n=\"2\"",
+  expect_false("--resume" %in% fake_argv(f)[[7]])
+  expect_match(first_user_text(fake_log(f, "stdin"), fake_pids(f)[7L]), "<checkpoint n=\"2\"",
                fixed = TRUE)
 })
 

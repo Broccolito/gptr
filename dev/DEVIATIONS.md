@@ -11758,10 +11758,12 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Rule: the setting `budget` holds no limit by default; `settings_core()` (`R/gptr-config.R`) is the
   one place that says so. A limit set for a project, a user, this R process or one call works as
   before, sub-agents, teams and the CLI flags included. `budget$runs` and `max_turns` stay.
-- Effect: without a cost or turns limit the claude route passes no `--max-budget-usd`, so one
-  child process serves the whole session (`pcli_claude_build()`).
-- Amends: IC-66 (safe-11's ceiling of 2e6 tokens and 5 USD), D-025.
-- Tests: test-session-budget, test-gptr-config, test-cli-claude.
+- The claude route: a child process still serves one run and ends with it, now with or without a
+  budget (`pcli_hook_end()`). D-101 let a child without budget flags live across runs. With no
+  limit by default every session would have kept one: its watcher holds the session, which was then
+  never collected, and a finished `peter()` call left a process until R ended.
+- Amends: IC-66 (safe-11's ceiling of 2e6 tokens and 5 USD), D-025, D-101 item 1.
+- Tests: test-session-budget, test-gptr-config, test-cli-claude, test-cli-common.
 
 ## D-462 - Compaction starts at a share of the window or a number of tokens (2026-12-28)
 - Rule: `compact_at` takes several numbers, `c(0.6, 200000)` by default. Each up to 1 is a share of
