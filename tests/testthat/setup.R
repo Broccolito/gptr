@@ -114,6 +114,9 @@ local({
     gptr.replay = "replay",
     gptr.interactive = FALSE,
     gptr.quiet = TRUE,
+    # a slow machine must not cut a project scan short; tests of these limits set their own
+    gptr.checkpoint_scan_budget = 1000,
+    gptr.checkpoint_scan_timeout = 60,
     # waiting rows clear with spaces whether or not the runner's stderr is a terminal
     cli.ansi = FALSE,
     .local_envir = testthat::teardown_env()
