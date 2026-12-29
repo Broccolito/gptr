@@ -94,7 +94,8 @@ record_lines = function(path, seen = new.env(parent = emptyenv())) {
   c("Reruns what gptr ran. Objects you made yourself are not rebuilt.", "",
     paste0("<!-- gptr session ", x$header$id, ", ../sessions/", basename(path),
            ". gptr rewrites this file: edit a copy. -->"),
-    "", "```{r, include=FALSE}", "library(gptr)",
+    # without the pattern knitr puts the code of a chunk in place of a line `<<its label>>`
+    "", "```{r, include=FALSE}", "library(gptr)", "knitr::knit_patterns$set(ref.chunk = NULL)",
     paste0("knitr::opts_knit$set(root.dir = ", encodeString(x$header$cwd, quote = "\""), ")"),
     "```",
     unlist(Map(record_entry, x$entries, record_live(x$entries), MoreArgs = list(seen = seen))))

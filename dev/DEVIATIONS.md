@@ -11780,6 +11780,8 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   so a rerun may make an object more than the session had, not one less (120 random sequences of
   turns and rewinds, with and without compaction: the only other differences were in objects that
   `gptr_rewind()` said it had not restored).
+- knitr's chunk references are off in the record: a string holding the line `<<unnamed-chunk-2>>`
+  made the knit run half of another chunk as code.
 - Cost: 0.2 ms CPU per `r` call, 1% of a call of the fake provider (40 calls, 9 pairs with
   `transcript = "off"`: 142.0 against 140.5 ms on a loaded machine); 14 ms to write the whole record
   of 40 calls again.

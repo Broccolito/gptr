@@ -12,7 +12,7 @@ expect_rendered = function(s) {
 # The lines of the record after its head, without the times
 record_body = function(s) {
   x = record_text(s)
-  gsub("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} UTC", "<time>", x[-seq_len(9L)])
+  gsub("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} UTC", "<time>", x[-seq_len(10L)])
 }
 
 # Run the record of a session with gptr_source(), and as the Knit button does, which must leave the
@@ -70,11 +70,11 @@ test_that("the record holds prompts, code with its output, other tools and answe
   s = peter("Add\n\none and one", model = fake, mode = "auto", envir = new.env())
   s |> peter("Thanks")
   id = session_data(s)$id
-  expect_identical(record_text(s)[1:8], c(
+  expect_identical(record_text(s)[1:9], c(
     "Reruns what gptr ran. Objects you made yourself are not rebuilt.", "",
     paste0("<!-- gptr session ", id, ", ../sessions/", basename(session_data(s)$file),
            ". gptr rewrites this file: edit a copy. -->"),
-    "", "```{r, include=FALSE}", "library(gptr)",
+    "", "```{r, include=FALSE}", "library(gptr)", "knitr::knit_patterns$set(ref.chunk = NULL)",
     paste0("knitr::opts_knit$set(root.dir = \"", root, "\")"), "```"))
   expect_identical(record_body(s), c(
     "## 1 \u00b7 <time>", "", "> Add", "> ", "> one and one", "",
@@ -181,12 +181,17 @@ test_that("no text of a session runs when its record runs again", {
   }
   code = paste0("#| eval: !expr file.create('FORGED_option')\nx = \"\n```{r}\n",
                 "file.create('FORGED_code')\n```\n\"\ncat(readLines('notes.Rmd'), sep = '\\n')")
-  fake = gptr_fake_provider(list(fake_tool("r", code = code),
+  # a line `<<label>>` stands for the code of that chunk in knitr, also in a string
+  half = "; file.create('FORGED_reference'); y = "
+  fake = gptr_fake_provider(list(fake_tool("r", code = paste0("note = \"", half, "\"")),
+                                 fake_tool("r", code = "ref = \"\n<<unnamed-chunk-2>>\n\""),
+                                 fake_tool("r", code = code),
                                  fake_tool("read", path = "`r file.create('FORGED_path')`"),
                                  plant("answer")))
   s = peter(plant("prompt"), model = fake, mode = "auto", envir = new.env())
   e = rerun_record(s)
   expect_match(e$x, "FORGED_code", fixed = TRUE)
+  expect_identical(e$ref, "\n<<unnamed-chunk-2>>\n")
   expect_identical(list.files(root, "FORGED", recursive = TRUE, all.files = TRUE), character())
   expect_identical(list.files(dirname(record_file(s)), "FORGED"), character())
   # a fence without a chunk header stays as it was written

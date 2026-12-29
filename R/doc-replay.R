@@ -554,7 +554,8 @@ doc_source_record = function(path, envir, model = NULL, echo = FALSE) {
     }
     old = setwd(dir)
     on.exit(setwd(old), add = TRUE)
-    lines[root[1L]] = ""
+    # this line and the one above it are for knitr
+    lines[root[1L] - 0:1] = ""
   }
   made = unique(sub("^(write|edit): ", "", grep("^(write|edit): ", lines, value = TRUE)))
   made = made[!grepl(" [(](failed|undone)[)]$", made)]

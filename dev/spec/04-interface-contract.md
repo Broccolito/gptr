@@ -4145,7 +4145,8 @@ holder whose pid and creation time cannot be checked, when its heartbeat is olde
 the setting `transcript = "off"` keeps none. The session file wins: the record is written whole when the session
 file is created or opened and after a rewind that restored the workspace, and appended to otherwise. It starts with
 `Reruns what gptr ran. Objects you made yourself are not rebuilt.`, a comment naming the session file, and one hidden
-chunk that attaches gptr and sets knitr's `root.dir` to the header's `cwd`. Then per entry:
+chunk that attaches gptr, switches knitr's chunk references off (a line `<<label>>`, also in a string, is replaced by
+the code of that chunk) and sets knitr's `root.dir` to the header's `cwd`. Then per entry:
 
 | Entry | Lines |
 |---|---|
