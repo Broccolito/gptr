@@ -41,10 +41,11 @@ during a run needs an allowing permission decision (a person's, in every mode bu
 The \code{"session"} scope means this R process, not one conversation. User settings live at
 \code{tools::R_user_dir("gptr", "config")/settings.json}; project settings live in \verb{.gptr/}.
 A no-argument call always reads effective values, even when \code{.scope} is supplied. Inspect
-\code{attr(gptr_config(), "sources")} to see their origins. Named lists merge with lower layers;
-protected objects such as \code{providers} must be set as a whole named list. A \code{plugins} entry
-starting with \verb{./} or \verb{../}, like a relative \code{skills.paths} entry, is found from the project
-root, not from R's working directory.
+\code{attr(gptr_config(), "sources")} to see their origins. Named lists merge with lower layers.
+\code{providers} changes only the providers it names: \code{list(vllm = list(...))} replaces the entry of
+\code{vllm}, and \code{list(vllm = NULL)} removes it. Any other list replaces the one in the scope. A
+\code{plugins} entry starting with \verb{./} or \verb{../}, like a relative \code{skills.paths} entry, is found from
+the project root, not from R's working directory.
 }
 \section{Choosing controls}{
 

@@ -149,11 +149,11 @@ settings_check_object = function(value, name, fields = NULL) {
 }
 
 #' Checks the `providers` setting: an object of provider objects whose `local_only`, when given,
-#' is TRUE or FALSE (07 section 5)
+#' is TRUE or FALSE (07 section 5); a NULL one is removed
 #' @noRd
 settings_check_providers = function(value, name) {
   settings_check_object(value, name)
-  for (id in names(value)) {
+  for (id in names(Filter(Negate(is.null), value))) {
     arg = paste0(name, ".", id)
     entry = settings_check_object(value[[id]], arg)
     check_flag(entry[["local_only"]], paste0(arg, ".local_only"), null = TRUE)
@@ -347,11 +347,13 @@ settings_file_update = function(path, fun) {
   })
 }
 
-#' Merges a patch at top level; a NULL value removes the key
+#' Merges a patch at top level, and `providers` by provider id (D-445); a NULL value removes the key
 #' @noRd
 settings_merge_top = function(cur, patch) {
   for (k in names(patch)) {
-    if (is.null(patch[[k]])) cur[[k]] = NULL else cur[k] = list(patch[[k]])
+    v = patch[[k]]
+    if (identical(k, "providers") && !is.null(v)) v = settings_merge_top(cur[[k]], v)
+    if (is.null(v)) cur[[k]] = NULL else cur[k] = list(v)
   }
   cur
 }
@@ -1420,10 +1422,11 @@ settings_model_warn = function(patch, scope) {
 #' The `"session"` scope means this R process, not one conversation. User settings live at
 #' `tools::R_user_dir("gptr", "config")/settings.json`; project settings live in `.gptr/`.
 #' A no-argument call always reads effective values, even when `.scope` is supplied. Inspect
-#' `attr(gptr_config(), "sources")` to see their origins. Named lists merge with lower layers;
-#' protected objects such as `providers` must be set as a whole named list. A `plugins` entry
-#' starting with `./` or `../`, like a relative `skills.paths` entry, is found from the project
-#' root, not from R's working directory.
+#' `attr(gptr_config(), "sources")` to see their origins. Named lists merge with lower layers.
+#' `providers` changes only the providers it names: `list(vllm = list(...))` replaces the entry of
+#' `vllm`, and `list(vllm = NULL)` removes it. Any other list replaces the one in the scope. A
+#' `plugins` entry starting with `./` or `../`, like a relative `skills.paths` entry, is found from
+#' the project root, not from R's working directory.
 #'
 #' @section Choosing controls:
 #' Use settings for defaults such as `model`, `mode`, `context`, `budget`, `record`, `replay`, the
@@ -1487,6 +1490,9 @@ gptr_config = function(..., .scope = NULL) {
     if (!is.null(cur[[keys[i]]])) prev[keys[i]] = list(cur[[keys[i]]])
     i = i + 1L
   }
+  # NULL for a provider that is new in the scope, so the previous value removes it again
+  new = setdiff(names(patch$providers), names(prev$providers))
+  if (!is.null(prev$providers)) prev$providers[new] = list(NULL)
   settings_write(scope, patch)
   # 04 10.1: a filter path (P02 refuses per IC-53); files go through gateway_filters_sync()
   if ("filters" %in% keys) {

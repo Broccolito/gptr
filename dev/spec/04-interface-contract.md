@@ -1259,7 +1259,8 @@ list). Keys are the registered `setting` specs (core keys of §11.2 plus plugin 
 setting are stored but never applied, a trusted project's `mode` excepted, and other keys apply only in a
 trusted project, §11.2; `mode = yolo` there is `gptr_error_invalid_argument`, D-250); `"user"` =
 `R_user_dir("gptr", "config")/settings.json`. `egress` is accepted only at user scope. Files are written
-atomically with top-level keys merged. Conditions: `invalid_argument`, `workspace`,
+atomically with top-level keys merged, and `providers` by provider id: an entry is replaced whole and `NULL`
+removes it (D-445). Conditions: `invalid_argument`, `workspace`,
 `invalid_identifier`; after a write to an untrusted project, warning `untrusted_setting` (fields `keys`,
 `path`; once per root and keys) naming the keys its file holds but untrusted cannot apply (those whose
 §11.2 project contribution differs from a trusted one, and `permissions.allow` for permission rules, whose deny

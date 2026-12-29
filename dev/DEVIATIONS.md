@@ -11825,3 +11825,11 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Amends: D-437.
 - Contract-visible: 04 `gptr_setup()`.
 - Tests: test-auth-setup.
+
+## D-445 - `providers` merges by provider id (2026-12-28)
+- Rule: `gptr_config(providers = list(vllm = ...))` replaces the entry of `vllm` in the scope and keeps the
+  others, `list(vllm = NULL)` removes it and `providers = NULL` removes all. It replaced the whole list,
+  which dropped the addresses that `gptr_setup()` had saved. The previous value returned has `NULL` for a
+  provider that was not there, so passing it back restores the scope.
+- Contract-visible: 04 `gptr_config()`.
+- Tests: test-gptr-config.
