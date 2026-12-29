@@ -260,7 +260,7 @@ skill_discover = function(scope = "all") {
 #'   `source`, `path`, `tokens` (catalog cost) and `visible`. `gptr_agents()`: a `gptr_agents`
 #'   data frame with columns `name`, `description`, `model`, `backend`, `source` and `path`.
 #' @seealso [gptr_agent], [gptr_plugins], [gptr_trust];
-#'   `vignette("skills-and-plugins", package = "gptr")` for skills, templates and agent files.
+#'   `vignette("extending-gptr", package = "gptr")` for skills, templates and agent files.
 #' @examples
 #' gptr_skills("packages")
 #' @export
