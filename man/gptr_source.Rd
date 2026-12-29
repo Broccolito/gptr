@@ -59,7 +59,4 @@ chunks of a file that the text names in an include.
 f = tempfile(fileext = ".R")
 writeLines(c("x = 1", "y = x + 1"), f)
 gptr_source(f, replay = "replay", envir = new.env())
-\dontrun{
-gptr_source(".gptr/transcripts/20261229T021122_se22b6b3ec9.Rmd")
-}
 }
