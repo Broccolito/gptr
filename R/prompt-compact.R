@@ -428,10 +428,14 @@ compact_checkpoint_should = function(session, ctx) {
 
 # ---- the checkpoint request and entry -----------------------------------------------------------
 
-#' The <compaction_request> text with an optional focus line (G4 section 3.6)
+#' The <compaction_request> text with an optional focus line (G4 section 3.6), redacted as a prompt
 #' @noRd
 compact_request_text = function(focus = NULL) {
-  f = if (rlang::is_string(focus) && nzchar(focus)) paste0("\nFocus: ", focus) else ""
+  f = if (rlang::is_string(focus) && nzchar(focus)) {
+    paste0("\nFocus: ", redact(as_utf8(focus), "context"))
+  } else {
+    ""
+  }
   text = sub("{focus}", f, prompt_text("compaction_request"), fixed = TRUE)
   sub("\n</compaction_request>$", paste0(
     "\nUnder Progress, distinguish recorded succeeded, failed and unverified tool execution ",
