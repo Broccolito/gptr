@@ -747,6 +747,6 @@ s3_register = function(generic, class, method = NULL) {
 #'   provider, never a model server), and each child-process pool is capped at two.
 #'
 #' @seealso [gptr_config()] for settings stored in files, [gptr_security] and [gptr_egress];
-#'   `vignette("configuration", package = "gptr")` for scope, precedence and grouped examples.
+#'   `vignette("configuration", package = "gptr")` for scope and precedence.
 #' @name gptr_options
 NULL

@@ -1452,8 +1452,8 @@ settings_model_warn = function(patch, scope) {
 #' `/calls` command of [peter()] showing calls in full) and registered extension selections. Use
 #' [gptr_options] for transport timeouts, output caps, file checkpoint retention and concurrency.
 #' Arguments to [peter()] choose values for one call, within inherited safety restrictions.
-#' `vignette("configuration", package = "gptr")` groups all core settings and options and explains
-#' trust and scope.
+#' `vignette("configuration", package = "gptr")` lists the core settings and explains trust and
+#' scope.
 #'
 #' @param ... Named settings, e.g. `mode = manual`, `model = sonnet`, `budget = list(cost = 2)`.
 #' @param .scope `NULL` (the project when a `.gptr/` workspace exists, else this session), or
