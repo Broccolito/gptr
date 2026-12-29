@@ -29,11 +29,8 @@ loop_name = function(kind) if (identical(kind, "until")) "`until`" else paste0("
 #' @noRd
 loop_refuse = function(why, kind = "until") {
   until = identical(kind, "until")
-  gptr_abort(c(paste0(loop_name(kind), " ", why, "."),
-               paste0("Call ", if (until) "peter(\"...\", until = ...)" else
-                 paste0("peter(\"/", kind, " ...\") at the console or"),
-                 " at the top level of an R Markdown or Quarto chunk, a Jupyter notebook cell or ",
-                 "a script run with source().")),
+  gptr_abort(paste0(loop_name(kind), " ", why, ". Call it at ", if (!until) "the console or at ",
+                    "the top level of a chunk, a notebook cell or a sourced script."),
              "invalid_argument", arg = if (until) "until" else "prompt",
              expected = paste0("a top-level call in a document", if (!until) " or the console"))
 }
@@ -386,11 +383,9 @@ loop_run = function(call) {
     unlink(mark)
     disk = if (!is.null(behind)) doc_read(site$path)$lines
     if (identical(behind, loop_sha(disk)) && !loop_holds(loop_ide_buffer(site$ide_id), disk)) {
-      gptr_abort(c(paste0(loop_name(kind), " did not run: ", doc_rel(site$path), " holds the ",
-                          "last loop's result, and the editor holds unsaved text that may be ",
-                          "older."),
-                   paste0("Reopen the file to keep the loop's result, or run the document ",
-                          "again to save the editor's text over it.")), "doc_write")
+      gptr_abort(paste0(loop_name(kind), " did not run: ", doc_rel(site$path), " holds the last ",
+                        "loop's result and the editor has unsaved text. Reopen the file to keep ",
+                        "the result, or run the document again to overwrite it."), "doc_write")
     }
     doc_ide_save(site$ide_id)
   }
@@ -427,8 +422,8 @@ loop_run = function(call) {
                                 deparse(a$until), length(lp$tail))
     rec = loop_read(rec_file)
     if (!identical(mode, "live") && identical(rec$sha, loop_sha(best$units))) {
-      say(paste0("this loop ended earlier (", rec$end, ") and the document has not changed ",
-                 "since, so no model was asked. Run it with replay = \"live\" to start again."))
+      say(paste0("this loop ended earlier (", rec$end, ") and nothing changed, so no model was ",
+                 "asked. Run with replay = \"live\" to start again."))
       return(invisible(NULL))
     }
   }

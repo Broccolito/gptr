@@ -511,7 +511,7 @@ test_that("a hand-edited block is overwritten in live or record only after a yes
     w = expect_warning(expect_identical(doc_decide(doc_decide_site("user-edited"),
                                                    prompt_hash("p"), NULL, mode), "replay"),
                        class = "gptr_warning_replay_downgraded")
-    expect_match(conditionMessage(w), "under source() or Rscript", fixed = TRUE)
+    expect_match(conditionMessage(w), "source() and Rscript run the recorded code", fixed = TRUE)
   }
   expect_identical(asked$n, 3L)
 })
@@ -547,7 +547,7 @@ test_that("a hand-edited block whose prompt or args changed is stale, never repl
   w = expect_warning(expect_identical(doc_decide(doc_decide_site("user-edited", args = "aaaa1111"),
                                                  prompt_hash("p"), "bbbb2222", "auto"), "replay"),
                      class = "gptr_warning_replay_downgraded")
-  expect_match(conditionMessage(w), "under source() or Rscript", fixed = TRUE)
+  expect_match(conditionMessage(w), "source() and Rscript run the recorded code", fixed = TRUE)
   expect_identical(asked$n, 0L)
   # auto under a driver that can regenerate: asked; a yes regenerates, a no warns and replays
   asked$answer = "y"
@@ -2911,7 +2911,7 @@ test_that("a script call gptr_doc() cannot record, as it bound another document,
   writeLines('s = peter("Compute x.")', fk)
   writeLines('s = peter("Compute y.")', job)
   local_doc_binding(out)
-  said = function(f) paste0("it is in ", basename(f), ", but gptr_doc\\(\\) bound out.R")
+  said = function(f) paste0("this call is in ", basename(f), ", but gptr_doc\\(\\) bound out.R")
   e = NULL
   msgs = testthat::capture_messages({
     e = doc_e2e_source(fk)
@@ -2925,8 +2925,8 @@ test_that("a script call gptr_doc() cannot record, as it bound another document,
   drv = file.path(sub, "driver.R")
   writeLines('s = peter("Compute x.")', drv)
   msgs = withr::with_dir(sub, testthat::capture_messages(doc_e2e_source(drv)))
-  expect_length(grep("it is in analysis/driver.R, but", msgs, fixed = TRUE), 1L)
-  expect_length(grep("run gptr_doc(\"driver.R\") to record", msgs, fixed = TRUE), 1L)
+  expect_length(grep("this call is in analysis/driver.R, but", msgs, fixed = TRUE), 1L)
+  expect_length(grep("Run gptr_doc(\"driver.R\") to record", msgs, fixed = TRUE), 1L)
   # under Rscript the call is sited in the script the process runs
   testthat::local_mocked_bindings(doc_command_args = function() c("R", paste0("--file=", job)))
   msgs = testthat::capture_messages(eval(doc_e2e_call(prompt = "Compute y."),
@@ -3279,9 +3279,8 @@ test_that("each gptr_return() shape replays its value in a later process, or say
         expect_identical(said, character(), info = code)
       } else {
         expect_null(value)
-        expect_identical(said, paste0("No recorded value for block ", id, " of analysis.R: a ",
-                                      "document records gptr_return() only as a top-level call, ",
-                                      "so $value is not replayed.\n"), info = code)
+        expect_identical(said, paste0("No recorded value for block ", id, " of analysis.R: only ",
+                                      "a top-level gptr_return() is recorded.\n"), info = code)
       }
       expect_length(fake_requests(x$fake), 2L)
     })
