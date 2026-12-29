@@ -533,6 +533,10 @@ doc_record_child = function(call, mode) {
 #' ends the run and names the chunk
 #' @noRd
 doc_source_record = function(path, lines, envir, model = NULL, echo = FALSE) {
+  id = record_id(lines)
+  # code of a record that runs the record itself: the chunks before it have just run
+  running = c(doc_record_of(), unlist(lapply(doc_state()$sources, `[[`, "record")))
+  if (id %in% running) return(invisible(NULL))
   root = grep("^knitr::opts_knit[$]set[(]root[.]dir = ", lines)
   if (length(root)) {
     dir = str2lang(lines[root[1L]])$root.dir
@@ -552,7 +556,7 @@ doc_source_record = function(path, lines, envir, model = NULL, echo = FALSE) {
     gptr_inform(paste0("Files the agent wrote with its file tools are not rebuilt: ",
                        paste(made, collapse = ", "), "."), "notice")
   }
-  depth = doc_source_push(path, model, record_id(lines))
+  depth = doc_source_push(path, model, id)
   on.exit(doc_source_pop(depth), add = TRUE)
   ch = doc_rmd_chunks(lines)
   for (k in seq_len(nrow(ch))) {

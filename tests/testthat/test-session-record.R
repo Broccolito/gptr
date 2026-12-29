@@ -430,6 +430,19 @@ test_that("gptr_source() stops at the first chunk that fails and names it", {
   expect_error(gptr_source("report.Rmd"), class = "gptr_error_invalid_argument")
 })
 
+test_that("a record that runs itself again runs once", {
+  skip_on_cran()
+  local_project()
+  local_no_fd0()
+  rs = repl_state(NULL, new.env(parent = globalenv()))
+  rs$model = gptr_fake_provider(list(fake_tool("r", code = "a = 1"), "Done.",
+                                     fake_tool("r", code = "a = a + 1"), "Done."))
+  console_send(rs, "make a")
+  repl_passthrough(rs, paste0("!gptr_source('", record_file(rs$session), "')"))
+  console_send(rs, "add one")
+  expect_identical(as.list(rerun_record(rs$session)), list(a = 2))
+})
+
 test_that("sub-agents of a record answer from their own sessions, and rebuild their objects", {
   skip_on_cran()
   root = local_project()

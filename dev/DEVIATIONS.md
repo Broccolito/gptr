@@ -11937,6 +11937,8 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   so that it is not named as missing.
 - Sub-agents: the design's record ran a nested `peter()` call again, which asked a model. The stored
   child session answers now, from a copy of its file: the original may be open in another process.
+- A record that is running is not run again by its own code. A resumed session is told to run its
+  record, that call is in the record from then on, and each later run nested until the stack was full.
 - `replay_mode()` is "replay" in the code of a record unless "live" is asked for, so that knitting one
   asks no System 1 model either.
 - Left out: a team or fan-out in the session's code stops the run (`not_recorded`); a file the code
