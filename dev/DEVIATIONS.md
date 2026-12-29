@@ -11833,3 +11833,12 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   provider that was not there, so passing it back restores the scope.
 - Contract-visible: 04 `gptr_config()`.
 - Tests: test-gptr-config.
+
+## D-446 - Setup settles whether a model takes tools (2026-12-28)
+- Rule: when `gptr_setup()` saves a default chat model whose `tool_call` is unknown (a listing without it, or
+  a model written in on a local server such as vLLM), it asks "Does <model> support tool calls?" with yes as
+  the default, which a script gets, and adds `list(id =, tool_call =)` to `providers.<id>.models` in the user
+  settings. Without it such a model was sent no tools, so Peter could not run code.
+- Amends: D-437; IC-74's rule that nothing grants tool calls to a local model unasked stays.
+- Contract-visible: 04 `gptr_setup()`.
+- Tests: test-auth-setup.

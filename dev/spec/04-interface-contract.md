@@ -1343,7 +1343,8 @@ Sets up one provider in one call (D-437), in this order: consent, address (`comp
 `"emulate:<ref>"`), which becomes the default `model` or `system1` at user scope; a chat name without a slash
 (`"sonnet"`) sets up its provider and only proposes the model (D-444). `NULL` prints the providers that
 are set up, the chat model and the System 1 model, then offers a choice, as a name that resolves to nothing does
-when a person is present. `key`: the key, or the path of a file with
+when a person is present. A chat model saved as the default whose tool support neither the catalog nor the server
+states is asked about, without a person `TRUE`, and declared in `providers.<id>.models` (D-446). `key`: the key, or the path of a file with
 one key of that provider, as a `.env` value or alone; a UI without hidden input takes only a path. `url` fills the
 provider's address template and is saved as `providers.<id>.base_url`. A key the check answers with 401 or 403 is not
 stored; a new key comes before every other one in this session (D-438). The CLI providers use their own sign-in.

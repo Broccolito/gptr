@@ -704,7 +704,7 @@ test_that("a server that is not on this machine is asked about once its address 
   expect_identical(settings_read("user")$providers$vllm$base_url, "https://gpu.example/v1")
   ui = local_setup(list("http://localhost:9000/v1", "", 2L), ids = c("llama-a", "llama-b"))
   expect_true(gptr_setup("vllm"))
-  expect_null(ui$asked)
+  expect_identical(ui$asked, "Does llama-b support tool calls?")
   expect_identical(settings_read("user")$model, "vllm/llama-b")
   local_setup(error = "HTTP 401")
   withr::local_options(gptr.interactive = FALSE)
@@ -843,6 +843,31 @@ test_that("without a reviewed default the listed models are offered, else a name
   ui = local_setup(list(key, 3L), ids = c("model-a", "model-b"))
   expect_true(gptr_setup("groq"))
   expect_null(settings_read("user")$model)
+})
+
+test_that("a model whose tool support is unknown is asked about, and the answer is kept (D-446)", {
+  url = "http://localhost:9000/v1"
+  tools = function(ref) model_resolve(ref)$tool_call
+  ui = local_setup()
+  expect_true(gptr_setup("vllm/llama-a", url = url))
+  expect_identical(ui$asked, "Does llama-a support tool calls?")
+  expect_identical(settings_read("user")$providers$vllm,
+                   list(base_url = url, models = list(list(id = "llama-a", tool_call = TRUE))))
+  expect_true(tools("vllm/llama-a"))
+  # once known it is not asked again; another model is added
+  expect_true(gptr_setup("vllm/llama-a"))
+  expect_length(ui$asked, 1L)
+  local_mocked_bindings(gptr_confirm = function(...) FALSE)
+  expect_true(gptr_setup("vllm/llama-b"))
+  expect_false(tools("vllm/llama-b"))
+  expect_true(tools("vllm/llama-a"))
+  # a listed model without the fact counts as unknown, a known one is not asked about
+  catalog_discovered_set("groq", list(list(provider = "groq", id = "new-chat", name = "new-chat")))
+  local_mocked_bindings(gptr_confirm = function(question, default) default)
+  expect_true(gptr_setup("groq/new-chat", key = "tools-canary-123456", ack = TRUE))
+  expect_true(tools("groq/new-chat"))
+  expect_true(gptr_setup("openai/gpt-6-luna", key = "tools-canary-123456", ack = TRUE))
+  expect_named(settings_read("user")$providers, c("vllm", "groq"))
 })
 
 test_that("a local Ollama model that is not installed names the command that installs it", {
