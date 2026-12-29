@@ -13,8 +13,9 @@
   `gptr_resume()` names the call to run, and the agent is told where to look up what was said
   before. Replaying a script leaves it as it is when it calls `gptr_rewind()`, and names the files
   the agent wrote with its file tools.
-* gptr no longer asks where to record a console session. The answer a project remembered is no longer
-  read: to keep a console session as `peter()` calls, as before, bind a script with `gptr_doc()`.
+* gptr no longer asks where to record a console session, and the answer a project remembered is no
+  longer read, "Nowhere" included: set `gptr_config(transcript = "off")` to keep no R Markdown file.
+  To keep a console session as `peter()` calls, as before, bind a script with `gptr_doc()`.
   The `.R` files in `.gptr/transcripts/` stay as they are.
 * A session on the `claude-cli` and `codex` routes now holds the R code the agent ran, also when no
   document records it.

@@ -2100,7 +2100,9 @@ doc_catalog_prune = function() {
 #' Code that failed stops where it did, code that was undone does not run, and a sub-agent gives its
 #' recorded answer. The first other chunk that fails ends the run and is named. Objects you made
 #' yourself are not rebuilt, so create them first; files the agent wrote with its file tools are not
-#' rebuilt either, and are named. Knitting the record runs the same code and makes a report.
+#' rebuilt either, and are named. Knitting the record runs the same code and makes a report, but
+#' there `setwd()` lasts for one chunk. Do not render a record with Quarto, which also runs the
+#' chunks of a file that the text names in an include.
 #'
 #' @param file Path of an `.R` document or of a session record. Render other `.Rmd` and `.qmd` files
 #'   with their report tools and run `.ipynb` files in Jupyter.

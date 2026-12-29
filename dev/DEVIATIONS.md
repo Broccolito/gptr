@@ -11783,6 +11783,9 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   `gptr_rewind()` said it had not restored).
 - knitr's chunk references are off in the record: a string holding the line `<<unnamed-chunk-2>>`
   made the knit run half of another chunk as code.
+- Limits: Quarto includes a file that the text names in a shortcode, also inside a string of a chunk,
+  so the help says not to render a record with it. HTML in a prompt or an answer is HTML in the
+  knitted page. knitr puts the working directory back after each chunk, `gptr_source()` does not.
 - The `History:` line of a first message is written before the file is, so it names a record that a
   read-only `.gptr/transcripts/` then refuses. Later texts name none.
 - Cost: 0.2 ms CPU per `r` call, 1% of a call of the fake provider (40 calls, 9 pairs with
