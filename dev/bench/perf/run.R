@@ -125,7 +125,7 @@ perf_count_bars = c(
   "continued Sys.getenv" = 0, "ten r risk_scan" = 20, "script risk_scan" = 2,
   "script risk_table" = 2, "script path_norm" = 315, "script Sys.info" = 0,
   "continued env_snap_size" = 0, "continued usage_row_canonical" = 1,
-  "ten r prompt_decl_json" = 40)
+  "ten r prompt_decl_json" = 0)
 
 # The rows of one P32 gate from the children's medians `m` (plan P32, "Performance gates")
 perf_p32_rows = function(gate, m, n) {

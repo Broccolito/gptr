@@ -105,6 +105,15 @@ test_that("a tool added to a continued session and an r member under minimal can
   expect_match(msg_text(res), "fit.R", fixed = TRUE)
 })
 
+test_that("a tool turn reads the names of the offered tools without their JSON (D-470)", {
+  local_project()
+  n = local_calls("prompt_decl_json")
+  s = peter("Go.", model = gptr_fake_provider(list(fake_tool("r", code = "x = 1"), "Done.")),
+            envir = new.env(), mode = "auto")
+  expect_length(tool_results(s), 1L)
+  expect_identical(n(), c(prompt_decl_json = 0L))
+})
+
 test_that("throw, warn-as-error, time limit and interrupt give paired events (INFRA-10)", {
   skip_on_cran()
   local_permissive()

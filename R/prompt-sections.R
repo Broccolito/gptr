@@ -988,7 +988,7 @@ prompt_tool_changes = function(ops) {
   tc
 }
 
-#' What the model already has: `list(decls, lines)`, declaration JSON by tool name and the
+#' What the model already has: `list(decls, lines)`, the declarations by tool name and the
 #' newest member line by key, from the frozen array and the path's and queue's `tool_change`
 #' messages, whose declarations count only when `added` (P12 adapters otherwise drop them)
 #' @noRd
@@ -999,7 +999,7 @@ prompt_tools_known = function(s, frozen, added = TRUE) {
   arr = tryCatch(json_decode(frozen$tools_json %||% "[]"), error = function(e) list())
   decls = prompt_tool_changes(list(list(kind = "tool_change", tool_add = arr)))$decls
   if (isTRUE(added)) decls[names(tc$decls)] = tc$decls
-  list(decls = vapply(decls, prompt_decl_json, ""), lines = tc$lines)
+  list(decls = decls, lines = tc$lines)
 }
 
 #' Register a tool spec at rank 0 so that it is the record the session resolves
@@ -1095,6 +1095,7 @@ session_add_tools = function(s, specs) {
   ctx = prompt_ctx(s)
   input = prompt_session_input(s, fr)
   known = prompt_tools_known(s, fr, added = direct)
+  known$decls = vapply(known$decls, prompt_decl_json, "")
   decls = list()
   members = character()
   for (sp in specs) {
