@@ -174,11 +174,12 @@ fingerprint = function(x) {
   cli::hash_sha256(paste(parts, collapse = "|"))
 }
 
-#' Up to 64 evenly spaced values of an atomic vector, as text (a leaf function)
+#' Up to 64 evenly spaced values of an atomic vector: strings as text, which reads latin1 and UTF-8
+#' alike, others as a hash of their bits (a leaf function)
 #' @noRd
 fingerprint_sample = function(x) {
   n = length(x)
   if (!n) return(character())
-  idx = if (n <= 64) seq_len(n) else unique(as.integer(round(seq(1, n, length.out = 64))))
-  paste(as.character(.subset(x, idx)), collapse = ",")
+  s = .subset(x, if (n <= 64) seq_len(n) else round(seq.int(1, n, length.out = 64)))
+  if (is.character(s)) paste(s, collapse = ",") else hash_xxh128(s)
 }

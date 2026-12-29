@@ -111,6 +111,17 @@ test_that("fingerprint() is stable, sensitive to sampled values and cheap on ALT
   expect_match(fingerprint(new.env()), "^[0-9a-f]{64}$")
 })
 
+test_that("fingerprint() samples numbers by value, not by their printed text", {
+  x = as.numeric(1:1000)
+  y = x
+  y[1] = 1 + .Machine$double.eps  # prints as x[1] does
+  expect_false(identical(fingerprint_sample(x), fingerprint_sample(y)))
+  y[1] = 1
+  y[3] = 0                        # not one of the 64 sampled
+  expect_identical(fingerprint_sample(x), fingerprint_sample(y))
+  expect_false(identical(fingerprint_sample(c(1L, NA)), fingerprint_sample(c(1L, 2L))))
+})
+
 test_that("fingerprint() leaves a list's character and numeric elements editable in place", {
   x = list(s = paste0("s", 1:26), n = (1:26) / 2)
   before = c(rlang::obj_address(x$s), rlang::obj_address(x$n))
