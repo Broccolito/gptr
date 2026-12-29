@@ -318,47 +318,25 @@ artifact_list = function() {
 
 #' List, open, relaunch and stop artifacts
 #'
-#' Artifacts are Shiny apps the agent builds from objects in your session. It writes
-#' `.gptr/artifacts/<id>/app.R` and calls `peter$app("<id>", data = c("obj"))`, which snapshots
-#' the named objects into an immutable version directory (`v001/`, `v002/`, ...) and, when a
-#' person is at the console or with `launch = TRUE`, serves it from a supervised background R
-#' process on `127.0.0.1`, so the console stays free.
-#' `gptr_artifacts()` lists the artifacts of the workspace (`.gptr/`, else a temporary
-#' directory) and manages their processes.
+#' Artifacts are Shiny apps the agent builds from objects in your session. Each version keeps a copy
+#' of its objects and runs in a separate R process, so the console stays free. Launching one needs
+#' the shiny package; browser checks and screenshots also need chromote and Chrome.
 #'
-#' The built-in `kind = "html"` uses a working `page.html` and a Shiny serving wrapper.
-#' Both built-in kinds need Shiny to launch. `peter$app(..., launch = FALSE)`, or the default in
-#' a script, knitr or tests (its messages say how to start it), creates a version without
-#' launching it; startup and browser checks therefore remain unperformed. Browser
-#' session checks and screenshots additionally need chromote and Chrome. A check value of
-#' `NA` means it was skipped. Separate processes organize execution but are not OS sandboxes.
+#' An artifact runs model-written code, and its process is not a sandbox. It gets none of your
+#' registered secrets and listens only on this computer, behind an access token in its URL (on
+#' Windows the token needs the openssl package).
 #'
 #' @param id `NULL` to list every artifact, or the id of one artifact.
-#' @param open `TRUE` to open the artifact in the IDE viewer or the browser (only in an
-#'   interactive session); a stopped artifact is relaunched first.
-#' @param stop `TRUE` to stop the artifact's process (interrupt, a 3 s grace, then the process
-#'   tree is killed).
-#' @param version The number of a stored version (`2` for `v002/`) to relaunch and make current.
-#' @return Without `id`, a `gptr_artifacts` data frame with the columns `id`, `title`, `version`
-#'   (the current version), `status` (`running`, `stopped` or `failed`), `url`, `pid`, `bytes`
-#'   (disk use of the artifact directory) and `path` (the working copy). With `id`, the
-#'   `gptr_artifact` handle: a list with `id`, `title`, `kind`, `version`, `url` (it carries the
-#'   launch's access token), `path`, `status`, `checks` (`parse`, `launch`, `http` and `session`,
-#'   each `TRUE`, `FALSE` or `NA`, plus `messages`), `screenshot` and `session`; it is returned
-#'   invisibly after `open`, `stop` or `version`.
-#' @section Security considerations:
-#' An artifact runs model-written code in a separate R process whose environment holds none of
-#' your registered secrets. It listens only on `127.0.0.1`, and every launch gets a new 128-bit
-#' access token that its URL carries (`?gptr_token=`); without the openssl package on Windows
-#' there is no token and a notice says so. The data snapshot in `vNNN/data/` is a copy of the
-#' objects named in `data`; the `.gptr/.gitignore` that `gptr_init()` writes keeps it and `run/`
-#' out of git.
-#' @section Options:
-#' `gptr.artifact_max_bytes` (default `5e8`): the largest total size of the objects one version
-#' may snapshot (each part counted once, as in the workspace); above it `peter$app()` signals
-#' `gptr_error_artifact_too_large`.
-#' @seealso `vignette("tools-and-artifacts", package = "gptr")` for working files, data
-#'   snapshots, checks and lifecycle examples.
+#' @param open `TRUE` to open the artifact in the IDE viewer or the browser, relaunching it first if
+#'   it is stopped. Needs an interactive session.
+#' @param stop `TRUE` to stop the artifact's process.
+#' @param version The number of a stored version to relaunch and make current.
+#' @return Without `id`, a `gptr_artifacts` data frame with the columns `id`, `title`, `version`,
+#'   `status` (`running`, `stopped` or `failed`), `url`, `pid`, `bytes` and `path`. With `id`, a
+#'   `gptr_artifact`: a list with `id`, `title`, `kind`, `version`, `url`, `path`, `status`,
+#'   `checks` (`NA` for a skipped check), `screenshot` and `session`, invisibly after `open`, `stop`
+#'   or `version`.
+#' @seealso `vignette("tools-and-artifacts", package = "gptr")`.
 #' @examples
 #' gptr_artifacts()                      # an empty listing when no artifact exists
 #' @export

@@ -1722,19 +1722,13 @@ doc_bind_format = function(full, format) {
 
 #' List the agent blocks of a document
 #'
-#' Reads an `.R`, `.Rmd`, `.qmd` or `.ipynb` document and lists its gptr blocks with their
-#' status: `fresh` (the owning call's prompt matches), `stale` (the prompt changed, or no call
-#' owns the block), `user-edited` (the body no longer matches its `sha`) or `undone` (made inert
-#' by a rewind). Interpolated values are only known when the call runs, so they are not checked
-#' here, nor are the answer caches: a fresh System 1 block replays from its cached answers, which
-#' outside a `.gptr/` workspace last only for the R session that made them ([gptr_init()] keeps
-#' them). It reads the document; the only write is that blocks an `Rscript` run queued before it
-#' was killed are applied first (never over your edits).
+#' Lists the gptr blocks of a document with their status: `fresh` (the call's prompt matches),
+#' `stale` (the prompt changed, or no call owns the block), `user-edited` (the code in the block was
+#' changed) or `undone` (made inert by a rewind).
 #'
-#' @param file Path of the document.
+#' @param file Path of an `.R`, `.Rmd`, `.qmd` or `.ipynb` document.
 #' @return A `gptr_blocks` data frame with columns `id`, `lines`, `prompt`, `status`, `model`,
-#'   `date`, `tokens`, `cost`, `session`. `cost` is in USD: `0` for a known free route (a local
-#'   model), `NA` when unknown or not recorded.
+#'   `date`, `tokens`, `cost` (USD, `NA` when unknown) and `session`.
 #' @export
 #' @examples
 #' f = tempfile(fileext = ".R")
@@ -1874,24 +1868,20 @@ doc_blocks_ipynb = function(text) {
 
 #' Inspect, prune or clear gptr's caches
 #'
-#' `info` lists the System 1 answer cache (held in memory for the R session while there is no
-#' `.gptr/`), the System 2 answer cache used for replay, temporary files (spill files and the
-#' records of finished `until` loops, also those of documents outside any `.gptr/`) and unapplied
-#' document sidecars (deferred or pending blocks; a second row lists
-#' those of documents outside any `.gptr/`, kept in the user cache; they are never removed here:
-#' apply them with `gptr_doc(path, sync = TRUE)`). `prune` removes System 2 answers
-#' whose block is neither in its document nor queued for it in a sidecar, System 1 answers unused
-#' for 90 days, temporary files older than `getOption("gptr.spill_days", 7)` days and older
-#' refreshed model catalogs; `clear` removes a kind entirely.
+#' gptr keeps System 1 answers, the answers it replays documents from, and temporary files.
+#' - `"info"` lists them, with the document blocks that are not written yet.
+#' - `"prune"` removes replay answers whose block is gone, System 1 answers unused for 90 days and
+#'   temporary files older than `gptr.spill_days` days (see [gptr_options]).
+#' - `"clear"` removes everything of a `kind`. Documents keep their R code but lose the saved
+#'   answers that replay uses.
 #'
-#' Clearing the System 2 answer cache does not remove the R code of document blocks, but
-#' saved answers needed to reconstruct a replayed call may no longer be available.
+#' Blocks not written yet are never removed; write them with `gptr_doc(path, sync = TRUE)`.
 #'
 #' @param action `"info"`, `"prune"` or `"clear"`.
-#' @param kind `"all"`, `"s1"`, `"s2"` or `"tmp"`.
-#' @return `info`: a `gptr_cache_info` data frame with columns `kind`, `entries`, `bytes`,
-#'   `oldest`, `path` (`"memory"` for System 1 answers held without a `.gptr/` workspace).
-#'   `prune` and `clear`: the number of entries removed, invisibly.
+#' @param kind `"s1"` (System 1 answers), `"s2"` (replay answers), `"tmp"` (temporary files) or
+#'   `"all"`.
+#' @return `info`: a `gptr_cache_info` data frame with columns `kind`, `entries`, `bytes`, `oldest`
+#'   and `path`. `prune` and `clear`: the number of entries removed, invisibly.
 #' @export
 #' @examples
 #' proj = tempfile("proj")
