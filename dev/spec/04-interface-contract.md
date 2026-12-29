@@ -4069,7 +4069,7 @@ level 4. A legacy `.gptr/settings.local.json` contributes only deny/ask addition
 | `subagents` | `{max_depth, max_active, max_workers, max_cli, max_tasks}` (options `gptr.subagents.<key>` are the same knobs, IC-71) | `{max_depth: 1, max_active: 8, max_workers: null, max_cli: 4, max_tasks: 8}` | | P19 |
 | `output_tokens` | int\|null | `null` | | P06 |
 | `plot` | `{width, height, res}` | `{width: 768, height: 512, res: 120}` | | P09 |
-| `budget` | `{tokens, cost, turns}` | `{tokens: 2000000, cost: 5, turns: null}` per top-level call (IC-66); `null` set explicitly disables a limit | | P06 |
+| `budget` | `{tokens, cost, turns}` | `{tokens: null, cost: null, turns: null}` per top-level call (IC-66, D-461); `null` is no limit | | P06 |
 | `cache` | `{ttl: chr}` | `{ttl: "gap"}` | | P07 |
 | `compactor` | chr | `"checkpoint"` | | P07 |
 | `compact_at` | num\|null | `200000` | | P07 |
@@ -5453,15 +5453,15 @@ document are exact.
 
 ### 15.7 Budgets, evaluation and tokens
 
-**IC-66 Budgets.** (safe-11) Settings default `budget = {cost: 5, tokens: 2000000, turns: null}` per top-level
-call (per prompt at the console); `budget_near` at 80%; reaching it asks to extend by the same amount
-(`ask_human`) interactively and stops with status `budget` otherwise; `null` set explicitly disables a limit.
+**IC-66 Budgets.** (safe-11) The setting `budget = {tokens, cost, turns}` limits each top-level call (per prompt
+at the console); it holds no limit by default (D-461) and `null` lifts one. `budget_near` at 80%; reaching a limit
+asks to extend it by the same amount (`ask_human`) interactively and stops with status `budget` otherwise.
 The token limit counts the next request's estimated input: when that, not the usage, crosses it, the question and
 the stop say so ("the next request (~3.9k tokens) would exceed the tokens budget of this call (9.0k; used 5.8k)";
 D-251), and an extended budget is checked again before the request is sent.
 A request of unknown cost (a model without prices) counts nothing toward a cost limit (D-025), so a cost
 limit the call sets itself informs once that it is not enforced (`gptr_message_budget_unpriced`, fields
-`budget`, `model`; a team or fan-out says it once; the settings default says nothing; D-251).
+`budget`, `model`; a team or fan-out says it once; a limit from the settings says nothing; D-251).
 Budgets are hierarchical: every request's check walks to the root session and charges the root, and children
 start with `min(<their share>, <root remaining>)`. Caps: `gptr.max_nested_calls` (20 `peter()` calls per `r`
 evaluation; a team or fan-out counts as one) and `gptr.s1_max_elements` (10,000 elements per System 1 call; error

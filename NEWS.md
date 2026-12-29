@@ -29,6 +29,11 @@
 * Code that uses a column named `q`, such as `subset(df, q < 0.05)`, is no longer refused as a
   call to `q()`.
 
+## Limits and compaction
+
+* A call has no limit on tokens or cost by default. Set one with
+  `gptr_config(budget = list(tokens = 2e6, cost = 5))` or `peter(budget = )`.
+
 ## Releases
 
 * The R package and its MCP bridge share one version number, so the package skips 1.4.0.

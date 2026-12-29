@@ -206,13 +206,18 @@ test_that("token totals count the requests of unknown tokens beside the known su
                                            "tokens, $0.0100 + 1 request of unknown cost"))
 })
 
-test_that("the default budget is 2e6 tokens and 5 USD per top-level call; NULL disables (IC-66)", {
+test_that("no budget holds by default; a setting and a call each set one, NULL lifts it (IC-66)", {
   s = test_session()
+  expect_null(unlist(run_budget_limits(s, list(), NULL)))
+  test_run(s)
+  usage_add(s, usage_fixture(session_data(s)$id, "q-large", input = 1e9, cost = 1e4))
+  expect_null(budget_check(s, estimate = 1e9))
+  old = gptr_config(budget = list(tokens = 2e6, cost = 5), .scope = "session")
+  withr::defer(gptr_config(budget = old$budget, .scope = "session"))
   lim = run_budget_limits(s, list(), NULL)
-  expect_identical(lim$tokens, 2e6)
-  expect_identical(lim$cost, 5)
-  expect_null(lim$turns)
+  expect_identical(lim[c("tokens", "cost")], list(tokens = 2e6, cost = 5))
   lim2 = run_budget_limits(s, list(budget = list(cost = NULL, turns = 3)), NULL)
+  expect_identical(lim2$tokens, 2e6)
   expect_null(lim2$cost)
   expect_identical(lim2$turns, 3)
   outer = run_new(s, list(), NULL)
@@ -255,7 +260,7 @@ test_that("children of a root without a run share one budget through opts$root (
   expect_identical(ra$budget, list(tokens = 1000))
   expect_identical(rb$budget_root, ra$budget_root)
   expect_identical(ra$budget_root$budget$tokens, 1000)
-  expect_identical(ra$budget_root$budget$cost, 5)
+  expect_null(ra$budget_root$budget$cost)
   usage_add(a, usage_fixture(session_data(a)$id, "q-a", input = 590))
   expect_null(budget_check(a))
   expect_null(budget_check(b))
@@ -341,7 +346,9 @@ test_that("a call's own cost limit says once that an unknown cost counts nothing
   expect_identical(seen[[1L]]$budget, 1)
   usage_add(s, usage_fixture(sid, "q-unpriced-2", cost = NA_real_))
   expect_length(unpriced_notices(budget_near(run)), 0L)
-  # the settings default (5 USD) is not the call's own limit
+  # a limit in the settings is not the call's own
+  old = gptr_config(budget = list(cost = 5), .scope = "session")
+  withr::defer(gptr_config(budget = old$budget, .scope = "session"))
   s2 = test_session()
   run2 = test_run(s2, list())
   usage_add(s2, usage_fixture(session_data(s2)$id, "q-default", cost = NA_real_))

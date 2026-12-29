@@ -11753,3 +11753,12 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   another name (`g = q`), not as any other value.
 - Amends: IC-67.
 - Tests: test-eval-guard, test-eval-core.
+
+## D-461 - No default limit on tokens or cost (2026-12-28)
+- Rule: the setting `budget` holds no limit by default; `settings_core()` (`R/gptr-config.R`) is the
+  one place that says so. A limit set for a project, a user, this R process or one call works as
+  before, sub-agents, teams and the CLI flags included. `budget$runs` and `max_turns` stay.
+- Effect: without a cost or turns limit the claude route passes no `--max-budget-usd`, so one
+  child process serves the whole session (`pcli_claude_build()`).
+- Amends: IC-66 (safe-11's ceiling of 2e6 tokens and 5 USD), D-025.
+- Tests: test-session-budget, test-gptr-config, test-cli-claude.

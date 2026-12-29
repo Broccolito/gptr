@@ -1361,8 +1361,7 @@ pcli_hook_params = function(event, ctx) {
   p = tryCatch(ctx$get("provider", event[["provider"]]), error = function(e) NULL)
   api = p[["api"]] %||% ""
   if (!(api %in% c("cli-claude", "cli-codex"))) return(NULL)
-  lim = setting_get("budget", session = ctx$session,
-                    default = list(tokens = 2e6, cost = 5, turns = NULL))
+  lim = setting_get("budget", session = ctx$session)
   u = pcli_used(ctx)
   turns = pcli_scalar_num(lim[["turns"]])
   cost = pcli_scalar_num(lim[["cost"]])

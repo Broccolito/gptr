@@ -959,10 +959,12 @@ test_that("a higher layer's array replaces the lower one's; objects still merge 
   expect_identical(ids(), "session-id")
   expect_identical(gptr_config()$providers$bedrock$region, "eu-west-1")
   expect_identical(model_resolve("bedrock/session-id")$id, "session-id")
+  expect_null(unlist(settings_get("budget")))
+  gptr_config(budget = list(tokens = 2000000, cost = 5), .scope = "user")
   settings_write("session", list(budget = list(cost = NULL)))
   budget = settings_get("budget")
   expect_false("cost" %in% names(budget))
-  expect_identical(budget$tokens, 2000000)
+  expect_equal(budget$tokens, 2000000)
 })
 
 # Task 4: replay mode, the replay guard and the egress acknowledgement.

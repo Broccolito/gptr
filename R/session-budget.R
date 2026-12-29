@@ -313,9 +313,7 @@ ledger_mark_cached = function(s, request_id, cache_read) {
 run_budget_limits = function(s, opts, outer) {
   own = as.list(opts$budget %||% list())
   if (!is.null(outer) || !is.null(run_budget_root(s, opts))) return(own)
-  defaults = setting_get("budget", session = s,
-                         default = list(tokens = 2e6, cost = 5, turns = NULL))
-  utils::modifyList(as.list(defaults), own)
+  utils::modifyList(as.list(setting_get("budget", session = s)), own)
 }
 
 #' The live root session named by the run option `root` (04 section 7.6: "the root session id
@@ -447,8 +445,8 @@ budget_near = function(run) {
 }
 
 #' Say once per call that its own cost limit is not enforced when a request since the run started
-#' has an unknown cost, which counts nothing (D-025, D-251); the settings default says nothing, and
-#' the runs sharing a team or fan-out pool say it once
+#' has an unknown cost, which counts nothing (D-025, D-251); a limit from the settings says nothing,
+#' and the runs sharing a team or fan-out pool say it once
 #' @noRd
 budget_unpriced = function(run) {
   lim = run$opts$budget$cost

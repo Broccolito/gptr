@@ -1182,8 +1182,8 @@ consent; never in the project tree [IC-52]) < `options(gptr.*)` < `gptr_config(.
 arguments. Safety options are snapshotted per run [IC-53]. Keys: `model`, `small_model`, `system1`, `mode`,
 `preset`, `tools{enable, disable}`, `permissions{allow, ask, deny}`, `context`, `record`, `replay`,
 `transcript`, `plugins`, `filters`, `skills{paths}`, `mcp{exposure}`, `subagents{max_depth, max_active,
-max_workers, max_cli, max_tasks}`, `output_tokens`, `plot{width, height, res}`, `budget{tokens, cost}` (default 2e6
-tokens and 5 USD per top-level call [IC-66]), `cache{ttl}`, `frontend`, `store`, `evaluator`,
+max_workers, max_cli, max_tasks}`, `output_tokens`, `plot{width, height, res}`, `budget{tokens, cost,
+turns}` (per top-level call, no limit by default [IC-66, D-461]), `cache{ttl}`, `frontend`, `store`, `evaluator`,
 `providers{<id>: {...}}`, `egress{<provider>: "ack"}` (user scope only). Plugin settings register as
 `setting` specs and are read through `gptr_config()`.
 
@@ -3438,8 +3438,8 @@ the source (in a C locale unmarked text is over-counted, which is conservative [
   sessions, teams, children and the System 1 log; `gptr_usage(s, detail = TRUE)` and `/context` give the
   per-request **token ledger** by component, marking cache reads; `gptr_registry()` and `gptr_skills()`
   show each capability's declaration cost; `gptr_prompt()` shows the frozen prefix with per-section counts.
-- Budgets: `budget = list(tokens =, cost =, turns =)` per call, session defaults in settings (default ceiling 2e6
-  tokens and 5 USD per top-level call; `null` disables) [IC-66]; budgets are hierarchical: every request charges the
+- Budgets: `budget = list(tokens =, cost =, turns =)` per call, session defaults in settings (no limit
+  by default) [IC-66, D-461]; budgets are hierarchical: every request charges the
   root session and children start with the smaller of their share and the root's remainder; at most 20 `peter()`
   calls per `r` evaluation and 10,000 elements per System 1 call; the CLI routes get `--max-turns`/
   `--max-budget-usd` or a turn counter; checks run before each request; `budget_near` at 80%; reaching a limit asks

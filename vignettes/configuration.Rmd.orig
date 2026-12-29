@@ -66,7 +66,7 @@ extensions, skills and MCP servers do not run. If its settings or extensions cha
 | `mode` | `"auto"` | `"plan"` proposes, `"manual"` asks before every change, `"edits"` allows file edits in the project, `"auto"` asks only for critical actions and secrets, `"yolo"` asks even less. See `?gptr_security` |
 | `preset` | `"standard"` | Tools and prompt: also `"minimal"`, `"readonly"`, `"extended"` |
 | `tools` | empty | `enable` and `disable` lists, and `presets` by model name |
-| `budget` | `tokens = 2000000, cost = 5` | Limits for one call, with `turns`; `NULL` removes a limit |
+| `budget` | no limit | Limits for one call, such as `list(tokens = 2e6, cost = 5, turns = 10)`; `NULL` removes a limit |
 | `providers` | empty | `base_url`, `models`, `headers`, `enabled` and `local_only` by provider |
 
 ## Context and history

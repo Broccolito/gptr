@@ -106,7 +106,8 @@ gptr_prompt(preset = "minimal")$total_tokens
 gptr_usage(session)
 ```
 
-A run stops at 2 million tokens or 5 US dollars unless you set `budget`:
+A run has no limit on tokens or cost by default. Set one with `budget`, for a call or in
+`gptr_config()`:
 
 ```{r fake-budget, include = FALSE}
 small = gptr_fake_provider(list("Done."))

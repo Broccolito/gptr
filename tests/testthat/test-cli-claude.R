@@ -648,8 +648,29 @@ test_that("a late timer or queued tools/call of an earlier turn leaves the next 
 
 # ---- the claude route end to end (Task 8) -------------------------------------------------------
 
-test_that("a claude turn through peter() streams the answer; the next call resumes the session", {
+# A cost limit in the settings, for the calling test
+local_cli_cost_limit = function(.env = parent.frame()) {
+  old = gptr_config(budget = list(cost = 5), .scope = "session")
+  withr::defer(gptr_config(budget = old$budget, .scope = "session"), envir = .env)
+}
+
+test_that("a claude turn through peter() streams the answer; the next call uses the same child", {
   skip_on_cran()
+  f = local_fake_cli("claude", "text")
+  s = peter("Say hello", model = f$model, envir = new.env(), mode = "auto")
+  local_cli_cleanup(s)
+  expect_identical(s$text, "Hello from the fake claude CLI.")
+  s |> peter("Again")
+  expect_identical(s$text, "Hello from the fake claude CLI.")
+  expect_length(fake_argv(f), 1L)
+  expect_length(fake_log(f, "turn"), 2L)
+  expect_length(fake_log(f, "handshake"), 1L)
+  expect_true(pcli_alive(pcli_child(pcli_tracked(s$id))))
+})
+
+test_that("with a cost limit in the settings each call resumes the session in a child of its own", {
+  skip_on_cran()
+  local_cli_cost_limit()
   f = local_fake_cli("claude", "text")
   s = peter("Say hello", model = f$model, envir = new.env(), mode = "auto")
   local_cli_cleanup(s)
@@ -659,7 +680,7 @@ test_that("a claude turn through peter() streams the answer; the next call resum
   expect_identical(s$text, "Hello from the fake claude CLI.")
   argv = fake_argv(f)
   expect_length(argv, 2L)
-  expect_false("--resume" %in% argv[[1]])
+  expect_identical(utils::tail(argv[[1]], 2L), c("--max-budget-usd", "5"))
   expect_identical(utils::tail(argv[[2]], 2L),
                    c("--resume", "11111111-1111-4111-8111-111111111111"))
   expect_length(fake_log(f, "turn"), 2L)
@@ -688,6 +709,7 @@ test_that("a 200 KB first user line reaches the claude child intact", {
 
 test_that("after a rewind or a compaction the next turn starts a fresh claude conversation", {
   skip_on_cran()
+  local_cli_cost_limit()
   f = local_fake_cli("claude", "text")
   s = peter("Say hello", model = f$model, envir = new.env(), mode = "auto")
   local_cli_cleanup(s)
@@ -715,7 +737,6 @@ test_that("after a rewind or a compaction the next turn starts a fresh claude co
 
 test_that("a rewind stops an unbudgeted claude child that lives across runs", {
   skip_on_cran()
-  local_mocked_bindings(pcli_claude_budgeted = function(flags) FALSE)
   f = local_fake_cli("claude", "text")
   s = peter("Say hello", model = f$model, envir = new.env(), mode = "auto")
   local_cli_cleanup(s)
@@ -731,6 +752,11 @@ test_that("a rewind stops an unbudgeted claude child that lives across runs", {
   expect_match(first, "Say hello", fixed = TRUE)
   expect_false(grepl("flag = TRUE", first, fixed = TRUE))
   expect_equal(s$messages[[length(s$messages)]]$usage$cost$total, 0.0012)
+  ext_service_get("compact.run")(s, "manual")
+  s |> peter("Once more")
+  argv = fake_argv(f)
+  expect_length(argv, 3L)
+  expect_false("--resume" %in% argv[[3]])
 })
 
 test_that("the claude argv of a peter() call equals architecture 8.3", {
@@ -740,8 +766,8 @@ test_that("the claude argv of a peter() call equals architecture 8.3", {
   local_cli_cleanup(s)
   st = pcli_tracked(s$id)
   expect_identical(fake_argv(f)[[1]],
-                   c(claude_argv_8_3(st$claude_mcp_file, st$claude_system_file,
-                                     "claude-sonnet-5-5"), "--max-budget-usd", "5"))
+                   claude_argv_8_3(st$claude_mcp_file, st$claude_system_file,
+                                   "claude-sonnet-5-5"))
   expect_identical(readLines(st$claude_mcp_file), pcli_claude_mcp_json())
   expect_gt(file.size(st$claude_system_file), 0)
 })
