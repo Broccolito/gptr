@@ -642,8 +642,7 @@ mcp_server_get = function(name, session = NULL) {
                c("mcp_protocol", "mcp"), server = name, code = NA_integer_)
   }
   if (isFALSE(s$startable)) {
-    gptr_abort(paste0("MCP server ", name, " comes from a project you have not trusted; run ",
-                      "gptr_trust(\".\", trust = TRUE) to use it."), "untrusted",
+    gptr_abort(untrusted_text(paste("MCP server", name)), "untrusted",
                what = "project MCP server",
                path = s$path %||% NA_character_, origin = NA_character_)
   }
@@ -991,6 +990,5 @@ mcp_server_listing = function(specs) {
   }
   rownames(df) = NULL
   new_listing(df, "gptr_mcp_servers",
-              footer = paste("gptr_mcp(tools = TRUE) lists tools; gptr_mcp_add() adds a server to",
-                             "gptr's mcp.json."))
+              footer = "gptr_mcp(tools = TRUE) lists tools; gptr_mcp_add() adds a server.")
 }
