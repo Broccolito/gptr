@@ -454,7 +454,7 @@ scan_rules = data.frame(
   stringsAsFactors = FALSE
 )
 scan_secret_path_re = paste0(
-  "(^|[/\\\\])([^/\\\\]*\\.env(\\.[A-Za-z0-9_-]+)?|\\.Renviron|\\.netrc|_netrc|\\.pgpass|",
+  "(?i)(^|[/\\\\])([^/\\\\]*\\.env(\\.[A-Za-z0-9_-]+)?|\\.Renviron|\\.netrc|_netrc|\\.pgpass|",
   "auth\\.json|\\.credentials\\.json|credentials(\\.json)?|id_(rsa|dsa|ecdsa|ed25519)|",
   "[^/\\\\]+\\.(pem|key|p12|pfx))$|",
   "(^|[/\\\\])(\\.ssh|\\.aws|\\.codex|\\.claude|\\.gnupg|\\.docker|\\.kube|gcloud)([/\\\\]|$)|",
@@ -687,7 +687,7 @@ secret_scan = function(code, tainted = character()) {
       if (any(c("Sys.getenv", "readRenviron") %in% c(lits, syms))) add("env_dynamic", fn)
     }
     if (fn %in% scan_read_funs && length(lits)) {
-      hit = lits[grepl(scan_secret_path_re, lits, perl = TRUE, ignore.case = TRUE) |
+      hit = lits[grepl(scan_secret_path_re, lits, perl = TRUE) |
                    scan_env_file(lits)]
       for (h in unique(hit)) add("secret_file", h)
     }

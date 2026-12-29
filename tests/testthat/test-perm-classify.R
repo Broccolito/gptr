@@ -2187,3 +2187,16 @@ test_that("a scan reads the risk table once; guard children are classed in one c
   })
   expect_identical(risk_target(".git", "write", root)$pc, "control")
 })
+
+test_that("a secret file is one in any case, in R code, a target and shell text (D-472)", {
+  root = local_project()
+  files = c("~/.ssh/id_rsa", "~/.SSH/ID_RSA", ".env", ".ENV", "~/.aws/credentials",
+            "~/.AWS/Credentials", "server.pem", "server.PEM")
+  forms = c("readLines('%s')", "system('cat %s')", "file.info('%s')")
+  for (f in files) for (code in sprintf(forms, f)) {
+    r = risk_classify_r(code, new.env(), root)
+    expect_identical(r$level, 3L, label = code)
+    expect_true("secret" %in% r$categories, label = code)
+  }
+  expect_identical(risk_classify_r("system('cat report.CSV')", new.env(), root)$level, 0L)
+})

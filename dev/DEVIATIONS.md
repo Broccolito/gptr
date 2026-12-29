@@ -11780,3 +11780,11 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Contract-visible: a hook on `tool_result` sees and may patch served results; a call reported in a
   live run emits `checkpoint`, and its result carries the note on objects that cannot be undone.
 - Tests: test-mcp-server.
+
+## D-472 - A secret file is one in any case (2026-12-28)
+- Rule: `scan_secret_path_re` ignores case itself, so every reader agrees. Two of four did not:
+  `system("cat server.PEM")` and `file.info("server.PEM")` were level 0 and
+  `readLines("server.PEM")` level 3; on macOS and Windows all name the file `server.pem`.
+- Contract-visible: shell text or a read target that names a secret file in another case is
+  level 3, on Linux too.
+- Tests: test-perm-classify.

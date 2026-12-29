@@ -273,7 +273,7 @@ context_vignette_includes = function(text, root, loaded = character()) {
 context_file_guarded = function(p, root, rel = path_rel(p, root)) {
   if (path_class(p, root) %in% c("control", "critical", "protected")) return(TRUE)
   rels = unique(c(rel, path_rel(p, root)))
-  any(grepl(scan_secret_path_re, rels, perl = TRUE, ignore.case = TRUE))
+  any(grepl(scan_secret_path_re, rels, perl = TRUE))
 }
 
 #' Cap a file's text at 64 KiB of UTF-8 bytes, at a line boundary (architecture 12.2)
