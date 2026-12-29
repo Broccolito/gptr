@@ -642,16 +642,9 @@ registry_unregister_fn = function(id) {
 
 #' Register a capability spec
 #'
-#' Registers a spec made by [gptr_spec()] or one of the spec constructors at top level: rank 3,
-#' source `"user"`, for the lifetime of the R process. Sessions frozen before the call are not
-#' changed; the next session sees the record. A user record overrides a built-in record of the same
-#' kind and name only (the built-in's other records keep working). Registering the same kind and
-#' name again replaces your earlier record, with a notice, and the function the earlier call
-#' returned then removes nothing (it returns `FALSE`); kinds that keep every record, such as hooks
-#' and policies, keep both.
-#'
-#' Called from model code while a run executes a tool, `gptr_register()` and the function it
-#' returns signal `gptr_error_permission` unless the user approved that call.
+#' Registers a spec made by [gptr_spec()] or one of the spec constructors until R exits. Sessions
+#' that already started are not changed. The spec replaces an earlier or built-in one of the same
+#' kind and name; hooks and policies are added to the others.
 #'
 #' @param spec A spec (class `gptr_spec`).
 #' @return A function that removes the record again, invisibly.

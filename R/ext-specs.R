@@ -959,13 +959,11 @@ spec_missing = function(kind, name, field) {
 
 #' Define a tool
 #'
-#' A tool is one capability the model can use: declared directly in the request's tool array
-#' (`exposure = "direct"`), callable from R code as `peter$<namespace>$<name>()` (`"r"`, one
-#' signature line in the prompt), found through `peter$search()` (`"deferred"`) or callable only by
-#' gptr code (`"hidden"`). Give `execute` (`function(input, ctx)`, the direct-tool form), `fun` (an
-#' R function whose formals match the schema properties, the member form), or both. A direct tool
-#' with only `fun` gets a generated `execute` that prints the value within `output_tokens`; an `r`
-#' member with only `execute` gets a generated `fun`.
+#' A tool is something the model can use. `exposure` says how: `"direct"` declares it in the
+#' request, `"r"` makes it callable from R code as `peter$<namespace>$<name>()`, `"deferred"` lets
+#' the model find it with `peter$search()`, and `"hidden"` leaves it to gptr code. Give `execute`
+#' (`function(input, ctx)`), `fun` (an R function whose arguments match the schema), or both; gptr
+#' generates the form its exposure needs from the other.
 #'
 #' @param name Tool name, `^[a-zA-Z0-9_-]{1,64}$`.
 #' @param description Model-facing description; direct tools stay under 400 estimated tokens.
@@ -1076,9 +1074,9 @@ gptr_provider = function(id, api, base_url = NULL, auth = NULL, models = NULL, c
 
 #' Define a wire adapter
 #'
-#' An adapter turns gptr's request context into one provider's wire format and its stream back
-#' into gptr events. HTTP and process adapters give `build()` and `parse()`; `inprocess` adapters
-#' give `stream()`, a generator factory; classifier adapters give `classify`.
+#' An adapter turns gptr's request into one provider's wire format and its stream back into gptr
+#' events. HTTP and process adapters give `build()` and `parse()`; `inprocess` adapters give
+#' `stream()`, a generator factory; classifier adapters give `classify`.
 #'
 #' @param api The wire api this adapter implements (the name providers bind to).
 #' @param transport `"http_sse"`, `"http_ndjson"`, `"http_json"`, `"process_jsonl"` or
@@ -1088,33 +1086,36 @@ gptr_provider = function(id, api, base_url = NULL, auth = NULL, models = NULL, c
 #' @param stream `function(model, context, opts)` returning a generator (`inprocess`).
 #' @param classify Named list for classifier adapters: `build(model, state, questions, opts)`
 #'   and `parse(model, status, headers, body, questions)`, or
-#'   `run(model, state, questions, opts)` for `inprocess`. Classifier response parsing has a
-#'   separate signature from the ordinary chat stream `parse(model, opts)`.
+#'   `run(model, state, questions, opts)` for `inprocess`.
 #' @param capabilities Named list of adapter capabilities.
 #' @return A spec of class `c("gptr_adapter", "gptr_spec")`.
-#' @section Callback results:
-#' HTTP `build()` returns a named list with an absolute HTTP(S) `url`, optional `method`
-#' (POST with a body, otherwise GET), named `headers` (each a string, an origin-bound secret
-#' handle such as `opts$credential`, or an unnamed list of strings and handles joined in order,
-#' for example `list("Bearer ", opts$credential)`), `body` (UTF-8 text or raw bytes), `stream`
-#' (`"sse"`, `"ndjson"`, `"json"` or `"raw"`; the transport supplies the default) and optional
-#' `sign`, `function(method, url, body, value)`, called once per attempt with the raw body, where
-#' `value(handle)` reads a handle bound to the origin of the URL; it returns a named list of extra
-#' headers, for request signing. Never paste a handle into a string.
+#' @section HTTP adapters:
+#' `build()` returns a named list. Only `url` is required.
+#' - `url`: an absolute HTTP(S) address.
+#' - `method`: POST with a body and GET without one, unless given.
+#' - `headers`: a named list. Each is a string, a secret handle such as `opts$credential`, or an
+#'   unnamed list of both, joined in order, such as `list("Bearer ", opts$credential)`. Never paste
+#'   a handle into a string.
+#' - `body`: UTF-8 text or raw bytes.
+#' - `stream`: `"sse"`, `"ndjson"`, `"json"` or `"raw"`; the transport supplies the default.
+#' - `sign`: `function(method, url, body, value)` for request signing, called once per attempt. It
+#'   returns a named list of extra headers; `value(handle)` reads a handle bound to the origin of
+#'   the URL.
 #'
-#' For `process_jsonl`, `build()` returns `start`, a process specification with `command` (or
-#' `NULL` to reuse the session child), optional `send`, an unnamed list of objects to write as
-#' JSON lines (default empty), and optional `close_stdin`.
-#'
-#' `parse()` returns a list of functions: `push(unit)` consumes a decoded unit, `finish()`
-#' ends input and returns the final assistant message, `fail(cnd)` handles a transport failure,
-#' and `message()` returns the partial assistant message. The normalizer emits events through
-#' `opts$emit` and ends with one `done` or `error` event carrying the final or partial message.
-#'
-#' `stream()` returns a zero-argument generator. Each step returns
-#' `list(events = list(...), wait = 0)`; `wait` is seconds before the next step. Emit a terminal
-#' `done` or `error` event before returning `NULL`. Steps must return promptly (within 50 ms)
-#' so other work on the shared reactor can progress.
+#' `parse()` returns a list of functions: `push(unit)` consumes a decoded unit, `finish()` ends the
+#' input and returns the final assistant message, `fail(cnd)` handles a transport failure, and
+#' `message()` returns the partial message. It emits events through `opts$emit` and ends with one
+#' `done` or `error` event carrying the message.
+#' @section Process adapters:
+#' `build()` for `process_jsonl` returns a named list, and `parse()` works as above.
+#' - `start`: a process specification with `command`, or `NULL` to reuse the session's child.
+#' - `send`: an unnamed list of objects to write as JSON lines.
+#' - `close_stdin`: `TRUE` to close the child's input afterwards.
+#' @section In-process adapters:
+#' `stream()` returns a function without arguments. Each call returns
+#' `list(events = list(...), wait = 0)`, where `wait` is the seconds before the next call, and must
+#' return within 50 ms so that other work can progress. Emit a final `done` or `error` event before
+#' returning `NULL`.
 #' @examples
 #' gptr_adapter("echo", transport = "inprocess",
 #'              stream = function(model, context, opts) {

@@ -1291,24 +1291,11 @@ plugin_candidates = function(installed = FALSE) {
 
 #' Plugins known to this session
 #'
-#' Lists the plugins gptr can see: plugins enabled through `peter(plugins = )` or the `plugins`
-#' setting (a settings plugin not enabled yet shows as `lazy`), attached packages that ship
-#' `inst/gptr/`, the project's `.gptr/plugins/` directories and installed Claude Code plugins.
-#' With `installed = TRUE` it also scans every installed package for `inst/gptr/`. Nothing is
-#' loaded or run. A plugin enabled both for the process and for a live session is listed once.
+#' Lists the plugins gptr can see, without loading them: those you enabled, attached packages that
+#' ship `inst/gptr/`, the project's `.gptr/plugins/` directories and installed Claude Code plugins.
 #'
-#' Enable a plugin with `peter(plugins = "name")` or the `plugins` configuration setting.
-#' Packages put resources in `inst/gptr/`; directory plugins use a root `plugin.json`.
-#' R factories activate lazily only when the manifest declares `extension.provides` and does
-#' not request eager activation. Claude bundles contribute declarative resources; their hooks
-#' and executable plugin behavior are not imported.
-#' A marketplace root must be replaced by the path to an individual plugin. A plugin with no
-#' supported declarative resources or R extension code fails activation; details, including
-#' skipped components, are available from `gptr_registry(diagnostics = TRUE)`. An R factory may
-#' intentionally register no resources. Listing an unactivated plugin does not verify its
-#' compatibility, credentials or external programs.
-#' Invalid entries in the `plugins` setting are skipped with a listing footer and a registry
-#' diagnostic, even before activation.
+#' Enable a plugin with `peter(plugins = "name")` or the `plugins` setting. A Claude Code plugin
+#' contributes its skills, commands, agents and MCP servers; its hooks are not imported.
 #'
 #' @param installed `TRUE` to scan every installed package as well.
 #' @return A `gptr_plugins` data frame with columns `name`, `version`, `api`, `kind`

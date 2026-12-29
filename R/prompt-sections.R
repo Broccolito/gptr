@@ -1161,30 +1161,21 @@ prompt_first_message_text = function(s) {
 
 #' Show the frozen system prompt, tool array and first message
 #'
-#' `gptr_prompt()` shows what gptr sends before the conversation: the two system blocks (T0,
-#' the static sections; T1, the machine and project sections), the tool array and the first
-#' user message, with an estimated token count per section. It makes no model call and writes
-#' nothing: a preview never consumes a pending plan and queues no message for the model.
+#' `gptr_prompt()` shows what gptr sends before the conversation: the two system blocks (T0, the
+#' static sections, and T1, the machine and project sections), the tools and the first user message,
+#' with estimated tokens per section. It calls no model and changes nothing.
 #'
-#' For a session, the view shows its frozen blocks (restored from its `gptr.frozen` entry when
-#' needed) and the text of its first user message, context blocks included. With `preset`, for a
-#' session that has not frozen its prompt yet, or for one whose next run freezes a fresh prompt
-#' (resumed from a file of another project or one that git tracks), it composes what would be
-#' frozen now.
+#' With `preset`, or for a session that has not started, it shows the prompt gptr would send now.
 #'
-#' @param x For `gptr_prompt()`, a `gptr_session` (its frozen prompt and first message) or `NULL`
-#'   (what a new session would freeze now with the current settings); for `print()`, a
-#'   `gptr_prompt_view`.
+#' @param x For `gptr_prompt()`, a `gptr_session` or `NULL` (a new session with the current
+#'   settings); for `print()`, a `gptr_prompt_view`.
 #' @param preset `NULL` or a preset name (`"minimal"`, `"standard"`, `"readonly"`, `"extended"`,
-#'   or one registered by a plugin or for the session) to preview instead of the frozen or
-#'   configured one.
+#'   or one registered by a plugin or for the session) to preview.
 #' @param tokens `TRUE` to add estimated token counts per section.
 #' @param ... Unused.
 #' @return A `gptr_prompt_view`: a list with `system` (`list(t0, t1)`), `tools_json` (the tool
-#'   array as JSON text), `first_message` (text), `sections` (data frame `name`, `tier`,
-#'   `tokens`) and `total_tokens`; the attributes `preset` and `tool_names` name the preset and
-#'   the declared tools. `print()` shows each part with its token estimate and returns `x`
-#'   invisibly.
+#'   array as JSON text), `first_message`, `sections` (data frame `name`, `tier`, `tokens`) and
+#'   `total_tokens`. `print()` shows each part and returns `x` invisibly.
 #' @examples
 #' v = gptr_prompt(preset = "minimal")
 #' v$sections

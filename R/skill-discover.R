@@ -241,19 +241,14 @@ skill_discover = function(scope = "all") {
 #' Discovered skills and agents
 #'
 #' `gptr_skills()` lists the Agent Skills gptr can see: the project's `.gptr/skills`,
-#' `.agents/skills` and `.claude/skills`, the user's skill directories, the skills of gptr and of
-#' attached packages, and those of enabled plugins. Project skills are listed even when the
-#' project is not trusted (their source reads `project (untrusted)`), but only trusted skills
-#' enter the catalog the model sees. `gptr_agents()` lists agent definition files the same way.
-#' Both only read files.
+#' `.agents/skills` and `.claude/skills`, your own skill directories, and the skills of gptr,
+#' attached packages and enabled plugins. `gptr_agents()` lists agent definition files the same way.
+#' The skills of an untrusted project are listed, but the model does not see them.
 #'
-#' A skill is a directory containing `SKILL.md` with a YAML `description` and optional `name`.
-#' Its body is read on demand, or preloaded with `peter(skills = "name")`.
-#' `disable-model-invocation: true` hides it from automatic catalog selection, while explicit
-#' preloading remains available. `allowed-tools` is metadata, not a permission rule. An extension
-#' or a harness can also register a skill with
-#' `gptr_spec("skill", name, description = "...", text = "...")`; such a skill has no files, so
-#' `gptr_skills()`, which reads skill files, does not list it.
+#' A skill is a directory containing `SKILL.md` with a YAML `description` and optional `name`. The
+#' model reads its body when it needs it, or you preload it with `peter(skills = "name")`.
+#' `disable-model-invocation: true` hides a skill from the model; you can still preload it.
+#' `allowed-tools` grants no permission.
 #'
 #' @param scope One of `"all"`, `"project"`, `"user"` or `"packages"`.
 #' @return `gptr_skills()`: a `gptr_skills` data frame with columns `name`, `description`,
