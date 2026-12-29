@@ -310,7 +310,7 @@ Messages (`gptr_message_<name>`): `alias_shadowed` (P08), `plan_handoff` (P11), 
 session when a data frame is split into several states, naming `I(x)`),
 `billing_env` (P03/P20; names of removed billing variables), `notice`
 (one-time notices: experimental routes, Codex overhead, uncalibrated emulation), `value_rebound` (P06),
-`home_not_kept` (P08; once per session, IC-40), `budget_unpriced` (P06; once per call whose own cost
+`home_not_kept` (P08; once per session, IC-40), `budget_unpriced` (P06; once per call whose cost
 limit meets a request of unknown cost, IC-66, D-251),
 `progress` (P14, verbosity 1), `interpolated` (P08, echo of the interpolated prompt at verbosity >= 2; the console
 adds no echo of its own, P28),
@@ -5461,8 +5461,8 @@ The token limit counts the next request's estimated input: when that, not the us
 the stop say so ("the next request (~3.9k tokens) would exceed the tokens budget of this call (9.0k; used 5.8k)";
 D-251), and an extended budget is checked again before the request is sent.
 A request of unknown cost (a model without prices) counts nothing toward a cost limit (D-025), so a cost
-limit the call sets itself informs once that it is not enforced (`gptr_message_budget_unpriced`, fields
-`budget`, `model`; a team or fan-out says it once; a limit from the settings says nothing; D-251).
+limit informs once per call that it is not enforced (`gptr_message_budget_unpriced`, fields
+`budget`, `model`; a team or fan-out says it once; D-251, D-461).
 Budgets are hierarchical: every request's check walks to the root session and charges the root, and children
 start with `min(<their share>, <root remaining>)`. Caps: `gptr.max_nested_calls` (20 `peter()` calls per `r`
 evaluation; a team or fan-out counts as one) and `gptr.s1_max_elements` (10,000 elements per System 1 call; error

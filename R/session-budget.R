@@ -457,13 +457,13 @@ budget_near = function(run) {
   invisible(NULL)
 }
 
-#' Say once per call that its own cost limit is not enforced when a request since the run started
-#' has an unknown cost, which counts nothing (D-025, D-251); a limit from the settings says nothing,
-#' and the runs sharing a team or fan-out pool say it once
+#' Say once per call that its cost limit is not enforced when a request since the run started has an
+#' unknown cost, which counts nothing (D-025, D-251); the runs sharing a team or fan-out pool say it
+#' once
 #' @noRd
 budget_unpriced = function(run) {
-  lim = run$opts$budget$cost
   holder = run$budget_root %||% run
+  lim = holder$budget$cost
   if (is.null(lim) || "cost_unknown" %in% holder$near) return(invisible(NULL))
   u = session_data(run$shell)$usage
   u = u[seq_len(nrow(u)) > run$usage_start & is.na(u$cost), , drop = FALSE]

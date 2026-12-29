@@ -343,7 +343,7 @@ unpriced_notices = function(expr) {
   seen
 }
 
-test_that("a call's own cost limit says once that an unknown cost counts nothing (D-251)", {
+test_that("a cost limit says once per call that an unknown cost counts nothing (D-251)", {
   local_gptr_options(quiet = FALSE)
   s = test_session()
   sid = session_data(s)$id
@@ -361,14 +361,15 @@ test_that("a call's own cost limit says once that an unknown cost counts nothing
   expect_identical(seen[[1L]]$budget, 1)
   usage_add(s, usage_fixture(sid, "q-unpriced-2", cost = NA_real_))
   expect_length(unpriced_notices(budget_near(run)), 0L)
-  # a limit in the settings is not the call's own
+  # a limit from the settings is the user's own too
   old = gptr_config(budget = list(cost = 5), .scope = "session")
   withr::defer(gptr_config(budget = old$budget, .scope = "session"))
   s2 = test_session()
   run2 = test_run(s2, list())
-  usage_add(s2, usage_fixture(session_data(s2)$id, "q-default", cost = NA_real_))
-  expect_identical(run2$budget$cost, 5)
-  expect_length(unpriced_notices(budget_near(run2)), 0L)
+  usage_add(s2, usage_fixture(session_data(s2)$id, "q-setting", cost = NA_real_))
+  seen = unpriced_notices(budget_near(run2))
+  expect_length(seen, 1L)
+  expect_identical(seen[[1L]]$budget, 5)
   # the members of a team or fan-out share the call's one pool, so the call says it once
   team = test_session(kind = "team")
   tid = session_data(team)$id
@@ -379,6 +380,12 @@ test_that("a call's own cost limit says once that an unknown cost counts nothing
   usage_add(a, usage_fixture(session_data(a)$id, "q-a", cost = NA_real_))
   usage_add(b, usage_fixture(session_data(b)$id, "q-b", cost = NA_real_))
   expect_length(unpriced_notices(list(budget_near(ra), budget_near(rb))), 1L)
+  # and one under a limit from the settings
+  team = test_session(kind = "team")
+  a = test_session(kind = "child", parent = team)
+  ra = test_run(a, list(root = session_data(team)$id))
+  usage_add(a, usage_fixture(session_data(a)$id, "q-c", cost = NA_real_))
+  expect_length(unpriced_notices(budget_near(ra)), 1L)
 })
 
 test_that("peter() with a cost limit on a model without prices completes and says so once", {
