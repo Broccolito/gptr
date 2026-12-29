@@ -589,6 +589,30 @@ test_that("a served refusal offers what a person can do, never an allow rule tha
   expect_identical(lengths(regmatches(notices, gregexpr("Allow it with", notices))), 1L)
 })
 
+test_that("an outside client is told how to set up a provider, first and when refused (D-443)", {
+  line = "Rscript -e 'gptr::gptr_setup(\"anthropic\", key = \"~/keys/anthropic.txt\", ack = TRUE)'"
+  y = local_served_session("auto")
+  guide = mcp_server_instructions(list(session = y$session, tools = c("inspect", "r")))
+  for (part in c("first ask the user", line, "Never read the key", "Sys.getenv(\"NAME\")",
+                 "run gptr_setup() at the R prompt")) {
+    expect_match(guide, part, fixed = TRUE)
+  }
+  expect_false(grepl("gptr_setup", mcp_server_instructions(list(session = y$session)),
+                     fixed = TRUE))
+  text = function(code) {
+    mcp_dispatch_local(r_call(code), y$session)$result$content[[1L]]$text
+  }
+  for (code in c("gptr_setup('openai')", "gptr::gptr_login('openai')", "gptr_env('~/k.env')",
+                 "Sys.setenv(ANTHROPIC_API_KEY = readLines('k.txt'))")) {
+    expect_match(text(code), line, fixed = TRUE)
+  }
+  for (code in c("gptr_config(mode = 'yolo')", "Sys.setenv(GPTR_REPLAY = 'live')")) {
+    out = text(code)
+    expect_match(out, "Ask the user to run it at the R prompt.", fixed = TRUE)
+    expect_false(grepl("Rscript", out, fixed = TRUE))
+  }
+})
+
 test_that("a served call asks a person only while a pump runs (IC-57)", {
   seen = new.env()
   seen$perm = 0L

@@ -47,6 +47,8 @@ so its changes are listed here.
 
 ## Serving R to local agents
 
+* gptr tells an agent connected to `gptr_mcp_serve()` how to set up a provider: ask you for consent
+  and run `gptr_setup()` with the path of your key file, without reading the key.
 * The discovery record and gptr's MCP `serverInfo` and `clientInfo` name the gptr that runs, not
   the one installed: after `install.packages("gptr")` without restarting R they named the new
   version. The bridge's `r/attach.R`, which writes the record for gptr 1.0 and 1.1, names the

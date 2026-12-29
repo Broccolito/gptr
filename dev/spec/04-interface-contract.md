@@ -1575,7 +1575,9 @@ placed in `$config` snippets marked as secret), `$config` (client snippets for C
 Claude Code, Claude Desktop, Cursor with a tool timeout of at least 3,600 s), `$stop()`. One server per process:
 calling again returns the running handle; `stop = TRUE` stops it and returns `invisible(NULL)`. Requests are served
 while the outermost reactor pump runs (`later::run_now(0)` at depth 1, IC-57) or at R's top-level idle prompt, where a
-request that needs approval is denied with how to allow it (never a prompt from a callback). Copy-safety: [R2] (`envir` is held
+request that needs approval is denied with how to allow it (never a prompt from a callback). The instructions of
+a client served `r` or `inspect` say how to set up a provider without reading its key: consent, then `Rscript` with
+`gptr_setup(..., ack = TRUE)`; a refused call that sets a provider up says it again (D-443). Copy-safety: [R2] (`envir` is held
 only while the server runs, in an environment binding reset by `$stop()`). Emits `mcp_serve_start`,
 `mcp_serve_stop` (notify).
 

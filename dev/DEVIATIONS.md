@@ -11806,3 +11806,12 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Amends: IC-74, D-250.
 - Contract-visible: 04 section 6.1.1.
 - Tests: test-gptr-gateway.
+
+## D-443 - An outside agent is told how to set up a provider (2026-12-28)
+- Rule: the MCP server's instructions for a client served `r` or `inspect` end with a guide: ask the user
+  for consent, never read the key, run `gptr_setup()` through `Rscript` with the key file's path or
+  `Sys.getenv("NAME")`, and without a shell ask the user. The idle refusal of code that calls
+  `gptr_setup()`, `gptr_login()` or `gptr_env()`, or that sets a provider's key variable, gives the guide
+  instead of "run it at the R prompt". The bridge's own instructions do not change.
+- Contract-visible: 04 `gptr_mcp_serve()`.
+- Tests: test-mcp-server.
