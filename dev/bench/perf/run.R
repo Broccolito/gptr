@@ -117,13 +117,14 @@ perf_scan_budget = 0.25
 
 # PERF-10's bars, calls per workload (workload.R); a change that deletes repeated work lowers its
 # own. Two leave a few calls for the readers that depend on the clock; the whole-environment
-# reads left are the evaluator's state before and after a call and the search for secrets
+# reads left are the evaluator's state before and after a call and the search for secrets. The record
+# of a session (D-452) takes 2 of the calendar calls and 8 of the path_norm() ones
 perf_count_bars = c(
   "no-tool catalog_build" = 0, "ten r catalog_build" = 0, "ten r registry_rec_state" = 0,
-  "no-tool registry_get" = 830, "no-tool with_calendar_preserved" = 18,
+  "no-tool registry_get" = 830, "no-tool with_calendar_preserved" = 20,
   "no-tool Sys.getenv" = 1, "ten r Sys.getenv" = 41, "script Sys.getenv" = 5,
   "continued Sys.getenv" = 0, "ten r risk_scan" = 20, "script risk_scan" = 2,
-  "script risk_table" = 2, "script path_norm" = 296, "script Sys.info" = 0,
+  "script risk_table" = 2, "script path_norm" = 304, "script Sys.info" = 0,
   "continued env_snap_size" = 0, "continued usage_row_canonical" = 1,
   "ten r prompt_decl_json" = 0)
 
