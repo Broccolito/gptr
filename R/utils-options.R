@@ -689,6 +689,8 @@ s3_register = function(generic, class, method = NULL) {
 #' - `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `TYPESAFE_API_KEY` and the other
 #'   provider keys: read at the first use of a provider. [gptr_setup()] needs none of them;
 #'   [gptr_env()] lists them and loads them from a file.
+#' - `AZURE_OPENAI_DEPLOYMENT_NAME_MAP`: pairs such as `"gpt-6-sol=prod-sol"`, separated by commas,
+#'   for Azure deployments that are not named after their model.
 #' - `R_USER_CONFIG_DIR`, `XDG_CONFIG_HOME` and `HOME` (on Windows also `APPDATA` and
 #'   `USERPROFILE`): they place gptr's configuration folder, `tools::R_user_dir("gptr", "config")`.
 #'   Changing one from model code asks first, except in `yolo`.
