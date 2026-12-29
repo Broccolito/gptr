@@ -428,10 +428,14 @@ compact_checkpoint_should = function(session, ctx) {
 
 # ---- the checkpoint request and entry -----------------------------------------------------------
 
-#' The <compaction_request> text with an optional focus line (G4 section 3.6)
+#' The <compaction_request> text with an optional focus line (G4 section 3.6), redacted as a prompt
 #' @noRd
 compact_request_text = function(focus = NULL) {
-  f = if (rlang::is_string(focus) && nzchar(focus)) paste0("\nFocus: ", focus) else ""
+  f = if (rlang::is_string(focus) && nzchar(focus)) {
+    paste0("\nFocus: ", redact(as_utf8(focus), "context"))
+  } else {
+    ""
+  }
   text = sub("{focus}", f, prompt_text("compaction_request"), fixed = TRUE)
   sub("\n</compaction_request>$", paste0(
     "\nUnder Progress, distinguish recorded succeeded, failed and unverified tool execution ",
@@ -950,13 +954,16 @@ compact_result_ok = function(res) {
 
 #' Compact a session (the compact.run service)
 #' A `session_before_compact` result, else the compactor's (checkpoint fallback), becomes the
-#' entry; dropped operator state is re-appended; a halted run records nothing.
+#' entry; dropped operator state is re-appended; a halted run records nothing. It also meets a
+#' compaction asked for earlier (gptr_compact()).
 #' @noRd
 compact_run = function(s, reason, focus = NULL) {
   reason = check_choice(reason, c("threshold", "overflow", "manual"), "reason")
   check_string(focus, "focus", null = TRUE, empty = TRUE)
-  if (isTRUE(session_live(s)$compacting)) return(invisible(s))
-  run0 = session_live(s)$run
+  live = session_live(s)
+  if (isTRUE(live$compacting)) return(invisible(s))
+  live$compact_asked = NULL
+  run0 = live$run
   d = session_data(s)
   ctx = prompt_ctx(s)
   target = compact_target(s, reason)

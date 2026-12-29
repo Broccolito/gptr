@@ -78,6 +78,8 @@
   numbers of tokens; `Inf` is never. The option `gptr.compact_cold_min` is gone.
 * Peter can compact its own conversation with `peter$compact(focus)`, for example after a phase of
   the work. The run goes on afterwards.
+* `gptr_compact(session, focus)` compacts a session from a script or another front end, as
+  `/compact` does in the console.
 * Compacting works for a conversation that is longer than the model's context window, for example
   after a change to a smaller model. It wrote no summary before.
 

@@ -802,8 +802,8 @@ fork overlay; never a function frame), `run` (`gptr_run` or `NULL`), `listeners`
 0), `store` (`gptr_store`: the file path and lock only; no open connection, IC-59), `ctx` (`gptr_ctx`), `memo`
 (environment: serialised entry JSON by `<entry id>|<api>|<same model>`), `adapter` (environment: per-provider live
 state, e.g. the claude child), `background` (list or `NULL`), `lock` (chr path), `out` (the session's `peter$out()`
-store, IC-71), `compact_asked` (`list(focus)` once `peter$compact()` asked, until the next request or, off the
-CLI routes, the run's end, D-464),
+store, IC-71), `compact_asked` (`list(focus, keep)` once `peter$compact()` or, with `keep`, `gptr_compact()` asked,
+until the next request or, without `keep` and off the CLI routes, the run's end, D-464, D-474),
 `mcp_token` (the MCP bearer token bound to this session, IC-58).
 
 **Accessors** (`$.gptr_session`, `[[.gptr_session`; unknown names signal `gptr_error_unknown_member` listing
@@ -1798,6 +1798,26 @@ follow-up notes its replayed blocks recorded is not queued (IC-55).
 ```r
 s = peter("Summarise mtcars", model = gptr_fake_provider(list("ok")), .run = FALSE, envir = new.env())
 gptr_steer(s, "Use only the mpg column", as = "follow_up")
+```
+
+#### `gptr_compact()` — P08, `gptr-sdk.R` [stable]
+
+```r
+gptr_compact(s, focus = NULL)
+```
+
+Compacts an idle session through the service `compact.run` (reason `"manual"`), so with one model request and
+its egress and replay guards; a detached copy is attached first. On a running session it sets what
+`peter$compact()` sets, so the compaction comes before the next model request; when the run ends first, that is
+the next prompt's (a request of the agent's own is dropped there). A session replayed and not yet continued
+live, a fork of it included, waits for its next live request in the same way; a block replayed before that drops
+the request. A session without messages, or one that is compacting, is left alone. `focus`: `NULL` or `chr(1)`
+(`""` is none), redacted with the `context` profile. The event `session_compact` reports the compaction. Returns
+`invisible(s)` (D-474).
+
+```r
+s = peter("one", model = gptr_fake_provider(list("ok", "Goal: one")), envir = new.env())
+gptr_compact(s, focus = "the goal")
 ```
 
 #### `gptr_cancel()` — P08, `gptr-sdk.R` [stable]
@@ -4724,7 +4744,7 @@ class-list pointer). `06-review-resolution.md` lists every change by issue. Main
 | P05 | `gptr_providers`, `gptr_models` |
 | P06 | `gptr_fork`, `gptr_sessions`, `gptr_resume`, `gptr_last`, `gptr_usage` |
 | P07 | `gptr_prompt` |
-| P08 | `peter`, `gptr_setup`, `gptr_init`, `gptr_config`, `gptr_trust`, `gptr_step`, `gptr_wait`, `gptr_steer`, `gptr_cancel`, `gptr_on`, `gptr_return` |
+| P08 | `peter`, `gptr_setup`, `gptr_init`, `gptr_config`, `gptr_trust`, `gptr_step`, `gptr_wait`, `gptr_steer`, `gptr_compact`, `gptr_cancel`, `gptr_on`, `gptr_return` |
 | P09 | `gptr_describe` |
 | P11 | `gptr_permissions`, `gptr_risk` |
 | P13 | `gptr_prob` |
@@ -5211,8 +5231,8 @@ headless. P15 fixture test with `jupyter.in_kernel` mocked.
 3. `risk-functions.csv` gains category `control`, level 4, `ask_human`: `gptr_config`, `gptr_permissions`, `gptr_trust`
    (`trust = TRUE` or `FALSE`), `gptr_init`, `gptr_env`, `gptr_register`, `gptr_reload`, `gptr_on`, `gptr_mcp_add`,
    `gptr_mcp_remove`, `gptr_mcp_serve`, `gptr_setup`, `gptr_login`, `gptr_logout`, `gptr_doc`, `gptr_cache` (prune, clear),
-   `gptr_scrub` (`dry_run = FALSE`), and `gptr_resume`, `gptr_fork`, `gptr_steer`, `gptr_cancel`, `gptr_rewind` on a
-   session other than the running one; `options()` with `gptr.*` names, `Sys.setenv()`/`Sys.unsetenv()` and
+   `gptr_scrub` (`dry_run = FALSE`), and `gptr_resume`, `gptr_fork`, `gptr_steer`, `gptr_compact`, `gptr_cancel`,
+   `gptr_rewind` on a session other than the running one; `options()` with `gptr.*` names, `Sys.setenv()`/`Sys.unsetenv()` and
    `withr::local_envvar()`/`withr::with_envvar()` of `GPTR_*`, `*_BASE_URL` or R startup names (`R_ENVIRON_USER`,
    `R_PROFILE_USER`, `R_ENVIRON`, `R_PROFILE`), of a variable a registered provider reads (its `auth` names and
    `compat$base_url_env`, such as `AWS_REGION`, the `bedrock-converse` key pair, and the names the `cli-claude` and

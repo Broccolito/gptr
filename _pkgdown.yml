@@ -84,6 +84,7 @@ reference:
   - gptr_step
   - gptr_wait
   - gptr_steer
+  - gptr_compact
   - gptr_cancel
   - gptr_fork
   - gptr_on

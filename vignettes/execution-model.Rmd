@@ -105,6 +105,7 @@ a request contains.
 | `session$messages`, `session$history`, `session$usage` | Read the conversation and usage |
 | `session |> peter("next question")` | Add a turn |
 | `gptr_step()`, `gptr_wait()`, `gptr_steer()`, `gptr_cancel()` | Control a running session |
+| `gptr_compact()` | Shorten a long conversation |
 | `gptr_sessions()`, `gptr_resume()`, `gptr_last()` | Find an earlier session |
 | `gptr_on()` | Handle a session's events |
 | `gptr_fork()`, `gptr_checkpoints()`, `gptr_rewind()` | Branch or undo |

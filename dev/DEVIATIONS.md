@@ -12102,3 +12102,21 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - `ckpt_gc()`, once per session, reads the session files only while a blob old enough to delete is
   left unreferenced, not all of them each time. A session file it need not read can be unreadable.
 - Tests: test-ckpt-files, test-perm-classify, test-proc-supervise, test-utils-hash.
+
+## D-474 - gptr_compact() (2026-12-29, issue #156)
+- Rule: manual compaction has a public function, for scripts and front ends outside the package.
+  `gptr_compact(s, focus = NULL)` runs the service `compact.run` on an idle session and sets
+  `compact_asked` (D-464) on a running one. When the run ends before another request, the
+  compaction comes before the next prompt; only the agent's own request is dropped there. Any
+  compaction meets an earlier request. It is a level 4 control row, as `gptr_steer()`.
+- A replayed session is `replaying` until a live run starts (`replay_notes_add()`,
+  `replay_notice()`, `gptr_fork()`). There `gptr_compact()` waits as on a running session, and a
+  block replayed next drops the request, which its recorded run has met. So a script sourced again
+  asks no model, and an edited block is preceded by the compaction the script asks for. A session
+  that a new process gets from `gptr_resume()` is not `replaying`: there a source compacts again,
+  and under `replay = "replay"` signals `not_recorded`.
+- `focus` is redacted as a prompt is, in `compact_request_text()`, so also for `/compact` and
+  `peter$compact()`, which sent it as typed.
+- Contract-visible: 04 sections 2 (`compact_asked`) and 6.5, IC-53's list; 03 sections 3.2, 4.3 and
+  4.4.
+- Tests: test-gptr-sdk, test-doc-replay, test-prompt-compact, test-perm-classify.

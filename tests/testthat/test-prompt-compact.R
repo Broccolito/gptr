@@ -393,6 +393,12 @@ test_that("the compaction request is G4's text with an optional focus", {
                        paste0("Focus: ", focus, "\n", outcomes, "\n</compaction_request>")))
 })
 
+test_that("a secret in the focus of a compaction is not sent", {
+  local_vault()
+  secret_register("planted-secret-value-1234", "PLANTED_KEY")
+  expect_no_match(compact_request_text("keep planted-secret-value-1234"), "planted-secret-value")
+})
+
 test_that("compact_run appends one compaction entry built from the checkpoint reply", {
   skip_on_cran()
   p07_project(list("AGENTS.md" = "- rule"))

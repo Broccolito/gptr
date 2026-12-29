@@ -124,6 +124,105 @@ test_that("a turn started from queued input says once that the bound document mi
   expect_length(fake_requests(fake), 5L)
 })
 
+sdk_compactions = function(s) {
+  Filter(function(e) identical(e$type, "compaction"), session_data(s)$entries)
+}
+
+test_that("gptr_compact() compacts an idle session, whose next turn starts from the summary", {
+  local_gw()
+  fake = local_fake_provider(list("first answer", "## Goal\n- cars", "second answer"))
+  s = peter("Summarise mtcars", model = fake, envir = new.env())
+  seen = new.env()
+  gptr_on(s, "session_compact", function(event, ctx) {
+    seen$n = c(seen$n, length(sdk_compactions(s)))
+    NULL
+  })
+  expect_invisible(gptr_compact(s, "the cars"))
+  expect_identical(seen$n, 1L)
+  expect_error(gptr_compact(s, focus = 1), class = "gptr_error_invalid_argument")
+  expect_length(sdk_compactions(s), 1L)
+  s |> peter("And the median?")
+  reqs = fake_requests(fake)
+  expect_length(reqs, 3L)
+  expect_match(reqs[[2L]]$last_user, "Focus: the cars", fixed = TRUE)
+  sent = paste(unlist(reqs[[3L]]$messages), collapse = "\n")
+  expect_match(sent, "- cars", fixed = TRUE)
+  expect_no_match(sent, "first answer", fixed = TRUE)
+})
+
+test_that("gptr_compact() asks a running session, which compacts before its next request", {
+  local_gw()
+  fake = local_fake_provider(list(fake_tool("r", code = "a = 1"), fake_tool("r", code = "b = 2"),
+                                  "## Goal\n- a", "done", "again"))
+  s = peter("count", model = fake, .run = FALSE, envir = new.env(), mode = "auto")
+  gptr_step(s)
+  expect_identical(s$status, "running")
+  gptr_compact(s, "a")
+  expect_length(sdk_compactions(s), 0L)
+  gptr_wait(s)
+  expect_length(sdk_compactions(s), 1L)
+  expect_match(fake_requests(fake)[[3L]]$last_user, "Focus: a", fixed = TRUE)
+  expect_identical(s$text, "done")
+  s |> peter("once more")
+  expect_length(sdk_compactions(s), 1L)
+})
+
+test_that("a compaction asked of a run that ends first comes before the next prompt, once", {
+  local_gw()
+  fake = local_fake_provider(function(request) {
+    if (request$n == 1L) return(fake_tool("r", code = "a = 1"))
+    if (grepl("<compaction_request>", request$last_user, fixed = TRUE)) "## Goal\n- a" else "ok"
+  })
+  ask = function() {
+    s = peter("count", model = fake, .run = FALSE, envir = new.env(), mode = "auto")
+    gptr_step(s)
+    gptr_compact(s)
+    gptr_wait(s)
+    expect_length(sdk_compactions(s), 0L)
+    s
+  }
+  s = ask()
+  s |> peter("next")
+  s |> peter("last")
+  expect_length(sdk_compactions(s), 1L)
+  expect_identical(s$text, "ok")
+})
+
+test_that("gptr_compact() during a compaction does not ask for another", {
+  local_gw()
+  box = new.env()
+  fake = local_fake_provider(function(request) {
+    if (!grepl("<compaction_request>", request$last_user, fixed = TRUE)) return("ok")
+    gptr_compact(box$s)
+    "## Goal\n- g"
+  })
+  box$s = peter("x", model = fake, envir = new.env())
+  gptr_compact(box$s)
+  box$s |> peter("y")
+  expect_length(sdk_compactions(box$s), 1L)
+})
+
+test_that("gptr_compact() leaves a session without messages alone and attaches a saved one", {
+  local_gw()
+  fake = local_fake_provider(list("one", "## Goal\n- g"))
+  s = peter("x", model = fake, .run = FALSE, envir = new.env())
+  expect_identical(gptr_compact(s), s)
+  expect_length(fake_requests(fake), 0L)
+  expect_length(session_data(s)$queue$follow_up, 1L)
+  gptr_wait(s)
+  id = s$id
+  f = withr::local_tempfile(fileext = ".rds")
+  saveRDS(s, f)
+  rm(s)
+  last_set(NULL)
+  invisible(gc())
+  s = readRDS(f)
+  gptr_compact(s, "")
+  expect_identical(s$id, id)
+  expect_length(sdk_compactions(s), 1L)
+  expect_error(gptr_compact("s"), class = "gptr_error_invalid_argument")
+})
+
 test_that("gptr_steer() redacts with the context profile and queues an api_user item", {
   local_gw()
   fake = local_fake_provider(list("ok"))
@@ -184,6 +283,7 @@ test_that("model code may not steer or cancel another session, nor add listeners
   run = fake_run(session = "s9999999999")
   local_mocked_bindings(run_current = function() run)
   expect_error(gptr_steer(s, "x"), class = "gptr_error_permission")
+  expect_error(gptr_compact(s), class = "gptr_error_permission")
   expect_error(gptr_cancel(s), class = "gptr_error_permission")
   expect_error(gptr_on(s, "turn_end", function(event, ctx) NULL), class = "gptr_error_permission")
   run$signal$control = "gptr_cancel"

@@ -946,6 +946,7 @@
 "gptr","gptr_checkpoints",0,"read","",""
 "gptr","gptr_coach",4,"control","","changes gptr's configuration or another session"
 "gptr","gptr_command",0,"read","",""
+"gptr","gptr_compact",4,"control","","changes gptr's configuration or another session"
 "gptr","gptr_config",4,"control","","changes gptr's configuration or another session"
 "gptr","gptr_context_block",0,"read","",""
 "gptr","gptr_describe",0,"read","",""

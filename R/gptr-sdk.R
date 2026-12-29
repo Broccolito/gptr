@@ -1,6 +1,7 @@
-# gptr-sdk.R -- the session SDK verbs gptr_step(), gptr_wait(), gptr_steer(), gptr_cancel(),
-# gptr_on() and the agent-side gptr_return() (contract 6.5, 6.6; G1 section 4.6; IC-48, IC-53,
-# IC-55). Every verb takes the session first so it composes with |>. Plan P08, layer L6.
+# gptr-sdk.R -- the session SDK verbs gptr_step(), gptr_wait(), gptr_steer(), gptr_compact(),
+# gptr_cancel(), gptr_on() and the agent-side gptr_return() (contract 6.5, 6.6; G1 section 4.6;
+# IC-48, IC-53, IC-55). Every verb takes the session first so it composes with |>. Plan P08,
+# layer L6.
 
 #' The unsettled run of a session, or NULL
 #' @noRd
@@ -220,6 +221,38 @@ gptr_steer = function(s, text, as = c("steer", "follow_up")) {
   session_control_check("gptr_steer", s)
   if (!replay_note_take(s, text)) {
     session_enqueue(s, redact(as_utf8(text), "context"), as = kind, source = "api_user")
+  }
+  invisible(s)
+}
+
+#' Compact a session
+#'
+#' Replaces the conversation so far with a summary that the model writes, which frees context, as
+#' `/compact` does at the `peter>` prompt. The session file keeps the full history. A session that
+#' is running, or that a script has just replayed, compacts before its next model request. The event
+#' `session_compact` tells when it is done.
+#'
+#' @param s A session.
+#' @param focus What the summary should keep, or `NULL`.
+#' @return `s`, invisibly.
+#' @seealso The setting `compact_at` of [gptr_config()] for automatic compaction.
+#' @examples
+#' fake = gptr_fake_provider(list("mpg falls with weight.", "Goal: relate mpg to weight."))
+#' session = peter("Relate mpg to weight in mtcars", model = fake)
+#' gptr_on(session, "session_compact", function(event, ctx) message("Compacted."))
+#' gptr_compact(session, focus = "the relation found")
+#' @export
+gptr_compact = function(s, focus = NULL) {
+  check_class(s, "gptr_session", "s")
+  check_string(focus, "focus", null = TRUE, empty = TRUE)
+  session_control_check("gptr_compact", s)
+  live = session_attach(s)
+  if (!length(s$messages) || isTRUE(live$compacting)) return(invisible(s))
+  if (is.null(live$run) && !isTRUE(session_data(s)$replaying)) {
+    ext_service_get("compact.run")(s, "manual", focus)
+  } else {
+    # kept when the run ends first, unlike a request of the agent's own (run_settle())
+    live$compact_asked = list(focus = focus, keep = TRUE)
   }
   invisible(s)
 }

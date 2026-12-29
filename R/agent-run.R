@@ -1697,7 +1697,8 @@ run_settle = function(run, reason) {
   if (!is.null(live)) {
     if (identical(live$run, run)) live$run = NULL
     # on a CLI route a run is one request, so its peter$compact() waits for the next prompt
-    if (!identical(run$model[["type"]], "cli")) live$compact_asked = NULL
+    keep = identical(run$model[["type"]], "cli") || isTRUE(live$compact_asked$keep)
+    if (!keep) live$compact_asked = NULL
   }
   reactor_run_remove(run)
   u = d$usage

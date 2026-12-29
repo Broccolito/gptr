@@ -3656,6 +3656,72 @@ test_that("replaying a stepped script does not send a steer sent between its ste
                    "## Steer: Also store e = a + 100.")
 })
 
+test_that("replaying a script does not compact again, and the script then goes on live", {
+  skip_on_cran()
+  x = local_doc_e2e(list("First.", "## Goal\n- one", "Second.", "Third.", "## Goal\n- fork",
+                         "## Goal\n- all"))
+  compactions = function(s) {
+    sum(vapply(session_data(s)$entries, function(e) identical(e$type, "compaction"), NA))
+  }
+  f = file.path(x$root, "compact.R")
+  writeLines(c("s = peter(\"One.\")", "gptr_compact(s)", "s |> peter(\"Two.\")",
+               "gptr_compact(gptr_fork(s))"), f)
+  # the fork's compaction is live here, so only the lines before it are sourced first
+  whole = readLines(f)
+  writeLines(whole[1:3], f)
+  doc_e2e_source(f)
+  expect_length(fake_requests(x$fake), 3L)
+  writeLines(c(readLines(f), whole[4L]), f)
+  replayed = function(n) {
+    for (mode in c("auto", "replay")) {
+      local_gptr_options(replay = mode)
+      e = doc_e2e_source(f)
+      expect_length(fake_requests(x$fake), 3L)
+      expect_identical(compactions(e$s), n)
+    }
+    e
+  }
+  replayed(1L)
+  # rebuilt from the session file
+  last_set(NULL)
+  invisible(gc())
+  replayed(1L)
+  # a clone without .gptr/sessions has the document alone
+  clone = withr::local_tempdir("gptr-clone-")
+  file.copy(f, clone)
+  dir.create(file.path(clone, ".gptr"))
+  withr::local_dir(clone)
+  local_gptr_options(project_root = path_norm(clone))
+  f = file.path(clone, "compact.R")
+  last_set(NULL)
+  invisible(gc())
+  e = replayed(0L)
+  # a live turn ends the replay
+  e$s |> peter("Three.")
+  gptr_compact(e$s)
+  expect_length(fake_requests(x$fake), 5L)
+  expect_identical(compactions(e$s), 1L)
+})
+
+test_that("an edited block of a replayed script follows the compaction the script asks for", {
+  skip_on_cran()
+  x = local_doc_e2e(function(request) {
+    if (grepl("<compaction_request>", request$last_user, fixed = TRUE)) "## Goal\n- all" else "ok"
+  })
+  f = file.path(x$root, "edited.R")
+  writeLines(c("s = peter(\"One.\")", "gptr_compact(s)", "s |> peter(\"Two.\")"), f)
+  doc_e2e_source(f)
+  expect_length(fake_requests(x$fake), 3L)
+  last_set(NULL)
+  invisible(gc())
+  writeLines(sub("Two.", "Two, edited.", readLines(f), fixed = TRUE), f)
+  gptr_source(f, envir = new.env(parent = globalenv()))
+  last = vapply(fake_requests(x$fake), function(r) r$last_user, "")
+  expect_length(last, 5L)
+  expect_match(last[4L], "<compaction_request>", fixed = TRUE)
+  expect_match(last[5L], "Two, edited.", fixed = TRUE)
+})
+
 test_that("a steer left over from one run stays recorded once in the block that took it", {
   skip_on_cran()
   x = local_doc_e2e(function(request) {
