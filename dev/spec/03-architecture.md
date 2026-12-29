@@ -235,7 +235,8 @@ P13's typed decision leaves use P06's `budget_check()`, `usage_add_durable()` an
 `usage_row_store()` as named edges to charge and persist completed attempts in their owning
 session and ancestors, and `session_by_id()` to recover an ID-backed context's owner; they
 create no conversational session per decision. The console uses P06's `kernel_model_ref()`
-as its pure conversational-model validation boundary, including before its first prompt.
+as its pure conversational-model validation boundary, including before its first prompt, and
+P05's `model_default("chat")` to see whether a first run needs a setup (D-441).
 
 Rules that keep this honest:
 
