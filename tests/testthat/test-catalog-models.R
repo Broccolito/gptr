@@ -548,6 +548,45 @@ test_that("a model registered as a `model` spec joins the catalog (04 section 10
   expect_equal(m$status, "preview")
 })
 
+test_that("the merged catalog follows the registry version, without reading each provider", {
+  local_catalog()
+  corp = function(...) {
+    gptr_provider("corp", api = "openai-completions", base_url = "https://corp.example/v1", ...)
+  }
+  off = gptr_register(corp(models = list(list(id = "one", tool_call = TRUE))))
+  withr::defer(off())
+  expect_identical(model_resolve("corp/one")$ref, "corp/one")
+  get = registry_get
+  read = character()
+  local_mocked_bindings(registry_get = function(kind, name, session = NULL) {
+    if (identical(kind, "provider")) read <<- c(read, name)
+    get(kind, name, session)
+  })
+  catalog_get()
+  expect_identical(read, character())
+  # the same name again, with other models
+  off = gptr_register(corp(models = list(list(id = "two", tool_call = TRUE))))
+  expect_true("corp/two" %in% catalog_get()$index$ref)
+  expect_false("corp/one" %in% catalog_get()$index$ref)
+  # a lazy provider placed after a read is activated by the next one, once
+  runs = 0L
+  factory = function(gptr) {
+    runs <<- runs + 1L
+    gptr$register(gptr_provider("late", api = "openai-completions",
+                                base_url = "https://late.example/v1",
+                                models = list(list(id = "m1", tool_call = TRUE))))
+  }
+  withr::defer(ext_unload("plugin:late"))
+  extension = list(entry = "late::gptr_plugin", activation = "lazy",
+                   provides = list(provider = list("late")))
+  ext_load(factory, "plugin:late", 5L, lazy = TRUE,
+           manifest = list(name = "late", version = "0.1.0", extension = extension))
+  expect_identical(runs, 0L)
+  expect_true("late/m1" %in% gptr_models(provider = "late")$ref)
+  expect_identical(catalog_get(), catalog_get())
+  expect_identical(runs, 1L)
+})
+
 test_that("a fake provider used only as a session's spec still resolves by reference", {
   local_catalog()
   fake = gptr_fake_provider(list("hi"), name = "p05fake")

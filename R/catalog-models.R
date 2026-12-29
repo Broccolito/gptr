@@ -425,17 +425,12 @@ catalog_build = function() {
   ctg
 }
 
-#' What the cached catalog depends on (registered providers and model specs, user config, cache
-#' file, discovery)
+#' What the cached catalog depends on (the registry version, for registered providers and model
+#' specs; user config, cache file, discovery)
 #' @noRd
 catalog_key = function() {
-  specs = lapply(sort(registry_names("provider")), function(nm) {
-    p = registry_get("provider", nm)
-    list(nm, p[["models"]], p[["api"]], p[["local"]])
-  })
   reg = registry_env()
   list(registry = reg, generation = reg$generation, version = reg$version,
-       specs = specs, models = tryCatch(registry_all("model"), error = function(e) list()),
        config = setting_get("providers", default = NULL),
        cache = file.info(catalog_cache_path())[["mtime"]],
        discovered = the$catalog[["discovered"]])
