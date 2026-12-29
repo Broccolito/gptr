@@ -3859,7 +3859,7 @@ name and semantics follow Pi `1b347794`; `gptr` means gptr-specific. Handlers mu
 | `tool_result` | pi | patch chain | `tool_name`, `tool_call_id`, `input`, `content`, `details`, `is_error` | `list(content, details, is_error)` (any subset) | P06 |
 | `queue_update` | pi | notify | one event per item added, taken by the run or withdrawn: `op` (`add`, `take`, `withdraw`), `which` (`steer`, `follow_up`), `text` (the item's redacted text), `source` (IC-55), then `steer` int, `follow_up` int (what the queue holds after the change) | - | P06, P28 |
 | `retry_start`, `retry_end` | gptr | notify | `attempt`, `delay`, `class`; end: `ok` | - | P06 (from P04) |
-| `session_before_compact` | pi | first decision | `reason` (`threshold`, `cold`, `overflow`, `manual`), `tokens` | `list(cancel = TRUE)` or `list(result = <compactor result>)` | P07 |
+| `session_before_compact` | pi | first decision | `reason` (`threshold`, `overflow`, `manual`), `tokens` | `list(cancel = TRUE)` or `list(result = <compactor result>)` | P07 |
 | `session_compact` | pi | notify | `strategy`, `tokens_before`, `summary_tokens` | - | P07 |
 | `session_before_tree` | pi | first decision | `from`, `to`, `plan` (df) | `list(cancel = TRUE, reason)` | P16 |
 | `session_tree` | pi | notify | `from`, `to`, `report` | - | P16 |
@@ -5926,7 +5926,7 @@ totals line names the model and the context left.
   D-313). A served `r` call made while a run is live draws
   its plots as the loop's `r` tool does (`plots = "auto"`: on the person's device when one is open or a human is
   present), so a CLI route's plots reach the screen (#42); without a run they stay offscreen (`"capture"`). A
-  long-lived claude child keeps the list it read at its start (`listChanged = FALSE`); a tool removed by a refreeze
+  claude child keeps for its run the list it read at its start (`listChanged = FALSE`); a tool removed by a refreeze
   is refused at `tools/call`.
 - The OpenAI-compatible, Responses and Google adapters decide tools with one helper (`adp_tools_on`): a model
   whose `tool_call` is `FALSE` gets no tools (IC-74 unchanged), and when that drops a non-empty array gptr gives one

@@ -2783,7 +2783,8 @@ OpenAI-compatible chat adapter; Clef models use native typed decisions.
 ### 8.3 Subscription (plan) routes
 
 **Claude plan: provider id `claude-cli`, user alias `claude_code`** (experimental; opt-in with a one-time
-notice). The user's own, unmodified `claude` CLI, one long-lived processx child per session:
+notice). The user's own, unmodified `claude` CLI, one processx child per run; the next run resumes the CLI
+session [D-461]:
 
 ```text
 claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages
@@ -2813,7 +2814,7 @@ and result lines while they run and IC-53 tracks them as calls of the agent loop
 they arrive; an answer that follows a served call usually arrives in one burst when the CLI completes it [D-204]. Continuity uses
 the CLI's session id (`--resume` with the same system-prompt file) until a rewind or a compaction, after which the child is stopped and
 the next turn starts a fresh CLI session that carries the remaining path as history [D-203]; usage records the increase of `total_cost_usd`, the
-CLI session's running total that a resumed child goes on from, as a plan estimate [D-200], and the rate-limit event as plan status. Concurrency: one `claude-cli` child per session by default.
+CLI session's running total that a resumed child goes on from, as a plan estimate [D-200], and the rate-limit event as plan status. Concurrency: one `claude-cli` child per running session.
 The provider id avoids the Claude Code product name; `claude_code` is only an alias; the maintainer asks
 Anthropic before advertising the route (policy status UNCERTAIN) [07, J-cran].
 

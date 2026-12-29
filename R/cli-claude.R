@@ -1,11 +1,10 @@
-# The cli-claude adapter (P20): the user's own claude CLI in stream-json mode, one long-lived
-# child per session (per run while it carries budget flags, as under the default cost budget;
-# a new child resumes the CLI session), gptr's tools through the in-process `sdk` MCP server
-# over the control protocol (architecture 8.3; contract 8.5,
-# IC-65). L1: besides L0 helpers, the shared helpers of cli-common.R and P05's usage_new() it
-# calls only the injected opts$send, opts$gate and opts$mcp_dispatch and P12's
-# anthropic_normaliser() and adp_returns_instruction() (IC-33). In a child of gptr_coach()
-# (`the$coach_role`) it starts a confined CLI and checks every session (08 section 3.7).
+# The cli-claude adapter (P20): the user's own claude CLI in stream-json mode, one child per run
+# (the next run resumes the CLI session), gptr's tools through the in-process `sdk` MCP server
+# over the control protocol (architecture 8.3; contract 8.5, IC-65). L1: besides L0 helpers, the
+# shared helpers of cli-common.R and P05's usage_new() it calls only the injected opts$send,
+# opts$gate and opts$mcp_dispatch and P12's anthropic_normaliser() and adp_returns_instruction()
+# (IC-33). In a child of gptr_coach() (`the$coach_role`) it starts a confined CLI and checks every
+# session (08 section 3.7).
 # Adapted from the verified driver of report 07 section 5.7 (cc_proto.R: argv, control
 # protocol, notification acks) and its live capture 3.14 (the fixture claude-call2.ndjson).
 
