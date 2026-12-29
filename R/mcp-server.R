@@ -335,6 +335,8 @@ mcp_serve_exec = function(target, name, args, id, schema, st = NULL) {
   call$risk = d$risk %||% call$risk
   refused = mcp_inspect_refusal(name, call$risk, target$tools, st)
   if (!is.null(refused)) return(refused)
+  # once, before the code runs, as dispatch_steps() predicts them (D-470)
+  if (identical(tool, "r")) call$targets = ns_fun("ckpt_predict")(call$input$code)
   tokens = NULL
   if (!is.null(st)) {
     tokens = checkpoint_before(run, call, ctx)

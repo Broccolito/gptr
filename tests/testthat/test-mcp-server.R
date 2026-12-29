@@ -324,6 +324,20 @@ test_that("a call served to a CLI route is checkpointed; each change is undone o
   expect_identical(readLines(file.path(proj, "R", "a.R")), "a = 1")
 })
 
+test_that("a served r call's targets are predicted once, before it runs (D-470)", {
+  local_project()
+  n = local_calls("risk_scan")
+  x = serve_in_run(function(event, ctx) {
+    n0 = n()
+    res = mcp_dispatch_local(r_call("x = 1\nwriteLines('a', 'a.txt')"), ctx$session)$result
+    list(res = res, scans = n() - n0, s = ctx$session)
+  })
+  expect_false(x$out$res$isError)
+  # one for the classification, one for the checkpointers and the size store
+  expect_identical(x$out$scans, c(risk_scan = 2L))
+  expect_identical(gptr_checkpoints(x$out$s)$files, "1/1")
+})
+
 test_that("a served call binds the risk of its final input, with a pump and idle (D-358)", {
   proj = local_project()
   off = gptr_register(gptr_hook("tool_call", function(event, ctx) {
