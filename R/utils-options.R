@@ -631,9 +631,9 @@ s3_register = function(generic, class, method = NULL) {
 #' @section Context, caching and compaction:
 #' - `gptr.compact_at` (numbers, *settings*, `c(0.6, 200000)`): when the conversation so far is
 #'   replaced by a summary. A number up to 1 is a share of the model's context window, a larger one
-#'   is tokens, and the earliest counts. `Inf` is never. gptr also compacts where the model's answer
-#'   needs the room. An unknown window counts as 200,000 tokens. Claude Code and Codex compact
-#'   their own conversation.
+#'   is tokens, and the earliest counts. gptr also compacts where the model's answer needs the
+#'   room, with `Inf` only there. An unknown window counts as 200,000 tokens. Claude Code and Codex
+#'   compact their own conversation.
 #' - `gptr.cache_ttl` (character, `"gap"`): prompt-cache lifetime policy: `"gap"`, `"5m"` or
 #'   `"1h"`.
 #' - `gptr.cache_gap` (seconds, `240`): a pause between requests longer than this switches the
