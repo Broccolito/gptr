@@ -389,7 +389,8 @@ ui_undo_note = function(request) {
 #' the lines go to the console history as one entry (a `secret` is dropped) and the question is
 #' asked again (IC-75); Ctrl-C gives NA, and in a terminal ends the person's row, which
 #' readline() leaves open then. Interactive readline() returns "" at EOF, so Ctrl-D reads as a
-#' blank line (a `.stdin` reader's EOF is NA). A `secret` requires echo-free input
+#' blank line (a `.stdin` reader's EOF is NA, as is input that has ended, D-476). A `secret`
+#' requires echo-free input
 #' (tty_secret()); unsupported consoles fail before reading. Secret reads never drain or display
 #' a composer's draft.
 #' A T console's ordinary draft stays in its composer, for the live row after the
