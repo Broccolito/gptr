@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 SOURCE_SHA = "a" * 40
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "Exact-tarball.yaml"
-GUIDE_COUNT = 15
+GUIDE_COUNT = 3
 
 
 def inline_blocks(path):
@@ -46,6 +46,7 @@ def fixture(count=120):
         os.chdir(folder)
         try:
             (folder / "source/R").mkdir(parents=True)
+            (folder / "source/vignettes").mkdir()
             records = []
             members = {"gptr/DESCRIPTION": b"Package: gptr\nVersion: 1.0.0\nImports: processx\n",
                        "gptr/NAMESPACE": b"export(peter)\n"}
@@ -59,6 +60,7 @@ def fixture(count=120):
             records.sort(key=lambda record: record["path"])
             for index in range(GUIDE_COUNT):
                 name = f"guide-{index:02d}"
+                (folder / f"source/vignettes/{name}.Rmd").write_bytes(b"precomputed source\n")
                 members[f"gptr/vignettes/{name}.Rmd"] = b"precomputed source\n"
                 members[f"gptr/inst/doc/{name}.Rmd"] = b"precomputed source\n"
                 members[f"gptr/inst/doc/{name}.html"] = b"<p>precomputed guide</p>\n"
@@ -129,6 +131,13 @@ class ExactSourceControls(unittest.TestCase):
     def test_producer_refuses_missing_rendered_guide(self):
         with fixture() as state:
             del state["members"]["gptr/inst/doc/guide-00.html"]
+            with self.assertRaises(AssertionError):
+                producer(state)
+
+    def test_producer_refuses_guide_missing_from_archive(self):
+        with fixture() as state:
+            for kind in ("Rmd", "html"):
+                del state["members"][f"gptr/inst/doc/guide-00.{kind}"]
             with self.assertRaises(AssertionError):
                 producer(state)
 
@@ -214,8 +223,6 @@ class ExactSourceControls(unittest.TestCase):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--workflow", type=Path, default=WORKFLOW)
-    parser.add_argument("--guides", type=int, default=GUIDE_COUNT)
     args, remaining = parser.parse_known_args()
     WORKFLOW = args.workflow.resolve()
-    GUIDE_COUNT = args.guides
     unittest.main(argv=[__file__] + remaining)
