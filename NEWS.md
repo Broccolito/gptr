@@ -66,7 +66,8 @@
 
 * gptr's own work takes less CPU time: about half less for an `r` call or a batch of System 1
   answers, two thirds for a call with 86 skills installed or a turn of a long session, and nine
-  tenths for `gptr_models()`. A new session no longer reads every earlier session of the project.
+  tenths for `gptr_models()`. A new session reads the project's earlier sessions only when a stored
+  copy is over 30 days old.
 
 ## Limits and compaction
 
@@ -76,8 +77,8 @@
   limit does not stop a turn there.
 * gptr compacts a conversation at 60% of the model's context window or at 200,000 tokens,
   whichever comes first. `gptr_config(compact_at = c(0.6, 200000))` takes shares of the window and
-  numbers of tokens; `Inf` is never. Claude Code and Codex compact their own conversation. The
-  option `gptr.compact_cold_min` is gone.
+  numbers of tokens; `Inf` waits until the model's answer needs the room. Claude Code and Codex
+  compact their own conversation. The option `gptr.compact_cold_min` is gone.
 * Peter can compact its own conversation with `peter$compact(focus)`, for example after a phase of
   the work. The run goes on afterwards.
 * `gptr_compact(session, focus)` compacts a session from a script or another front end, as

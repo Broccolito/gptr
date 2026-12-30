@@ -12129,3 +12129,13 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   limit does not stop a turn, which is one request.
 - Contract-visible: 04 sections 6.2, 7.20 and 15.6.
 - Tests: test-cli-login.
+
+## D-476 - A question nobody answers is a no (2026-12-30)
+- Rule: `readline_answer()` returns `NA`, as for Ctrl-C, when its last read is blank and came in under
+  0.1 s: input has ended, so nobody answers. `gptr_confirm()` then gives `FALSE`, also where Enter is
+  yes. The folder question (D-451) made `.gptr/` in an `R --interactive` at the end of its input and in
+  an `Rscript` with `gptr.interactive = TRUE`; CRAN allows a write only once a person confirms it.
+- A blank line a person enters is still the default, Ctrl-D too: readline() does not tell them apart.
+- Amends: IC-75 (the last blank answer was returned as `""`).
+- Contract-visible: 04 sections 7 (`readline_answer()`, `gptr_confirm()`) and 15.9.
+- Tests: test-utils-options.

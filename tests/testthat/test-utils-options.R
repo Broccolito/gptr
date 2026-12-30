@@ -194,14 +194,29 @@ test_that("readline_answer() asks again while answers arrive within 0.1 s, at mo
   rl = local_readline(c("y", "", "n"), secs = c(0.001, 0.002, 2))
   expect_identical(readline_answer("allow? "), "n")
   expect_identical(rl$i, 3L)
-  # an interactive R reading a pipe gets "" at once at its end
+  # an interactive R reading a pipe gets "" at once at its end: nobody answers (D-476)
   rl = local_readline(rep("", 101L), secs = 0)
-  expect_identical(readline_answer("allow? "), "")
+  expect_identical(readline_answer("allow? "), NA_character_)
   expect_identical(rl$i, 100L)
+  # a quick Enter where Enter is an answer, as at the pause menu, still answers
+  local_readline("", secs = 0)
+  expect_identical(readline_answer("> ", accept = function(x) x == ""), "")
   local_mocked_bindings(gptr_is_interactive = function() FALSE)
-  rl = local_readline("y", secs = 0)
+  rl = local_readline(c("y", ""), secs = 0)
   expect_identical(readline_answer("allow? "), "y")
   expect_identical(rl$i, 1L)
+  expect_identical(readline_answer("allow? "), NA_character_)
+})
+
+test_that("a question nobody answers is a no, also where Enter is yes (D-476)", {
+  withr::local_options(gptr.interactive = TRUE)
+  for (interactive in c(TRUE, FALSE)) {
+    local_mocked_bindings(gptr_is_interactive = function() interactive)
+    local_readline(rep("", 100L), secs = 0)
+    expect_false(gptr_confirm("Proceed?", default = TRUE))
+    local_readline("", secs = 1)
+    expect_true(gptr_confirm("Proceed?", default = TRUE))
+  }
 })
 
 test_that("gptr_confirm() never takes a line typed before its question (IC-75)", {

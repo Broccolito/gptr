@@ -14,7 +14,7 @@ test_that("cran_comments_set_revdeps() records the submission-day result", {
 })
 
 test_that("cran_comments_problems() requires the consent design, precedents and revdeps", {
-  lines = c("## Submission", "0.7.0 -> 1.0.0 removes get_response() and dataframe_to_text().",
+  lines = c("## Submission", "Text.",
             "## Consent and side effects",
             paste("'btw' 1.5.0, 'aisdk' 1.4.12, 'ellmer' 0.5.0, 'mcptools' 1.0.3; ?gptr_security;",
                   "SystemRequirements."),

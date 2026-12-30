@@ -335,7 +335,8 @@ band_read = function(prompt, read) {
 
 #' The answer to a question: in an interactive session a line readline() returns too soon
 #' (answer_stale()) was typed or pasted before the question was shown, so it is asked again; at
-#' most 100 reads, as readline() returns at once at the end of a pipe. Each line read past that is
+#' most 100 reads, as readline() returns at once at the end of a pipe. A blank last read that came
+#' too soon is nobody's answer: NA, as Ctrl-C's (D-476). Each line read past that is
 #' not blank goes to `keep(line)`: the console history, a console question's
 #' console_typed_ahead(), or nowhere for NULL (a secret) (IC-75, D-243). A line that `accept(line)`
 #' takes, one of the question's answers, answers even when read too soon, as a key typed just after
@@ -348,10 +349,10 @@ readline_answer = function(prompt, keep = console_history_add, accept = NULL,
     the$readline_secs = NULL
     x = read(prompt)
     if (i == 100L || !gptr_is_interactive() || !answer_stale(the$readline_secs)) break
-    if (rlang::is_string(x) && is.function(accept) && isTRUE(accept(x))) break
+    if (rlang::is_string(x) && is.function(accept) && isTRUE(accept(x))) return(x)
     if (is.function(keep) && rlang::is_string(x) && nzchar(trimws(x))) keep(x)
   }
-  x
+  if (identical(x, "") && answer_stale(the$readline_secs)) NA_character_ else x
 }
 
 #' Add a line to the console history when `gptr.history` is on (report 18: utils::timestamp();
@@ -419,7 +420,8 @@ jupyter_stdin = function(read = readline) {
   FALSE
 }
 
-#' Yes/no question; `default` when nobody can answer. Never askYesNo(). It is the UI's question
+#' Yes/no question; `default` for a blank answer or where gptr cannot ask, FALSE where it asked
+#' and nobody answered (readline_answer()). Never askYesNo(). It is the UI's question
 #' where the UI asks one (the ui.get service's `confirm`: the console's, under it, D-306), else
 #' `<question> [y/N] ` at readline
 #' @noRd
@@ -629,9 +631,9 @@ s3_register = function(generic, class, method = NULL) {
 #' @section Context, caching and compaction:
 #' - `gptr.compact_at` (numbers, *settings*, `c(0.6, 200000)`): when the conversation so far is
 #'   replaced by a summary. A number up to 1 is a share of the model's context window, a larger one
-#'   is tokens, and the earliest counts. `Inf` is never. gptr also compacts where the model's answer
-#'   needs the room. An unknown window counts as 200,000 tokens. Claude Code and Codex compact
-#'   their own conversation.
+#'   is tokens, and the earliest counts. gptr also compacts where the model's answer needs the
+#'   room, with `Inf` only there. An unknown window counts as 200,000 tokens. Claude Code and Codex
+#'   compact their own conversation.
 #' - `gptr.cache_ttl` (character, `"gap"`): prompt-cache lifetime policy: `"gap"`, `"5m"` or
 #'   `"1h"`.
 #' - `gptr.cache_gap` (seconds, `240`): a pause between requests longer than this switches the
