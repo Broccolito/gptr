@@ -77,7 +77,7 @@ jobs:
         shell: bash
         run: |
           python3 source/dev/ci/test-exact-source.py \
-            --workflow source/.github/workflows/Exact-tarball.yaml --guides 15
+            --workflow source/.github/workflows/Exact-tarball.yaml
       - uses: r-lib/actions/setup-pandoc@v2
       - uses: actions/checkout@v6
         with:
@@ -167,7 +167,8 @@ jobs:
           docs = [name for name in names if name.startswith('gptr/inst/doc/')]
           counts = {ext: sum(name.endswith(ext) for name in docs)
                     for ext in ('.Rmd', '.html')}
-          assert counts == {'.Rmd': 15, '.html': 15}, counts
+          guides = len(list(pathlib.Path('source/vignettes').glob('*.Rmd')))
+          assert guides and counts == {'.Rmd': guides, '.html': guides}, counts
           manifest = {'source_sha': os.environ['SOURCE_SHA'],
                       'basename': archive.name, 'bytes': archive.stat().st_size,
                       'sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
@@ -251,7 +252,8 @@ jobs:
           assert manifest['bytes'] == int(size)
           assert archive.stat().st_size == int(size), 'Tarball byte count changed'
           assert hashlib.sha256(archive.read_bytes()).hexdigest() == digest, 'Tarball digest changed'
-          assert manifest['guide_counts'] == {'.Rmd': 15, '.html': 15}
+          guides = manifest['guide_counts']
+          assert guides['.Rmd'] == guides['.html'] > 0, guides
           folder = pathlib.Path('metadata/gptr')
           folder.mkdir(parents=True)
           records = []
