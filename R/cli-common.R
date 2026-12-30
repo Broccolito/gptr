@@ -251,13 +251,13 @@ pcli_login_status = function(cli) {
   tryCatch({
     path = pcli_find(cli)
     help_args = if (identical(cli, "codex")) c("login", "--help") else "--help"
-    help = pcli_run(path, help_args, timeout = 3)
+    help = pcli_run(path, help_args, timeout = 10)
     if (!is.null(pcli_run_failure(help))) return("unknown")
     command = if (identical(cli, "codex")) "status" else "auth"
     if (!grepl(paste0("(^|\n)[ \t]*", command, "([ \t]|$)"),
                paste(help$stdout, help$stderr, sep = "\n"))) return("unknown")
     args = if (identical(cli, "codex")) c("login", "status") else c("auth", "status")
-    res = pcli_run(path, args, timeout = 3)
+    res = pcli_run(path, args, timeout = 10)
     if (isTRUE(res$timed_out) || !res$status %in% c(0L, 1L)) return("unknown")
     if (identical(cli, "claude")) {
       auth = tryCatch(json_decode(res$stdout), error = function(e) NULL)

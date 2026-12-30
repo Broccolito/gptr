@@ -8,7 +8,7 @@ local_login_probe = function(cli, response, help = NULL, .env = parent.frame()) 
   local_mocked_bindings(
     pcli_find = function(id) structure(c("/fake/cli", "prefix"), cli = id),
     pcli_run = function(cmd, args, timeout) {
-      stopifnot(timeout == 3)
+      stopifnot(timeout == 10)
       box$args[[length(box$args) + 1L]] = args
       if ("--help" %in% args) return(list(status = 0L, stdout = help, stderr = ""))
       response

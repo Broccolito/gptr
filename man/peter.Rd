@@ -63,7 +63,8 @@ for a \code{gptr_error_s1_uncertain} error. It has no effect without \code{min_c
 
 \item{budget}{\code{list(tokens =, cost =, turns =, runs =)} limits for this call. \code{turns} counts
 model requests. \code{runs} caps the rounds of a loop (default 5), and the other limits apply to
-each round. A model without prices, such as Codex, has no cost limit.}
+each round. A model without prices, such as Codex, has no cost limit. A turn of Claude Code or
+Codex is one request, which \code{tokens} does not stop.}
 
 \item{until}{An R expression, such as \code{auc >= 0.85}, that makes a call in a document an
 improvement loop. Each round Peter edits the code above the call, and gptr runs that code again

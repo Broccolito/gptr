@@ -129,7 +129,8 @@ when set outside a run; use it in a disposable sandbox.
 \item \code{gptr.compact_at} (numbers, \emph{settings}, \code{c(0.6, 200000)}): when the conversation so far is
 replaced by a summary. A number up to 1 is a share of the model's context window, a larger one
 is tokens, and the earliest counts. \code{Inf} is never. gptr also compacts where the model's answer
-needs the room. An unknown window counts as 200,000 tokens.
+needs the room. An unknown window counts as 200,000 tokens. Claude Code and Codex compact
+their own conversation.
 \item \code{gptr.cache_ttl} (character, \code{"gap"}): prompt-cache lifetime policy: \code{"gap"}, \code{"5m"} or
 \code{"1h"}.
 \item \code{gptr.cache_gap} (seconds, \code{240}): a pause between requests longer than this switches the

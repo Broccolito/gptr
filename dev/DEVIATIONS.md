@@ -12120,3 +12120,12 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Contract-visible: 04 sections 2 (`compact_asked`) and 6.5, IC-53's list; 03 sections 3.2, 4.3 and
   4.4.
 - Tests: test-gptr-sdk, test-doc-replay, test-prompt-compact, test-perm-classify.
+
+## D-475 - Sign-in checks wait 10 seconds (2026-12-29)
+- Rule: each status command of `pcli_login_status()` may take 10 s, not 3. On a busy computer the two
+  commands took 4.6 to 5.9 s together, and `gptr_setup()` told a signed-in user that their sign-in is
+  unknown (live run of 1.5.0, 2 of 6 setups).
+- Documented, unchanged: on the CLI routes the automatic compaction does not run (D-203) and a token
+  limit does not stop a turn, which is one request.
+- Contract-visible: 04 sections 6.2, 7.20 and 15.6.
+- Tests: test-cli-login.

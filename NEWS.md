@@ -59,8 +59,8 @@
 * The `read` tool asks before it reads a `.env` file or gptr's saved keys, as `readLines()` does,
   also for an agent that uses gptr's MCP server. In `auto` it did not. A `grep` of a folder leaves
   such files out.
-* A secret file is recognized in any case: `system("cat server.PEM")` asks as
-  `readLines("server.pem")` does.
+* A secret file is recognized in any case: `system("cat server.PEM")` is rated as
+  `readLines("server.pem")` is.
 
 ## Speed
 
@@ -71,11 +71,13 @@
 ## Limits and compaction
 
 * A call has no limit on tokens or cost by default. Set one with
-  `gptr_config(budget = list(tokens = 2e6, cost = 5))` or `peter(budget = )`. The limits of one
-  call, `max_turns` included, now also reach Claude Code and Codex.
+  `gptr_config(budget = list(tokens = 2e6, cost = 5))` or `peter(budget = )`. The turn
+  limit of one call now also reaches Claude Code and Codex, and its cost limit Claude Code. A token
+  limit does not stop a turn there.
 * gptr compacts a conversation at 60% of the model's context window or at 200,000 tokens,
   whichever comes first. `gptr_config(compact_at = c(0.6, 200000))` takes shares of the window and
-  numbers of tokens; `Inf` is never. The option `gptr.compact_cold_min` is gone.
+  numbers of tokens; `Inf` is never. Claude Code and Codex compact their own conversation. The
+  option `gptr.compact_cold_min` is gone.
 * Peter can compact its own conversation with `peter$compact(focus)`, for example after a phase of
   the work. The run goes on afterwards.
 * `gptr_compact(session, focus)` compacts a session from a script or another front end, as
