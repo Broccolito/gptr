@@ -61,7 +61,7 @@ survey_peter = gptr_tailor(
   )
 )
 survey_peter
-#> <gptr_harness cd7efb367098> built on peter (gptr 1.5.0)
+#> <gptr_harness 76f6caf8fd46> built on peter (gptr 1.6.0)
 #> fixed: mode = "auto"
 #> your rules: 1 never, 1 require
 #> coaching: note 63 characters, 1 skill(s), review 1 round(s), rules none
