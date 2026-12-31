@@ -12139,3 +12139,14 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Amends: IC-75 (the last blank answer was returned as `""`).
 - Contract-visible: 04 sections 7 (`readline_answer()`, `gptr_confirm()`) and 15.9.
 - Tests: test-utils-options.
+
+## D-477 - 1.6.0 The changes since the published 1.5.0 are a new release (2026-12-30)
+- Rule (the maintainer's decision, 2026-12-30): what was prepared as an update of `v1.5.0` is
+  released as 1.6.0, for the R package, the bridge, both plugins, the marketplace entry and
+  Biorouter's extension. `v1.5.0` keeps its tag (858d2833), files and text, so the `gptr.brxt` that
+  Biorouter pins stays available. NEWS lists under 1.6.0 what the published 1.5.0 lacks.
+- The bridge's code is unchanged. Its README drops D-426's patch rule, which D-430 deferred. Its
+  live tests also run with gptr 1.5.0, installed from its tag because CRAN never had it.
+- Applies: D-430.
+- Contract-visible: none.
+- Tests: the bridge suite; `build_brxt.py --check --previous` against v1.5.0's `gptr.brxt`.
