@@ -1,10 +1,11 @@
 ## Submission
 
-This is a minor update (1.3.0 -> 1.5.0); 1.4.0 was skipped so that the version matches the package's
-MCP bridge (outside the package, see Consent and side effects). It follows 1.3.0 (published
-2026-11-27) because it fixes two permission defects of 1.3.0. In the default mode, the `read` tool
-opened a `.env` file or gptr's saved keys without asking, and an agent connected to a served session
-could send a value it had read from a secret file over the network. NEWS.md lists each change.
+This is a minor update (1.3.0 -> 1.6.0). 1.5.0 was released on GitHub only, and 1.4.0 was skipped so
+that the version matches the package's MCP bridge (outside the package, see Consent and side
+effects). It follows 1.3.0 (published 2026-11-27) because it fixes two permission defects of 1.3.0.
+In the default mode, the `read` tool opened a `.env` file or gptr's saved keys without asking, and
+an agent connected to a served session could send a value it had read from a secret file over the
+network. NEWS.md lists each change.
 
 No exported function or argument was removed. Maintainer, license and dependencies are unchanged.
 `gptr_setup()` and `gptr_compact()` are new; `peter()` gains the argument `until`, its `budget` the
@@ -12,8 +13,8 @@ field `runs`, and `gptr_provider()` the argument `label`. Each session is now al
 Markdown record, and a call has no limit on tokens or cost by default (1.3.0 stopped at 2 million
 tokens or 5 US dollars).
 
-1.5.0 adds improvement loops: a call such as `peter("Improve the model", until = auc >= 0.85)` in a
-document lets the model edit the code above the call until `until` holds (see Consent and side
+Improvement loops are new as well: a call such as `peter("Improve the model", until = auc >= 0.85)`
+in a document lets the model edit the code above the call until `until` holds (see Consent and side
 effects).
 
 ## Consent and side effects
@@ -30,13 +31,13 @@ effects).
   caches), into `tempdir()`, or by model code that a prompt of the user starts, as its permission
   mode allows (below). Without that consent gptr itself writes nothing else outside `tempdir()` in
   a non-interactive session.
-* New in 1.5.0: before the first run in a project, an interactive session asks once whether to keep
-  the project's sessions (prompts, code, output) in `.gptr/`. Only a yes, which is also what Enter
-  means, creates the folder with a `.gitignore`; in a package source it also adds the folder to
-  `.Rbuildignore`, and the question says so. A question that nobody answers is a no. gptr does not
-  ask in a non-interactive session, in the home folder, at a file system root or in `tempdir()`.
-  Without the folder, sessions and their R Markdown records stay under `tempdir()`.
-* `gptr_setup()`, new in 1.5.0, stores what the user gives it: a provider's address, its key (in the
+* New in this version: before the first run in a project, an interactive session asks once whether
+  to keep the project's sessions (prompts, code, output) in `.gptr/`. Only a yes, which is also
+  what Enter means, creates the folder with a `.gitignore`; in a package source it also adds the
+  folder to `.Rbuildignore`, and the question says so. A question that nobody answers is a no. gptr
+  does not ask in a non-interactive session, in the home folder, at a file system root or in
+  `tempdir()`. Without the folder, sessions and their R Markdown records stay under `tempdir()`.
+* `gptr_setup()`, also new, stores what the user gives it: a provider's address, its key (in the
   user configuration directory, for the R session only, or with 'keyring') and the acknowledgment
   described below. To check the key it asks that provider for its list of models, which sends only
   the key; for 'Claude Code' and 'Codex' it runs the CLI's own sign-in status command. Model code
@@ -157,7 +158,7 @@ effects).
 
 ## R CMD check results
 
-PLACEHOLDER: fill in on the submission day, for the submission archive `gptr_1.5.0.tar.gz` (sha256
+PLACEHOLDER: fill in on the submission day, for the submission archive `gptr_1.6.0.tar.gz` (sha256
 and the commit of its package files): the status, notes and times of each check under Test
 environments.
 

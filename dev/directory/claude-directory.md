@@ -2,7 +2,7 @@
 
 **Status (2026-12-04):** approved by the maintainer (fc071e4f). Nothing is submitted and no portal
 draft is saved. The maintainer submits from https://claude.ai/directory/manage on their Ultra
-account once `v1.5.0` is released and `plugin-release` points to it. Plan P37, decisions
+account once `v1.6.0` is released and `plugin-release` points to it. Plan P37, decisions
 D-400 to D-404.
 
 ## What is submitted
@@ -59,11 +59,11 @@ user's computer; untested here.
 ## Before submitting (the maintainer)
 
 1. Done 2026-12-04: the maintainer approved this packet's text and the README as of fc071e4f.
-2. Release `v1.5.0` from a commit that contains P37 and P38 (D-427). The earlier `bridge-v1.4.0`
+2. Release `v1.6.0` (D-477); it contains P37 and P38. The earlier `bridge-v1.4.0`
    prerelease (693340f3, history) predates the new launcher and listing fields, and installed
-   copies use `version` to see an update. Integration set 1.5.0, shared with the R package
+   copies use `version` to see an update. Integration set 1.6.0, shared with the R package
    (D-426).
-3. Create the tracked branch at the 1.5.0 release commit, on the maintainer's word:
+3. Create the tracked branch at the 1.6.0 release commit, on the maintainer's word:
    `git push origin <release commit>:refs/heads/plugin-release`. Protect it: no force
    push, maintainer only.
 4. Done 2026-12-04: private vulnerability reporting is on for `Broccolito/gptr` (GitHub's API

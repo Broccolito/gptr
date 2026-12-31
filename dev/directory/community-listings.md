@@ -68,7 +68,7 @@ Prepared on this branch:
   bundle. A built wheel installed in a clean venv answers `initialize` and lists `sessions`,
   `inspect` and `r`.
 
-**The first publish** is the next bridge release (1.5.0): `main` has no `server.json` or marker yet.
+**The first publish** is the next one the maintainer approves; `main` has `server.json` and the marker.
 The steps are in `dev/release/mcp-bridge.md`. Done once by the maintainer: create a PyPI account
 (the account and email are the maintainer's choice), and sign in to the registry with GitHub as
 `Broccolito`. After the first publish, apply the install lines in `install-drafts.md`.

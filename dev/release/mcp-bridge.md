@@ -4,8 +4,11 @@ Each release is one GitHub release, `vX.Y.Z`, marked Latest, with three assets: 
 archive `gptr_X.Y.Z.tar.gz`, the bridge bundle `gptr.brxt` (Biorouter's extension `gptr`) and
 `SHA256SUMS`. The R package and the bridge (`mcp-bridge/`) share the version number, which
 `DESCRIPTION` holds for R and which moves only when the maintainer names a new one (D-430). For a
-new version, move the bridge's with `uv run python scripts/version.py X.Y.Z` from `mcp-bridge/`,
-then:
+new version, move the bridge's with `uv run python scripts/version.py X.Y.Z` from `mcp-bridge/`.
+Move the rest by hand: `DESCRIPTION`, a new `NEWS.md` section, `cran-comments.md`, the footers of
+`pkgdown/assets/cheatsheet.html` (then `dev/release/cheatsheet-pdf.R`), the guide that prints the
+version (`dev/release/precompute.R tailor-and-coach`), and the version before it in the
+`live-versions` job of `mcp-bridge.yaml`, installed from its tag if CRAN never had it. Then:
 
 Dispatch `Exact source tarball` and `mcp-bridge` on `main` with the approved full commit SHA. The
 first builds and checks the R source archive (artifact `exact-source-tarball`). The second reruns

@@ -1,4 +1,4 @@
-# gptr 1.5.0
+# gptr 1.6.0
 
 ## Sessions
 
@@ -15,17 +15,6 @@
   script with `gptr_doc()`.
 * Sessions with Claude Code and Codex now hold the R code the agent ran.
 
-## Improvement loops
-
-* `peter(until =)` turns the R Markdown, Quarto or Jupyter chunk that holds the call, or the end
-  of a sourced script, into an improvement loop: Peter edits the code above the call until a
-  condition such as `auc >= 0.85` holds. It needs the permission mode `auto` (the default) or
-  `yolo`. See "Reproducible LLM analyses".
-* `/goal <condition>` and `/loop <prompt>` state the rule in words, at the `peter>` prompt or as
-  the prompt of a call: `peter("/goal raise the silhouette score to at least 0.4")`.
-* A final answer for `.opts = list(returns = <schema>)` that comes inside a code fence is read as
-  JSON instead of being rejected.
-
 ## Setting up providers
 
 * `gptr_setup("openai")`, or `/setup` in the console, sets up any provider, for chat and System 1
@@ -35,17 +24,14 @@
   model when the call names no model. They were refused.
 * `gptr_config(providers = list(vllm = ...))` keeps the other providers in the scope, such as an
   address saved by `gptr_setup()`; `list(vllm = NULL)` removes one. It replaced the whole list.
+* `gptr_provider(label = )` sets the name that `gptr_setup()` and questions show for a provider.
 
 ## Serving R to local agents
 
 * gptr tells an agent connected to `gptr_mcp_serve()` how to set up a provider with your consent
   and the path of your key file, without reading the key.
-* A served session names the gptr version that runs. After an update without restarting R it
-  named the new version.
-* Bridge 1.5.0 (the plugin `gptr` in Claude Code and Codex, the extension `gptr` in Biorouter)
-  works with every gptr from 1.0.0 and says what is missing when the R session lacks a protocol
-  or tool it needs. Plan mode needs gptr 1.2.0 or later, and recording 1.3.0.
-* The plugin needs uv 0.5.23 or later.
+* The bridge (the plugin `gptr` in Claude Code and Codex, the extension `gptr` in Biorouter) is
+  1.6.0 too. Its code did not change.
 
 ## Permissions
 
@@ -85,6 +71,28 @@
   `/compact` does in the console.
 * Compacting works for a conversation that is longer than the model's context window, for example
   after a change to a smaller model. It wrote no summary before.
+
+# gptr 1.5.0
+
+## Improvement loops
+
+* `peter(until =)` turns the R Markdown, Quarto or Jupyter chunk that holds the call, or the end
+  of a sourced script, into an improvement loop: Peter edits the code above the call until a
+  condition such as `auc >= 0.85` holds. It needs the permission mode `auto` (the default) or
+  `yolo`. See "Reproducible LLM analyses".
+* `/goal <condition>` and `/loop <prompt>` state the rule in words, at the `peter>` prompt or as
+  the prompt of a call: `peter("/goal raise the silhouette score to at least 0.4")`.
+* A final answer for `.opts = list(returns = <schema>)` that comes inside a code fence is read as
+  JSON instead of being rejected.
+
+## Serving R to local agents
+
+* A served session names the gptr version that runs. After an update without restarting R it
+  named the new version.
+* Bridge 1.5.0 (the plugin `gptr` in Claude Code and Codex, the extension `gptr` in Biorouter)
+  works with every gptr from 1.0.0 and says what is missing when the R session lacks a protocol
+  or tool it needs. Plan mode needs gptr 1.2.0 or later, and recording 1.3.0.
+* The plugin needs uv 0.5.23 or later.
 
 ## Releases
 
