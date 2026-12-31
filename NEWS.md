@@ -24,6 +24,7 @@
   model when the call names no model. They were refused.
 * `gptr_config(providers = list(vllm = ...))` keeps the other providers in the scope, such as an
   address saved by `gptr_setup()`; `list(vllm = NULL)` removes one. It replaced the whole list.
+* `gptr_provider(label = )` sets the name that `gptr_setup()` and questions show for a provider.
 
 ## Serving R to local agents
 
