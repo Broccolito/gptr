@@ -31,10 +31,14 @@ template:
 navbar:
   structure:
     left: [intro, reference, articles, cheatsheet, tutorials, news]
+    right: [search, team, github, lightswitch]
   components:
     cheatsheet:
       text: Cheatsheet
       href: cheatsheet.html
+    team:
+      text: Team Peter
+      href: https://team-peter.github.io/peter-landing/
 
 authors:
   Wanjun Gu:

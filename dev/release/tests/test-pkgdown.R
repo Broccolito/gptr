@@ -16,6 +16,10 @@ test_that("pkgdown_yaml() lists every page once, secondary group members never",
   expect_true(all(to %in% c("index.html", sprintf("articles/%s.html", rel_vignettes()))))
   expect_identical(parsed$navbar$components$cheatsheet,
                    list(text = "Cheatsheet", href = "cheatsheet.html"))
+  # every page leads back to the Team Peter site
+  expect_true("team" %in% parsed$navbar$structure$right)
+  expect_identical(parsed$navbar$components$team,
+                   list(text = "Team Peter", href = "https://team-peter.github.io/peter-landing/"))
   # the Authors page links the three authors to their emails and carries no other text
   expect_identical(names(parsed$authors), c("Wanjun Gu", "Tianlu Zhu", "Gianmarco Bellucci"))
   expect_identical(unname(vapply(parsed$authors, `[[`, "", "href")),
