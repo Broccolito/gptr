@@ -11,7 +11,7 @@ concurrency:
 jobs:
   build:
     if: >-
-      github.repository == 'Broccolito/gptr' &&
+      github.repository == 'team-peter/gptr' &&
       (github.ref == 'refs/heads/main' ||
        (github.ref == 'refs/heads/codex/skipped-platform-tests' &&
         github.sha == vars.GPTR_PAGES_BOOTSTRAP_SHA))
@@ -48,7 +48,7 @@ jobs:
         shell: bash
         env:
           PAGES_URL: ${{ steps.pages.outputs.base_url }}
-        run: 'test "${PAGES_URL%/}" = https://broccolito.github.io/gptr'
+        run: 'test "${PAGES_URL%/}" = https://team-peter.github.io/gptr'
       - uses: ./.github/actions/system-libraries
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
         with:
@@ -144,7 +144,7 @@ jobs:
                   sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
           evidence = pathlib.Path(os.environ['RUNNER_TEMP']) / 'gptr-pages-output.json'
           evidence.write_text(json.dumps(dict(source_sha=os.environ['GITHUB_SHA'],
-              url='https://broccolito.github.io/gptr/', guides=guides,
+              url='https://team-peter.github.io/gptr/', guides=guides,
               bytes=total, files=entries), indent=2) + '\n', encoding='utf-8')
           print('Verified public site:', len(entries), 'files;', len(guides), 'guides')
           PYTHON
@@ -182,11 +182,11 @@ jobs:
         run: |
           python3 -I -B - <<'PYTHON'
           import json, os, urllib.request, xml.etree.ElementTree as ET
-          site, key = 'https://broccolito.github.io/gptr/', '4514f20f41c2ed202131fab7fd8d4234'
+          site, key = 'https://team-peter.github.io/gptr/', '4514f20f41c2ed202131fab7fd8d4234'
           fresh = site + 'sitemap.xml?' + os.environ['GITHUB_SHA']
           with urllib.request.urlopen(fresh, timeout=30) as r:
               urls = [loc.text.strip() for loc in ET.fromstring(r.read()).iterfind('.//{*}loc')]
-          body = json.dumps(dict(host='broccolito.github.io', key=key,
+          body = json.dumps(dict(host='team-peter.github.io', key=key,
               keyLocation=site + key + '.txt', urlList=urls)).encode()
           request = urllib.request.Request('https://api.indexnow.org/indexnow', body,
               {'Content-Type': 'application/json; charset=utf-8'})

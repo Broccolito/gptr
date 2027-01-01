@@ -134,17 +134,17 @@ Install gptr's bridge once in the agent you use. It needs [uv](https://docs.astr
 
 ```bash
 # Claude Code
-claude plugin marketplace add Broccolito/gptr
+claude plugin marketplace add team-peter/gptr
 claude plugin install gptr@gptr
 # Codex (start a new thread afterwards)
-codex plugin marketplace add Broccolito/gptr
+codex plugin marketplace add team-peter/gptr
 codex plugin add gptr@gptr
 # Biorouter
 biorouter extension install gptr.brxt
 ```
 
 Download
-[`gptr.brxt`](https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt) first, or
+[`gptr.brxt`](https://github.com/team-peter/gptr/releases/latest/download/gptr.brxt) first, or
 install the gptr extension from Biorouter's marketplace.
 
 Then serve your session with `advertise = TRUE` and ask the agent about your objects. It has three

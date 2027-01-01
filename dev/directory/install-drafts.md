@@ -14,15 +14,15 @@ in Biorouter, ..." and the code block after it (then knit README.md):
 Then add gptr's plugin from Claude's plugin directory (on claude.ai or in the Claude desktop app,
 **Customize > Plugins**; in Claude Code, `/plugin directory`), install it in Codex, or install the
 gptr extension in Biorouter, from its marketplace or from
-[`gptr.brxt`](https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt):
+[`gptr.brxt`](https://github.com/team-peter/gptr/releases/latest/download/gptr.brxt):
 
 ``` bash
-codex plugin marketplace add Broccolito/gptr && codex plugin add gptr@gptr
+codex plugin marketplace add team-peter/gptr && codex plugin add gptr@gptr
 biorouter extension install gptr.brxt
 ```
 
 Claude Code can also install it from this repository:
-`claude plugin marketplace add Broccolito/gptr && claude plugin install gptr@gptr`.
+`claude plugin marketplace add team-peter/gptr && claude plugin install gptr@gptr`.
 ````
 
 ## vignettes/mcp.Rmd, section "Work from Claude Code, Codex or Biorouter"
@@ -37,10 +37,10 @@ with your claude.ai account. Or install it from gptr's repository:
 
 ```bash
 # Claude Code
-claude plugin marketplace add Broccolito/gptr
+claude plugin marketplace add team-peter/gptr
 claude plugin install gptr@gptr
 # Codex (start a new thread afterwards)
-codex plugin marketplace add Broccolito/gptr
+codex plugin marketplace add team-peter/gptr
 codex plugin add gptr@gptr
 ```
 ````
@@ -55,7 +55,7 @@ Add **gptr** from Claude's plugin directory: on claude.ai or in the Claude deskt
 `gptr@synced` when you sign in with your claude.ai account. Or install it from this repository:
 
 ```bash
-claude plugin marketplace add Broccolito/gptr
+claude plugin marketplace add team-peter/gptr
 claude plugin install gptr@gptr
 ```
 ````
