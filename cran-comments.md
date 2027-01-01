@@ -1,11 +1,11 @@
 ## Submission
 
-This is a minor update (1.3.0 -> 1.6.0). 1.5.0 was released on GitHub only, and 1.4.0 was skipped so
-that the version matches the package's MCP bridge (outside the package, see Consent and side
-effects). It follows 1.3.0 (published 2026-11-27) because it fixes two permission defects of 1.3.0.
-In the default mode, the `read` tool opened a `.env` file or gptr's saved keys without asking, and
-an agent connected to a served session could send a value it had read from a secret file over the
-network. NEWS.md lists each change.
+This is a minor update (1.3.0 -> 1.6.1). 1.5.0 and 1.6.0 were released on GitHub only, and 1.4.0 was
+skipped so that the version matches the package's MCP bridge (outside the package, see Consent and
+side effects). It follows 1.3.0 (published 2026-11-27) because it fixes two permission defects of
+1.3.0. In the default mode, the `read` tool opened a `.env` file or gptr's saved keys without
+asking, and an agent connected to a served session could send a value it had read from a secret file
+over the network. NEWS.md lists each change.
 
 No exported function or argument was removed. Maintainer, license and dependencies are unchanged.
 `gptr_setup()` and `gptr_compact()` are new; `peter()` gains the argument `until`, its `budget` the
@@ -159,7 +159,7 @@ effects).
 
 ## R CMD check results
 
-PLACEHOLDER: fill in on the submission day, for the submission archive `gptr_1.6.0.tar.gz` (sha256
+PLACEHOLDER: fill in on the submission day, for the submission archive `gptr_1.6.1.tar.gz` (sha256
 and the commit of its package files): the status, notes and times of each check under Test
 environments.
 

@@ -6,6 +6,8 @@
   made, sessions last until R exits.
 * `gptr_config(workspace = FALSE, .scope = "user")` makes no `.gptr/` folder in new projects. A
   project where you answered no to gptr 1.6.0 stays without one.
+* The bridge (the plugin `gptr` in Claude Code and Codex, the extension `gptr` in Biorouter) is
+  1.6.1 too. Its code did not change.
 
 # gptr 1.6.0
 

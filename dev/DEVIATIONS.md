@@ -12169,3 +12169,12 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Amends: D-451 (the question), D-476 (its example).
 - Contract-visible: 03 section 4.3; 04 sections 6.2, 11.1, 11.2.
 - Tests: test-gptr-config.
+
+## D-479 - 1.6.1 is a new version (2027-01-01)
+- Rule (the maintainer's decision, 2027-01-01): D-478 goes out as 1.6.1, for the R package, the
+  bridge, both plugins, the marketplace entry and Biorouter's extension. `v1.6.0` keeps its tag,
+  files and text. The bridge's code is unchanged; its live tests also run with gptr 1.6.0, installed
+  from its tag because CRAN never had it.
+- Applies: D-430.
+- Contract-visible: none.
+- Tests: the bridge suite.
