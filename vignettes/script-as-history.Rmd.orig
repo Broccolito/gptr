@@ -13,9 +13,9 @@ and the recorded code runs without a model call.
 
 ## Every session is kept
 
-When a project has a `.gptr/` folder (say yes when gptr asks), each session is an R Markdown file
-in `.gptr/transcripts/`: your prompts, the R code that ran with its output, and the answers. After
-you restart R, run it to make the agent's objects again, without a model:
+When a project has a `.gptr/` folder, which gptr makes before the first run, each session is an R
+Markdown file in `.gptr/transcripts/`: your prompts, the R code that ran with its output, and the
+answers. After you restart R, run it to make the agent's objects again, without a model:
 
 ```{r, eval = FALSE}
 gptr_source(".gptr/transcripts/20261229T021122_se22b6b3ec9.Rmd")

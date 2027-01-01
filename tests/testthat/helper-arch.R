@@ -194,8 +194,8 @@ arch_kernel_sdk = function() {
 # provider_credential() and provider_base_url() and P26's bedrock_handle(), which resolve and bind
 # it as a request would (D-438). The console asks P05's model_default("chat") whether a first run
 # needs a setup and which model its banner names (D-441), and hides the keys of a `!` line that
-# names gptr_setup() with P08's setup_hide_words() (D-437). It asks P08's folder question,
-# workspace_ask(), before its first prompt (D-451). gptr_source() runs a session record: it reads
+# names gptr_setup() with P08's setup_hide_words() (D-437). It makes P08's `.gptr/`,
+# workspace_keep(), before its first prompt (D-478). gptr_source() runs a session record: it reads
 # P06's record_id() and gives the peter() calls in its code the sessions of record_child(), and
 # P08's replay_mode() and P10's peter$compact() ask P15's doc_record_of() whether such code runs,
 # which asks no model and for no compaction (D-455, D-464).
@@ -220,7 +220,7 @@ arch_contract_edges = function() {
                gptr_child, "trust_holds", "trust_carry", "egress_check", "egress_safety",
                "replay_guard", "replay_mode", "entries_path", "provider_credential",
                "provider_base_url", "bedrock_handle", "model_default", "setup_hide_words",
-               "workspace_ask", "record_id", "record_child", "doc_record_of", "doc_record_of")
+               "workspace_keep", "record_id", "record_child", "doc_record_of", "doc_record_of")
   )
 }
 

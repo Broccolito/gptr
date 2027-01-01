@@ -54,6 +54,8 @@ settings_core = function() {
         choices = c("auto", "replay", "live", "record")),
     rec("transcript", "file", "choice", "The R Markdown record of each session.",
         choices = c("ask", "file", "active-document", "off")),
+    rec("workspace", TRUE, "flag",
+        "Keep a project's sessions in its .gptr/ folder, made before the first run."),
     rec("plugins", character(), "chrs", "Plugins enabled for every session."),
     rec("filters", character(), "chrs", "Registry filters such as -builtin:mcp."),
     rec("skills", list(budget = 1500L), "object", "Skill paths and catalog budget.",
@@ -1584,22 +1586,26 @@ workspace_create = function(root, gitignore = TRUE) {
   path_norm(ws)
 }
 
-#' Asks once per project whether its sessions are kept in `.gptr/`, before the first run (D-451):
-#' never without a person, in the home folder, at a file system root or in tempdir(); a no is
-#' remembered in the user-level project file
+#' Makes `.gptr/` before a project's first run, so that its sessions are kept, and says so once,
+#' without a question (D-478): never without a person, in the home folder, at a file system root or
+#' in tempdir(), nor with `workspace` FALSE or a no given to the question of 1.6.0 (D-451). A
+#' folder that cannot be made is a notice, and the sessions stay in tempdir()
 #' @noRd
-workspace_ask = function() {
+workspace_keep = function() {
   root = project_root()
   if (!gptr_can_prompt() || !is.null(workspace_dir()) || identical(dirname(root), root) ||
       identical(path_key(root), path_key(user_home())) || path_inside(root, tempdir()) ||
+      !settings_get("workspace") ||
       isFALSE(settings_read("user_project")$workspace)) return(invisible(NULL))
-  question = paste0("Keep this project's sessions (prompts, code, output) in .gptr/",
-                    if (workspace_in_build(root)) " and add it to .Rbuildignore", "?")
-  if (gptr_confirm(question, default = TRUE)) {
+  tryCatch({
     workspace_create(root)
-  } else {
-    settings_write("user_project", list(workspace = FALSE))
-  }
+    gptr_inform(paste("This project's sessions (prompts, code, output) are kept in .gptr/.",
+                      "gptr_config(workspace = FALSE, .scope = \"user\") turns this off for new",
+                      "projects."), "notice")
+  }, gptr_error = function(e) {
+    gptr_inform(paste(conditionMessage(e), "Sessions last until R exits."), "notice",
+                .once = paste0("workspace_keep:", path_key(root)))
+  })
   invisible(NULL)
 }
 
@@ -1610,8 +1616,9 @@ workspace_ask = function() {
 #' also gets the line `^\.gptr$` in `.Rbuildignore`. gptr then asks whether to trust the project
 #' (see [gptr_trust()]).
 #'
-#' You rarely need it to keep sessions: before the first run in a project, [peter()] asks whether to
-#' keep them in `.gptr/`, and creates the folder with its `.gitignore` when you agree.
+#' You rarely need it to keep sessions: in an interactive session, [peter()] creates `.gptr/` with
+#' its `.gitignore` before the first run in a project.
+#' `gptr_config(workspace = FALSE, .scope = "user")` turns this off.
 #'
 #' @param path The project directory (it must exist). Without it, gptr asks whether to use the
 #'   current project, and signals an error when nobody can answer.

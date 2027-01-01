@@ -1,3 +1,12 @@
+# gptr 1.6.1
+
+* gptr no longer asks whether to keep a project's sessions. In an interactive session it makes the
+  `.gptr/` folder before the first run in a project and says so once, so a front end such as
+  shinyptr shows no question first. In the home folder, in a script, or where the folder cannot be
+  made, sessions last until R exits.
+* `gptr_config(workspace = FALSE, .scope = "user")` makes no `.gptr/` folder in new projects. A
+  project where you answered no to gptr 1.6.0 stays without one.
+
 # gptr 1.6.0
 
 ## Sessions
