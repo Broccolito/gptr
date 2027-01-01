@@ -85,7 +85,7 @@ class BundleTests(unittest.TestCase):
         (work.parent / "DESCRIPTION").write_text("Package: gptr\nVersion: 123.4.5\n")
         manifest, _ = build_brxt.check(work)
         self.assertNotEqual(manifest["version"], "123.4.5")
-        self.assertEqual(manifest["repository"], "https://github.com/Broccolito/gptr")
+        self.assertEqual(manifest["repository"], "https://github.com/team-peter/gptr")
 
     def test_a_forward_release_with_the_same_name_and_skills_is_accepted(self):
         work = self.copy()

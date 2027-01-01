@@ -67,7 +67,7 @@ stays as it was published.
 ### R Weekly, Updated Packages
 
 ```
-+ [gptr 1.6.0](https://broccolito.github.io/gptr/) - a coding agent inside your R session that works on the objects in memory, with Claude, OpenAI, Gemini, Ollama or a Claude Code or Codex login; typed decisions with probabilities; agent calls recorded as R scripts you can replay without model calls; new: gptr's plugin in Claude's plugin directory and for Codex, and notebook improvement loops (`peter(until =)`).
++ [gptr 1.6.0](https://team-peter.github.io/gptr/) - a coding agent inside your R session that works on the objects in memory, with Claude, OpenAI, Gemini, Ollama or a Claude Code or Codex login; typed decisions with probabilities; agent calls recorded as R scripts you can replay without model calls; new: gptr's plugin in Claude's plugin directory and for Codex, and notebook improvement loops (`peter(until =)`).
 ```
 
 ### Posit Community, Community Showcase
@@ -89,14 +89,14 @@ Title: gptr: a coding agent inside your R session
 >   the target.
 >
 > Install with `install.packages("gptr")`; the getting-started guide runs offline:
-> https://broccolito.github.io/gptr/articles/getting-started.html
+> https://team-peter.github.io/gptr/articles/getting-started.html
 >
 > Feedback on what is missing or confusing is very welcome.
 
 ### Bluesky and Mastodon (under 300 characters)
 
 ```
-gptr 1.6.0 is on CRAN: a coding agent inside your R session, with Claude, OpenAI, Gemini, Ollama, or your Claude Code or Codex login. New: gptr's plugin in Claude's directory and for Codex, and notebooks that improve themselves with peter(until =). https://broccolito.github.io/gptr/ #rstats
+gptr 1.6.0 is on CRAN: a coding agent inside your R session, with Claude, OpenAI, Gemini, Ollama, or your Claude Code or Codex login. New: gptr's plugin in Claude's directory and for Codex, and notebooks that improve themselves with peter(until =). https://team-peter.github.io/gptr/ #rstats
 ```
 
 ### CRAN Task View ReproducibleResearch (GitHub issue on cran-task-views/ReproducibleResearch)

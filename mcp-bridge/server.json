@@ -1,14 +1,14 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.Broccolito/gptr",
+  "name": "io.github.team-peter/gptr",
   "title": "gptr",
   "description": "Work through gptr, a coding agent that lives inside R, in an R session you already have open.",
   "repository": {
-    "url": "https://github.com/Broccolito/gptr",
+    "url": "https://github.com/team-peter/gptr",
     "source": "github",
     "subfolder": "mcp-bridge"
   },
-  "websiteUrl": "https://broccolito.github.io/gptr/",
+  "websiteUrl": "https://team-peter.github.io/gptr/",
   "version": "1.6.0",
   "packages": [
     {

@@ -31,7 +31,7 @@ the current descriptions.
 **Community Plugins > Tools & Integrations**, between "Global Database" and "Groundsocial":
 
 ```
-- [gptr](https://github.com/Broccolito/gptr) - Work through gptr, a coding agent that lives inside R, in an R session you already have open: inspect, analyse, plot and fix the objects in memory without reloading data, with gptr's permission checks on every call.
+- [gptr](https://github.com/team-peter/gptr) - Work through gptr, a coding agent that lives inside R, in an R session you already have open: inspect, analyse, plot and fix the objects in memory without reloading data, with gptr's permission checks on every call.
 ```
 
 Title: `Add gptr`. Body:
@@ -39,7 +39,7 @@ Title: `Add gptr`. Body:
 ```
 Adds gptr, a Codex plugin for working in an R session you already have open through gptr, a coding agent that lives inside R (CRAN package gptr).
 
-- Repository: https://github.com/Broccolito/gptr (the plugin is in mcp-bridge/, Codex manifest mcp-bridge/.codex-plugin/plugin.json)
+- Repository: https://github.com/team-peter/gptr (the plugin is in mcp-bridge/, Codex manifest mcp-bridge/.codex-plugin/plugin.json)
 - Local scan: plugin-scanner 3.61.0, 86/100 (B), no critical, high or medium findings
 - Needs R with the gptr package and uv. The MCP server is local (stdio) and reaches only an R session on the same computer.
 ```
@@ -59,16 +59,16 @@ must contain "mcp", so that route would need a second bundle format.
 
 Prepared on this branch:
 
-- `mcp-bridge/server.json`: name `io.github.Broccolito/gptr`, package `pypi` `gptr`, stdio. It
+- `mcp-bridge/server.json`: name `io.github.team-peter/gptr`, package `pypi` `gptr`, stdio. It
   is valid against the 2025-12-11 schema. `scripts/version.py` moves its versions and
   `scripts/build_brxt.py` checks them.
 - `mcp-bridge/README.md` (the PyPI description) carries the hidden ownership marker
-  `<!-- mcp-name: io.github.Broccolito/gptr -->`.
+  `<!-- mcp-name: io.github.team-peter/gptr -->`.
 - The wheel includes `r/attach.R` (the helper for gptr 1.0 and 1.1), so a PyPI install equals the
   bundle. A built wheel installed in a clean venv answers `initialize` and lists `sessions`,
   `inspect` and `r`.
 
 **The first publish** is the next one the maintainer approves; `main` has `server.json` and the marker.
 The steps are in `dev/release/mcp-bridge.md`. Done once by the maintainer: create a PyPI account
-(the account and email are the maintainer's choice), and sign in to the registry with GitHub as
-`Broccolito`. After the first publish, apply the install lines in `install-drafts.md`.
+(the account and email are the maintainer's choice), and sign in to the registry as an owner of
+`team-peter`, with a token that can read the organization. After the first publish, apply the install lines in `install-drafts.md`.

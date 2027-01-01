@@ -1,6 +1,6 @@
 test_that("pkgdown_yaml() lists every page once, secondary group members never", {
   parsed = yaml::yaml.load(paste(pkgdown_yaml(root = gptr_root()), collapse = "\n"))
-  expect_identical(parsed$url, "https://broccolito.github.io/gptr/")
+  expect_identical(parsed$url, "https://team-peter.github.io/gptr/")
   expect_identical(parsed$repo$branch, "main")
   listed = unlist(lapply(parsed$reference, `[[`, "contents"))
   expect_false(anyDuplicated(listed) > 0L)
@@ -16,6 +16,10 @@ test_that("pkgdown_yaml() lists every page once, secondary group members never",
   expect_true(all(to %in% c("index.html", sprintf("articles/%s.html", rel_vignettes()))))
   expect_identical(parsed$navbar$components$cheatsheet,
                    list(text = "Cheatsheet", href = "cheatsheet.html"))
+  # every page leads back to the Team Peter site
+  expect_true("team" %in% parsed$navbar$structure$right)
+  expect_identical(parsed$navbar$components$team,
+                   list(text = "Team Peter", href = "https://team-peter.github.io/peter-landing/"))
   # the Authors page links the three authors to their emails and carries no other text
   expect_identical(names(parsed$authors), c("Wanjun Gu", "Tianlu Zhu", "Gianmarco Bellucci"))
   expect_identical(unname(vapply(parsed$authors, `[[`, "", "href")),
@@ -43,11 +47,11 @@ test_that("pkgdown_yaml() lists every page once, secondary group members never",
   pdf = readBin(path, "raw", file.size(path))
   links = regmatches(sheet, gregexpr('(?<=href=")https://[^"]+', sheet, perl = TRUE))
   links = unique(unlist(links))
-  expect_true("https://broccolito.github.io/gptr/articles/tailor-and-coach.html" %in% links)
+  expect_true("https://team-peter.github.io/gptr/articles/tailor-and-coach.html" %in% links)
   for (link in links) expect_true(length(grepRaw(link, pdf, fixed = TRUE)) > 0L, info = link)
   # Learn more opens the site's guides: browseVignettes() lists none when the install built none
   expect_false(any(grepl("<dt>browseVignettes(", sheet, fixed = TRUE)))
-  expect_true(any(grepl("broccolito.github.io/gptr/articles", sheet, fixed = TRUE)))
+  expect_true(any(grepl("team-peter.github.io/gptr/articles", sheet, fixed = TRUE)))
 })
 
 test_that("pkgdown_extra() and pkgdown_problems() keep the index complete", {

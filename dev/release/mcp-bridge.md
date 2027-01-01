@@ -22,7 +22,7 @@ Include the source SHA in the release notes and attach `gptr_X.Y.Z.tar.gz`, `gpt
 SHA256SUMS`). Check that the draft targets the reviewed commit, that it contains exactly those
 assets, and that the downloaded draft bytes match the staged artifacts before publishing it as
 Latest. Then verify the tag resolves to that commit and that
-`https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt` serves the staged bytes.
+`https://github.com/team-peter/gptr/releases/latest/download/gptr.brxt` serves the staged bytes.
 
 A fix without a new version updates the current release (D-430). Merge it to `main` and dispatch
 both workflows on the new commit as above. Biorouter pins the digest of `gptr.brxt`, which also
@@ -40,6 +40,8 @@ validates and scans the new commit; with auto-publish off, select **Publish** at
 https://claude.ai/directory/manage after reading the result.
 
 Once D-405 is accepted, publish the same commit to PyPI and the MCP Registry. From `mcp-bridge/`:
-`uv build`, then `uv publish` to PyPI as `gptr`; then `mcp-publisher login github` and
-`mcp-publisher publish`, which reads `server.json`. Check the entry at
-`https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.Broccolito/gptr`.
+`uv build`, then `uv publish` to PyPI as `gptr`; then `mcp-publisher login github --token <token>` and
+`mcp-publisher publish`, which reads `server.json`. The name belongs to the organization, so the token
+must be an owner's and able to read the organization (classic token: `read:org`); without a token the
+registry only gives the personal name. Check the entry at
+`https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.team-peter/gptr`.

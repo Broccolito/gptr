@@ -26,9 +26,9 @@ Description: Runs large language model (LLM) coding agents in an existing 'R'
     Agents can use Model Context Protocol servers, and a session can be served
     to other agents.
 License: Apache License (== 2.0)
-URL: https://broccolito.github.io/gptr/,
-    https://github.com/Broccolito/gptr
-BugReports: https://github.com/Broccolito/gptr/issues
+URL: https://team-peter.github.io/gptr/,
+    https://github.com/team-peter/gptr
+BugReports: https://github.com/team-peter/gptr/issues
 X-schema.org-keywords: large language models, LLM, AI agents, Model Context
     Protocol, reproducible research, Claude, OpenAI, Gemini, Ollama
 Depends:

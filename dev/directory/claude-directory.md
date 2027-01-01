@@ -10,7 +10,7 @@ D-400 to D-404.
 | | |
 | --- | --- |
 | Kind | Plugin bundle (a local MCP server must ship as a plugin; MCP connectors need a remote server and desktop-extension listings are closed) |
-| Repository | `Broccolito/gptr` (public) |
+| Repository | `team-peter/gptr` (public) |
 | Plugin path | `mcp-bridge` |
 | Tracked branch | `plugin-release` (accepted, D-403; see "Tracked branch") |
 | Listing name | `gptr` (`name` in `mcp-bridge/.claude-plugin/plugin.json`; no `displayName`) |
@@ -19,8 +19,8 @@ D-400 to D-404.
 | Icon | `mcp-bridge/assets/icon.png`, the gptr logo padded to a 1200 px transparent square |
 | Category | none; the plugin form has no category field |
 | Screenshots | none; plugin listings take none (screenshots exist only for MCP Apps on connector listings) |
-| Privacy policy | https://github.com/Broccolito/gptr/blob/main/mcp-bridge/README.md#privacy (`privacyPolicyUrl`) |
-| Support | https://github.com/Broccolito/gptr/issues (`supportUrl`) |
+| Privacy policy | https://github.com/team-peter/gptr/blob/main/mcp-bridge/README.md#privacy (`privacyPolicyUrl`) |
+| Support | https://github.com/team-peter/gptr/issues (`supportUrl`) |
 | Licence | Apache-2.0 (`license`, `mcp-bridge/LICENSE`, `mcp-bridge/NOTICE`) |
 
 Short description, as the listing shows it:
@@ -70,7 +70,7 @@ user's computer; untested here.
    reports it enabled). The directory terms require a way to receive vulnerability reports, and
    the README sends reporters to the Security tab.
 5. Sign in to claude.ai with the maintainer's publishing account, then connect the GitHub account
-   that can push to `Broccolito/gptr`; allow the Claude GitHub App and source upload when the
+   that can push to `team-peter/gptr`; allow the Claude GitHub App and source upload when the
    portal asks.
 6. The icon is read only the first time the plugin is saved or submitted, so save nothing in the
    portal before the tracked branch has `mcp-bridge/assets/icon.png`.
@@ -91,7 +91,7 @@ a released version. The maintainer accepted on 2026-12-04:
   `plugin-release` to the release commit. The release steps (`dev/release/mcp-bridge.md`) carry
   this step.
 - Optional, same branch for the self-hosted marketplaces: `claude plugin marketplace add
-  Broccolito/gptr@plugin-release` and `codex plugin marketplace add Broccolito/gptr --ref
+  team-peter/gptr@plugin-release` and `codex plugin marketplace add team-peter/gptr --ref
   plugin-release` would give marketplace users released bridges only. The README keeps `main` until
   the maintainer decides.
 
@@ -108,7 +108,7 @@ like to submit?** > **Plugin bundle**.
 
 | Field | Proposed value |
 | --- | --- |
-| Repository | `Broccolito/gptr` |
+| Repository | `team-peter/gptr` |
 | Plugin path (optional) | `mcp-bridge` |
 | Branch or tag (optional) | `plugin-release` |
 
@@ -209,7 +209,7 @@ email stays `wanjun.gu@ucsf.edu`.
 >
 > My name is Wanjun Gu - I am at the Baranzini Lab at UCSF, and I maintain gptr, an open-source
 > coding agent that lives inside R (an R package on CRAN, Apache-2.0). I am preparing to submit
-> its plugin to Claude's plugin directory from https://github.com/Broccolito/gptr (folder
+> its plugin to Claude's plugin directory from https://github.com/team-peter/gptr (folder
 > mcp-bridge).
 >
 > The plugin lets Claude Code work through gptr in an R session the user already has open. Its
