@@ -3,13 +3,13 @@
   "version": "1.6.1",
   "description": "gptr is a coding agent that lives inside R, with the model you choose (hosted, private or local), the MCP servers you add and its own permission checks. This plugin lets you work through gptr in an R session you already have open: inspect, analyse, plot and fix the objects in memory without reloading data, with gptr's checks on every call. Needs R with the gptr package and uv.",
   "author": {"name": "Wanjun Gu"},
-  "homepage": "https://broccolito.github.io/gptr/",
-  "repository": "https://github.com/Broccolito/gptr",
+  "homepage": "https://team-peter.github.io/gptr/",
+  "repository": "https://github.com/team-peter/gptr",
   "license": "Apache-2.0",
   "keywords": ["r", "gptr", "mcp", "live-session"],
   "icon": "./assets/icon.png",
-  "privacyPolicyUrl": "https://github.com/Broccolito/gptr/blob/main/mcp-bridge/README.md#privacy",
-  "supportUrl": "https://github.com/Broccolito/gptr/issues",
+  "privacyPolicyUrl": "https://github.com/team-peter/gptr/blob/main/mcp-bridge/README.md#privacy",
+  "supportUrl": "https://github.com/team-peter/gptr/issues",
   "mcpServers": {
     "gptr": {
       "command": "uv",

@@ -16,7 +16,7 @@
 # that already runs keeps its mode, tools and workspace, and the record says what it really
 # serves. gptr's MCP bridge needs gptr 1.0 or later; plan mode needs gptr 1.2.0 or later.
 #
-# Part of gptr's MCP bridge (https://github.com/Broccolito/gptr, folder mcp-bridge/), Apache-2.0.
+# Part of gptr's MCP bridge (https://github.com/team-peter/gptr, folder mcp-bridge/), Apache-2.0.
 
 local({
   # where source() evaluates this file (the global environment, unless sourced locally)

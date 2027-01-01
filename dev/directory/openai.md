@@ -22,7 +22,7 @@ request. Plan P37, decision D-404.
   portal leaves the MCP configuration out of a Skills-only ZIP, and gptr's skill alone does
   nothing.
 - **Self-hosted marketplaces** are supported for "authoring, testing, and team-distribution":
-  `codex plugin marketplace add Broccolito/gptr` (with `--ref` for a branch). This is how gptr's
+  `codex plugin marketplace add team-peter/gptr` (with `--ref` for a branch). This is how gptr's
   Codex plugin ships today. `openai-curated` ("Codex official") holds OpenAI's own selection;
   no page describes outside submissions to it.
 - **Validation.** Codex 0.174.0 has no `plugin validate` command; the portal validates ZIPs
@@ -56,8 +56,8 @@ Listing fields as they stand, checked against the final-submission limits:
 | `interface.capabilities` | Interactive, Read, Write | 20 |
 | `interface.defaultPrompt` | 3 prompts, 49 to 70 characters | 3 x 128 |
 | `interface.logo`, `composerIcon` | `./assets/icon.png`, 1200 px square PNG, 28 KB | square, 48 to 4096 px, 5 MiB |
-| `interface.websiteURL` | https://broccolito.github.io/gptr/ | HTTPS |
-| `interface.privacyPolicyURL` | https://github.com/Broccolito/gptr/blob/main/mcp-bridge/README.md#privacy | HTTPS |
+| `interface.websiteURL` | https://team-peter.github.io/gptr/ | HTTPS |
+| `interface.privacyPolicyURL` | https://github.com/team-peter/gptr/blob/main/mcp-bridge/README.md#privacy | HTTPS |
 | `keywords` | 4 | 25 |
 | `description` | 379 characters | 1,024 |
 
@@ -108,8 +108,8 @@ bound), read 2026-12-04: 12,480 from 2024-01-01 to 2026-12-03 (2024: 4,642; 2025
    Biorouter files). Check in the portal whether it wants `mcpServers` as a `./.mcp.json` file
    reference (its documented Codex form) and `${PLUGIN_ROOT}` paths instead of `cwd`.
 3. **Create plugin** > **Skills only** (the Desktop only route), upload, run the checks.
-4. Fields: the listing fields above; `termsOfServiceURL` https://github.com/Broccolito/gptr/blob/main/LICENSE
-   (no separate terms; Apache-2.0); support https://github.com/Broccolito/gptr/issues; release
+4. Fields: the listing fields above; `termsOfServiceURL` https://github.com/team-peter/gptr/blob/main/LICENSE.md
+   (no separate terms; Apache-2.0); support https://github.com/team-peter/gptr/issues; release
    notes "First directory release of gptr's plugin: Codex works through gptr, the coding agent
    inside R, in an R session you have open.";
    availability: all countries.

@@ -1,6 +1,6 @@
 # gptr: a coding agent in your R session
 
-[gptr](https://github.com/Broccolito/gptr) is a coding agent that lives inside R. At the R
+[gptr](https://github.com/team-peter/gptr) is a coding agent that lives inside R. At the R
 prompt, `peter()` works with the model you choose (Claude, OpenAI, Gemini, a private
 OpenAI-compatible endpoint, a local Ollama model, or a Claude Code or Codex login) and the MCP
 servers you add, under gptr's own permission and privacy settings. With a local model and local
@@ -13,7 +13,7 @@ so the work can be replayed as a script. In Claude Code and Codex it is the plug
 Biorouter, the extension `gptr`.
 
 Current version: **1.6.1**
-<!-- mcp-name: io.github.Broccolito/gptr -->
+<!-- mcp-name: io.github.team-peter/gptr -->
 
 The bridge and the gptr R package share one version number.
 
@@ -63,18 +63,18 @@ continues from them.
 ### Claude Code
 
 ```bash
-claude plugin marketplace add Broccolito/gptr
+claude plugin marketplace add team-peter/gptr
 claude plugin install gptr@gptr
 ```
 
-In a session: `/plugin marketplace add Broccolito/gptr`, then `/plugin install gptr@gptr`. Check
+In a session: `/plugin marketplace add team-peter/gptr`, then `/plugin install gptr@gptr`. Check
 with `claude mcp list`, which shows `plugin:gptr:gptr ... Connected`. The tools are
 `mcp__plugin_gptr_gptr__sessions`, `__inspect` and `__r`, and the skill is `gptr:gptr-live-r`.
 
 ### Codex
 
 ```bash
-codex plugin marketplace add Broccolito/gptr
+codex plugin marketplace add team-peter/gptr
 codex plugin add gptr@gptr
 ```
 
@@ -86,7 +86,7 @@ its approval settings allow the server's tools.
 ### Biorouter
 
 Install **gptr** from Biorouter's marketplace, or from a downloaded bundle,
-[`gptr.brxt`](https://github.com/Broccolito/gptr/releases/latest/download/gptr.brxt):
+[`gptr.brxt`](https://github.com/team-peter/gptr/releases/latest/download/gptr.brxt):
 
 ```bash
 biorouter extension install gptr.brxt
@@ -220,9 +220,9 @@ or a local Ollama), as with any public extension.
 
 ## Support and security
 
-Ask questions and report bugs at [github.com/Broccolito/gptr/issues](https://github.com/Broccolito/gptr/issues).
+Ask questions and report bugs at [github.com/team-peter/gptr/issues](https://github.com/team-peter/gptr/issues).
 Report a security vulnerability privately with **Report a vulnerability** on the repository's
-[Security tab](https://github.com/Broccolito/gptr/security), not in a public issue.
+[Security tab](https://github.com/team-peter/gptr/security), not in a public issue.
 
 ## Develop
 
@@ -238,14 +238,14 @@ GPTR_MCP_BRIDGE_LIVE=1 uv run python -m unittest tests.test_live -v   # needs R 
 `scripts/version.py X.Y.Z` moves the bridge version across the manifests, Python package and this
 README. Run `uv lock` to update the lockfile, and `uv lock --script server.py` when the header of
 `server.py` changes. `DESCRIPTION` is the R package version. The bundle and both plugins run the
-same Python module. The release steps are in [`dev/release/mcp-bridge.md`](https://github.com/Broccolito/gptr/blob/main/dev/release/mcp-bridge.md).
+same Python module. The release steps are in [`dev/release/mcp-bridge.md`](https://github.com/team-peter/gptr/blob/main/dev/release/mcp-bridge.md).
 
 ## Provenance and credits
 
 Curated and organized by Wanjun Gu, Baranzini Lab, UCSF.
 Made by the Baranzini Lab (Wanjun Gu, UCSF).
 
-The bridge depends on the [gptr R package](https://github.com/Broccolito/gptr)
+The bridge depends on the [gptr R package](https://github.com/team-peter/gptr)
 (gptr >=1.0, Apache-2.0). The R package is installed independently and is not
 bundled with the bridge.
 

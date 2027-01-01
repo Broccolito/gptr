@@ -1,4 +1,4 @@
-# gptr design workspace <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Broccolito/gptr/main/man/figures/logo-dark.png"/><img src="https://raw.githubusercontent.com/Broccolito/gptr/main/man/figures/logo.png" align="right" width="120" height="139" alt="gptr logo"/></picture>
+# gptr design workspace <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/team-peter/gptr/main/man/figures/logo-dark.png"/><img src="https://raw.githubusercontent.com/team-peter/gptr/main/man/figures/logo.png" align="right" width="120" height="139" alt="gptr logo"/></picture>
 
 Everything needed to build gptr 1.0. The folder is excluded from the package build
 (`.Rbuildignore`).
