@@ -1887,27 +1887,46 @@ test_that("sub-agent lines need a child of a foreground root, verbosity 1+, no q
                    "  # sub-agent a x")
 })
 
-test_that("fanout shows active and queued names and child tool progress without child output", {
+test_that("fanout shows active and queued names; a child's tool has a line at verbosity 3 only", {
   skip_on_cran()
   local_console_test()
-  local_gptr_options(mode = "auto", verbose = 2L, quiet = FALSE, interactive = TRUE)
+  local_gptr_options(mode = "auto", quiet = FALSE, interactive = TRUE)
   withr::local_options(cli.dynamic = FALSE, cli.num_colors = 1L, cli.unicode = FALSE,
                        cli.width = 80L)
-  fake = local_fake_provider(list(fake_tool("r", code = "cat('PRIVATE CHILD OUTPUT')"),
-                                  "PRIVATE CHILD ANSWER"))
-  out = utils::capture.output({
-    result = peter("each", list(alpha = 1, beta = 2, gamma = 3), model = fake, parallel = 2)
+  for (v in 2:3) {
+    local_gptr_options(verbose = v)
+    fake = local_fake_provider(list(fake_tool("r", code = "cat('PRIVATE CHILD OUTPUT')"),
+                                    "PRIVATE CHILD ANSWER"))
+    out = utils::capture.output({
+      result = peter("each", list(alpha = 1, beta = 2, gamma = 3), model = fake, parallel = 2)
+    })
+    text = paste(out, collapse = "\n")
+    expect_match(text, "sub-agents 0/3 done - 2 active - 1 pending", fixed = TRUE)
+    expect_match(text, "active   alpha (fake/fake-1), beta (fake/fake-1)", fixed = TRUE)
+    expect_match(text, "pending  gamma (fake/fake-1)", fixed = TRUE)
+    expect_length(grep("sub-agent (alpha|beta|gamma) (.* started|done .*)$", out), 6L)
+    expect_identical(sum(out == "  # sub-agent alpha r"), if (v == 3L) 1L else 0L)
+    expect_match(text, "sub-agents 2/3 done - 1 active\n", fixed = TRUE)
+    expect_false(grepl("PRIVATE CHILD", text, fixed = TRUE))
+    expect_identical(result$status, "idle")
+    expect_length(console_kids(), 0L)
+    expect_null(the$live_row)
+  }
+})
+
+test_that("the live row, not the scrollback, names each tool a sub-agent starts (#164)", {
+  local_console_test()
+  local_live_console()
+  local_gptr_options(mode = "auto", verbose = 2L, quiet = FALSE, interactive = TRUE)
+  withr::local_options(cli.dynamic = TRUE, cli.num_colors = 1L, cli.unicode = FALSE,
+                       cli.width = 200L)
+  fake = local_fake_provider(list(fake_tool("ls"), fake_tool("r", code = "1L"), "ok"))
+  out = written(function() {
+    result = peter("each", list(alpha = 1), model = fake, parallel = 1)
   })
-  text = paste(out, collapse = "\n")
-  expect_match(text, "sub-agents 0/3 done - 2 active - 1 pending", fixed = TRUE)
-  expect_match(text, "active   alpha (fake/fake-1), beta (fake/fake-1)", fixed = TRUE)
-  expect_match(text, "pending  gamma (fake/fake-1)", fixed = TRUE)
-  expect_match(text, "sub-agent alpha r", fixed = TRUE)
-  expect_match(text, "sub-agents 2/3 done - 1 active\n", fixed = TRUE)
-  expect_false(grepl("PRIVATE CHILD", text, fixed = TRUE))
-  expect_identical(result$status, "idle")
-  expect_length(console_kids(), 0L)
-  expect_null(the$live_row)
+  expect_match(out, "\r# sub-agents 0/1 done - 1 active - alpha ls", fixed = TRUE)
+  expect_match(out, "\r# sub-agents 0/1 done - 1 active - alpha r", fixed = TRUE)
+  expect_false(any(grepl("alpha (ls|r)\\b", term_rows(out))))
 })
 
 test_that("a top-level fanout keeps one live row until its last child settles", {

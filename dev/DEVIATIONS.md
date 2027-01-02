@@ -12178,3 +12178,17 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Applies: D-430.
 - Contract-visible: none.
 - Tests: the bridge suite.
+
+## D-480 - A sub-agent's tool calls print no line (2027-01-01, issue #164)
+- Rule: a shown sub-agent's tool call prints its line (`sub-agent a r`) at verbosity 3, not 2. Three
+  sub-agents filled the console with them, between the lines that say how each one started and ended.
+  At verbosity 2 the tool's name is the member's phase on a group's live row, which every such call
+  now draws as it starts; only an `r` call did, so a quick `read` or `ls` never showed there.
+- While a sub-agent's `r` call runs, the live row falls back to its short form (`sub-agents 0/3 · 3
+  active`, `sub-agent #1`), as at other times. It fell back to the whole text, so a row too narrow
+  for that text was empty (60 columns, three sub-agents), which the lines had hidden.
+- Unchanged: the start, roster, retry, done and failed lines, a sub-agent's questions, and the live
+  row's texts. Its short form and a lone sub-agent's row name no tool, and some consoles draw no row
+  (R.app, output that is no terminal): there verbosity 3 shows the tools.
+- Contract-visible: 04 section 15.10; 03's sub-agent passage.
+- Tests: test-console-render, test-console-subagents, test-console-input.

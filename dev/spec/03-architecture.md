@@ -2336,7 +2336,7 @@ than HTML/JS for the same app (20 apps, 5 levels) and a full rewrite costs 3.9x 
   with named rosters and model targets on membership changes (eight names per list, then an explicit remainder).
   Pending children show their requested model; active children use the resolved target when reported by their
   backend. Built-in CLI defaults name the full model id passed to the CLI, as `/model` does. At verbosity
-  2+ child tool names and retries show progress; their conversations remain in their sessions. The single live
+  2+ child retries show progress, at 3 also child tool names (D-480); their conversations remain in their sessions. The single live
   row shows group counts and active phases, also for direct groups, without changing the parent's composer.
   Workers report `working`, since their intermediate events are not forwarded. Direct teams and fan-outs
   return visibly for normal R printing; nested calls at verbosity 2+ remain invisible.

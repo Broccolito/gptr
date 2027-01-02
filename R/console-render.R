@@ -1300,8 +1300,8 @@ console_on_message_end = function(event, ctx) {
 #' tool_execution_start: the call's lines (verbosity 2), whose ids its approval reads (D-243; marked
 #' "compact" for a compact row, D-382), with the tool's name as the live row's state word, or a
 #' progress message of its first line and `(+N more lines)` (verbosity 1); an r call, which
-#' evaluates in this process, freezes its record with its id, and a shown sub-agent's draws the row
-#' once
+#' evaluates in this process, freezes its record with its id. A shown sub-agent's call draws the
+#' row once and has a line, its tool's name, at verbosity 3 only (D-480)
 #' @noRd
 console_on_tool_start = function(event, ctx) {
   rec = console_record(event)
@@ -1310,10 +1310,10 @@ console_on_tool_start = function(event, ctx) {
   if (identical(event$tool_name, "r") && is.null(rec$frozen)) rec$frozen = event$tool_call_id
   if (!console_foreground(rec)) {
     rec$what = console_tool_name(event$tool_name)
-    if (!is.null(rec$child) && verbosity() >= 2L && !isTRUE(getOption("gptr.quiet"))) {
+    if (!is.null(rec$child) && verbosity() >= 3L && !isTRUE(getOption("gptr.quiet"))) {
       console_child_line(rec, console_escape(rec$what, FALSE))
     }
-    if (!is.null(rec$frozen) && !is.null(rec$child) && isTRUE(the$live_row$on)) the$live_row$draw()
+    if (!is.null(rec$child) && isTRUE(the$live_row$on)) the$live_row$draw()
     return(NULL)
   }
   call = list(id = event$tool_call_id, name = event$tool_name, input = event$input %||% list())
