@@ -16,6 +16,11 @@ gptr_cancel(x)
 Aborts the run of a session, or of each session in a list: transfers and child processes are
 stopped, queued messages dropped and the status set to \code{aborted}. Idle sessions are left alone.
 }
+\details{
+An app in the same R session, such as a Shiny app, can cancel a run that it drives with
+\code{gptr_wait(x, timeout = )} while sub-agents work. While \code{\link[=gptr_mcp_serve]{gptr_mcp_serve()}} listens in that
+session, the cancel waits until the sub-agents have ended.
+}
 \examples{
 session = peter("long task", model = gptr_fake_provider(list(list(hang = TRUE))),
   .run = FALSE)
