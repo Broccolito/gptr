@@ -134,6 +134,7 @@ gptr_step = function(s, turns = 1L) {
     gptr_abort("`turns` must be a whole number of turns or Inf.", "invalid_argument",
                arg = "turns", expected = "an integer >= 1 or Inf")
   }
+  reactor_wait_check()
   # stepping all turns ends a replayed run here, as gptr_wait() does (IC-55)
   if (is.infinite(turns)) assign("replay_notes", NULL, envir = session_data(s))
   run = sdk_start(s, parent.frame())
@@ -165,6 +166,7 @@ gptr_step = function(s, turns = 1L) {
 gptr_wait = function(x, timeout = Inf) {
   ss = sdk_sessions(x)
   check_number(timeout, "timeout", min = 0)
+  reactor_wait_check(timeout)
   caller = parent.frame()
   # a replayed run ends here, so a later text equal to one of its notes is the script's own (IC-55)
   for (s in ss) assign("replay_notes", NULL, envir = session_data(s))
@@ -261,6 +263,10 @@ gptr_compact = function(s, focus = NULL) {
 #'
 #' Aborts the run of a session, or of each session in a list: transfers and child processes are
 #' stopped, queued messages dropped and the status set to `aborted`. Idle sessions are left alone.
+#'
+#' An app in the same R session, such as a Shiny app, can cancel a run that it drives with
+#' `gptr_wait(x, timeout = )` while sub-agents work. While [gptr_mcp_serve()] listens in that
+#' session, the cancel waits until the sub-agents have ended.
 #'
 #' @param x A session or a list of sessions.
 #' @return `x`, invisibly.

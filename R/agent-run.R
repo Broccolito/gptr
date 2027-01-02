@@ -87,17 +87,12 @@ safety_snapshot = function() {
 run_mode_tighter = function(a, b) session_modes[min(match(c(a, b), session_modes))]
 
 #' The innermost run whose tool is executing on this call stack, or NULL
-#' Finds tool_execute_frame()'s `.gptr_tool_run` with sys.frame(k), never sys.frames() (R3), so no
-#' package-global stack exists (INFRA-15).
+#' Finds tool_execute_frame()'s `.gptr_tool_run`, so no package-global stack exists (INFRA-15). A
+#' callback in reactor_app_turn() belongs to no run.
 #' @noRd
 run_current = function() {
-  k = sys.nframe()
-  while (k > 0L) {
-    run = get0(".gptr_tool_run", envir = sys.frame(k), inherits = FALSE)
-    if (inherits(run, "gptr_run")) return(run)
-    k = k - 1L
-  }
-  NULL
+  run = console_eval_value(".gptr_tool_run")
+  if (inherits(run, "gptr_run")) run
 }
 
 #' Where `r` evaluates for this run: the plan-mode scratch overlay (IC-15), else the run's home
@@ -945,6 +940,7 @@ run_start = function(s, input, opts = list()) {
   check_list(opts, "opts")
   input = run_input(input)
   outer = run_current()
+  run_outer_check(outer)
   # IRkernel and knitr run cells and chunks without R's task callbacks, so the history log
   # (env-history.R) never starts the epoch of an in-place edit there (D-367)
   if (is.null(outer) && front_end() %in% c("jupyter", "quarto", "knitr")) env_size_epoch()
@@ -1072,19 +1068,39 @@ run_count_nested = function(outer, opts) {
   invisible(length(keys))
 }
 
-#' Pump the reactor until every run settled (or, with `background`, was sent to the background)
-#' or `timeout` seconds passed; a nested pump runs only the awaited runs' FIFO tools (IC-57)
-#' @return `invisible(TRUE)` when all are done.
+#' End the code of a tool whose run was stopped while it waited for other runs: an ordinary error,
+#' so the code neither goes on without the answers nor starts another sub-agent (D-481)
 #' @noRd
-run_wait = function(runs, timeout = Inf, background = FALSE) {
+run_outer_check = function(outer = run_current()) {
+  if (is.null(outer) || !run_halted(outer)) return(invisible(NULL))
+  gptr_abort("This run was stopped, so its code ends here.", "tool",
+             tool = outer$tool_call[["name"]] %||% "r", status = "aborted")
+}
+
+#' Pump the reactor until `until()` holds (by default until every run settled or, with
+#' `background`, was sent to the background) or `timeout` seconds passed; a nested pump runs only
+#' the awaited runs' FIFO tools (IC-57). The wait of a run's tool gives an app its turn when the
+#' app waits for gptr with a time limit; not while gptr_mcp_serve() listens, whose requests come
+#' through `later` too (D-481).
+#' @return `invisible(TRUE)` when `until()` holds.
+#' @noRd
+run_wait = function(runs, timeout = Inf, background = FALSE, until = NULL) {
   if (inherits(runs, "gptr_run")) runs = list(runs)
-  done = function() {
+  done = until %||% function() {
     all(vapply(runs, function(r) isTRUE(r$settled) || (background && isTRUE(r$opts$background)),
                NA))
   }
   if (done()) return(invisible(TRUE))
   allow = if (reactor_nested()) vapply(runs, function(r) r$id, "")
-  ok = reactor_pump(until = done, slice_ms = 100L, allow_runs = allow, timeout = timeout)
+  # no R tool runs in the middle of the code whose wait a callback interrupts
+  if (reactor_in_app_turn()) allow = character()
+  turns = !is.null(run_current()) && isTRUE(reactor_get()$timed)
+  step = function() {
+    if (turns && is.null(the$mcp_server)) reactor_app_turn()
+    done()
+  }
+  ok = reactor_pump(until = step, slice_ms = 100L, allow_runs = allow, timeout = timeout)
+  run_outer_check()
   invisible(isTRUE(ok) || done())
 }
 
@@ -1784,12 +1800,20 @@ run_abort = function(run, reason = "user") {
   d = session_data(s)
   run$signal$aborted = TRUE
   run$signal$reason = reason
-  if (length(run$transfers)) tryCatch(reactor_cancel(run$transfers), error = function(e) NULL)
   for (cid in run$children) {
     cs = session_by_id(cid)
     cl = if (is.null(cs)) NULL else session_live(cs)
     if (!is.null(cl$run)) run_abort(cl$run, reason)
   }
+  # what was queued before the stop goes; what is sent after it waits for the next run
+  if (!isTRUE(run$dropped)) {
+    run$dropped = TRUE
+    d$dropped = c(d$dropped, d$queue$steer, d$queue$follow_up)
+    d$queue = list(steer = list(), follow_up = list())
+  }
+  # its tool is on this call stack: run_step() settles the run once the tool has ended (D-481)
+  if (!is.null(run$tool_call)) return(invisible(run))
+  if (length(run$transfers)) tryCatch(reactor_cancel(run$transfers), error = function(e) NULL)
   streaming = run$status %in% c("requesting", "streaming")
   if (isTRUE(run$busy) && streaming && !isTRUE(run$request_closed)) {
     run$request_closed = TRUE
@@ -1823,8 +1847,6 @@ run_abort = function(run, reason = "user") {
     }, error = failed_append, interrupt = failed_append)
     run_emit(run, "message_end", role = "assistant", message = msg)
   }
-  d$dropped = c(d$dropped, d$queue$steer, d$queue$follow_up)
-  d$queue = list(steer = list(), follow_up = list())
   run_settle(run, "aborted")
   invisible(run)
 }

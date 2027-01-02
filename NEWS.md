@@ -6,6 +6,8 @@
   made, sessions last until R exits.
 * `gptr_config(workspace = FALSE, .scope = "user")` makes no `.gptr/` folder in new projects. A
   project where you answered no to gptr 1.6.0 stays without one.
+* An app in the same R session, such as shinyptr, can stop a run while its sub-agents work. The
+  stop reached gptr only after every sub-agent had finished.
 * The bridge (the plugin `gptr` in Claude Code and Codex, the extension `gptr` in Biorouter) is
   1.6.1 too. Its code did not change.
 

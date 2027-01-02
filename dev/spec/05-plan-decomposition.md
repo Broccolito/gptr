@@ -366,8 +366,8 @@ transcripts check the requirements end to end. INFRA-01..28 map to plans and tes
   drained by the reactor with `gptr.stdin_timeout` (IC-60); `supervise_default()`; tree markers under
   `R_user_dir("gptr", "cache")/procs/` and a mandatory orphan sweep at load; job-table `stop_requested`
   (IC-60); `pid_alive()` with ps and creation times (IC-59); `gptr_jobs()` moves here (IC-36); reactor depth,
-  the `allow_runs` default inside a run and `later::run_now(0)` only in the outermost pump or for a served CLI
-  child (IC-57); `followlocation = 0L` and the `redirect` class (IC-64); the SSE splitter per the specification
+  the `allow_runs` default inside a run and the pumps that call `later::run_now(0)`
+  (IC-57); `followlocation = 0L` and the `redirect` class (IC-64); the SSE splitter per the specification
   (CR/LF/CRLF, BOM, last `event:` wins) (IC-64); locale-independent `parse_http_date()` and static provider
   rates in the limiter (IC-64); every child pool capped at 2 under check (IC-60); per-session wire logs written
   open-append-close (IC-59, IC-65).
@@ -399,7 +399,7 @@ transcripts check the requirements end to end. INFRA-01..28 map to plans and tes
      redirect mock receives no key bytes and the transfer fails with `gptr_error_redirect`; `test-http-sse.R`
      covers CRLF, CR-only, split-CRLF, a BOM and duplicate `event:` fields; `retry-after` as an HTTP-date under
      `LC_ALL=de_DE.UTF-8` and `retry-after: soon` fall back correctly; a nested pump started inside a FIFO tool
-     never runs a sibling's queued tool and never calls `later::run_now(0)`; `pid_alive()` is FALSE for a reused
+     never runs a sibling's queued tool, and calls `later::run_now(0)` only where IC-57 allows it; `pid_alive()` is FALSE for a reused
      pid with another creation time; `nrow(showConnections())` is unchanged after the wire log wrote 100 lines.
   8. **M0 exit** (once P01-P04 are complete): `devtools::check(args = c("--as-cran", "--no-manual"),
      error_on = "warning")` clean on the full CI matrix including Windows, and `R CMD INSTALL` succeeds with the

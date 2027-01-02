@@ -1593,7 +1593,7 @@ record at the next load, and reading it is a guarded secret read. gptr's own CLI
 placed in `$config` snippets marked as secret), `$config` (client snippets for Codex,
 Claude Code, Claude Desktop, Cursor with a tool timeout of at least 3,600 s), `$stop()`. One server per process:
 calling again returns the running handle; `stop = TRUE` stops it and returns `invisible(NULL)`. Requests are served
-while the outermost reactor pump runs (`later::run_now(0)` at depth 1, IC-57) or at R's top-level idle prompt, where a
+while the outermost reactor pump runs (IC-57) or at R's top-level idle prompt, where a
 request that needs approval is denied with how to allow it (never a prompt from a callback). The instructions of
 a client served `r` or `inspect` say how to set up a provider without reading its key: consent, then `Rscript` with
 `gptr_setup(..., ack = TRUE)`; a refused call that sets a provider up says it again (D-443). Copy-safety: [R2] (`envir` is held
@@ -1829,7 +1829,8 @@ gptr_cancel(x)
 Aborts the run of a session (or of each session in a list): `curl::multi_cancel()` of its transfers, interrupt then
 `kill_all()` of its child processes after a grace period, the partial turn recorded with
 `stop_reason = "aborted"`, queued items moved to `dropped`, status `aborted`. Idle sessions: no-op. Returns
-`invisible(x)`. Emits `agent_end` (status `aborted`).
+`invisible(x)`. Emits `agent_end` (status `aborted`). A run whose tool waits for sub-agents can be cancelled from a
+`later` callback (IC-57): its sub-agents end at once, and it ends when the tool has (D-481).
 
 ```r
 s = peter("long task", model = gptr_fake_provider(list(list(hang = TRUE))), .run = FALSE,
@@ -2816,9 +2817,9 @@ table behind `gptr_resume(block =)`). Consumers: P15, P19.
 |---|---|---|
 | `session_run(s, input, opts = list())` | appends the input (a user message or queued items) and runs `s` to settlement on the reactor under the interrupt policy (`console.interrupt_policy` service if present, else abort-only); returns `s` invisibly; raises nothing itself (the gateway maps terminal statuses to conditions, §6.1.2) | P08, P14, P15, P19 |
 | `run_start(s, input, opts = list())` | the non-blocking form: returns a `gptr_run` registered with the reactor (strong reference until settled); snapshots the safety options of IC-53 into the run | P08 (`.run`, background), P19, P21 |
-| `run_wait(runs, timeout = Inf, background = FALSE)` | pumps the reactor until every run settled (with `background = TRUE`, or was sent to the background) or `timeout`; `invisible(lgl(1))` all done | P08, P19 |
-| `run_abort(run, reason = "user")` | cancels transfers and children, records the partial with `stop_reason = "aborted"`, moves the queue to `dropped` | P08, P14, P21 |
-| `run_current()` | the innermost run whose tool is executing on this call stack (for nested calls), or `NULL` | P08 (`nested` route), P10, P19 |
+| `run_wait(runs, timeout = Inf, background = FALSE, until = NULL)` | pumps the reactor until `until()` holds (by default until every run settled or, with `background = TRUE`, was sent to the background) or `timeout`; `invisible(lgl(1))` all done; inside a tool whose own run was stopped meanwhile, `gptr_error_tool` with status `aborted` ends the tool's code, and `run_start()` then refuses a sub-agent the same way (D-481) | P08, P19 |
+| `run_abort(run, reason = "user")` | cancels transfers and children, records the partial with `stop_reason = "aborted"`, moves the queue to `dropped`; a run whose own tool is on the call stack is only signalled, as by `ctx$abort()`, and settles once the tool has ended and its step is recorded (D-481) | P08, P14, P21 |
+| `run_current()` | the innermost run whose tool is executing on this call stack (for nested calls), or `NULL`, also in a `later` callback that a tool's wait runs (D-481) | P08 (`nested` route), P10, P19 |
 | `run_eval_env(run)` | the environment where `r` evaluates for this run: the scratch overlay in plan mode (IC-15), a child overlay for inline sub-agents, else the home (a function-frame home is held in the run's `home` binding only, reset at settlement) [R2] | P09, P10, P16, P22, P23 |
 | `run_emit(run, type, ...)` | builds and dispatches an agent event for the run (stream-profile redaction first) | P06-P23 |
 
@@ -3491,7 +3492,7 @@ reactor_run_remove(run)
 | `reactor_timer(at, fn)` | calls `fn()` once at `reactor_now() >= at`; returns an id |
 | `reactor_task(fn)` | calls `fn()` once per iteration until it returns `FALSE` (used by `inprocess` adapters and the background pump) |
 | `reactor_enqueue_tool(run, fn)` | appends `fn` (a zero-argument function executing one R-evaluating tool) to the FIFO; at most one runs per iteration, only for runs in `allow_runs` of the innermost pump |
-| `reactor_pump(...)` | the only blocking wait in gptr; it tracks its depth (IC-57). One iteration: admit queued transfers; `processx::poll(c(processx::curl_fds(curl::multi_fdset(pool)), <pipes>), ms = min(next timer, slice_ms))`; `curl::multi_run(timeout = 0)`; read ready pipes and drain pending stdin buffers (IC-60); fire due timers; run tasks; `later::run_now(0)` only at depth 1 with no served tool executing (IC-79); run at most one FIFO tool whose run is in `allow_runs`. `allow_runs` defaults to `NULL` (all runs) only outside all pumps and served tools, else to `character()`; a nested pump (a sub-agent, System 1 or MCP call made inside an `r` evaluation) passes the ids it waits for. Loops until `until()` is `TRUE` (returns `TRUE`) or `timeout` seconds (returns `FALSE`). R interrupts propagate out of the pump to the caller's interrupt policy |
+| `reactor_pump(...)` | the only blocking wait in gptr; it tracks its depth (IC-57). One iteration: admit queued transfers; `processx::poll(c(processx::curl_fds(curl::multi_fdset(pool)), <pipes>), ms = min(next timer, slice_ms))`; `curl::multi_run(timeout = 0)`; read ready pipes and drain pending stdin buffers (IC-60); fire due timers; run tasks; `later::run_now(0)` where IC-57 allows it; run at most one FIFO tool whose run is in `allow_runs`. `allow_runs` defaults to `NULL` (all runs) only outside all pumps and served tools, else to `character()`; a nested pump (a sub-agent, System 1 or MCP call made inside an `r` evaluation) passes the ids it waits for. Loops until `until()` is `TRUE` (returns `TRUE`) or `timeout` seconds (returns `FALSE`). R interrupts propagate out of the pump to the caller's interrupt policy |
 | `reactor_cancel(ids)` | `curl::multi_cancel()` for transfers, removal of timers/tasks/FIFO items; for process watchers: interrupt, grace, `kill_all()`; `invisible(<n cancelled>)` |
 | `reactor_run_add(run)`, `reactor_run_remove(run)` | strong references to active runs (INFRA-15: the only run state the reactor holds) |
 
@@ -4691,7 +4692,7 @@ class-list pointer). `06-review-resolution.md` lists every change by issue. Main
 | `03` §2.2, §3.2 | kernel SDK allowlist; `R/aaa-state.R` (P01); `gptr_prob()` in `s1-types.R`; gateway methods all P08; `out` only in P10; `gptr_jobs()` in `proc-supervise.R`; `gptr_scrub()` in `auth-redact.R`; 118 files | IC-32, IC-33, IC-36 |
 | `03` §4 | `gptr_map()` internal, `gptr_scrub()` exported (63 exports); constructor signatures of IC-35; route order | IC-35, IC-36, IC-39 |
 | `03` §5.1, §6.9.2 | store open-append-close, torn-line recovery, ps-based locks; `the$last` strong | IC-59, IC-71 |
-| `03` §6.1-6.2 | reactor depth, `allow_runs` default, `later::run_now(0)` at depth 1; `followlocation = 0`; relays by source | IC-55, IC-57, IC-64 |
+| `03` §6.1-6.2 | reactor depth, `allow_runs` default, where `later::run_now(0)` runs; `followlocation = 0`; relays by source | IC-55, IC-57, IC-64 |
 | `03` §6.4, §6.12 | R8 clears `withVisible()`; symbol dots not forced; `rng_swap()`; `pdf(NULL)`; image caps | IC-41, IC-61, IC-67 |
 | `03` §6.5-6.7 | complete child environments, empty `R_ENVIRON_USER` everywhere, G6 CLI lists, `encoding = "UTF-8"`, `rscript_path()`, supervision default | IC-60, IC-65 |
 | `03` §6.8, §6.10 | fail-closed gate, control category, `ask_human`, plan allowlist, control paths, trust-dependent instruction authority, user-level project file, trust fingerprint | IC-52, IC-53, IC-54 |
@@ -5341,8 +5342,14 @@ step list before its first action.
   and MCP HTTP calls made from inside an `r` evaluation never run a sibling's R tool. Waits that name their runs
   (`run_wait()`, a nested `peter()` or `gptr_wait()`, sub-agent teams) decide nesting by the same test, so one
   inside a served tool entered at R's idle prompt runs only its own runs' tools (D-338).
-- `later::run_now(0)` is called only at depth 1, so an HTTP request to `gptr_mcp_serve()` is answered only by the
-  outermost pump or at R's top-level idle prompt. Serving pauses while Peter's own prompt waits (in every
+- `later::run_now(0)` is called at depth 1 with no served tool executing (IC-79). It is also called where a run's
+  tool waits for runs it names, if the outermost pump has a time limit and `gptr_mcp_serve()` does not listen: an
+  app that drives gptr from its own event loop with `gptr_wait(timeout = )` (Shiny) can so cancel a run whose
+  sub-agents work. A callback in such a turn belongs to no run, and its output, messages and warnings go to
+  stderr. Its own waits run no R tool and give no further turn, and one without a time limit is refused
+  (`gptr_error_invalid_argument`), because the tool goes on only after the callback (D-481).
+- So an HTTP request to `gptr_mcp_serve()` is answered only by the outermost pump or at R's top-level idle prompt.
+  Serving pauses while Peter's own prompt waits (in every
   console), while other R code runs and during a nested tool wait. Rscript, knitr, Quarto and a Jupyter kernel
   have no idle prompt: there a request waits for the next gptr wait (none between Jupyter cells), and a server
   started where `interactive()` is `FALSE` says so in a notice (D-337). `/mcp serve` starts or reuses the

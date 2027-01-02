@@ -17,6 +17,7 @@
 #' @return The handles in item order.
 #' @noRd
 subagent_schedule = function(items, max_total, on_settle = NULL) {
+  reactor_wait_check()
   pools = vapply(items, function(it) it$pool, "")
   caps = vapply(unique(pools), subagent_limit, 1L)
   handles = vector("list", length(items))
@@ -49,9 +50,7 @@ subagent_schedule = function(items, max_total, on_settle = NULL) {
     }
     if (!length(running)) break
     if (!settled()) {
-      # inside an `r` evaluation only these children's runs may use the reactor (IC-57)
-      allow = if (!top || reactor_nested()) vapply(handles[running], function(h) h$run$id, "")
-      pump = function() reactor_pump(until = settled, slice_ms = 100L, allow_runs = allow)
+      pump = function() run_wait(lapply(handles[running], function(h) h$run), until = settled)
       if (top && ext_service_has("console.interrupt_policy")) {
         ext_service_get("console.interrupt_policy")(pump, list(), mode = "call")
       } else {
