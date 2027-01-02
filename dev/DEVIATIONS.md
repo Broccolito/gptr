@@ -12150,3 +12150,31 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
 - Applies: D-430.
 - Contract-visible: none.
 - Tests: the bridge suite; `build_brxt.py --check --previous` against v1.5.0's `gptr.brxt`.
+
+## D-478 - Sessions are kept without a question (2027-01-01)
+- Rule (the maintainer's decision, 2027-01-01): where D-451 asked, gptr now creates `.gptr/` with its
+  `.gitignore` (and a package source's `.Rbuildignore` line) and says so in one `notice`. The
+  conditions are D-451's: a person present (`gptr_can_prompt()`), not the home folder, a file system
+  root or `tempdir()`. So the first run in a project, in the console or in a front end such as
+  shinyptr, starts without a question.
+- The new core setting `workspace` (default `true`) replaces answering no: with
+  `gptr_config(workspace = FALSE, .scope = "user")` no project gets a folder. A no given to gptr 1.6.0
+  (`workspace: false` in the user-level project file) still holds for its project.
+- Where the folder cannot be created, a `notice` says so once and the run goes on in `tempdir()`. The
+  question's yes stopped the run with a `workspace` error.
+- Known: an `R --interactive` at the end of its input, and an `Rscript` with
+  `gptr.interactive = TRUE`, create the folder (D-476 had stopped that). CRAN's policy allows a write
+  outside `tempdir()` in an interactive session only once the user confirms it, so `cran-comments.md`
+  states the change; the maintainer decides before the next submission whether CRAN needs a question.
+- Amends: D-451 (the question), D-476 (its example).
+- Contract-visible: 03 section 4.3; 04 sections 6.2, 11.1, 11.2.
+- Tests: test-gptr-config.
+
+## D-479 - 1.6.1 is a new version (2027-01-01)
+- Rule (the maintainer's decision, 2027-01-01): D-478 goes out as 1.6.1, for the R package, the
+  bridge, both plugins, the marketplace entry and Biorouter's extension. `v1.6.0` keeps its tag,
+  files and text. The bridge's code is unchanged; its live tests also run with gptr 1.6.0, installed
+  from its tag because CRAN never had it.
+- Applies: D-430.
+- Contract-visible: none.
+- Tests: the bridge suite.

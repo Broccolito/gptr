@@ -992,7 +992,7 @@ test_that("INFRA-03: real SIGINTs continue, steer and abort runs (acceptance 5)"
   ttft = local_mock_server("ttft", delay = 3, n = 4L, interval = 0.05)
   stream = local_mock_server("stream", n = 40L, interval = 0.25)
   dir = withr::local_tempdir("gptr-infra03-")
-  dir.create(file.path(dir, ".gptr"))  # a project that keeps its sessions, so peter() asks nothing
+  dir.create(file.path(dir, ".gptr"))  # a project that keeps its sessions, so peter() says nothing
   providers = file.path(dir, "providers.rds")
   saveRDS(list(ttft = ttft$provider, stream = stream$provider), providers)
   child = file.path(dir, "child.R")

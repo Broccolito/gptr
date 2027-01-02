@@ -1240,12 +1240,12 @@ question `Trust this project (its settings, skills, prompt templates, agent file
 and records the answer with `gptr_trust()`; without a human nothing is trusted. Conditions: `noninteractive`,
 `workspace`, `invalid_argument`. Emits nothing.
 
-The folder question (D-451): before the first run of a top-level session, and before the first prompt of a console
-that does not read `.stdin`, gptr asks `Keep this project's sessions (prompts, code, output) in .gptr/?` through
-`gptr_confirm(default = TRUE)`; in a package source it ends `in .gptr/ and add it to .Rbuildignore?`. It is asked
-only when `gptr_can_prompt()` and there is no `.gptr/`, never in the home folder, at a file system root or in
-`tempdir()`. Yes creates `.gptr/` with `.gitignore` only; no is remembered as `workspace: false` in the user-level
-project file.
+Keeping sessions (D-478, in place of D-451's question): before the first run of a top-level session, and before the
+first prompt of a console that does not read `.stdin`, gptr creates `.gptr/` with `.gitignore` only (and the
+`.Rbuildignore` line of a package source), asks nothing and says so in one `notice`. It does so only when
+`gptr_can_prompt()` and there is no `.gptr/`, never in the home folder, at a file system root or in `tempdir()`, nor when
+the setting `workspace` is `false` or the user-level project file holds `workspace: false` (a no to the question of
+1.6.0). Where the folder cannot be created a `notice` says so once and the run goes on, its session in `tempdir()`.
 
 ```r
 d = tempfile("proj"); dir.create(d)
@@ -4070,7 +4070,7 @@ Unknown keys are preserved on rewrite and ignored on read.
 ### 11.1 The workspace tree (IC-18)
 
 ```text
-<project>/.gptr/                                   created by gptr_init() or an interactive yes (P08)
+<project>/.gptr/                                   created by gptr_init() or before an interactive first run (P08)
   vignette.Rmd                     P08 template   committed   project instructions (read as text, never executed; P07)
   settings.json                    P08            committed   project settings (§11.2; trust rules)
   settings.local.json              user           ignored     legacy: only deny/ask additions, only when trusted (§11.3, IC-52)
@@ -4111,8 +4111,8 @@ transcripts/
 
 User level: `tools::R_user_dir("gptr", "config")` holds `settings.json`, `auth.json` (0600), `trust.json`,
 `mcp.json`, `SYSTEM.md`, `APPEND_SYSTEM.md`, `skills/`, `agents/`, `prompts/`, `extensions/` and
-`projects/<16 hex>.json` (per-project remembered permission answers, record consent and a no to the folder question,
-keyed by `sha256(path_key(root))`, IC-52, D-451); `tools::R_user_dir("gptr", "cache")` holds `models.json` + `models.etag`,
+`projects/<16 hex>.json` (per-project remembered permission answers, record consent and `workspace: false`, a no given to gptr 1.6.0,
+keyed by `sha256(path_key(root))`, IC-52, D-478); `tools::R_user_dir("gptr", "cache")` holds `models.json` + `models.etag`,
 `mcp-tools/`, `mcp-era/`, `procs/` (process tree markers for the orphan sweep, IC-60) and, only with
 `gptr.mcp_debug`, `mcp-logs/` (5 MB rotation; otherwise MCP logs live in `tempdir()/gptr/mcp-logs/`, IC-70). Without a workspace everything session-related lives under `file.path(tempdir(), "gptr")` with
 the same sub-layout (`sessions/`, `cache/`, `checkpoints/`, `artifacts/`, `plans/`); the System 1 cache stays in
@@ -4143,6 +4143,7 @@ level 4. A legacy `.gptr/settings.local.json` contributes only deny/ask addition
 | `record` | chr | `"ask"` | `off`, `ask`, `auto` | P15 |
 | `replay` | chr | `"auto"` | | P15 |
 | `transcript` | chr | `"file"`: the R Markdown record of each session (§11.4); `"active-document"`: also console turns in the IDE's active document, when it is a valid target (inside the project, `.R`/`.Rmd`/`.qmd`/`.ipynb`, not a control or protected path; IC-52); `"off"`: no record; `"ask"` is the former default and means `"file"` (D-454) | | P06, P15 |
+| `workspace` | lgl | `true`: an interactive session creates `.gptr/` before the first run in a project, so that its sessions are kept (§6.2, D-478) | | P08 |
 | `plugins` | [chr] | `[]` | | P17 |
 | `filters` | [chr] | `[]` | | P02 |
 | `skills` | `{paths: [chr], budget: int}` | `{budget: 1500}` | | P17 |

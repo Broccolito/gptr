@@ -1,11 +1,11 @@
 ## Submission
 
-This is a minor update (1.3.0 -> 1.6.0). 1.5.0 was released on GitHub only, and 1.4.0 was skipped so
-that the version matches the package's MCP bridge (outside the package, see Consent and side
-effects). It follows 1.3.0 (published 2026-11-27) because it fixes two permission defects of 1.3.0.
-In the default mode, the `read` tool opened a `.env` file or gptr's saved keys without asking, and
-an agent connected to a served session could send a value it had read from a secret file over the
-network. NEWS.md lists each change.
+This is a minor update (1.3.0 -> 1.6.1). 1.5.0 and 1.6.0 were released on GitHub only, and 1.4.0 was
+skipped so that the version matches the package's MCP bridge (outside the package, see Consent and
+side effects). It follows 1.3.0 (published 2026-11-27) because it fixes two permission defects of
+1.3.0. In the default mode, the `read` tool opened a `.env` file or gptr's saved keys without
+asking, and an agent connected to a served session could send a value it had read from a secret file
+over the network. NEWS.md lists each change.
 
 No exported function or argument was removed. Maintainer, license and dependencies are unchanged.
 `gptr_setup()` and `gptr_compact()` are new; `peter()` gains the argument `until`, its `budget` the
@@ -24,19 +24,20 @@ effects).
   processes that are gone in its own cache directory: no network access, no new files, no option
   or environment changes.
 * Files are written only into a path the user passes (for example `gptr_init(path)`, which has
-  no default path), into a project's `.gptr/` directory once the user agreed to it (next point) or
-  made it with `gptr_init()`, into documents the user named with `gptr_doc()` or confirmed
+  no default path), into a project's `.gptr/` directory, which an interactive session creates (next
+  point) or the user makes with `gptr_init()`, into documents the user named with `gptr_doc()` or confirmed
   interactively, into the document whose `peter(until =)` call the user runs (below), into
   `tools::R_user_dir("gptr")` (settings, trust decisions and credentials the user stores, and small
   caches), into `tempdir()`, or by model code that a prompt of the user starts, as its permission
-  mode allows (below). Without that consent gptr itself writes nothing else outside `tempdir()` in
-  a non-interactive session.
-* New in this version: before the first run in a project, an interactive session asks once whether
-  to keep the project's sessions (prompts, code, output) in `.gptr/`. Only a yes, which is also
-  what Enter means, creates the folder with a `.gitignore`; in a package source it also adds the
-  folder to `.Rbuildignore`, and the question says so. A question that nobody answers is a no. gptr
-  does not ask in a non-interactive session, in the home folder, at a file system root or in
-  `tempdir()`. Without the folder, sessions and their R Markdown records stay under `tempdir()`.
+  mode allows (below). gptr itself writes nothing else outside `tempdir()` in a non-interactive
+  session.
+* New in this version: in an interactive session, before the first run that the user starts in a
+  project, gptr creates the folder `.gptr/` there with a `.gitignore` and keeps the project's
+  sessions (prompts, code, output) in it; in a package source it also adds the folder to
+  `.Rbuildignore`. It does not ask: a message says so when the folder is created and names the
+  setting that turns it off, `gptr_config(workspace = FALSE, .scope = "user")`. gptr creates no
+  folder in a non-interactive session, in the home folder, at a file system root or in `tempdir()`.
+  Without the folder, sessions and their R Markdown records stay under `tempdir()`.
 * `gptr_setup()`, also new, stores what the user gives it: a provider's address, its key (in the
   user configuration directory, for the R session only, or with 'keyring') and the acknowledgment
   described below. To check the key it asks that provider for its list of models, which sends only
@@ -158,7 +159,7 @@ effects).
 
 ## R CMD check results
 
-PLACEHOLDER: fill in on the submission day, for the submission archive `gptr_1.6.0.tar.gz` (sha256
+PLACEHOLDER: fill in on the submission day, for the submission archive `gptr_1.6.1.tar.gz` (sha256
 and the commit of its package files): the status, notes and times of each check under Test
 environments.
 

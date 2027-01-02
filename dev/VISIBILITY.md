@@ -9,7 +9,7 @@
 R package and the bridge, D-426) brings the new integrations (the plugin in Claude's directory, a
 Codex plugin, notebook improvement loops with `peter(until =)`), and its release is when announcing
 starts. Posts already made for 1.3.0 stay as they are; readers find the newer versions. On
-2026-12-30 the maintainer made the next release 1.6.0 (D-477), so the steps below name it.
+2027-01-01 the maintainer made the next version 1.6.1 (D-479), so the steps below name it.
 
 Evidence and earlier notes: the 2026-12-03 baseline (25 queries), research notes and the first
 owner checklist are in `/Users/wgu/biorouter-runs/campaign-2026-12-01-master/seo/gptr/`; the
@@ -34,15 +34,15 @@ standing skill and the gptr case study are in `/Users/wgu/Desktop/seo-skill` (`B
   the editors (weekly freeze Sunday GMT; 1.3.0 eligibility ends about 2026-12-11). No follow-up
   needed either way.
 
-## For the 1.6.0 release
+## For the 1.6.1 release
 
 GitHub's Latest release is `v1.6.0` (the R source archive, `gptr.brxt` and `SHA256SUMS`); `v1.5.0`
 stays as it was published.
 
-1. **CRAN.** Submit 1.6.0 once CRAN reopens after its winter break (usually about Dec 22 to Jan 7;
+1. **CRAN.** Submit 1.6.1 once CRAN reopens after its winter break (usually about Dec 22 to Jan 7;
    check https://cran.r-project.org/submit.html). The new DESCRIPTION wording, keywords and guide
    titles reach CRAN, its mirrors and rdrr.io only then; they still show the 0.7.0 title.
-2. **Announce after CRAN publishes 1.6.0**, with the drafts below checked against NEWS (name
+2. **Announce after CRAN publishes 1.6.1**, with the drafts below checked against NEWS (name
    Claude's directory only once the listing is Published):
    R Weekly (Updated Packages), Posit Community showcase, Bluesky and Mastodon, the
    ReproducibleResearch CRAN Task View issue, and Stack Overflow answers where gptr genuinely fits.
@@ -50,7 +50,7 @@ stays as it was published.
    bundle from this repository) and the Codex equivalent. Each gets its own listing text; link both
    from the README and the site.
 4. **Re-measure** the 25 baseline queries: first on 2027-01-14 (scheduled task
-   `gptr-seo-remeasure`, runs only while the Claude app is open), again 4 to 8 weeks after 1.6.0.
+   `gptr-seo-remeasure`, runs only while the Claude app is open), again 4 to 8 weeks after 1.6.1.
 
 ## Decisions for the maintainer
 
@@ -62,19 +62,19 @@ stays as it was published.
   so `CLAUDE.md`, `AGENTS.md`, `.claude/`, the sync scripts and `.DS_Store` are served publicly. A
   scan found no secrets.
 
-## Drafts (unposted, for 1.6.0)
+## Drafts (unposted, for 1.6.1)
 
 ### R Weekly, Updated Packages
 
 ```
-+ [gptr 1.6.0](https://team-peter.github.io/gptr/) - a coding agent inside your R session that works on the objects in memory, with Claude, OpenAI, Gemini, Ollama or a Claude Code or Codex login; typed decisions with probabilities; agent calls recorded as R scripts you can replay without model calls; new: gptr's plugin in Claude's plugin directory and for Codex, and notebook improvement loops (`peter(until =)`).
++ [gptr 1.6.1](https://team-peter.github.io/gptr/) - a coding agent inside your R session that works on the objects in memory, with Claude, OpenAI, Gemini, Ollama or a Claude Code or Codex login; typed decisions with probabilities; agent calls recorded as R scripts you can replay without model calls; new: gptr's plugin in Claude's plugin directory and for Codex, and notebook improvement loops (`peter(until =)`).
 ```
 
 ### Posit Community, Community Showcase
 
 Title: gptr: a coding agent inside your R session
 
-> I maintain gptr, a coding agent like Claude Code or Codex that lives inside R; 1.6.0 is now on
+> I maintain gptr, a coding agent like Claude Code or Codex that lives inside R; 1.6.1 is now on
 > CRAN. `peter()` works in your current R session, on the data frames and models you already have
 > in memory, with no export to files first.
 >
@@ -96,7 +96,7 @@ Title: gptr: a coding agent inside your R session
 ### Bluesky and Mastodon (under 300 characters)
 
 ```
-gptr 1.6.0 is on CRAN: a coding agent inside your R session, with Claude, OpenAI, Gemini, Ollama, or your Claude Code or Codex login. New: gptr's plugin in Claude's directory and for Codex, and notebooks that improve themselves with peter(until =). https://team-peter.github.io/gptr/ #rstats
+gptr 1.6.1 is on CRAN: a coding agent inside your R session, with Claude, OpenAI, Gemini, Ollama, or your Claude Code or Codex login. New: gptr's plugin in Claude's directory and for Codex, and notebooks that improve themselves with peter(until =). https://team-peter.github.io/gptr/ #rstats
 ```
 
 ### CRAN Task View ReproducibleResearch (GitHub issue on cran-task-views/ReproducibleResearch)

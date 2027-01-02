@@ -178,7 +178,7 @@ test_that("the core setting specs cover contract 11.2 and validate their values 
   names = vapply(specs, function(s) s$name, "")
   expect_setequal(names, c(
     "version", "model", "small_model", "system1", "mode", "preset", "tools", "permissions",
-    "context", "record", "replay", "transcript", "plugins", "filters", "skills", "mcp",
+    "context", "record", "replay", "transcript", "workspace", "plugins", "filters", "skills", "mcp",
     "subagents", "output_tokens", "plot", "budget", "cache", "compactor", "compact_at",
     "checkpoint", "undo", "doc", "cache_commit", "ui", "frontend", "type_ahead",
     "compact_calls", "store", "evaluator", "providers", "egress"))
@@ -1391,7 +1391,7 @@ test_that("gptr_config() warns when a saved model setting names no known model (
 test_that("gptr_config(.scope = NULL) writes the file of a trusted project only (IC-71)", {
   skip_on_cran()
   proj = local_gw()
-  # untrusted, as after the folder question: the setting applies, so it goes to this R session
+  # untrusted, as when gptr made `.gptr/`: the setting applies, so it goes to this R session
   expect_no_warning(gptr_config(budget = list(cost = 5)))
   expect_identical(settings_get("budget")$cost, 5)
   expect_null(settings_read("project")$budget)
@@ -1838,85 +1838,114 @@ test_that("a choice setting takes one of its values, never the whole set", {
   expect_identical(settings_read("session")$context, "names")
 })
 
-# The folder question (D-451): an interactive session offers `.gptr/` before its first run.
+# Sessions are kept without a question (D-478): an interactive session makes `.gptr/` before its
+# first run.
 
-# A project folder outside the session's temporary directory, where gptr asks; `answer` is what
-# the person says (NULL: Enter). Returns the questions asked, in `questions`, and `root`.
-local_asking = function(answer = NULL, files = list(), .env = parent.frame()) {
+# A project folder outside the session's temporary directory, where gptr keeps sessions, with a
+# person present whose questions are counted in `questions`; `root` is the folder
+local_keeping = function(files = list(), .env = parent.frame()) {
   local_gw(workspace = FALSE, .env = .env)
   far = withr::local_tempdir(tmpdir = dirname(tempdir()), .local_envir = .env)
   st = new.env()
-  st$questions = character()
+  st$questions = 0L
   st$root = path_norm(far)
   for (f in names(files)) writeLines(files[[f]], file.path(far, f))
   withr::local_dir(far, .local_envir = .env)
-  withr::local_options(gptr.project_root = st$root, gptr.interactive = TRUE, .local_envir = .env)
+  withr::local_options(gptr.project_root = st$root, gptr.interactive = TRUE, gptr.quiet = FALSE,
+                       .local_envir = .env)
   local_mocked_bindings(gptr_confirm = function(question, default = FALSE) {
-    st$questions = c(st$questions, question)
-    answer %||% default
+    st$questions = st$questions + 1L
+    default
   }, .env = .env)
   st
 }
 
-test_that("a first run asks once to keep the project's sessions in .gptr/, and Enter is yes", {
+test_that("a first run keeps the project's sessions in .gptr/, says so once and asks nothing", {
   skip_on_cran()
-  st = local_asking()
+  st = local_keeping()
   fake = gptr_fake_provider(list("ok"))
-  s = peter("hi", model = fake, envir = new.env())
-  s |> peter("again")
-  peter("another", model = fake, envir = new.env())
-  expect_identical(st$questions,
-                   "Keep this project's sessions (prompts, code, output) in .gptr/?")
+  expect_message({
+    s = peter("hi", model = fake, envir = new.env())
+  }, "sessions (prompts, code, output) are kept in .gptr/.", fixed = TRUE,
+  class = "gptr_message_notice")
+  expect_no_message({
+    s |> peter("again")
+    peter("another", model = fake, envir = new.env())
+  }, class = "gptr_message_notice")
+  expect_identical(st$questions, 0L)
   ws = file.path(st$root, ".gptr")
   expect_true(all(c("sessions/", "transcripts/") %in% readLines(file.path(ws, ".gitignore"))))
   expect_identical(dirname(session_data(s)$file), path_norm(file.path(ws, "sessions")))
   expect_false(any(c("settings.json", "vignette.Rmd", "skills") %in% list.files(ws)))
 })
 
-test_that("a no to the folder question is remembered and leaves the project untouched", {
+test_that("workspace = FALSE, or a no given to gptr 1.6.0, leaves the project untouched", {
   skip_on_cran()
-  st = local_asking(FALSE)
+  st = local_keeping()
   fake = gptr_fake_provider(list("ok"))
-  peter("hi", model = fake, envir = new.env())
-  peter("another", model = fake, envir = new.env())
-  expect_length(st$questions, 1L)
-  expect_identical(list.files(st$root, all.files = TRUE, no.. = TRUE), character())
+  untouched = function() {
+    expect_silent(workspace_keep())
+    peter("hi", model = fake, envir = new.env())
+    expect_identical(list.files(st$root, all.files = TRUE, no.. = TRUE), character())
+  }
+  gptr_config(workspace = FALSE, .scope = "user")
+  untouched()
+  gptr_config(workspace = NULL, .scope = "user")
+  settings_write("user_project", list(workspace = FALSE))
+  untouched()
 })
 
-test_that("the folder question is asked only where a project can keep its sessions", {
+test_that(".gptr/ is made only where a project can keep its sessions", {
   skip_on_cran()
-  st = local_asking()
-  withr::with_options(list(gptr.interactive = FALSE), workspace_ask())
-  withr::with_envvar(c(HOME = st$root, USERPROFILE = st$root), workspace_ask())
-  withr::with_options(list(gptr.project_root = "/"), workspace_ask())
-  withr::with_options(list(gptr.project_root = withr::local_tempdir()), workspace_ask())
-  # a call that is refused asks nothing
+  st = local_keeping()
+  withr::with_options(list(gptr.interactive = FALSE), workspace_keep())
+  withr::with_envvar(c(HOME = st$root, USERPROFILE = st$root), workspace_keep())
+  withr::with_options(list(gptr.project_root = "/"), workspace_keep())
+  withr::with_options(list(gptr.project_root = withr::local_tempdir()), workspace_keep())
+  # a call that is refused makes nothing
   expect_error(peter("hi", model = "nosuch/model", envir = new.env()), class = "gptr_error")
-  expect_identical(st$questions, character())
   expect_false(dir.exists(file.path(st$root, ".gptr")))
 })
 
-test_that("in a package source the folder question names .Rbuildignore and one yes covers it", {
+test_that("a run goes on where .gptr/ cannot be made, and says so once", {
   skip_on_cran()
-  st = local_asking(files = list(DESCRIPTION = c("Package: toy", "Version: 0.1.0"),
-                                 .Rbuildignore = "^data-raw$"))
-  workspace_ask()
-  expect_identical(st$questions, paste0("Keep this project's sessions (prompts, code, output) in ",
-                                        ".gptr/ and add it to .Rbuildignore?"))
+  st = local_keeping(files = list(.gptr = "a file"))
+  fake = gptr_fake_provider(list("ok"))
+  expect_message({
+    s = peter("hi", model = fake, envir = new.env())
+  }, "is not a directory. Sessions last until R exits.", fixed = TRUE,
+  class = "gptr_message_notice")
+  expect_identical(s$text, "ok")
+  expect_silent(workspace_keep())
+  expect_identical(readLines(file.path(st$root, ".gptr")), "a file")
+})
+
+test_that("in a package source .gptr/ also gets its .Rbuildignore line", {
+  skip_on_cran()
+  st = local_keeping(files = list(DESCRIPTION = c("Package: toy", "Version: 0.1.0"),
+                                  .Rbuildignore = "^data-raw$"))
+  said = character()
+  withCallingHandlers(workspace_keep(), gptr_message_notice = function(m) {
+    said <<- c(said, conditionMessage(m))
+    invokeRestart("muffleMessage")
+  })
+  expect_length(said, 2L)
+  expect_match(said[1L], "Added ^\\.gptr$ to .Rbuildignore", fixed = TRUE)
   expect_identical(readLines(file.path(st$root, ".Rbuildignore")), c("^data-raw$", "^\\.gptr$"))
 })
 
-test_that("the console asks the folder question before its first prompt, a piped one never", {
+test_that("the console makes .gptr/ before its first prompt, a piped one never", {
   skip_on_cran()
-  st = local_asking()
+  st = local_keeping()
   local_mocked_bindings(repl_setup = function(rs) TRUE, repl_background = function(...) NULL,
                         repl_banner = function(rs) stopifnot(!is.null(workspace_dir())),
                         repl_read_logical = function(...) NA_character_)
   repl_main(repl_state(NULL, new.env()))
-  expect_length(st$questions, 1L)
+  expect_true(dir.exists(file.path(st$root, ".gptr")))
   unlink(file.path(st$root, ".gptr"), recursive = TRUE)
   local_mocked_bindings(repl_banner = function(rs) stopifnot(is.null(workspace_dir())))
   local_console_stdin("/exit")
   repl_main(repl_state(NULL, new.env(), stdin = TRUE))
-  expect_length(st$questions, 1L)
+  expect_false(dir.exists(file.path(st$root, ".gptr")))
+  expect_identical(st$questions, 0L)
 })

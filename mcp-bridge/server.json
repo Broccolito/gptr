@@ -9,12 +9,12 @@
     "subfolder": "mcp-bridge"
   },
   "websiteUrl": "https://team-peter.github.io/gptr/",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "gptr",
-      "version": "1.6.0",
+      "version": "1.6.1",
       "transport": {
         "type": "stdio"
       }

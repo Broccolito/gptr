@@ -24,8 +24,9 @@ also gets the line \verb{^\\.gptr$} in \code{.Rbuildignore}. gptr then asks whet
 (see \code{\link[=gptr_trust]{gptr_trust()}}).
 }
 \details{
-You rarely need it to keep sessions: before the first run in a project, \code{\link[=peter]{peter()}} asks whether to
-keep them in \verb{.gptr/}, and creates the folder with its \code{.gitignore} when you agree.
+You rarely need it to keep sessions: in an interactive session, \code{\link[=peter]{peter()}} creates \verb{.gptr/} with
+its \code{.gitignore} before the first run in a project.
+\code{gptr_config(workspace = FALSE, .scope = "user")} turns this off.
 }
 \examples{
 d = tempfile("proj")

@@ -232,9 +232,9 @@ session$text
 lists what is sent), then for your API key and a default model. Claude Code, Codex and Ollama need no
 key. [Language models](language-models.html) covers each provider and use in scripts.
 
-Before the first run in a project, gptr asks whether to keep its sessions in a `.gptr/` folder
-there. In a script, create it with `gptr_init("/path/to/project")`. Without it, sessions last until R
-exits. See [Configuration](configuration.html).
+gptr keeps a project's sessions in a `.gptr/` folder there, which it makes before the first run. In
+a script, create it with `gptr_init("/path/to/project")`. Without it, sessions last until R exits.
+See [Configuration](configuration.html).
 
 ## Where to go next
 
