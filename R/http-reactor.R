@@ -188,6 +188,36 @@ later_run_now = function() {
   invisible(TRUE)
 }
 
+#' The turn of an app while a run's tool waits (run_wait()): its `later` callbacks, such as one that
+#' calls gptr_cancel(). What they print, and their messages and warnings, go to stderr, not into
+#' the tool's result (D-481).
+#' @noRd
+reactor_app_turn = function() {
+  .gptr_tool_run = FALSE
+  force(.gptr_tool_run)
+  sink(stderr())
+  on.exit(sink())
+  show = function(cnd) {
+    cat(sub("\n?$", "\n", conditionMessage(cnd)))
+    rlang::cnd_muffle(cnd)
+  }
+  withCallingHandlers(later_run_now(), message = show, warning = show)
+}
+
+#' Does this code run in such a turn?
+#' @noRd
+reactor_in_app_turn = function() isFALSE(console_eval_value(".gptr_tool_run"))
+
+#' Refuse a wait without a time limit in such a turn: the tool goes on only after the callback, so
+#' the wait might never end
+#' @noRd
+reactor_wait_check = function(timeout = Inf) {
+  if (is.finite(timeout) || !reactor_in_app_turn()) return(invisible(NULL))
+  gptr_abort(paste0("A tool is waiting for its sub-agents, so a callback cannot wait without a ",
+                    "time limit: use peter(.run = FALSE) and gptr_wait(timeout = )."),
+             "invalid_argument", arg = "timeout", expected = "a finite number of seconds")
+}
+
 #' Pump the reactor: the only blocking wait in gptr
 #'
 #' @param until zero-argument function; the pump returns `TRUE` as soon as it returns TRUE.
@@ -214,6 +244,8 @@ reactor_pump = function(until = function() FALSE, slice_ms = 100L, allow_runs = 
   on.exit({
     r$depth = r$depth - 1L
   }, add = TRUE)
+  # an app that runs R's event loop itself waits for a time only (run_wait())
+  if (r$depth == 1L) r$timed = is.finite(timeout)
   t_end = reactor_now() + timeout
   repeat {
     if (isTRUE(until())) return(invisible(TRUE))

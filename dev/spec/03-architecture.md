@@ -283,8 +283,10 @@ curl and are delivered within about 50 ms after it returns [15 §2.3].
 MCP tools over HTTP. The nested call re-enters `reactor_pump(until, allow_runs = <the runs it waits for>)` on the
 same pool: it advances all transfers but executes queued R tools **only** of the runs in `allow_runs` (which
 defaults to none inside a run), so sibling agents' R tools never run inside another tool's evaluation [J-impl,
-P-B §6.2, P-C §6.2]. The reactor tracks its depth: `later::run_now(0)` (httpuv servers, background timers) runs
-only in the outermost pump (CLI children reach gptr through the run's tool FIFO, never through `later`, IC-79);
+P-B §6.2, P-C §6.2]. The reactor tracks its depth: `later::run_now(0)` (an app's callbacks, httpuv servers,
+background timers) runs in the outermost pump and, if that pump has a time limit and `gptr_mcp_serve()` does not
+listen, where a run's tool waits for other runs, so that an app's `gptr_cancel()` reaches them (D-481; CLI
+children reach gptr through the run's tool FIFO, never through `later`, IC-79);
 the background pump is a no-op while the reactor is on the stack [IC-57]. Nested runs are children of the running session (depth + 1, mode inherited and
 only tightened, usage and budget rolled up to the root, no document block).
 
@@ -355,7 +357,7 @@ declares, if any.
 | `proc-spawn.R` | L0 | G5 process engine: `processx::process$new` with `encoding = "UTF-8"` and file redirection, argv via `os_bytes()`, `.cmd`/`.bat` via `cmd.exe /d /c call` with metacharacter refusal, PowerShell `-EncodedCommand`, non-blocking `write_all()`, line reader, UTF-8 decode with code-page fallback | - | P04 |
 | `proc-rscript.R` | L0 | Fixed private `Rscript --vanilla` worker, coaching-child (`child`, P29) and artifact entries through processx; complete child environment, explicit libraries and retained owned startup files | - | P04 |
 | `proc-supervise.R` | L0 | `kill_all()` (kill_tree, then Windows `taskkill /F /T`, then group kill), grace periods, process tables, tree markers and the orphan sweep, `pid_alive()` (ps) [IC-59], `gptr_jobs()` [IC-36] | - | P04 |
-| `http-reactor.R` | L0 | the process reactor: curl multi pool, `processx::poll()` over curl fds and pipes, timers, tool FIFO, admission, pump depth and `allow_runs` defaults, `later::run_now(0)` in the outermost pump [IC-57], non-blocking stdin buffers | - | P04 |
+| `http-reactor.R` | L0 | the process reactor: curl multi pool, `processx::poll()` over curl fds and pipes, timers, tool FIFO, admission, pump depth and `allow_runs` defaults, where `later::run_now(0)` runs [IC-57], non-blocking stdin buffers | - | P04 |
 | `http-request.R` | L0 | request spec to curl handle (`pipewait = 0L`, `followlocation = 0L` [IC-64], connect/first-byte/idle timeouts, header handles materialised here only) | - | P04 |
 | `http-sse.R` | L0 | vectorised byte-level SSE and NDJSON splitters per the SSE specification (LF/CRLF/CR, BOM, last `event:` wins) with final-event flush [21 §2.6; IC-64] | - | P04 |
 | `http-retry.R` | L0 | error classes, bounded backoff, `retry-after(-ms)` cap with a locale-independent HTTP-date parser, spend-cap 429 rule, per-provider rate limiter fed by headers and static rates [IC-64] | - | P04 |
@@ -1229,7 +1231,7 @@ reactor_cancel(ids)                                     # multi_cancel; interrup
 One iteration: admit queued transfers while global (`max_active`, default 8) and per-provider slots allow;
 `processx::poll(c(processx::curl_fds(curl::multi_fdset(pool)), <live pipes>), ms = min(next timer, slice))`;
 `curl::multi_run(timeout = 0)`; read ready pipes (at most 512 chunks each; lines reassembled up to 16 MiB) and
-drain pending stdin buffers; fire due timers; if `later` is loaded and the pump is the outermost one,
+drain pending stdin buffers; fire due timers; if `later` is loaded and IC-57 allows it in this pump,
 `later::run_now(0)` (services httpuv servers such as `gptr_mcp_serve()`
 and OAuth callbacks; never `httpuv::service()` [16]); run at most one queued R tool whose run is in
 `allow_runs` (all runs only when no run is on the stack [IC-57]); loop. The reactor is the only blocking wait in

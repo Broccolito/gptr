@@ -11,6 +11,8 @@
   `options(gptr.verbose = 3)` prints the lines again.
 * While a sub-agent runs R code in a narrow console, the live row keeps the count of sub-agents. It
   went blank.
+* An app in the same R session, such as shinyptr, can stop a run while its sub-agents work. The
+  stop reached gptr only after every sub-agent had finished.
 * The bridge (the plugin `gptr` in Claude Code and Codex, the extension `gptr` in Biorouter) is
   1.6.1 too. Its code did not change.
 

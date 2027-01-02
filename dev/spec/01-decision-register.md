@@ -358,8 +358,8 @@ Five inline agents took 5.2 s vs 14.0 s sequentially (15 §2.3). (§6.13)
 **D-13 Concurrency engine.** One gptr-owned process reactor: curl multi with `pipewait = 0L` and
 `followlocation = 0L` (review), `processx::poll()` over curl fds and child pipes, timers, one R-tool FIFO,
 admission control, re-entrant for nested calls with `allow_runs` (J-impl), which defaults to none inside a run
-(review); `later::run_now(0)` only in the outermost pump (or one waiting for a served CLI child) to service httpuv
-servers and experimental background sessions (review, IC-57). No coro or promises. (15 §4.1-4.2; §6.1)
+(review); `later::run_now(0)` in the outermost pump to service httpuv servers and experimental background
+sessions, and in a tool's wait for other runs while an app waits for gptr with a time limit (review, IC-57, D-481). No coro or promises. (15 §4.1-4.2; §6.1)
 
 **D-14 MCP.** Own client for both protocol eras (probe, era cached per server), stdio through the G5 process
 engine (`.cmd` shims via `cmd.exe /d /c call` with metacharacter refusal) and Streamable HTTP on the reactor;
@@ -587,7 +587,7 @@ no diffobj (21 §2.3); find: Pi's `**/` prefix rule (11 verifier). (P-C C-29)
 
 **C-30 One event loop for reactor, later and httpuv.** The outermost reactor pump calls `later::run_now(0)`
 each iteration when later is loaded (servicing `gptr_mcp_serve()` and OAuth callbacks, never `httpuv::service()`);
-nested pumps do not, unless they wait for a served CLI child (review, IC-57); background sessions are pumped by a
+nested pumps do so only in a tool's wait for other runs while an app waits for gptr with a time limit (review, IC-57, D-481); background sessions are pumped by a
 `later` timer that is a no-op while the reactor is on the stack (no `later_fd`, which LIKELY cannot watch processx
 pipes on Windows: inferred from its documentation, untested, per the 15 fact-check); core flows never require
 later. (§6.1-6.2)

@@ -12192,3 +12192,34 @@ Contract-visible and Tests lines; evidence is in `dev/progress/`.
   (R.app, output that is no terminal): there verbosity 3 shows the tools.
 - Contract-visible: 04 section 15.10; 03's sub-agent passage.
 - Tests: test-console-render, test-console-subagents, test-console-input.
+
+## D-481 - An app can stop a run whose sub-agents work (2027-01-01)
+- Rule: an app that runs R's event loop itself waits for gptr with a time limit, as shinyptr does with
+  `gptr_wait(session, timeout = 0.05)`. In such a wait, a run's tool that waits for its sub-agents (a
+  nested `peter()`, `gptr_parallel()`, `gptr_wait()`) gives the app a turn: it calls
+  `later::run_now(0)`, so `gptr_cancel()` from a Shiny callback ends the run and its sub-agents at
+  once. Before, `later` ran at depth 1 only, and the cancel came after every sub-agent had finished
+  (issue 165).
+- A blocking `peter()` or `gptr_wait()` is as before: it has no app's event loop to serve, and callbacks
+  that came after its sub-agents still do.
+- What IC-57 and IC-79 keep out of a nested wait stays out. The background timer does nothing while
+  the reactor is on the stack. httpuv has one event loop, so a pump cannot run an app's callbacks
+  without those of `gptr_mcp_serve()`: while that server listens there is no turn, and a cancel waits
+  as before. Lifting this needs promises (D-13) or a "busy" answer.
+- A callback in a turn interrupts a tool's code. So it belongs to no run (`run_current()` is `NULL`),
+  its output, messages and warnings go to stderr and not into the tool's result, and a wait it makes
+  runs no R tool and gives no further turn. A wait without a time limit is refused before it starts
+  anything: the session it waits for may be the one below it on the stack, and R would hang.
+- `run_abort()` of a run whose own tool is on the call stack only signals, as `ctx$abort()` does; the
+  run settles when the tool has ended. Settling at once dropped the step's checkpoint, so it could
+  not be undone. The tool's wait ends with an error and `run_start()` refuses further sub-agents, so
+  the code does not go on without its answers. Only messages queued before the stop are dropped; a
+  later one waits for the next run.
+- Known limits: the tool's result names an option that a callback changed during a turn, and the tool's
+  time limit can end a callback early.
+- Rejected: a check of a cancel flag in the nested pump, because the app's callback that sets it must
+  itself run from `later`; a private `later` loop, because httpuv uses the global one; turns in every
+  nested wait, because a blocking call never promised them and its callbacks could not wait.
+- Amends: IC-57 (`later::run_now(0)` at depth 1 only), D-13, C-30.
+- Contract-visible: 03 sections 2.3, 3.2 and 6.1; 04 sections 6.3, 6.5, 7.6, 8.2 and 15.5.
+- Tests: test-nested-cancel.

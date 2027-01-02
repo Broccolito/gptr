@@ -732,7 +732,8 @@ gateway_continue_envir = function(call, s) {
 #' Every refusal of a call, after it registered (the checks read its registrations) and before it
 #' changes anything (D-251): a continuation's unknown tool name, two presets and model `ref`; under
 #' `safety` a model the call cannot reach (gateway_guards()); its images on the model it runs,
-#' `background = TRUE` without later; then its registry filters apply, an unknown or untrusted
+#' `background = TRUE` without later, a wait that may not end (reactor_wait_check()); then its
+#' registry filters apply, an unknown or untrusted
 #' `skills =` preload is refused (builtin:workspace renders the `<skill_content>` blocks, IC-38)
 #' and, last, the prompt's secrets are redacted or asked about; only then are the filters
 #' announced. Returns list(ref, prompt, images).
@@ -751,6 +752,7 @@ gateway_checks = function(call, s, first, safety) {
   }
   gateway_guards(call, s, safety, m, ready = isTRUE(call$args$run))
   images = gateway_image_blocks(call$args$opts$images, gateway_model_record(s, ref))
+  if (isTRUE(call$args$run) && !isTRUE(call$args$background)) reactor_wait_check()
   if (isTRUE(call$args$run) && isTRUE(call$args$background) &&
       !requireNamespace("later", quietly = TRUE)) {
     gptr_abort("background = TRUE needs the later package.", "missing_package",
@@ -1157,16 +1159,13 @@ sdk_abort_all = function(runs) {
   invisible(NULL)
 }
 
-#' The blocking work of a pump: run_wait() for whole runs, else reactor_pump() until `until()`
-#' (allow_runs limited to these runs inside another run, IC-57)
+#' The blocking work of a pump: wait until the runs settled, or until `until()`
 #' @noRd
 sdk_work = function(runs, until, timeout) {
   force(runs)
   force(until)
   force(timeout)
-  if (is.null(until)) return(function() run_wait(runs, timeout = timeout))
-  allow = if (!is.null(run_current()) || reactor_nested()) vapply(runs, function(r) r$id, "")
-  function() reactor_pump(until = until, slice_ms = 100L, allow_runs = allow, timeout = timeout)
+  function() run_wait(runs, timeout = timeout, until = until)
 }
 
 #' Pumps runs under the console.interrupt_policy service (P14), else abort-only: an interrupt
