@@ -477,9 +477,9 @@ console_live_row = function(state, width) {
   # R code runs in this process: no clock ticks and no key is read until it returns, unless a
   # question waits, which reads them
   frozen = isTRUE(state$frozen) && !isTRUE(state$question)
-  if (frozen) clock = what
+  if (frozen) clock = state$short %||% what
   # a sub-agent's short form, `sub-agent #1`, takes its label's place first where the row is narrow
-  short = if (frozen) state$short %||% what else paste(state$short %||% what, clock)
+  short = if (frozen) clock else paste(state$short %||% what, clock)
   n = length(state$queued)
   words = c(if (frozen) what else paste(what, clock),
             if (frozen && nzchar(state$draft %||% "")) "keys wait",

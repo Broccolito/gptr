@@ -6838,7 +6838,8 @@ and Task 27 finalised them; `?peter`, `/help` and `vignette("interactive-console
       remainder), with their models: the requested target while pending, then the resolved target when the
       backend reports it. A
       built-in CLI's `default` names the full id it receives, as `/model` does. At verbosity
-      2+ child tool names and retries are notices, without their input or output. Workers report `working`.
+      2+ child retries are notices, and at verbosity 3 child tool names, without their input or output; at 2 a
+      group's names show on the live row only, drawn as each call starts (D-480). Workers report `working`.
       Direct groups also draw the single live row, handing it between active children; they have no composer
       or steering target. A direct team/fan-out returns visibly for normal R printing; nested calls at
       verbosity 2+ remain invisible. A `peter()` call in the parent's `r` code reads the keys, so the
@@ -6864,7 +6865,8 @@ and Task 27 finalised them; `?peter`, `/help` and `vignette("interactive-console
       hint goes next; then whole terms go from the right, the hint's
       (`typed lines run after this answer`, `ctrl-c pause`, `tab follow-up`, `enter steer`; the queue view's `↑ edit`), then
       `question waiting`, then
-      the queue's term; at least `▌ <elapsed>`; the draft keeps its tail (review of Tasks 16-21:
+      the queue's term; at least `▌ <elapsed>`, or the short form while `r` runs, which has no clock (D-480); the
+      draft keeps its tail (review of Tasks 16-21:
       a character cut ended a whole message in `…` and cut `ctrl-c…`; P30 drops the step that cut the queued
       message, which the row no longer shows). With a draft the status is padded to the
       widest it was this run (`console_live()` keeps `status_w`), so the draft never moves left: it jumped 7

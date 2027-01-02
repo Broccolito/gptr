@@ -642,6 +642,8 @@ test_that("a sub-agent's long label gives way to its number before the person's 
     frozen = "▌ sub-agent #1 · keys show when r returns",
     wide = "▌ sub-agent #1 4s   enter steer · tab follow-up"
   ))
+  # its short form stays where the whole label does not fit, also while its r call runs (#164)
+  expect_identical(c(console_live_row(c(kid, frozen = TRUE, draft = ""), 30L)), "▌ sub-agent #1")
   # the whole label where it fits; a bare clock is not padded to the run's widest status
   whole = "▌ sub-agent 'count the cars in fuel' #1 4s   enter steer · tab follow-up · ctrl-c pause"
   expect_identical(c(console_live_row(c(kid, draft = ""), 100L)), whole)

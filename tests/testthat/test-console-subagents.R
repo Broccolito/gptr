@@ -188,7 +188,6 @@ test_that("a terminal fanout keeps its roster, phases and the parent's composer"
   expect_true(pty$wait(paste0("sub-agents 0/3 done", sep, "2 active", sep, "1 pending")))
   expect_true(pty$wait("active   alpha (kid/kid-1), beta (kid/kid-1)"))
   expect_true(pty$wait("pending  gamma (kid/kid-1)"))
-  expect_true(pty$wait("sub-agent alpha r"))
   expect_true(pty$wait("keys show when r returns"))
   # Typed during a child tool, then read while child models wait: it still steers the parent.
   pty$paste("use-median")
@@ -212,6 +211,7 @@ test_that("a terminal fanout keeps its roster, phases and the parent's composer"
   rows = term_rows(pty$all)
   done = grep("sub-agent .* done", rows)
   expect_length(done, 3L)
+  expect_false(any(grepl("sub-agent (alpha|beta|gamma) r", rows)))
   expect_true(any(grepl("sub-agents 2/3", rows, fixed = TRUE)))
 })
 

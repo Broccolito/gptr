@@ -6,6 +6,11 @@
   made, sessions last until R exits.
 * `gptr_config(workspace = FALSE, .scope = "user")` makes no `.gptr/` folder in new projects. A
   project where you answered no to gptr 1.6.0 stays without one.
+* The console no longer prints a line for every tool call of a sub-agent (#164). For teams and
+  fan-outs the live row names the tool each one runs, where it is wide enough.
+  `options(gptr.verbose = 3)` prints the lines again.
+* While a sub-agent runs R code in a narrow console, the live row keeps the count of sub-agents. It
+  went blank.
 * An app in the same R session, such as shinyptr, can stop a run while its sub-agents work. The
   stop reached gptr only after every sub-agent had finished.
 * The bridge (the plugin `gptr` in Claude Code and Codex, the extension `gptr` in Biorouter) is
